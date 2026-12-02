@@ -118,10 +118,13 @@ never a bare pause, and the higher the level the more happens. Two tools in `por
 
 - One click on the diamond or two quick presses on a slider stop cycle that level's looks. A reload
   goes back to the default.
-- The eye is the default at every level (`y2k.*` Low, `iris.*` Medium, `ego.*` High), the space
-  sky is second, and Medium has the pink desk (`vapor.*`) last. The choice carries across levels.
-- The page loads with the eye asleep (`eyeAsleep`, `html[data-eye-asleep]`): the eye itself does
-  not show, and the page is black with a closed eye's slit of light where it lies, stirring,
+- Each level remembers its own look: its eye by default, then stars, and Medium's pink desk
+  (`vapor.*`) last. Changing levels never leaves another level stuck on stars.
+- The page loads with its eye awake at every effects level. Medium and High build in characters
+  from the bones out; if WebGL 2 is unavailable or blocked, their 2D fallback is the Low eye.
+  Cycling a level's looks back to its eye puts it asleep (`eyeAsleep`, `html[data-eye-asleep]`)
+  until a page press wakes it; changing levels wakes that level's default eye:
+  the eye itself does not show, and the page is black with a closed eye's slit of light where it lies, stirring,
   drawn by the eye itself (`rest()`, `sleepingLine()` in iris.js and ego.js) in characters far
   smaller than the eye's (about 3.5-4px, packed close) so together they make one sharp line:
   hair-thin and long, its length breathing, waves running along it and swelling it open at

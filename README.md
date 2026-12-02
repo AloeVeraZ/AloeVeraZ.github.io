@@ -24,7 +24,7 @@ The site feels like a window into space, with the engineering work in the foregr
 | **Motion & depth** | The cosmic backdrop moves behind the page while cards respond to the cursor. Animated transitions connect the different looks. |
 | **Images & space** | Large build photos sit inside a consistent card layout, with generous gaps between sections and compact tags for the technical details. |
 
-The navigation's three-dot slider sets **Low, Medium, or High** effects, from left to right. Medium is the default: a living space scene with black holes, worlds, and comets. High adds richer activity, interactive orbs, fleets, and cursor effects; Low keeps a mostly still starfield. The page adapts to smaller screens and respects reduced-motion preferences.
+The navigation's three-dot slider sets **Low, Medium, or High** effects, from left to right. Every level starts with its own animated eye; Medium is the default. Low uses a light 2D eye, Medium adds cursor-leaning cards and turning rings, and High adds the most detailed eye plus a moving galaxy when you switch to its alternate sky. The page adapts to smaller screens and respects reduced-motion preferences.
 
 ## The work
 
@@ -51,7 +51,7 @@ The same portfolio has a different visual personality behind the star. **Click t
 
 A giant eye fills the background with moving iris fibres, lit veins, sparks, and a flowing aura. Visible dithering, separated color channels, and light bleeding across the image give it the feel of a glowing digital display. Purple glass controls and luminous lettering carry that palette into the portfolio itself.
 
-The eye is the default backdrop and starts asleep, lids shut on a black page. Click the background once: a ripple spreads from the click, the lids open on a plain circle, and the eye assembles from its internal structure before waking up. It blinks and eases between small glances and wider looks on its own. **Double-click the eye** to tint its iris and let it follow your cursor for ten seconds; then its resting color returns and it goes back to looking around.
+The eye is the default backdrop at Low, Medium and High. It appears as soon as the page loads: Low draws a dithered eye, Medium builds a finer eye, and High adds moving fibres, veins and sparks. If WebGL 2 is unavailable, Medium and High use the 2D eye so the background still works. **Double-click the eye** to tint its iris and let it follow your cursor for ten seconds; then its resting color returns and it goes back to looking around.
 
 *Try it: move the slider to High, then click the star.*
 
@@ -67,7 +67,7 @@ The windows are part of the portfolio: project and section links become desktop 
 
 *Try it: move the slider to Medium, then click the star to cycle past the eye to the desktop.*
 
-Alternate looks load only when selected. Reloading returns to the default look. The star briefly glints on arrival and occasionally while browsing to invite exploration.
+Alternate looks load only when selected. Each level remembers its own look during the visit; reloading returns all three to their default eyes. The star briefly glints on arrival and occasionally while browsing to invite exploration.
 
 ## Behind the site
 

@@ -42,28 +42,28 @@ A project sheet has a quick overview (problem, method, result), a step-by-step "
 
 ## Visual effects
 
-A slider at the right of the navigation bar (the last row of the menu on a phone) sets one of three effects levels. Every visit starts at **Medium**. The choice holds for the rest of the visit, and if the page starts to stutter it steps down one level at a time.
+A slider at the right of the navigation bar (the last row of the menu on a phone) sets one of three effects levels. Every visit starts at **Medium**, with its own eye already awake. The choice holds for the rest of the visit, and if the page starts to stutter it steps down one level at a time.
 
 | Level | What you get | Built to run on |
 | --- | --- | --- |
-| **Low** | Clear glass over a still, dark starfield painted once, with a few twinkling stars and the odd shooting star | Windows' minimum spec: a ~1 GHz dual-core with basic graphics |
-| **Medium** (default) | A living space backdrop on the GPU (`cosmos.js`): black holes that feed and bend light, lit worlds, comets and landers, plus cards that lean toward the cursor | An ordinary 11th or 12th gen laptop |
-| **High** | Everything, every frame: a galaxy with a beating black-hole heart, orbs you can push into holes, two alien fleets fighting across the page, frosted glass and a custom cursor | No ceiling |
+| **Low** | A dithered 2D eye; its alternate starfield is still and light | Windows' minimum spec: a ~1 GHz dual-core with basic graphics |
+| **Medium** (default) | A finer animated eye, cursor-leaning cards and turning rings; its alternate space backdrop runs on the GPU (`cosmos.js`) | An ordinary 11th or 12th gen laptop |
+| **High** | A detailed eye with moving fibres; its alternate galaxy adds a beating black-hole heart, orbs, fleets, frosted glass and a custom cursor | No ceiling |
 
 All three share the same look: near black, almost colourless, lit at the rims, with glass cards modelled on Apple's Liquid Glass. The sky goes dark a few seconds after the last input and comes back when you move. Every change of level or look plays a transition (`shift` and `warp` in `portfolio.js`), and reduced-motion settings skip them.
 
 <details>
 <summary><b>Hidden looks</b> (spoilers)</summary>
 
-Click the diamond once, or press any stop of the slider twice quickly, to cycle through that level's hidden looks. A reload goes back to normal.
+Click the diamond once, or press any stop of the slider twice quickly, to cycle through that level's hidden looks. Each level remembers its own choice during the visit; a reload returns all three to their eyes.
 
 | Level | Looks | Files |
 | --- | --- | --- |
-| Low | Stars → a dithered eye in the style of the web around 2000, with glossy dialog windows | `y2k.js`, `y2k.css` |
-| Medium | Stars → a GPU-drawn eye → a pink late-90s desktop overrun by a broken robot and hundreds of pop-ups that link to the site's own projects and sections | `iris.js`, `iris.css`, `vapor.js`, `vapor.css` |
-| High | Stars → a fully animated eye with moving fibres, flaring veins and sparks | `ego.js`, `ego.css` |
+| Low | A dithered 2D eye in the style of the web around 2000, with glossy dialog windows; stars are one switch away | `y2k.js`, `y2k.css` |
+| Medium | A finely animated eye → stars → a pink late-90s desktop overrun by a broken robot and hundreds of pop-ups that link to the site's own projects and sections | `iris.js`, `iris.css`, `vapor.js`, `vapor.css` |
+| High | A fully animated eye with moving fibres, flaring veins and sparks → stars | `ego.js`, `ego.css` |
 
-The eyes at Medium and High build themselves from the bones out over five seconds, then look about on their own. At every level, double-press the visible eye to tint its iris and track the pointer for ten seconds; afterward its resting color returns and it stops tracking. None of these files load until someone finds them, so they cost the normal page nothing.
+The eye is the default at all levels and appears without a click. Medium and High build from the bones out over five seconds, then look about on their own. If WebGL 2 cannot run, those levels use the 2D eye so the background still appears. At every level, double-press the visible eye to tint its iris and track the pointer for ten seconds; afterward its resting color returns and it stops tracking.
 
 </details>
 

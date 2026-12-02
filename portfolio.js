@@ -518,9 +518,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---- The other skies -------------------------------------------------
     // Two quick presses on any stop of the slider go round that level's looks,
-    // so anyone pressing about finds them. Every level
-    // has its eye, which the page starts with, and its stars, each built for what that level can spend, and the
-    // choice is one choice: an eye turned on at one level is on at all of them.
+    // so anyone pressing about finds them. Each level starts on its own eye and
+    // remembers its own choice; Medium has a pink desktop as its last look.
     // Medium has a pink desktop last of all, which only Medium can show; the other
     // two show whichever of the stars and the eye was on when it came up. A gap in
     // the presses starts the count again. All of it is in files fetched only when
@@ -544,24 +543,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // A look this machine could not show (no WebGL 2, say) is skipped from then on, so
     // it does not stand in the way of the one after it.
     const skippedSkies = new Set();
-    // The eye is what every level starts with; the stars come second, and Medium's desk last.
-    let eyeOn = true;
-    let deskOn = false;
-    // And it starts asleep: shut and dim, the page all but black, until the page is pressed
-    // once anywhere that is not a control (rouseEye, below). Going round the looks back to
-    // the eye puts it to sleep again; a change of level leaves it as it is. Reduced motion
-    // has it awake and still from the start.
-    let eyeAsleep = !reducedMotion.matches;
+    // Each level remembers its own look, so changing effects never carries stars
+    // from one level over the eye that should greet visitors at another.
+    const skyLook = { low: 'eye', medium: 'eye', high: 'eye' };
+    // The default eye is awake as soon as its renderer is ready. Cycling back to
+    // it sleeps until a page press; changing to another level wakes that level's eye.
+    let eyeAsleep = false;
     let skiesFound = false;
     const wantedSky = level => {
-        if (level === 'medium' && deskOn && !skippedSkies.has('vapor')) return 'vapor';
+        if (level === 'medium' && skyLook.medium === 'desk' && !skippedSkies.has('vapor')) return 'vapor';
         const eye = EYES[level];
-        return eyeOn && eye && !skippedSkies.has(eye) ? eye : '';
+        return skyLook[level] === 'eye' && eye && !skippedSkies.has(eye) ? eye : '';
     };
     let showingSky = '';
-    // Asleep, the eye itself does not show. Low's page is simply black: Aloe found a light
-    // coming and going there out of place. Medium's and High's eyes draw what lies where they
-    // sleep themselves, in characters like the rest of them (rest() in iris.js and ego.js):
+    let shownSkyRenderer = null;
+    // When a visitor cycles back to sleep, the eye itself does not show. Low's page is simply
+    // black; Medium and High draw their own sleeping line in characters (`rest()` in iris.js
+    // and ego.js):
     // Medium a long low light, breathing; High a beam that stops short of the screen's edges,
     // its middle pulsing and glints running along it.
     // What the backdrop will be once every switch already on its way has played: '' for
@@ -1122,7 +1120,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!showingSky) return;
         delete root.dataset[showingSky];
         delete root.dataset.eyeAsleep;
-        window[SKIES[showingSky].script]?.release();
+        shownSkyRenderer?.release();
+        shownSkyRenderer = null;
         showingSky = '';
     };
     const syncSkies = async animate => {
@@ -1154,8 +1153,16 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         try {
-            const sky = await loadSky(want);
-            await sky.prepare();
+            let sky;
+            try {
+                sky = await loadSky(want);
+                await sky.prepare();
+            } catch (error) {
+                if (want !== 'iris' && want !== 'ego') throw error;
+                // WebGL 2 is missing or blocked: the 2D eye still works in this level.
+                sky = await loadSky('y2k');
+                await sky.prepare();
+            }
             // Moved on while it got ready: another level, or more presses. Not put away if it
             // is up after all, from an earlier press, for whatever comes next to take down.
             if (wantedSky(effectsMode) !== want) {
@@ -1168,6 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (request !== skyRequest) return;
                 putSkyAway();
                 showingSky = want;
+                shownSkyRenderer = sky;
                 root.dataset[want] = '';
                 // From one level's eye to another's it is simply there, where that one was:
                 // asleep still, if nobody has pressed the page yet.
@@ -1253,7 +1261,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Its own build is not the machine struggling.
         deferPerformanceSampling(9000);
         ripple(x, y);
-        window[SKIES[eye].script]?.rouse?.();
+        shownSkyRenderer?.rouse?.();
     };
     document.addEventListener('click', event => {
         if (!eyeAsleep || event.button || event.target.closest?.(ROUSE_IGNORES)) return;
@@ -1281,19 +1289,12 @@ document.addEventListener('DOMContentLoaded', () => {
         skiesFound = true;
         // Round from the eye to the stars, at Medium on to the desk, and back to the eye.
         if (level === 'medium') {
-            if (deskOn) {
-                deskOn = false;
-                eyeOn = true;
-            } else if (eyeOn && !skippedSkies.has('iris')) eyeOn = false;
-            else if (skippedSkies.has('vapor')) eyeOn = true;
-            else deskOn = true;
-        } else {
-            deskOn = false;
-            eyeOn = !eyeOn;
-        }
+            skyLook.medium = skyLook.medium === 'eye' ? 'stars'
+                : skyLook.medium === 'stars' && !skippedSkies.has('vapor') ? 'desk' : 'eye';
+        } else skyLook[level] = skyLook[level] === 'eye' ? 'stars' : 'eye';
         // Coming back round to the eye is coming back to the page as it first was: asleep,
         // black, until the page is pressed. Any other look has no sleep of its own.
-        eyeAsleep = !reducedMotion.matches && wantedSky(level) === EYES[level];
+        eyeAsleep = !reducedMotion.matches && skyLook[level] === 'eye' && wantedSky(level) === EYES[level];
         syncSkies(true);
     };
 
@@ -1330,6 +1331,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const applyEffectsMode = (mode, remember = false, reason = 'manual', animate = true) => {
         const stepped = reason === 'lag' && mode !== effectsMode;
+        if (mode !== effectsMode && skyLook[mode] === 'eye') eyeAsleep = false;
         effectsMode = mode;
         effectsReason = reason;
         root.dataset.effects = mode;

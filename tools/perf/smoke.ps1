@@ -30,6 +30,9 @@ $chrome = Start-BenchChrome -Port $Port -ProfileDir $profileDir -ExtraFlags $fla
 try {
     $page = Open-BenchPage $chrome
     foreach ($d in 'Page', 'Runtime', 'Network', 'Log') { Invoke-Page $page "$d.enable" | Out-Null }
+    if ($Software) {
+        Invoke-Page $page 'Page.addScriptToEvaluateOnNewDocument' @{ source = 'const getContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(type, ...args) { return type === "webgl2" ? null : getContext.call(this, type, ...args); };' } | Out-Null
+    }
     Set-BenchViewport $page 1470 860
     $js = { param($e) Invoke-PageJs $page $e }
     $click = { param($selector, $index = 0)
@@ -53,11 +56,26 @@ try {
     $living = "(() => { const s = window.portfolioCosmos && window.portfolioCosmos.stats(); return !!s && s.shown && !document.querySelector('.cosmos').hidden; })()"
     $mode = & $js "JSON.stringify({ effects: document.documentElement.dataset.effects, glass: document.documentElement.dataset.glass, living: $living })" | ConvertFrom-Json
     Check 'starts in Medium FX, with its living sky where there is a graphics card' ($mode.effects -eq 'medium' -and $mode.living -eq (-not $Software)) "effects=$($mode.effects) glass=$($mode.glass) living=$($mode.living)"
+    $mediumEye = if ($Software) { '.y2k-eye' } else { '.iris-eye' }
+    Check 'the default Medium eye is already awake' ((& $js "document.documentElement.dataset.effects === 'medium' && !document.documentElement.hasAttribute('data-eye-asleep') && !!document.querySelector('$mediumEye')"))
     # The frame monitor steps a level down when this machine stutters, which
     # would move the levels these checks set out from under them. Told the
     # visitor has insisted three times, it leaves them be; the counting
     # itself is checked at the end.
     & $js "(() => { sessionStorage.setItem('portfolio-effects-overrides', '3'); return 1; })()" | Out-Null
+
+    foreach ($level in 'low', 'medium', 'high') {
+        Set-EffectsLevel $page $level | Out-Null
+        $polls = 0
+        while ((& $js "document.documentElement.dataset.effects") -ne $level -and $polls -lt 40) { Start-Sleep -Milliseconds 100; $polls++ }
+        $selector = if ($level -eq 'low' -or $Software) { '.y2k-eye' } elseif ($level -eq 'medium') { '.iris-eye' } else { '.ego-scene' }
+        $polls = 0
+        while (-not (& $js "!!document.querySelector('$selector')") -and $polls -lt 80) { Start-Sleep -Milliseconds 100; $polls++ }
+        Check "$level starts on its awake eye" ((& $js "document.documentElement.dataset.effects === '$level' && !document.documentElement.hasAttribute('data-eye-asleep') && !!document.querySelector('$selector')"))
+    }
+    Set-EffectsLevel $page 'medium' | Out-Null
+    $polls = 0
+    while ((& $js "document.documentElement.dataset.effects") -ne 'medium' -and $polls -lt 40) { Start-Sleep -Milliseconds 100; $polls++ }
 
     foreach ($target in 'about', 'skills', 'projects', 'contact') {
         # From the top of a fresh load, with a real click on the link.
