@@ -532,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SKY_PRESS_GAP_MS = 500;
     const SKY_PRESSES = 2;
     const SKY_QUIET_MS = 700;
-    const SKY_VERSION = '20261202-original-eye-renderer';
+    const SKY_VERSION = '20261202-ascii-eye-wake-2';
     const SKIES = {
         y2k: { level: 'low', script: 'portfolioY2k', file: 'y2k.js' },
         iris: { level: 'medium', script: 'portfolioIris', file: 'iris.js' },
@@ -969,7 +969,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Leaving the eye: it dies, and comes apart, down to black; the stars burst back.
     const decompile = async (change, from) => {
         const [w, h] = fx.size();
-        const eye = window[SKIES[from]?.script];
+        const eye = shownSkyRenderer || window[SKIES[from]?.script];
         const at = eye?.irisAt?.() || { x: w * .56, y: h * .5, r: Math.min(w, h) * .2 };
         const dieFor = 1250, burstFor = 1000;
         eye?.die?.(dieFor);
@@ -4796,7 +4796,7 @@ window.portfolioGlyphs = (() => {
     // `wide`: how wide a cell is for its height; under the usual three fifths the characters
     // stand packed close, as the sleeping eye's line has them.
     return (height, wide = .6) => {
-        height = Math.max(4, Math.round(height));
+        height = Math.max(6, Math.round(height));
         const key = `${height}:${wide}`;
         if (made.has(key)) return made.get(key);
         const width = Math.max(3, Math.round(height * wide));
@@ -4835,8 +4835,34 @@ window.portfolioGlyphs = (() => {
         const atlas = document.createElement('canvas');
         atlas.width = width * kept.length;
         atlas.height = height;
-        const strip = atlas.getContext('2d');
+        const strip = atlas.getContext('2d', { willReadFrequently: height < 10 });
         kept.forEach((glyph, k) => put(strip, glyph.character, k * width));
+        // Small fonts (such as the sleeping line's tiny packed characters at 1x DPR) anti-alias
+        // to faint alpha; boost each non-empty glyph cell so its strokes reach full opacity.
+        if (height < 10 && strip) {
+            const img = strip.getImageData(0, 0, atlas.width, height);
+            const px = img.data;
+            for (let k = 1; k < kept.length; k++) {
+                const x0 = k * width;
+                let peak = 0;
+                for (let y = 0; y < height; y++) {
+                    for (let x = x0; x < x0 + width; x++) {
+                        const a = px[(y * atlas.width + x) * 4 + 3];
+                        if (a > peak) peak = a;
+                    }
+                }
+                if (peak > 0 && peak < 255) {
+                    const gain = 255 / peak;
+                    for (let y = 0; y < height; y++) {
+                        for (let x = x0; x < x0 + width; x++) {
+                            const o = (y * atlas.width + x) * 4 + 3;
+                            px[o] = Math.min(255, Math.round(px[o] * gain));
+                        }
+                    }
+                }
+            }
+            strip.putImageData(img, 0, 0);
+        }
         const glyphs = { atlas, image: atlas, count: kept.length, width, height, characters: kept.map(glyph => glyph.character).join('') };
         // For drawing it thousands of times a frame on a 2D canvas (y2k.js, the switches),
         // `image` becomes a bitmap the graphics card holds once it is ready: drawn from the

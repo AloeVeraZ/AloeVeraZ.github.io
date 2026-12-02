@@ -42,13 +42,13 @@ A project sheet has a quick overview (problem, method, result), a step-by-step "
 
 ## Visual effects
 
-A slider at the right of the navigation bar (the last row of the menu on a phone) sets one of three effects levels. Every visit starts at **Medium**, with its own eye already awake. The choice holds for the rest of the visit, and if the page starts to stutter it steps down one level at a time.
+A slider at the right of the navigation bar (the last row of the menu on a phone) sets one of three effects levels. Every visit starts at **Medium**, on a sleeping eye that opens on click. The choice holds for the rest of the visit, and if the page starts to stutter it steps down one level at a time.
 
 | Level | What you get | Built to run on |
 | --- | --- | --- |
-| **Low** | A dithered 2D eye; its alternate starfield is still and light | Windows' minimum spec: a ~1 GHz dual-core with basic graphics |
-| **Medium** (default) | A finer animated eye, cursor-leaning cards and turning rings; its alternate space backdrop runs on the GPU (`cosmos.js`) | An ordinary 11th or 12th gen laptop |
-| **High** | A detailed eye with moving fibres; its alternate galaxy adds a beating black-hole heart, orbs, fleets, frosted glass and a custom cursor | No ceiling |
+| **Low** | A 2D character eye; its alternate starfield is still and light | Windows' minimum spec: a ~1 GHz dual-core with basic graphics |
+| **Medium** (default) | A finer animated character eye, cursor-leaning cards and turning rings; its alternate space backdrop runs on the GPU (`cosmos.js`) | An ordinary 11th or 12th gen laptop |
+| **High** | The finest character eye with moving fibres, bloom and shafts; its alternate galaxy adds a beating black-hole heart, orbs, fleets, frosted glass and a custom cursor | No ceiling |
 
 All three share the same look: near black, almost colourless, lit at the rims, with glass cards modelled on Apple's Liquid Glass. The sky goes dark a few seconds after the last input and comes back when you move. Every change of level or look plays a transition (`shift` and `warp` in `portfolio.js`), and reduced-motion settings skip them.
 
@@ -63,7 +63,7 @@ Click the diamond once, or press any stop of the slider twice quickly, to cycle 
 | Medium | A finely animated eye → stars → a pink late-90s desktop overrun by a broken robot and hundreds of pop-ups that link to the site's own projects and sections | `iris.js`, `iris.css`, `vapor.js`, `vapor.css` |
 | High | A fully animated eye with moving fibres, flaring veins and sparks → stars | `ego.js`, `ego.css` |
 
-The eye is the default at all levels and appears without a click. Medium and High build from the bones out over five seconds, then look about on their own. If WebGL 2 cannot run, those levels use the 2D eye so the background still appears. At every level, double-press the visible eye to tint its iris and track the pointer for ten seconds; afterward its resting color returns and it stops tracking.
+The eye is the default at all levels and starts asleep until a page press rouses it (reduced motion starts awake). Medium and High show a stirring slit of tiny characters while asleep, then open on click and build from the bones out over five seconds before waking. If WebGL 2 cannot run, those levels use the 2D eye so the background still appears. At every level, double-press the visible eye to tint its iris and track the pointer for ten seconds; afterward its resting color returns and it stops tracking.
 
 </details>
 

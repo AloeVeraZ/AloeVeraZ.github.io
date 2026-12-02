@@ -120,10 +120,10 @@ never a bare pause, and the higher the level the more happens. Two tools in `por
   goes back to the default.
 - Each level remembers its own look: its eye by default, then stars, and Medium's pink desk
   (`vapor.*`) last. Changing levels never leaves another level stuck on stars.
-- The page loads with its eye awake at every effects level. Medium and High build in characters
-  from the bones out; if WebGL 2 is unavailable or blocked, their 2D fallback is the Low eye.
-  Cycling a level's looks back to its eye puts it asleep (`eyeAsleep`, `html[data-eye-asleep]`)
-  until a page press wakes it; changing levels wakes that level's default eye:
+- The page loads with the eye asleep (`eyeAsleep`, `html[data-eye-asleep]`) until a page press
+  wakes it (reduced motion starts awake); if WebGL 2 is unavailable or blocked, Medium and High
+  fall back to the 2D Low eye (`y2k.js`). Cycling a level's looks back to its eye puts it asleep
+  again, and changing levels leaves `eyeAsleep` as it is:
   the eye itself does not show, and the page is black with a closed eye's slit of light where it lies, stirring,
   drawn by the eye itself (`rest()`, `sleepingLine()` in iris.js and ego.js) in characters far
   smaller than the eye's (about 3.5-4px, packed close) so together they make one sharp line:
