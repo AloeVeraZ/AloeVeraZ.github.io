@@ -57,7 +57,14 @@ try {
     $mode = & $js "JSON.stringify({ effects: document.documentElement.dataset.effects, glass: document.documentElement.dataset.glass, living: $living })" | ConvertFrom-Json
     Check 'starts in Medium FX, with its living sky where there is a graphics card' ($mode.effects -eq 'medium' -and $mode.living -eq (-not $Software)) "effects=$($mode.effects) glass=$($mode.glass) living=$($mode.living)"
     $mediumEye = if ($Software) { '.y2k-eye' } else { '.iris-eye' }
-    Check 'the default Medium eye is already awake' ((& $js "document.documentElement.dataset.effects === 'medium' && !document.documentElement.hasAttribute('data-eye-asleep') && !!document.querySelector('$mediumEye')"))
+    Check 'the default Medium eye starts asleep' ((& $js "document.documentElement.dataset.effects === 'medium' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-eye-asleep')) && !!document.querySelector('$mediumEye')"))
+    if (-not (& $js "matchMedia('(prefers-reduced-motion: reduce)').matches")) {
+        $r = & $js '[innerWidth * .85, innerHeight * .65]'
+        Send-Click $page $r[0] $r[1]
+        $polls = 0
+        while ((& $js "document.documentElement.hasAttribute('data-eye-asleep')") -and $polls -lt 40) { Start-Sleep -Milliseconds 100; $polls++ }
+        Check 'a page press wakes the default eye' ((& $js "!document.documentElement.hasAttribute('data-eye-asleep') && !!document.querySelector('$mediumEye')"))
+    }
     # The frame monitor steps a level down when this machine stutters, which
     # would move the levels these checks set out from under them. Told the
     # visitor has insisted three times, it leaves them be; the counting

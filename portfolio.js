@@ -532,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SKY_PRESS_GAP_MS = 500;
     const SKY_PRESSES = 2;
     const SKY_QUIET_MS = 700;
-    const SKY_VERSION = '20261122-trapped-eye-2';
+    const SKY_VERSION = '20261202-original-eye-renderer';
     const SKIES = {
         y2k: { level: 'low', script: 'portfolioY2k', file: 'y2k.js' },
         iris: { level: 'medium', script: 'portfolioIris', file: 'iris.js' },
@@ -546,9 +546,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Each level remembers its own look, so changing effects never carries stars
     // from one level over the eye that should greet visitors at another.
     const skyLook = { low: 'eye', medium: 'eye', high: 'eye' };
-    // The default eye is awake as soon as its renderer is ready. Cycling back to
-    // it sleeps until a page press; changing to another level wakes that level's eye.
-    let eyeAsleep = false;
+    // Start with the eye shut until a page press wakes it; reduced-motion visits start still.
+    // Each level remembers its own look, and changing levels does not wake a sleeping eye.
+    let eyeAsleep = !reducedMotion.matches;
     let skiesFound = false;
     const wantedSky = level => {
         if (level === 'medium' && skyLook.medium === 'desk' && !skippedSkies.has('vapor')) return 'vapor';
@@ -1331,7 +1331,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const applyEffectsMode = (mode, remember = false, reason = 'manual', animate = true) => {
         const stepped = reason === 'lag' && mode !== effectsMode;
-        if (mode !== effectsMode && skyLook[mode] === 'eye') eyeAsleep = false;
         effectsMode = mode;
         effectsReason = reason;
         root.dataset.effects = mode;
