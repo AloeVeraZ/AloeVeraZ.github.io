@@ -462,10 +462,10 @@
             vec2 ci = floor(px / g);
             vec2 inCell = clamp(px - ci * g, vec2(0.5), g - 0.5);
             vec4 r = rest((ci + 0.5) * g / uPx, uTime);
-            for (int k = 0; k < 2; k++) {
-                vec4 alt = rest((ci + vec2(0.5, k == 0 ? 0.17 : 0.83)) * g / uPx, uTime);
-                if (alt.a > r.a) r = alt;
-            }
+            vec4 topR = rest((ci + vec2(0.5, 0.17)) * g / uPx, uTime);
+            if (topR.a > r.a) r = topR;
+            vec4 botR = rest((ci + vec2(0.5, 0.83)) * g / uPx, uTime);
+            if (botR.a > r.a) r = botR;
             float lit = r.a * uSleepNow;
             // The faintest of it is dust: only some cells, coming and going.
             if (lit < 0.12 && hash(ci + floor(uTime * 3.0 + hash(ci) * 9.0) * 0.37) > lit * 5.0) lit = 0.0;
@@ -643,8 +643,10 @@
         canvas = document.createElement('canvas');
         canvas.className = 'ego-scene';
         canvas.setAttribute('aria-hidden', 'true');
-        gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+        gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
+            || canvas.getContext('webgl2');
         if (!gl) throw new Error('no WebGL 2');
+        canvas.addEventListener('webglcontextlost', event => event.preventDefault());
         const eye = link(EYE, ['uGrid', 'uEye', 'uLookAt', 'uLid', 'uSize', 'uTurn', 'uBall', 'uCap', 'uIris', 'uTime', 'uOpen', 'uPupil', 'uShock', 'uTall', 'uFollow', 'uBirth', 'uBlank', 'uSkin', 'uSleep']);
         const letters = link(LETTERS, ['uScene', 'uGlyphs', 'uGlyph', 'uRes', 'uTime', 'uGlitch', 'uScramble', 'uRest', 'uEye', 'uPointer', 'uStrain', 'uPx', 'uSleepNow', 'uRestGlyphs', 'uRestGlyph']);
         const screen = link(SCREEN, ['uLetters', 'uRes', 'uPupilAt', 'uTime', 'uTall', 'uFollow', 'uBirth', 'uLattice', 'uSleep', 'uBlank', 'uShift']);

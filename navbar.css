@@ -441,7 +441,11 @@ html[data-effects="low"] .navbar .fx-slider {
        a rem from the window, so the text still lands on the column down to
        640px. Below that the phone rule further down takes over. */
     .navbar { --nav-pad: min(1rem, calc(var(--page-inline-start) - .5rem)); }
-    .navbar .nav-content { gap: 0; }
+    .navbar .nav-content {
+        gap: 0;
+        min-height: 0;
+        padding: var(--nav-pad);
+    }
     /* No radius of its own: the site's rule makes every icon button a circle. */
     .navbar .nav-toggle {
         display: grid;
@@ -456,9 +460,12 @@ html[data-effects="low"] .navbar .fx-slider {
         flex-basis: 100%;
         max-height: 0;
         overflow: hidden;
-        transition: max-height .3s var(--ease);
+        transition: max-height .3s var(--ease), margin-top .3s var(--ease);
     }
-    .navbar[data-nav-open] .nav-links { max-height: 20rem; }
+    .navbar[data-nav-open] .nav-links {
+        max-height: 24rem;
+        margin-top: calc(var(--nav-pad) * .5);
+    }
     /* An open menu is read and tapped rather than skimmed, so its rows take
        the size of card copy instead of the bar's smaller text. */
     .navbar .nav-links > li > a {

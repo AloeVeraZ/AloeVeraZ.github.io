@@ -34,6 +34,10 @@
     // on the page's canvas, only where something changed, and coloured by laying the small
     // picture over them. Between movements a few of them change, a few times a second.
     let tint = null, tintContext = null, level = null, glyphs = null, ratio = 1;
+    let effectLevel = 'low', restGlyphs = null, sleepTint = null, sleepTintCtx = null, sleepTimer = 0;
+    let pointerAt = -1e9, pointerSeen = false, gatherFired = false;
+    let strainFrom = -9, strainRise = 1.4, strainSpot = 0, nextStrain = 2.5, slamJolted = true;
+    const SLEEP_MS = 45, GATHER_MS = 600;
     let buildPaintMs = 0;
     let glyphCols = 0, glyphRows = 0, glyphAt = null, glyphNoise = null, shimmerTimer = 0, lastBuildPaint = 0;
     // Twice as often, half as many at a time: the same work, flowing rather than ticking.
@@ -73,7 +77,9 @@
         // From wide to tall with no jump on the way, and the same few cells at any size or shape.
         const tallness = smooth(.9, 1.4, height / width);
         const shaped = (wide, narrow) => wide + (narrow - wide) * tallness;
-        cell = Math.max(3, Math.sqrt(width * height / 100000));
+        const detail = effectLevel === 'high' ? 2 : effectLevel === 'medium' ? 1.5 : 1;
+        const minGlyph = effectLevel === 'high' ? 7 : effectLevel === 'medium' ? 8 : 9;
+        cell = Math.max(3, Math.sqrt(width * height / 100000)) / detail;
         cols = Math.ceil(width / cell);
         rows = Math.ceil(height / cell);
         cx = cols * shaped(.56, .5);
@@ -178,7 +184,9 @@
         ratio = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
-        glyphs = window.portfolioGlyphs(Math.max(9, cell * 3) * ratio);
+        glyphs = window.portfolioGlyphs(Math.max(minGlyph, cell * 3) * ratio);
+        restGlyphs = effectLevel === 'low' ? null : window.portfolioGlyphs(3.5 * ratio, .55);
+        canvas.style.filter = effectLevel === 'high' ? 'drop-shadow(0 0 10px rgba(176, 130, 255, .42))' : '';
         // Its colours are laid over the characters cell by cell, hard, which is also cheapest.
         context.imageSmoothingEnabled = false;
         glyphCols = Math.ceil(canvas.width / glyphs.width);
@@ -384,6 +392,155 @@
         context.drawImage(tint, x / scale, y / scale, w / scale, h / scale, x, y, w, h);
         context.globalCompositeOperation = 'source-over';
     };
+    const strainAt = t => {
+        if (!asleep || effectLevel === 'low' || reducedMotion.matches) return [0, 0, 0];
+        const high = effectLevel === 'high';
+        const hold = high ? .35 : .3, slam = high ? .12 : .14, fade = high ? .45 : .5;
+        if (t >= nextStrain) {
+            strainFrom = t;
+            strainRise = (high ? 1.1 : 1.3) + Math.random();
+            strainSpot = (Math.random() * 2 - 1) * .45;
+            nextStrain = t + strainRise + hold + slam + (high && Math.random() < .3 ? .5 : 2 + Math.random() * 3);
+            slamJolted = false;
+        }
+        const k = t - strainFrom, shut = strainRise + hold;
+        if (k < strainRise) return [(k / strainRise) ** 2, strainSpot, 0];
+        if (k < shut) return [1, strainSpot, 0];
+        if (high && !slamJolted) {
+            slamJolted = true;
+            canvas?.animate?.([
+                { transform: 'translate(0, 0)' },
+                { transform: 'translate(-.5vmin, .35vmin)', offset: .2 },
+                { transform: 'translate(.4vmin, -.25vmin)', offset: .45 },
+                { transform: 'translate(-.15vmin, .1vmin)', offset: .7 },
+                { transform: 'translate(0, 0)' }
+            ], { duration: 260, easing: 'steps(5, end)' });
+        }
+        if (k < shut + slam) return [1 - (k - shut) / slam, strainSpot, 1];
+        return [0, strainSpot, Math.max(0, 1 - (k - shut - slam) / fade)];
+    };
+    const paintSleep = (now = performance.now()) => {
+        if (!shown || !asleep || !restGlyphs || effectLevel === 'low') return;
+        const t = now / 1000, high = effectLevel === 'high';
+        const gw = restGlyphs.width, gh = restGlyphs.height, steps = restGlyphs.count - 1;
+        const pxPerCell = cell * ratio;
+        const eyeX = cx * pxPerCell, eyeY = cy * pxPerCell;
+        const reachPx = Math.min(30 * Math.max(canvas.width, canvas.height) / 100, .38 * canvas.width)
+            * (.92 + .12 * Math.sin(t * .55) + .05 * Math.sin(t * 1.37 + 1));
+        const vmax = Math.max(cols, rows) / 100;
+        const [strain, spot, slammed] = strainAt(t);
+        const tremble = high ? .9 : .4, bulgeAmp = high ? 7.5 : 4, glintsCount = high ? 6 : 4;
+        const bandHalf = Math.ceil(22 * pxPerCell);
+        const gy0 = Math.max(0, Math.floor((eyeY - bandHalf) / gh));
+        const gy1 = Math.min(Math.ceil(canvas.height / gh), Math.ceil((eyeY + bandHalf) / gh));
+        const gx0 = Math.max(0, Math.floor((eyeX - reachPx) / gw));
+        const gx1 = Math.min(Math.ceil(canvas.width / gw), Math.ceil((eyeX + reachPx) / gw));
+        const wCols = Math.max(1, gx1 - gx0), wRows = Math.max(1, gy1 - gy0);
+        if (!sleepTint) {
+            sleepTint = document.createElement('canvas');
+            sleepTintCtx = sleepTint.getContext('2d');
+        }
+        if (sleepTint.width !== wCols || sleepTint.height !== wRows) {
+            sleepTint.width = wCols;
+            sleepTint.height = wRows;
+        }
+        const tintImg = sleepTintCtx.createImageData(wCols, wRows), td = tintImg.data;
+        const near = pointerSeen ? Math.exp(-(now - pointerAt) / 2500) * Math.exp(-Math.abs(lastY / cell - cy) / (30 * vmax)) : 0;
+        const p = (t / 3.6) % 1;
+        const beat = p < .16 ? .12 + .78 * smooth(0, .16, p)
+            : p < .3 ? .9 - .56 * smooth(.16, .3, p)
+                : p < .42 ? .34 + .32 * smooth(.3, .42, p)
+                    : p < .7 ? .66 - .46 * smooth(.42, .7, p)
+                        : .2 - .08 * smooth(.7, 1, p);
+        const pulseAt = ((t / 3.4) % 1) * 1.3;
+        const rippleAt = (t * .9) % 1;
+        const ptrX = lastX * ratio;
+        const glints = [];
+        const along = reachPx * .82;
+        for (let i = 0; i < glintsCount; i++) {
+            const every = 1.7 + .9 * i;
+            const at = t / every + (((Math.sin(i * 19.3 + 1.7) * 43758.5453) % 1 + 1) % 1);
+            const n = Math.floor(at);
+            const h = k => (((Math.sin(n * 127.1 + (i * 7 + k) * 311.7) * 43758.5453) % 1 + 1) % 1);
+            if (h(1) < .3) continue;
+            const lasts = Math.min(.95, (.8 + 1.5 * h(2)) / every);
+            const gt = (at - n) / lasts;
+            if (gt >= 1) continue;
+            const from = (h(4) * 2 - 1) * along * .55;
+            const to = clamp(from + (h(3) < .5 ? -1 : 1) * along * (.45 + .7 * h(5)), -along, along);
+            const eased = 1 - (1 - gt) ** 2.2;
+            const shine = (.45 + .5 * h(2)) * (gt < .3 ? gt / .3 : gt < .65 ? 1 - .2 * (gt - .3) / .35 : .8 * (1 - gt) / .35);
+            glints.push({ x: from + (to - from) * eased, shine, spread: 4.5 * vmax * pxPerCell * (.5 + h(5)) * (.4 + .6 * eased) });
+        }
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        for (let ry = 0; ry < wRows; ry++) {
+            const gy = gy0 + ry, py = (gy + .5) * gh;
+            for (let rx = 0; rx < wCols; rx++) {
+                const gx = gx0 + rx, px = (gx + .5) * gw;
+                const dx = px - eyeX, u = dx / reachPx;
+                if (Math.abs(u) >= 1) continue;
+                const taper = Math.pow(1 - u * u, .9);
+                const dyCell = (py - eyeY) / pxPerCell - strain * (.5 + .5 * Math.sin(t * 53)) * Math.sin(t * 37 + dx / pxPerCell * .4) * tremble;
+                let wave = .5 + .5 * Math.sin(u * 11 - t * 2.4) * Math.sin(u * 4.3 + t * .9);
+                if (high) wave = wave * .65 + (.5 + .5 * Math.sin(u * 17 + t * 3.1)) * .35;
+                const pulse = Math.exp(-Math.pow((Math.abs(u) - pulseAt) / .045, 2)) * (1 - pulseAt / 1.3);
+                const toward = near * Math.exp(-Math.pow((px - ptrX) / (reachPx * .16), 2));
+                const ripple = near * Math.exp(-Math.pow((Math.abs(px - ptrX) - rippleAt * reachPx * .4) / (1.5 * vmax * pxPerCell), 2)) * (1 - rippleAt);
+                const heart = beat * Math.exp(-Math.pow(u / .12, 2));
+                let glint = 0;
+                for (let g = 0; g < glints.length; g++) {
+                    glint += glints[g].shine * Math.exp(-Math.pow((dx - glints[g].x) / glints[g].spread, 2));
+                }
+                const bulge = strain * strain * Math.exp(-Math.pow((u - spot) / .22, 2)) * bulgeAmp;
+                const openHere = (.55 + .45 * wave + 1.4 * pulse + 2.4 * toward + 1.3 * ripple + 1.6 * heart + 1.1 * glint + 1.4 * strain * tremble + 2 * slammed) * taper + bulge * taper;
+                const across = Math.abs(dyCell) / Math.max(openHere, .05);
+                if (across >= 1 && Math.abs(dyCell) > openHere + 4) continue;
+                const mix1 = .5 + .5 * Math.sin(u * 3 + t * .45);
+                const mix2 = (.5 + .5 * Math.sin(-u * 2.1 + t * .31 + 2)) * .6;
+                let cr = (.74 + .26 * mix1) * (1 - mix2) + .6 * mix2;
+                let cg = (.55 + .07 * mix1) * (1 - mix2) + .62 * mix2;
+                let cb = (1 - .08 * mix1) * (1 - mix2) + 1 * mix2;
+                let lit = 0;
+                if (across < 1) {
+                    const core = 1 - across * across;
+                    lit = core * (.8 + .3 * wave + .8 * pulse + .6 * toward + .8 * ripple + heart + glint + 1.2 * strain + (high ? 1.8 : 1) * slammed) * (.35 + .65 * taper);
+                    const whiten = smooth(.2, .75, core * taper * (.7 + .3 * wave) + pulse + .5 * toward + glint + .5 * heart);
+                    cr = cr + (1 - cr) * whiten;
+                    cg = cg + (1 - cg) * whiten;
+                    cb = cb + (1 - cb) * whiten;
+                } else {
+                    lit = .07 * taper * Math.exp(-(Math.abs(dyCell) - openHere) / (1.5 + 1.5 * vmax));
+                    if (lit < .12 && Math.random() > lit * 5) lit = 0;
+                }
+                lit = Math.min(1, lit);
+                if (lit <= .03) continue;
+                const idx = clamp(Math.round(lit * steps), 1, steps);
+                context.globalAlpha = high ? Math.min(1, .9 + .3 * lit) : 1;
+                context.drawImage(restGlyphs.image, idx * gw, 0, gw, gh, gx * gw, gy * gh, gw, gh);
+                const o = (ry * wCols + rx) * 4;
+                td[o] = Math.round(cr * 255);
+                td[o + 1] = Math.round(cg * 255);
+                td[o + 2] = Math.round(cb * 255);
+                td[o + 3] = 255;
+            }
+        }
+        sleepTintCtx.putImageData(tintImg, 0, 0);
+        context.globalAlpha = 1;
+        context.globalCompositeOperation = 'source-atop';
+        context.drawImage(sleepTint, gx0 * gw, gy0 * gh, wCols * gw, wRows * gh);
+        context.globalCompositeOperation = 'source-over';
+    };
+    const scheduleSleep = () => {
+        clearTimeout(sleepTimer);
+        sleepTimer = 0;
+        if (!shown || !asleep || effectLevel === 'low' || reducedMotion.matches) return;
+        sleepTimer = window.setTimeout(() => {
+            sleepTimer = 0;
+            if (!shown || !asleep || underProject || document.hidden) return;
+            paintSleep(performance.now());
+            scheduleSleep();
+        }, SLEEP_MS);
+    };
     // A few characters step to the one either side of them, a few times a second, so it
     // never quite holds still; only those cells are drawn again.
     const shimmer = () => {
@@ -481,6 +638,10 @@
         }
         if (rouseAt >= 0) {
             const age = now - rouseAt;
+            if (effectLevel !== 'low' && !gatherFired && age >= ROUSE_MS + BIRTH_MS - GATHER_MS) {
+                gatherFired = true;
+                document.dispatchEvent(new CustomEvent('portfolio:eye-gather', { detail: { x: cx * cell, y: cy * cell, r: irisR * cell, ms: GATHER_MS } }));
+            }
             if (age < ROUSE_MS + BIRTH_MS) {
                 open = age < ROUSE_MS ? lift(age) : 1;
                 // Every character on the screen drawn again, thirty times a second, so the
@@ -504,7 +665,17 @@
             shownAt = now - 700;
             scheduleBlink();
             scheduleRoam();
-            canvas.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: .25 }, { transform: 'scale(1)' }], { duration: 560, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+            if (effectLevel === 'high') {
+                canvas.style.transformOrigin = `${Math.round(cx * cell)}px ${Math.round(cy * cell)}px`;
+                canvas.animate?.([
+                    { transform: 'scale(1)', filter: 'drop-shadow(0 0 10px rgba(176, 130, 255, .42)) brightness(1)' },
+                    { transform: 'scale(1.12)', filter: 'drop-shadow(0 0 14px rgba(220, 180, 255, .8)) brightness(2.2)', offset: .2 },
+                    { transform: 'scale(.985)', filter: 'drop-shadow(0 0 10px rgba(176, 130, 255, .42)) brightness(1.1)', offset: .55 },
+                    { transform: 'scale(1)', filter: 'drop-shadow(0 0 10px rgba(176, 130, 255, .42)) brightness(1)' }
+                ], { duration: 700, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+            } else {
+                canvas.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: .25 }, { transform: 'scale(1)' }], { duration: 560, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+            }
             moving = true;
         }
         if (open !== drawnOpen || irisIn !== drawnIris || Math.round(lookX) !== Math.round(drawnX) || Math.round(lookY) !== Math.round(drawnY)) paintChanges();
@@ -554,6 +725,8 @@
         if (event.pointerType && event.pointerType !== 'mouse') return;
         lastX = event.clientX;
         lastY = event.clientY;
+        pointerAt = performance.now();
+        pointerSeen = true;
         if (following()) aim(lastX, lastY);
     };
     const ANSWERS = 'a, button, input, select, textarea, label, .project-card, .about-highlight, .skill-group, .navbar, .modal-overlay, .collection-toggle';
@@ -582,11 +755,20 @@
             }, 10000);
         } else lastPress = now;
     };
-    const onVisibility = () => { if (!document.hidden) wake(); };
+    const onVisibility = () => {
+        if (document.hidden) return;
+        if (asleep && effectLevel !== 'low') {
+            paintSleep(performance.now());
+            scheduleSleep();
+        } else wake();
+    };
     const onModalOpen = () => { underProject = true; };
     const onModalClose = () => {
         underProject = false;
-        wake();
+        if (asleep && effectLevel !== 'low') {
+            paintSleep(performance.now());
+            scheduleSleep();
+        } else wake();
     };
     const onResize = () => {
         clearTimeout(resizeTimer);
@@ -598,7 +780,8 @@
             // Turned as it was, measured on the new screen, and aimed again where it looked.
             lookX = ball * Math.sin(yaw) * Math.cos(pitch);
             lookY = ball * Math.sin(pitch);
-            whole();
+            if (asleep && effectLevel !== 'low') paintSleep(performance.now());
+            else whole();
             if (following()) aim(lastX, lastY);
         }, 260);
     };
@@ -606,8 +789,9 @@
     window.portfolioY2k = {
         prepare: () => Promise.resolve(),
         // `sleeping`: as the page first has it, shut and dim until rouse().
-        show({ sleeping = false } = {}) {
+        show({ sleeping = false, level: showLevel = 'low' } = {}) {
             reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            effectLevel = showLevel === 'high' || showLevel === 'medium' ? showLevel : 'low';
             if (!canvas) {
                 canvas = document.createElement('canvas');
                 canvas.className = 'y2k-eye';
@@ -622,6 +806,7 @@
             shownAt = performance.now();
             followUntil = 0;
             lastPress = -1e9;
+            gatherFired = false;
             delete canvas.dataset.following;
             asleep = sleeping && !reducedMotion.matches;
             rouseAt = -1;
@@ -631,13 +816,22 @@
                 shownAt = Infinity;
                 canvas.dataset.asleep = '';
             } else delete canvas.dataset.asleep;
-            canvas.style.opacity = asleep ? SLEEP_DIM : '';
+            canvas.style.opacity = asleep && effectLevel === 'low' ? SLEEP_DIM : '';
             yaw = pitch = wantYaw = wantPitch = lookX = lookY = 0;
+            if (window.portfolioPointer) {
+                ({ x: lastX, y: lastY } = window.portfolioPointer);
+                pointerSeen = true;
+            }
             // Brought in while a project is open (the frame monitor stepping the level), it
             // waits behind it like everything else.
             underProject = !!document.querySelector('.modal-overlay.active');
             build();
-            whole();
+            if (asleep && effectLevel !== 'low') {
+                paintSleep(performance.now());
+                scheduleSleep();
+            } else {
+                whole();
+            }
             window.addEventListener('resize', onResize, { passive: true });
             document.addEventListener('visibilitychange', onVisibility);
             document.addEventListener('portfolio:modal-open', onModalOpen);
@@ -656,10 +850,15 @@
         rouse() {
             if (!shown || !asleep) return;
             asleep = false;
+            clearTimeout(sleepTimer);
+            sleepTimer = 0;
             delete canvas.dataset.asleep;
             rouseAt = performance.now();
+            gatherFired = false;
             canvas.style.opacity = '';
-            canvas.animate?.([{ opacity: SLEEP_DIM }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+            if (effectLevel === 'low') {
+                canvas.animate?.([{ opacity: SLEEP_DIM }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+            }
             wake();
         },
         release() {
@@ -668,6 +867,9 @@
             asleep = false;
             rouseAt = -1;
             irisIn = 1;
+            clearTimeout(sleepTimer);
+            sleepTimer = 0;
+            sleepTint = sleepTintCtx = null;
             if (frame) cancelAnimationFrame(frame);
             frame = 0;
             clearTimeout(gapTimer);

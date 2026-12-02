@@ -532,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SKY_PRESS_GAP_MS = 500;
     const SKY_PRESSES = 2;
     const SKY_QUIET_MS = 700;
-    const SKY_VERSION = '20261202-ascii-eye-wake-2';
+    const SKY_VERSION = '20261202-ascii-eye-wake-3';
     const SKIES = {
         y2k: { level: 'low', script: 'portfolioY2k', file: 'y2k.js' },
         iris: { level: 'medium', script: 'portfolioIris', file: 'iris.js' },
@@ -1181,7 +1181,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 // asleep still, if nobody has pressed the page yet.
                 const sleeping = eyeAsleep && want === EYES[effectsMode];
                 if (sleeping) root.dataset.eyeAsleep = '';
-                sky.show({ after: arrival, settled: Object.values(EYES).includes(from), sleeping });
+                sky.show({ after: arrival, settled: Object.values(EYES).includes(from), sleeping, level: effectsMode });
+                if (want === 'vapor' && vaporEventReturnLook && !vaporEventTimer) {
+                    vaporEventTimer = window.setTimeout(endVaporEvent, VAPOR_EVENT_MS);
+                }
                 stillSky.hide();
                 cosmos.hide();
                 darkensWhenIdle = false;
@@ -1252,6 +1255,125 @@ document.addEventListener('DOMContentLoaded', () => {
             context.globalCompositeOperation = 'source-over';
         });
     };
+    /* Random glitchy rift on Medium's eye or stars backdrop: ripples periodically in the
+       background; clicking it switches into the glitchy pink desktop (`vapor`) for 20 seconds,
+       then returns to the previous background. */
+    const VAPOR_RIFT_FIRST_MIN_MS = 8000;
+    const VAPOR_RIFT_FIRST_SPREAD_MS = 8000;
+    const VAPOR_RIFT_MIN_MS = 14000;
+    const VAPOR_RIFT_SPREAD_MS = 16000;
+    const VAPOR_RIFT_LIFE_MS = 8000;
+    const VAPOR_EVENT_MS = 20000;
+    const VAPOR_RIFT_HIT_RADIUS = 120;
+    let vaporRiftTimer = 0, vaporRiftEndTimer = 0, vaporRiftFadeTimer = 0, vaporEventTimer = 0;
+    let activeVaporRift = null, vaporEventReturnLook = '';
+
+    const clearVaporRift = () => {
+        clearTimeout(vaporRiftEndTimer);
+        clearTimeout(vaporRiftFadeTimer);
+        vaporRiftEndTimer = vaporRiftFadeTimer = 0;
+        delete root.dataset.vaporRiftHover;
+        activeVaporRift?.element.remove();
+        activeVaporRift = null;
+    };
+    const cancelVaporEvent = () => {
+        clearTimeout(vaporEventTimer);
+        vaporEventTimer = 0;
+        vaporEventReturnLook = '';
+    };
+    const canSpawnVaporRift = () => effectsMode === 'medium'
+        && skyLook.medium !== 'desk'
+        && !eyeAsleep
+        && !reducedMotion.matches
+        && !document.hidden
+        && !warping
+        && !shiftPlaying
+        && !skippedSkies.has('vapor')
+        && !vaporEventTimer
+        && !vaporEventReturnLook
+        && !document.querySelector('.modal-overlay.active');
+
+    const scheduleVaporRift = (soon = false) => {
+        clearTimeout(vaporRiftTimer);
+        vaporRiftTimer = 0;
+        if (effectsMode !== 'medium' || skyLook.medium === 'desk' || eyeAsleep || reducedMotion.matches || vaporEventReturnLook) return;
+        const wait = soon
+            ? VAPOR_RIFT_FIRST_MIN_MS + Math.random() * VAPOR_RIFT_FIRST_SPREAD_MS
+            : VAPOR_RIFT_MIN_MS + Math.random() * VAPOR_RIFT_SPREAD_MS;
+        vaporRiftTimer = window.setTimeout(() => {
+            vaporRiftTimer = 0;
+            spawnVaporRift();
+        }, wait);
+    };
+
+    const pickVaporRiftPoint = () => {
+        const w = document.documentElement.clientWidth || window.innerWidth;
+        const h = window.innerHeight;
+        const minX = Math.round(w * .14), maxX = Math.max(minX + 1, Math.round(w * .86));
+        const minY = Math.max(108, Math.round(h * .16)), maxY = Math.max(minY + 1, Math.round(h * .84));
+        let fallback = [Math.round(w * .72), Math.round(h * .42)];
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const x = Math.round(minX + Math.random() * (maxX - minX));
+            const y = Math.round(minY + Math.random() * (maxY - minY));
+            fallback = [x, y];
+            const under = document.elementFromPoint(x, y);
+            if (!under || !under.closest?.(ROUSE_IGNORES)) return fallback;
+        }
+        return fallback;
+    };
+
+    const spawnVaporRift = () => {
+        if (!canSpawnVaporRift()) {
+            scheduleVaporRift();
+            return;
+        }
+        clearVaporRift();
+        if (skyLook.medium === 'stars') wakeEffectsBackground();
+        const [x, y] = pickVaporRiftPoint();
+        const rift = document.createElement('span');
+        rift.className = 'vapor-rift';
+        rift.setAttribute('aria-hidden', 'true');
+        rift.style.left = `${x}px`;
+        rift.style.top = `${y}px`;
+        rift.innerHTML = '<i class="vapor-rift-ring"></i><i class="vapor-rift-ring"></i><i class="vapor-rift-ring"></i><b class="vapor-rift-core"></b>';
+        pageScrollProgress.before(rift);
+        activeVaporRift = { element: rift, x, y, radius: VAPOR_RIFT_HIT_RADIUS };
+        loadSky('vapor').catch(() => {});
+        vaporRiftEndTimer = window.setTimeout(() => {
+            vaporRiftEndTimer = 0;
+            if (!activeVaporRift || activeVaporRift.element !== rift) return;
+            rift.classList.add('is-fading');
+            delete root.dataset.vaporRiftHover;
+            vaporRiftFadeTimer = window.setTimeout(() => {
+                clearVaporRift();
+                scheduleVaporRift();
+            }, 420);
+        }, VAPOR_RIFT_LIFE_MS);
+    };
+
+    const endVaporEvent = () => {
+        vaporEventTimer = 0;
+        const backTo = vaporEventReturnLook;
+        vaporEventReturnLook = '';
+        if (!backTo || effectsMode !== 'medium' || skyLook.medium !== 'desk') return;
+        skyLook.medium = backTo;
+        eyeAsleep = false;
+        syncSkies(true);
+        scheduleVaporRift();
+    };
+
+    const triggerVaporEvent = () => {
+        if (!activeVaporRift || effectsMode !== 'medium' || skyLook.medium === 'desk' || warping || shiftPlaying) return;
+        clearVaporRift();
+        clearTimeout(vaporRiftTimer);
+        vaporRiftTimer = 0;
+        cancelVaporEvent();
+        vaporEventReturnLook = skyLook.medium === 'stars' ? 'stars' : 'eye';
+        skyLook.medium = 'desk';
+        eyeAsleep = false;
+        syncSkies(true);
+    };
+
     const rouseEye = (x, y) => {
         const eye = EYES[effectsMode];
         // Not up yet (still being fetched), or this machine cannot show it: it stays as it is.
@@ -1262,10 +1384,35 @@ document.addEventListener('DOMContentLoaded', () => {
         deferPerformanceSampling(9000);
         ripple(x, y);
         shownSkyRenderer?.rouse?.();
+        scheduleVaporRift(true);
     };
+    window.addEventListener('pointermove', event => {
+        if (!activeVaporRift) {
+            if (root.dataset.vaporRiftHover !== undefined) delete root.dataset.vaporRiftHover;
+            return;
+        }
+        const overControl = !!event.target.closest?.(ROUSE_IGNORES);
+        const inside = !overControl && Math.hypot(event.clientX - activeVaporRift.x, event.clientY - activeVaporRift.y) <= activeVaporRift.radius;
+        if (inside) root.dataset.vaporRiftHover = '';
+        else delete root.dataset.vaporRiftHover;
+    }, { passive: true });
+    document.addEventListener('portfolio:modal-open', () => {
+        clearVaporRift();
+        clearTimeout(vaporRiftTimer);
+        vaporRiftTimer = 0;
+    });
+    document.addEventListener('portfolio:modal-close', () => {
+        scheduleVaporRift();
+    });
     document.addEventListener('click', event => {
-        if (!eyeAsleep || event.button || event.target.closest?.(ROUSE_IGNORES)) return;
-        rouseEye(event.clientX, event.clientY);
+        if (event.button || event.target.closest?.(ROUSE_IGNORES)) return;
+        if (eyeAsleep) {
+            rouseEye(event.clientX, event.clientY);
+            return;
+        }
+        if (activeVaporRift && Math.hypot(event.clientX - activeVaporRift.x, event.clientY - activeVaporRift.y) <= activeVaporRift.radius) {
+            triggerVaporEvent();
+        }
     });
     // By when the press happened, not when the page got round to it: on a machine
     // that is struggling, quick presses can be answered slowly.
@@ -1284,6 +1431,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (skyPresses < presses) return;
         skyPresses = 0;
         skyQuietUntil = now + SKY_QUIET_MS;
+        clearVaporRift();
+        cancelVaporEvent();
         // Once found, every look is fetched, so a switch from here on is at once.
         if (!skiesFound) Object.keys(SKIES).forEach(name => loadSky(name).catch(() => {}));
         skiesFound = true;
@@ -1296,6 +1445,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // black, until the page is pressed. Any other look has no sleep of its own.
         eyeAsleep = !reducedMotion.matches && skyLook[level] === 'eye' && wantedSky(level) === EYES[level];
         syncSkies(true);
+        scheduleVaporRift();
     };
 
     // ---- The slider ------------------------------------------------------
@@ -1359,7 +1509,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // Turning a level on is one of the things that gives the monitor its
         // job again.
         startPerformanceMonitor();
+        if (mode !== 'medium') {
+            clearVaporRift();
+            cancelVaporEvent();
+            clearTimeout(vaporRiftTimer);
+            vaporRiftTimer = 0;
+        }
         syncSkies(animate);
+        scheduleVaporRift();
     };
 
     // A level chosen on the slider, kept for the rest of the visit. The
@@ -1508,9 +1665,13 @@ document.addEventListener('DOMContentLoaded', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
         if (document.hidden) {
             clearBackgroundIdleTimer();
+            clearVaporRift();
+            clearTimeout(vaporRiftTimer);
+            vaporRiftTimer = 0;
             document.documentElement.classList.add('effects-background-idle');
         } else {
             wakeEffectsBackground();
+            scheduleVaporRift();
         }
     });
     // Returning to the window resumes rAF mid-stall; start a clean measurement

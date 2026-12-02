@@ -1674,6 +1674,70 @@ html[data-shift="off"]::view-transition-old(root) { z-index: 1; animation: shift
     pointer-events: none;
     will-change: transform, opacity;
 }
+/* Random glitchy rift that ripples inside Medium's eye or stars backdrop; clicking it
+   plays the glitchy pastel desktop for twenty seconds. */
+.vapor-rift {
+    position: fixed;
+    z-index: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    transition: opacity .4s ease;
+}
+.vapor-rift.is-fading { opacity: 0; }
+.vapor-rift-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 240px;
+    height: 240px;
+    margin: -120px 0 0 -120px;
+    border: 2px solid rgba(248, 182, 238, .92);
+    border-radius: 50%;
+    box-shadow: 0 0 16px rgba(255, 92, 138, .48), inset 0 0 10px rgba(95, 240, 216, .28);
+    animation: vapor-rift-pulse 2.4s cubic-bezier(.18, .72, .32, 1) infinite;
+    will-change: transform, opacity;
+}
+.vapor-rift-ring:nth-child(2) {
+    border-color: rgba(95, 240, 216, .9);
+    animation-delay: .8s;
+}
+.vapor-rift-ring:nth-child(3) {
+    border-color: rgba(255, 92, 138, .86);
+    animation-delay: 1.6s;
+}
+.vapor-rift-core {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 44px;
+    height: 14px;
+    margin: -7px 0 0 -22px;
+    border: 1px solid rgba(255, 255, 255, .85);
+    background:
+        repeating-linear-gradient(90deg, #f8b6ee 0 6px, #5ff0d8 6px 11px, #ff5c8a 11px 15px, #ffffff 15px 18px);
+    box-shadow: 2px 2px 0 #3a1a86, 0 0 18px rgba(248, 182, 238, .78);
+    animation: vapor-rift-glitch 1.1s steps(1, end) infinite;
+    will-change: transform, clip-path;
+}
+html[data-vapor-rift-hover] body { cursor: pointer; }
+html[data-vapor-rift-hover] .vapor-rift-core {
+    filter: brightness(1.3);
+    box-shadow: 3px 3px 0 #5ff0d8, 0 0 24px rgba(255, 92, 138, .95);
+}
+@keyframes vapor-rift-pulse {
+    0% { transform: scale(.12); opacity: 0; }
+    16% { opacity: .95; }
+    100% { transform: scale(1); opacity: 0; }
+}
+@keyframes vapor-rift-glitch {
+    0%, 100% { transform: translate(0, 0); clip-path: inset(0); }
+    18% { transform: translate(-3px, 1px); clip-path: inset(20% 0 30% 0); }
+    32% { transform: translate(4px, -1px); clip-path: inset(0 12% 0 0); }
+    48% { transform: translate(-2px, 0); clip-path: inset(0); }
+    68% { transform: translate(3px, 1px); clip-path: inset(35% 0 15% 0); }
+    82% { transform: translate(-1px, -1px); clip-path: inset(0 0 0 14%); }
+}
 /* While the eye the page starts with sleeps, the colour behind it is out; it comes up as it
    is roused. */
 html:is([data-y2k], [data-iris]):not([data-eye-asleep]) .background-grid[data-look] { transition: opacity 1.8s ease; }
@@ -2199,14 +2263,19 @@ button:focus-visible,
 .nav-toggle {
     display: none;
     position: relative;
+    flex: none;
+    padding: 0;
+    box-sizing: border-box;
+    --lift-control: 0px;
     cursor: pointer;
 }
 .nav-toggle > .nav-toggle-icon,
 .nav-toggle > .nav-toggle-icon::before,
 .nav-toggle > .nav-toggle-icon::after {
     position: absolute;
-    width: 1.05rem;
+    width: 18px;
     height: 2px;
+    border-radius: 1px;
     background: currentColor;
     transition: transform .28s var(--ease), background .18s linear;
 }
@@ -2218,25 +2287,20 @@ button:focus-visible,
 .nav-toggle > .nav-toggle-icon::before,
 .nav-toggle > .nav-toggle-icon::after {
     content: "";
+    top: 0;
     left: 0;
     transform-origin: center;
 }
 .nav-toggle > .nav-toggle-icon::before { transform: translateY(-6px); }
 .nav-toggle > .nav-toggle-icon::after { transform: translateY(6px); }
-.nav-toggle[aria-expanded="true"] > span { background: transparent; }
-.nav-toggle[aria-expanded="true"] > span::before { transform: rotate(45deg); }
-.nav-toggle[aria-expanded="true"] > span::after { transform: rotate(-45deg); }
+.nav-toggle[aria-expanded="true"] > .nav-toggle-icon { background: transparent; }
+.nav-toggle[aria-expanded="true"] > .nav-toggle-icon::before { transform: rotate(45deg); }
+.nav-toggle[aria-expanded="true"] > .nav-toggle-icon::after { transform: rotate(-45deg); }
 
 @media (max-width: 900px) {
     .nav-content {
         flex-wrap: wrap;
-        /* The collapsed menu is still a flex item, so it forms a second line of
-           zero height. Without this the bar's 56px min-height is split between
-           the two lines and the logo and toggle ride 3px high, leaving dead
-           space under them. Centring the lines as a group puts the row back on
-           the bar's axis, and does nothing once the menu opens and the content
-           is taller than the minimum. */
-        align-content: center;
+        align-content: flex-start;
     }
     .navbar:not([data-nav-open]) .nav-links > li { visibility: hidden; }
     .navbar[data-nav-open] .nav-links > li { visibility: visible; }
