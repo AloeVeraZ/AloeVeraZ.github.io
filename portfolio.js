@@ -589,7 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const { script, file } = SKIES[name];
         const sheet = document.getElementById(`${name}-styles`) ? Promise.resolve() : fetched(Object.assign(document.createElement('link'), {
-            id: `${name}-styles`, rel: 'stylesheet', href: `${name}.css?v=${SKY_VERSION}`
+            id: `${name}-styles`, rel: 'stylesheet', href: `${name}.css${PORTFOLIO_SCRIPT_QUERY}`
         }), element => document.head.appendChild(element));
         const code = window[script] ? Promise.resolve() : fetched(Object.assign(document.createElement('script'), {
             src: `${file}?v=${SKY_VERSION}`
@@ -3337,6 +3337,27 @@ function renderSkills(groups = []) {
 const CAROUSEL_CHEVRON_LEFT = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5 8.5 12l7 7"/></svg>';
 const CAROUSEL_CHEVRON_RIGHT = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5l7 7-7 7"/></svg>';
 
+function centeredCardOffset(track, card) {
+    return card.offsetLeft + (card.offsetWidth - track.clientWidth) / 2;
+}
+
+// At two cards per view, the first and last centers lie beyond the track's
+// scroll limits. Compare where each card can actually come to rest.
+function nearestCardIndex(track, cards, left = track.scrollLeft) {
+    const end = track.scrollWidth - track.clientWidth;
+    let nearest = 0;
+    let bestDistance = Infinity;
+    cards.forEach((card, index) => {
+        const stop = Math.max(0, Math.min(centeredCardOffset(track, card), end));
+        const distance = Math.abs(stop - left);
+        if (distance < bestDistance) {
+            nearest = index;
+            bestDistance = distance;
+        }
+    });
+    return nearest;
+}
+
 // About and Skills follow the same responsive contract as Featured Projects:
 // one complete three-card row when it fits, two cards per view at medium
 // widths, and one per view on a compact phone. The class is removed entirely
@@ -3367,15 +3388,10 @@ function setupResponsiveCardSlider(container, options) {
     ];
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let currentIndex = 0;
-    let maxIndex = 0;
+    const maxIndex = cards.length - 1;
     let scrollFrame = 0;
     let scrollTarget = null;
     let settleTimer = 0;
-
-    const getDistance = () => {
-        const gap = Number.parseFloat(getComputedStyle(container).gap) || 0;
-        return (cards[0]?.getBoundingClientRect().width || 0) + gap;
-    };
 
     const updateControls = () => {
         // Disabling the arrow that has the keyboard's focus would drop the focus
@@ -3393,31 +3409,27 @@ function setupResponsiveCardSlider(container, options) {
         });
     };
 
-    const rebuildIndicators = () => {
-        const pageCount = maxIndex + 1;
-        if (indicators.childElementCount === pageCount) return;
-        indicators.innerHTML = '';
-        Array.from({ length: pageCount }, (_, index) => {
+    const buildIndicators = () => {
+        if (indicators.childElementCount) return;
+        cards.forEach((_, index) => {
             const dot = document.createElement('button');
             dot.type = 'button';
             dot.className = 'carousel-indicator';
             dot.setAttribute('aria-label', `Show ${options.regionLabel} ${index + 1}`);
             dot.addEventListener('click', () => goTo(index));
             indicators.appendChild(dot);
-            return dot;
         });
     };
 
     const goTo = (index, animate = true) => {
         currentIndex = Math.max(0, Math.min(index, maxIndex));
-        const distance = getDistance();
         // Keep the requested destination through intermediate scroll events.
         // Otherwise a second Next click starts from the first animation's
         // halfway position and silently loses a step.
         scrollTarget = currentIndex;
         window.clearTimeout(settleTimer);
         container.scrollTo({
-            left: currentIndex * distance,
+            left: centeredCardOffset(container, cards[currentIndex]),
             behavior: animate && !reducedMotion.matches ? 'smooth' : 'auto'
         });
         updateControls();
@@ -3427,13 +3439,13 @@ function setupResponsiveCardSlider(container, options) {
     const settleScroll = () => {
         window.clearTimeout(settleTimer);
         scrollTarget = null;
-        const distance = getDistance();
-        if (distance) currentIndex = Math.max(0, Math.min(Math.round(container.scrollLeft / distance), maxIndex));
+        currentIndex = nearestCardIndex(container, cards);
         updateControls();
     };
 
     const updateLayout = () => {
-        const useSlider = carouselConstraints.some(constraint => constraint.matches);
+        const visibleCards = compactViewport.matches ? 1 : 2;
+        const useSlider = cards.length > visibleCards && carouselConstraints.some(constraint => constraint.matches);
         const wasSlider = container.classList.contains('is-responsive-card-slider');
         container.classList.toggle('is-responsive-card-slider', useSlider);
         container.parentElement?.classList.toggle('has-responsive-card-slider', useSlider);
@@ -3442,7 +3454,6 @@ function setupResponsiveCardSlider(container, options) {
 
         if (!useSlider) {
             currentIndex = 0;
-            maxIndex = 0;
             container.removeAttribute('role');
             container.removeAttribute('aria-roledescription');
             container.removeAttribute('aria-label');
@@ -3454,13 +3465,11 @@ function setupResponsiveCardSlider(container, options) {
             return;
         }
 
-        const visibleCards = compactViewport.matches ? 1 : 2;
-        maxIndex = Math.max(cards.length - visibleCards, 0);
-        currentIndex = Math.min(currentIndex, maxIndex);
+        if (!wasSlider) currentIndex = Math.floor(maxIndex / 2);
         container.setAttribute('role', 'region');
         container.setAttribute('aria-roledescription', 'carousel');
         container.setAttribute('aria-label', options.regionLabel);
-        rebuildIndicators();
+        buildIndicators();
         goTo(currentIndex, false);
     };
 
@@ -3470,9 +3479,7 @@ function setupResponsiveCardSlider(container, options) {
         if (!container.classList.contains('is-responsive-card-slider') || scrollFrame) return;
         scrollFrame = window.requestAnimationFrame(() => {
             scrollFrame = 0;
-            const distance = getDistance();
-            if (!distance) return;
-            if (scrollTarget === null) currentIndex = Math.max(0, Math.min(Math.round(container.scrollLeft / distance), maxIndex));
+            if (scrollTarget === null) currentIndex = nearestCardIndex(container, cards);
             updateControls();
             window.clearTimeout(settleTimer);
             settleTimer = window.setTimeout(settleScroll, 180);
@@ -3497,7 +3504,7 @@ function setupResponsiveCardSlider(container, options) {
         const { horizontal, startX, lastX, startLeft } = drag;
         drag = null;
         if (!horizontal) return;
-        const distance = getDistance();
+        const distance = cards[1].offsetLeft - cards[0].offsetLeft;
         if (!distance) {
             settleDrag();
             return;
@@ -3506,9 +3513,9 @@ function setupResponsiveCardSlider(container, options) {
         // shorter but deliberate still steps one, the way a phone swipe does;
         // a nudge settles back where it started.
         const travelled = lastX - startX;
-        const startIndex = Math.round(startLeft / distance);
+        const startIndex = nearestCardIndex(container, cards, startLeft);
         const target = Math.abs(travelled) >= distance * .5
-            ? Math.round(container.scrollLeft / distance)
+            ? nearestCardIndex(container, cards)
             : Math.abs(travelled) >= 36
                 ? startIndex + (travelled < 0 ? 1 : -1)
                 : startIndex;
@@ -3517,7 +3524,9 @@ function setupResponsiveCardSlider(container, options) {
         suppressClick = true;
         window.setTimeout(() => { suppressClick = false; }, 0);
         goTo(target);
-        if (Math.abs(container.scrollLeft - currentIndex * distance) < 1) {
+        const end = container.scrollWidth - container.clientWidth;
+        const stop = Math.max(0, Math.min(centeredCardOffset(container, cards[currentIndex]), end));
+        if (Math.abs(container.scrollLeft - stop) < 1) {
             settleDrag();
         } else {
             container.addEventListener('scrollend', settleDrag, { once: true });
@@ -3708,6 +3717,7 @@ function setupFeaturedCarousel(container) {
     const initialize = setupCarousel(container, controls, {
         autoplay: false,
         finite: true,
+        initialIndex: Math.floor((cards.length - 1) / 2),
         indicators: true,
         enabled: () => container.classList.contains('is-responsive-carousel')
     });
@@ -4090,12 +4100,10 @@ function setupCarousel(carousel, controls, options = {}) {
     if (indicators) {
         indicators.className = 'carousel-indicators';
         indicators.setAttribute('aria-label', 'Choose a featured project');
-        originalCards.forEach((card, index) => {
+        originalCards.forEach((_, index) => {
             const dot = document.createElement('button');
-            const category = card.querySelector('.project-category-badge')?.textContent || '';
             dot.type = 'button';
             dot.className = 'carousel-indicator';
-            dot.style.setProperty('--indicator-color', category.includes('Internship') ? 'var(--red)' : 'var(--blue)');
             dot.setAttribute('aria-label', `Show featured project ${index + 1}`);
             indicators.appendChild(dot);
         });
@@ -4114,27 +4122,10 @@ function setupCarousel(carousel, controls, options = {}) {
     const getTargetForPhysicalIndex = physicalIndex => {
         const card = cards[Math.max(0, Math.min(physicalIndex, cards.length - 1))];
         if (!card) return 0;
-        return card.offsetLeft + card.offsetWidth / 2 - carousel.clientWidth / 2;
+        return centeredCardOffset(carousel, card);
     };
 
-    // By where each card would bring the row to rest, which a row that cannot
-    // scroll past its ends stops short of: at the last stop of the featured row
-    // at two-up the middle falls exactly between two cards, and the tie went to
-    // the one before, so the row bounced back from its own end.
-    const getNearestPhysicalIndex = () => {
-        const furthest = Math.max(carousel.scrollWidth - carousel.clientWidth, 0);
-        let nearestIndex = 0;
-        let nearestDistance = Number.POSITIVE_INFINITY;
-        cards.forEach((card, index) => {
-            const rest = Math.min(Math.max(card.offsetLeft + card.offsetWidth / 2 - carousel.clientWidth / 2, 0), furthest);
-            const distance = Math.abs(rest - carousel.scrollLeft);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearestIndex = index;
-            }
-        });
-        return nearestIndex;
-    };
+    const getNearestPhysicalIndex = () => nearestCardIndex(carousel, cards);
 
     const setInternalScrollPosition = left => {
         suppressSnapUntil = performance.now() + 180;
@@ -4321,7 +4312,7 @@ function setupCarousel(carousel, controls, options = {}) {
         const metrics = getMetrics();
         if (!metrics || metrics.distance <= 0) return;
         window.cancelAnimationFrame(scrollAnimation);
-        if (!initialized) currentIndex = 0;
+        if (!initialized) currentIndex = settings.initialIndex ?? 0;
         currentPhysicalIndex = cloneCount + currentIndex;
         setInternalScrollPosition(getTargetForPhysicalIndex(currentPhysicalIndex));
         initialized = true;

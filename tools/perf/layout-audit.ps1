@@ -77,6 +77,22 @@ $audit = @'
   };
   const docWidth = document.documentElement.scrollWidth;
   if (docWidth > vw + 1) problems.push(`page is ${docWidth}px wide in a ${vw}px window (sideways scroll)`);
+  if (matchMedia('(max-width: 639px)').matches) {
+    for (const id of ['about-highlights', 'skills-container', 'featured-projects-container']) {
+      const row = document.getElementById(id);
+      if (row.children.length !== 3) continue;
+      const track = row.getBoundingClientRect(), middle = row.children[1].getBoundingClientRect();
+      if (Math.abs((middle.left + middle.width / 2) - (track.left + track.width / 2)) > 2) {
+        problems.push(`${id} does not open on its middle card`);
+      }
+      const dots = [...document.querySelectorAll(`#${id} + .carousel-indicators .carousel-indicator`)];
+      if (dots.length !== 3 || getComputedStyle(dots[0]).borderColor !== getComputedStyle(dots[2]).borderColor
+          || dots.some((dot, index) => !visible(dot) || dot.offsetWidth !== dot.offsetHeight
+            || dot.matches('.is-active') !== (index === 1) || dot.matches('[aria-current="true"]') !== (index === 1))) {
+        problems.push(`${id} needs three round dots with matching edges and only the middle one selected`);
+      }
+    }
+  }
   const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('#project-modal, .cosmos, .cursor-dot, script, style, svg *, .skip-link, .visually-hidden'));
   for (const e of all) {
     if (!visible(e)) continue;

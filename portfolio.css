@@ -41,7 +41,7 @@
        of whatever answers the cursor. */
     --blue-light: #9dccff;
     --blue-soft: #b9d6f5;
-    --red: #b7b9be;
+    --indicator-color: #cdb6ff;
     --ease: cubic-bezier(.2,.75,.2,1);
     --site-max-width: 1440px;
     --hero-content-max-width: 1080px;
@@ -1350,11 +1350,13 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     width: .625rem;
     height: .625rem;
     padding: 0;
-    border: 1px solid var(--indicator-color, var(--blue));
-    border-radius: 999px;
-    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--indicator-color) 68%, var(--bg));
+    border-radius: 50%;
+    /* Keep the ring legible when a bright star passes behind it. */
+    background: var(--bg);
+    box-shadow: 0 0 0 2px var(--bg);
     cursor: pointer;
-    transition: width .38s var(--ease), background .38s ease, box-shadow .38s ease, transform .2s ease;
+    transition: transform .2s ease;
 }
 /* A dot is 10px, far too small to hit with a finger, so each one answers
    over a taller area that reaches halfway to its neighbours: never past
@@ -1376,9 +1378,12 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     transform: scale(1.15);
 }
 .carousel-indicator.is-active {
-    width: 2.125rem;
-    background: var(--indicator-color, var(--blue));
-    box-shadow: 0 0 18px color-mix(in srgb, var(--indicator-color, var(--blue)) 45%, transparent);
+    border-color: var(--indicator-color);
+    background: var(--indicator-color);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 12px color-mix(in srgb, var(--indicator-color) 40%, transparent);
+}
+@media (forced-colors: active) {
+    .carousel-indicator.is-active { background: Highlight; }
 }
 
 /* Low FX drops the ring and the tilt but keeps the press: a click still has
@@ -2578,12 +2583,12 @@ html:is([data-effects="medium"], [data-effects="high"]) .skill-group::after {
    The padding is the same room the featured slider keeps: a scroller clips on
    both axes, a hovered card rises out of its row by --lift-card, and a card at
    either end leans past it. The row reaches out by --slider-bleed and its
-   padding sets the cards back on their column; scroll-padding moves the snap
-   points with them, so every stop -- and setupResponsiveCardSlider's
-   index * distance arithmetic -- lands exactly where it did. */
+   padding sets the cards back on their column. As in Featured, each card's
+   offset is measured from the track so the middle card can open centered. */
 .about-highlights.is-responsive-card-slider,
 .skills-categories.is-responsive-card-slider {
     --slider-bleed: min(var(--gutter), var(--page-inline-start), var(--page-inline-end));
+    position: relative;
     display: flex;
     width: auto;
     grid-template-columns: none;
@@ -2615,7 +2620,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .skill-group::after {
 .skills-categories.is-responsive-card-slider > .skill-group {
     flex: 0 0 calc((100% - var(--gutter)) / 2);
     margin-top: 0;
-    scroll-snap-align: start;
+    scroll-snap-align: center;
 }
 #about.has-responsive-card-slider .about-highlights {
     margin-top: 0;

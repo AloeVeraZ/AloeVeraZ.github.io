@@ -19,7 +19,7 @@ html[data-effects="medium"][data-vapor] {
     --blue: #3a1a86;
     --blue-light: #3a1a86;
     --blue-soft: #3a1a86;
-    --red: #3a1a86;
+    --indicator-color: var(--blue-light);
     --vapor-teal: #5ff0d8;
     --vapor-purple: #b18be8;
     --vapor-yellow: #f5ea5a;
