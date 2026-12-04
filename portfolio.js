@@ -112,6 +112,16 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
         if (sessionStorage.getItem(rendererCeilingKey) === 'medium') root.dataset.rendererCeiling = 'medium';
     } catch { /* The current page can still remember a shader failure. */ }
+    // "Explore Projects" flashes (portfolio.css) until it is pressed or Projects is reached.
+    const explored = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        root.dataset.explored = '';
+        explored.disconnect();
+    });
+    explored.observe(document.getElementById('projects'));
+    document.addEventListener('click', event => {
+        if (event.target.closest?.('#hero-actions a[href="#projects"]')) root.dataset.explored = '';
+    });
     const supportedLevel = level => level === 'high' && root.dataset.rendererCeiling === 'medium' ? 'medium' : level;
     let effectsMode = EFFECT_LEVELS.includes(root.dataset.effects) ? root.dataset.effects : 'high';
     let manualCeiling = EFFECT_LEVELS.includes(root.dataset.effectsCeiling) ? root.dataset.effectsCeiling : null;

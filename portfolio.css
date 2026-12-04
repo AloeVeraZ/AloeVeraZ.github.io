@@ -704,12 +704,15 @@ footer { background: transparent; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    #hero-actions > a[href="#projects"] {
-        animation: explore-projects-pulse 1s ease-in-out .65s 1;
+    /* It flashes every few seconds until it is pressed or Projects comes into view
+       (portfolio.js sets html[data-explored]). */
+    html:not([data-explored]) #hero-actions > a[href="#projects"] {
+        animation: explore-projects-pulse 3.2s ease-in-out .65s infinite;
     }
     @keyframes explore-projects-pulse {
-        0%, 100% { scale: 1; }
-        45% { scale: 1.035; }
+        0%, 32%, 100% { scale: 1; filter: none; }
+        8%, 20% { scale: 1.045; filter: brightness(1.7) drop-shadow(0 0 14px rgba(168, 208, 255, .85)); }
+        14% { scale: 1.02; filter: brightness(1.15) drop-shadow(0 0 5px rgba(168, 208, 255, .35)); }
     }
 }
 
