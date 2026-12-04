@@ -1,0 +1,38 @@
+# Portfolio CAD revisions
+
+The viewer loads one model on demand. The three original A301 routes use their existing articulated models. The Mac editions are separate assets dated 2026-12-04. Each imported model has a high-detail GLB, a software-rendering GLB and a receipt with the source and output SHA-256 hashes, component names, source orientation and full-detail assembly envelope. A still image and the reference views are available without WebGL.
+
+| Viewer query | Source edition | Guided motion |
+| --- | --- | --- |
+| `?model=swechanum` | A301 complete chassis | Drive, steer, pivot, service and four-pod explosion |
+| `?model=mecanum` | A301 lower chassis | Mecanum drive and hinged wheel service |
+| `?model=swerve` | A301 standalone ratchet swerve | Drive, steer and sequenced axle service |
+| `?model=omnibot` | Completed Mac display STEP | Fixed-axis forward, strafe and turn |
+| `?model=kiwi-v1` | Original electronics | Three-pod forward, strafe and turn |
+| `?model=kiwi-v2` | REV Control Hub and two odometry stations | Three-pod forward, strafe and turn |
+| `?model=kiwi-plate` | Separate 6.35 mm pocketed plate STEP | Geometry inspection |
+| `?model=a301-mac-chassis` | Mac full chassis export | Assembly inspection |
+| `?model=a301-v3` | Tested machined pod, source design v6 | Assembly inspection |
+| `?model=a301-v3-1` | CAD-only pod, source design v12 | Assembly inspection |
+
+Append a query to `/cad/index.html`. Each family's assembly menu opens its related configurations. Captions, posters, gallery entries and project links are edited in `portfolio-data.json`.
+
+## Rebuild
+
+1. Stage the original handoff outside the web checkout as `<intake>/<project>/<revision>/<original filename>`. Keep the private source URL, revision and SHA-256 in the intake ledger. Copy the checked filenames, SHA-256 values and archive member names into a dated recipe under `tools/cad-revisions/`. Keep both the prior recipe and its assets when adding a revision.
+2. Use Python 3.12 with Pillow and cadquery-ocp-novtk 8, Node and gltfpack 1.3. From the checkout, run the command below. The importer checks the original bytes before unpacking, reuses the private tessellation, keeps named nodes in both levels of detail, and validates the output before promoting a model directory. Rebuilding an existing revision verifies its recorded hashes. An explicit list of model IDs builds just those models. Use `--figures` to process just the reference images, or `--output` to test candidate geometry in a separate directory.
+
+   ```text
+   python tools/import-cad.py --intake "<private intake>" --recipe tools/cad-revisions/2026-12-04.json --pack "<path to gltfpack/cli.js>"
+   ```
+
+3. For a new assembly, check the named occurrences in the unsimplified GLB, transform their local axes into viewer coordinates and record the checked joint lines in the recipe. Measure the original envelope before simplification. Recheck the hierarchy and wheel assignments at both levels of detail. The current route-to-revision mapping is in `cad/viewer.js`. Maintain the portfolio data, template and validator together.
+4. Serve the checkout over HTTP. Check each route with WebGL, software rendering and WebGL disabled. Run each drive direction and check both ends of the tour, stop, reset, pivot invariance, orbit, pinch, section cuts, isolation, explosion, the gallery and the project link in a new tab.
+
+## Pivot provenance and interpretation
+
+OmniBot uses the three named `hub` occurrences under `Omni wheel better`. Their local Z axes become three horizontal axle lines spaced 120° apart after the source-to-viewer rotation. The original wheel compounds rotate with their hubs. Each station also carries its eleven added roller occurrences. That yields fourteen rollers per wheel, in two rows of seven. Wheel spin is proportional to the local chassis velocity projected onto each wheel's rolling direction. The preview uses a nominal 107 mm rolling radius.
+
+Both Kiwi revisions use the three `Pod Rotation Pulley (1) v9` occurrences and the three named 24 mm stainless REX wheel shafts. The pulley local Z and shaft local X give the steering and drive axes. Projecting the shaft centerline to the pulley center gives a residual under 0.2 mm at each station. The nominal wheel radius is 26 mm. During a turn each pod takes the tangent at its own station. The preview aligns the pods with the chassis stationary before each movement. The V2 source carries multiple vendor configurations for each tracking unit. The default view shows the zero-degree pair. Select an extension or retraction configuration to inspect it.
+
+The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi belts are smooth display loops. The pocketed plate is a separate design. The three original A301 tours retain their own service sequencing. A301 V3.1 has CAD evidence only.

@@ -1,0 +1,284 @@
+{
+  "revision": "2026-12-04",
+  "models": {
+    "kiwi-v2": {
+      "project": "Kiwi/V2",
+      "name": "Kiwi-V2-odometry-display.zip",
+      "member": "revised-display.step",
+      "sha256": "e4a6309a91cb30876fc46fe73f15f764566c6f8e378da50db2ede38ee88e709f",
+      "joints": [
+        {
+          "origin": [
+            -0.0,
+            -0.06542,
+            0.15742
+          ],
+          "axis": [
+            0.0046,
+            -0.0,
+            1.0
+          ],
+          "steer": [
+            -0.0,
+            -0.0322,
+            0.15742
+          ],
+          "radius": 0.026
+        },
+        {
+          "origin": [
+            0.14871,
+            -0.06542,
+            -0.10016
+          ],
+          "axis": [
+            1.0,
+            0.0,
+            -0.0046
+          ],
+          "steer": [
+            0.14871,
+            -0.0322,
+            -0.10016
+          ],
+          "radius": 0.026
+        },
+        {
+          "origin": [
+            -0.14871,
+            -0.06542,
+            -0.10016
+          ],
+          "axis": [
+            -1.0,
+            -0.0,
+            0.0046
+          ],
+          "steer": [
+            -0.14871,
+            -0.0322,
+            -0.10016
+          ],
+          "radius": 0.026
+        }
+      ],
+      "envelopeMm": [
+        480.33,
+        206.27,
+        347.35
+      ],
+      "orientation": "Y up"
+    },
+    "kiwi-v1": {
+      "project": "Kiwi/V1",
+      "name": "Kiwi-V1-display.zip",
+      "member": "v1-display.step",
+      "sha256": "5bb41004d410bc1e037bbef3ae367843b9bce4bb8ac2cbeaca579de1a88836bd",
+      "joints": [
+        {
+          "origin": [
+            -0.0,
+            -0.06542,
+            0.15742
+          ],
+          "axis": [
+            0.0046,
+            -0.0,
+            1.0
+          ],
+          "steer": [
+            -0.0,
+            -0.0322,
+            0.15742
+          ],
+          "radius": 0.026
+        },
+        {
+          "origin": [
+            0.14871,
+            -0.06542,
+            -0.10016
+          ],
+          "axis": [
+            1.0,
+            0.0,
+            -0.0046
+          ],
+          "steer": [
+            0.14871,
+            -0.0322,
+            -0.10016
+          ],
+          "radius": 0.026
+        },
+        {
+          "origin": [
+            -0.14871,
+            -0.06542,
+            -0.10016
+          ],
+          "axis": [
+            -1.0,
+            -0.0,
+            0.0046
+          ],
+          "steer": [
+            -0.14871,
+            -0.0322,
+            -0.10016
+          ],
+          "radius": 0.026
+        }
+      ],
+      "envelopeMm": [
+        480.33,
+        199.9,
+        347.35
+      ],
+      "orientation": "Y up"
+    },
+    "omnibot": {
+      "project": "OmniBot",
+      "name": "OmniBot - completed display assembly.step",
+      "sha256": "d3a481a6d56dbd651a436ccbe04a29270caff00d161b0ac678d212b295114eb3",
+      "joints": [
+        {
+          "origin": [
+            0.0,
+            0.0225,
+            -0.22833
+          ],
+          "axis": [
+            0.0,
+            -0.0,
+            1.0
+          ],
+          "radius": 0.107
+        },
+        {
+          "origin": [
+            0.19732,
+            0.0225,
+            0.11392
+          ],
+          "axis": [
+            -0.866,
+            -0.0,
+            -0.5
+          ],
+          "radius": 0.107
+        },
+        {
+          "origin": [
+            -0.19732,
+            0.0225,
+            0.11392
+          ],
+          "axis": [
+            0.866,
+            -0.0,
+            -0.5
+          ],
+          "radius": 0.107
+        }
+      ],
+      "envelopeMm": [
+        557.03,
+        221.12,
+        488.43
+      ],
+      "orientation": "Z up to Y up"
+    },
+    "kiwi-plate": {
+      "project": "Kiwi/plate",
+      "name": "Kiwi - pocketed plate as supplied.step",
+      "sha256": "4bf0a34ec4079c51f3fd7fc71e6773708c7f5134ff383aa21855868822a6ad4c",
+      "envelopeMm": [
+        445.08,
+        6.35,
+        322.74
+      ],
+      "orientation": "Y up"
+    },
+    "a301-v3": {
+      "project": "A301",
+      "name": "A301-pod-variants.zip",
+      "member": "pod-v3.glb",
+      "sha256": "5c29c2177b59ff410680c9fc93fc2591fa6c652245c5eab0fca773244fd5c18e",
+      "envelopeMm": [
+        80.0,
+        141.78,
+        160.0
+      ],
+      "orientation": "Y up"
+    },
+    "a301-v3-1": {
+      "project": "A301",
+      "name": "A301-pod-variants.zip",
+      "member": "pod-v3-1.glb",
+      "sha256": "5c29c2177b59ff410680c9fc93fc2591fa6c652245c5eab0fca773244fd5c18e",
+      "envelopeMm": [
+        80.0,
+        141.78,
+        160.0
+      ],
+      "orientation": "Y up"
+    },
+    "a301-mac-chassis": {
+      "project": "A301",
+      "name": "A301-chassis-viewer.zip",
+      "member": "chassis.glb",
+      "sha256": "e5407f9d7403699f8ec000ee259eaff86e6c31ed94224c0e7fb3df12336142a8",
+      "envelopeMm": [
+        430.79,
+        243.68,
+        368.1
+      ],
+      "orientation": "Y up"
+    }
+  },
+  "references": [
+    {
+      "name": "A301-reference-renders.zip",
+      "project": "A301",
+      "sha256": "062171f890d69e7b2dfb52a977ded77eb5868a09ffcf30b70304b07e567e8c24"
+    },
+    {
+      "name": "Source-views-and-captions.zip",
+      "project": "references",
+      "sha256": "6a59a25c86f52b710f5e7ed641b12bf9d6aefa928b16129fdb5e3d889ce1477c"
+    }
+  ],
+  "stills": [
+    {
+      "name": "Kiwi-pod-two-belt-routes-full-pod.png",
+      "project": "references",
+      "sha256": "1bda9dda2885617082a0c8a44a785bae475b8b97797d92703d27cce2f962ba27",
+      "stem": "kiwi-belts"
+    },
+    {
+      "name": "OmniBot - exploded.png",
+      "project": "OmniBot",
+      "sha256": "791b0cf2e46cf429cd8e864aea885a08a8ebdba0398a148a19910927f4157490",
+      "stem": "omni-complete-exploded"
+    },
+    {
+      "name": "Kiwi V2 - underside.png",
+      "project": "references",
+      "sha256": "157e87497d89dd09c2cb1a2e4ba923f9cd0c68bc11abf70cb2198d3206f2a1ad",
+      "stem": "kiwi-underside"
+    },
+    {
+      "name": "OmniBot - assembled.png",
+      "project": "OmniBot",
+      "sha256": "2c454cd85a19b9cf2696ee2fc2aabe7585c1fd2368b7c34613243665efb8fd25",
+      "stem": "omni-complete"
+    },
+    {
+      "name": "Kiwi V2 - three quarter.png",
+      "project": "references",
+      "sha256": "e41b412a436bf346108a36e747d839b824b326126f374fb7b7c00d51f2e20898",
+      "stem": "kiwi-odometry"
+    }
+  ]
+}

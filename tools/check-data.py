@@ -23,16 +23,24 @@ os.chdir(REPO)
 FIX = '--fix' in sys.argv[1:]
 
 # Every link is { type, label, url }; the type picks its icon (LINK_ICONS in portfolio.js).
-LINK_TYPES = ['github', 'linkedin', 'cad', 'video', 'resume', 'email', 'link', 'projects', 'contact', 'section']
+LINK_TYPES = ['github', 'linkedin', 'cad', 'viewer', 'video', 'resume', 'email', 'link', 'projects', 'contact', 'section']
 SECTION_IDS = ['about', 'skills', 'projects', 'archive', 'contact']
 
 # The format: for each kind of object, its fields in order and what each holds.
 # A kind is 'str', 'int', 'bool', ['str'] (a list of strings), another format's
 # name, or a list holding one name (a list of those).
 FORMATS = {
-    'data': [('profile', 'profile'), ('graphicsHint', 'graphicsHint'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
+    'data': [('profile', 'profile'), ('cadViewer', 'cadViewer'), ('graphicsHint', 'graphicsHint'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
              ('collections', ['collection']), ('projects', ['project'])],
     'link': [('type', 'str'), ('label', 'str'), ('url', 'str')],
+    'cadViewer': [(key, 'str') for key in (
+        'portfolio workspace hint keyboard original loading failed missing bounds run stop orient drive spin '
+        'strafe steer park openArm closeArm slideOut slideIn explode assemble swerve mecanum swechanum '
+        'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
+        'forward sideways turn alignPods returnHome variantLabel referenceViews kinematic inspectHint cots printed cnc').split()] +
+        [('models', ['viewerModel']), ('figures', ['viewerFigure'])],
+    'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()],
+    'viewerFigure': [(k,'str') for k in 'family url caption'.split()],
     'profile': [('name', 'str'), ('title', 'str'), ('badge', 'str'), ('tagline', 'str'),
                 ('actions', ['link']), ('links', ['link'])],
     'graphicsHint': [('message', 'str'), ('dismiss', 'str')],

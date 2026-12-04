@@ -1,0 +1,20 @@
+{
+  "revision": "2026-12-04",
+  "source": "Kiwi - pocketed plate as supplied.step",
+  "member": null,
+  "sourceSHA256": "4bf0a34ec4079c51f3fd7fc71e6773708c7f5134ff383aa21855868822a6ad4c",
+  "units": "metres",
+  "names": [
+    "Kiwi Swerve Odometry rounded edges"
+  ],
+  "envelopeMm": [
+    445.08,
+    6.35,
+    322.74
+  ],
+  "orientation": "Y up",
+  "files": {
+    "assembly.glb": "f55ec155c23bedc9e77f781487411f29c325d541c713ec6c45a1eae309d4e1b6",
+    "light.glb": "8faa859c15b716d22ee74417e165927d15b2fd82a09dca11e7500490751b0464"
+  }
+}

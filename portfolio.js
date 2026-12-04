@@ -4222,7 +4222,7 @@ function setupCarousel(carousel, controls, options = {}) {
 // A project's links, in the order the data lists them (see LINK_ICONS).
 function buildLinkButtons(links = []) {
     return links
-        .filter(link => link?.url)
+        .filter(link => link?.url && link.type !== 'viewer')
         .map(link => `<a href="${escapeAttribute(linkHref(link))}" target="_blank" rel="noopener" class="link-btn"><i class="${linkIcon(link)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(link))}</a>`)
         .join('');
 }
@@ -4245,6 +4245,17 @@ function openModal(project, opener = document.activeElement) {
         quickLink.replaceChildren(...quickLink.querySelectorAll('i'), project.quickLink?.label || 'Full Project Breakdown');
         if (quickLinkUrl) quickLink.href = quickLinkUrl;
         else quickLink.removeAttribute('href');
+    }
+    const cadLink = document.getElementById('modal-cad-link');
+    const viewer = project.links?.find(link => link.type === 'viewer' && link.url);
+    if (cadLink) {
+        cadLink.hidden = !viewer;
+        if (viewer) {
+            cadLink.href = viewer.url;
+            cadLink.querySelector('span').textContent = viewer.label;
+        } else {
+            cadLink.removeAttribute('href');
+        }
     }
     const modalPeriod = document.getElementById('modal-period');
     if (modalPeriod) {

@@ -44,6 +44,274 @@
             }
         ]
     },
+    "cadViewer": {
+        "portfolio": "Portfolio",
+        "workspace": "Assembly viewer",
+        "hint": "Drag to orbit or spin a wheel. Pinch to zoom.",
+        "keyboard": "Arrow keys to orbit.",
+        "original": "Original CAD",
+        "loading": "Loading CAD geometry…",
+        "failed": "Interactive 3D is unavailable. Explore the CAD reference views below.",
+        "missing": "This assembly could not be found.",
+        "bounds": "Assembly envelope",
+        "run": "Run simulation",
+        "stop": "Stop simulation",
+        "orient": "Turning onto the swerve wheels",
+        "drive": "Driving forward",
+        "spin": "Spinning the wheel and drive gears",
+        "strafe": "Strafing sideways",
+        "steer": "Steering the pod",
+        "park": "Returning to the service position",
+        "openArm": "Swinging the wheel pod out",
+        "closeArm": "Closing and locking the pod",
+        "slideOut": "Sliding the wheel assembly out",
+        "slideIn": "Seating the wheel assembly",
+        "explode": "Exploded view",
+        "assemble": "Reassembling",
+        "swerve": "The drive and steering trains share one compact pod. Watch the wheel, gears, and fork move together.",
+        "mecanum": "Four hinged mecanum wheel pods surround the two control boards and battery.",
+        "swechanum": "Four steering pods share a frame with the lower mecanum drivetrain.",
+        "inspect": "Inspect model",
+        "section": "Section plane",
+        "off": "Off",
+        "offset": "Cut position",
+        "component": "Isolate component",
+        "allParts": "All components",
+        "reset": "Reset view",
+        "unscrew": "Unscrewing the axle retainers",
+        "withdrawScrews": "Withdrawing the retaining screws",
+        "dropWheel": "Lowering the wheel and axle",
+        "seatWheel": "Seating the wheel and axle",
+        "insertScrews": "Inserting the retaining screws",
+        "tighten": "Tightening the axle retainers",
+        "pivotHint": "Drag a mecanum channel or its motor to swing the pod.",
+        "forward": "Driving forward",
+        "sideways": "Strafing sideways",
+        "turn": "Turning about the chassis center",
+        "alignPods": "Aligning the three pods",
+        "returnHome": "Retracing the path to the starting pose",
+        "variantLabel": "Assembly",
+        "referenceViews": "CAD reference views",
+        "kinematic": "Kinematic preview",
+        "inspectHint": "Drag to orbit. Pinch to zoom. Select a part to isolate it.",
+        "cots": "COTS parts",
+        "printed": "3D printed parts",
+        "cnc": "CNC parts",
+        "models": [
+            {
+                "id": "swechanum",
+                "project": "internship-project-01",
+                "family": "A301",
+                "label": "Swechanum chassis",
+                "brief": "",
+                "poster": "../assets/final-swechanum.webp",
+                "imported": false,
+                "drive": false,
+                "single": false
+            },
+            {
+                "id": "mecanum",
+                "project": "internship-project-04",
+                "family": "A301",
+                "label": "Mecanum chassis",
+                "brief": "",
+                "poster": "../assets/cad-lower-mecanum-section.webp",
+                "imported": false,
+                "drive": false,
+                "single": false
+            },
+            {
+                "id": "swerve",
+                "project": "internship-project-02",
+                "family": "A301",
+                "label": "Swerve module",
+                "brief": "",
+                "poster": "../assets/a301-ratchet-swerve-75mm-inc-v6.webp",
+                "imported": false,
+                "drive": false,
+                "single": false
+            },
+            {
+                "id": "omnibot",
+                "project": "omnibot",
+                "family": "OmniBot",
+                "label": "OmniBot",
+                "brief": "Three fixed-axis omni wheels share the drive. Each wheel has two staggered rows of seven rollers.",
+                "poster": "stills/2026-12-04/omni-complete.webp",
+                "imported": true,
+                "drive": true,
+                "single": false
+            },
+            {
+                "id": "kiwi-v1",
+                "project": "kiwi-swerve-drivetrain",
+                "family": "Kiwi Swerve",
+                "label": "Kiwi V1",
+                "brief": "Three independently steering pods surround the original electronics enclosure.",
+                "poster": "figures/2026-12-04/kiwi-v1.webp",
+                "imported": true,
+                "drive": true,
+                "single": false
+            },
+            {
+                "id": "kiwi-v2",
+                "project": "kiwi-swerve-drivetrain",
+                "family": "Kiwi Swerve",
+                "label": "Kiwi V2 · Odometry",
+                "brief": "A smaller REV Control Hub runs Angelo’s Kiwi software and leaves room for two tracking wheels.",
+                "poster": "stills/2026-12-04/kiwi-odometry.webp",
+                "imported": true,
+                "drive": true,
+                "single": false
+            },
+            {
+                "id": "kiwi-plate",
+                "project": "kiwi-swerve-drivetrain",
+                "family": "Kiwi Swerve",
+                "label": "Kiwi · Pocketed plate",
+                "brief": "Inspect the separate 6.35 mm pocketed plate design.",
+                "poster": "figures/2026-12-04/kiwi-plate.webp",
+                "imported": true,
+                "drive": false,
+                "single": true
+            },
+            {
+                "id": "a301-mac-chassis",
+                "project": "internship-project-01",
+                "family": "A301",
+                "label": "A301 · Mac chassis export",
+                "brief": "The full chassis export brings the electronics, upper swerve pods and lower mecanum base into one assembly.",
+                "poster": "figures/2026-12-04/a301-01-four-pod-chassis.webp",
+                "imported": true,
+                "drive": false,
+                "single": false
+            },
+            {
+                "id": "a301-v3",
+                "project": "internship-project-02",
+                "family": "A301",
+                "label": "A301 · V3 pod",
+                "brief": "The machined and tested V3 pod. Inspect its drive train, steering mechanism and bearing supports.",
+                "poster": "figures/2026-12-04/a301-03-v3-drive-and-steering.webp",
+                "imported": true,
+                "drive": false,
+                "single": false
+            },
+            {
+                "id": "a301-v3-1",
+                "project": "internship-project-02",
+                "family": "A301",
+                "label": "A301 · V3.1 pod",
+                "brief": "The CAD-only V3.1 revision changes the bearing opening. Compare it with the machined V3 pod.",
+                "poster": "figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp",
+                "imported": true,
+                "drive": false,
+                "single": false
+            }
+        ],
+        "figures": [
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-00-published-chassis.webp",
+                "caption": "Assembled A301 chassis"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-01-four-pod-chassis.webp",
+                "caption": "Four upper swerve pods above the mecanum base"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-02-chassis-exploded.webp",
+                "caption": "Chassis, swerve assembly and electronics separated"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-03-v3-drive-and-steering.webp",
+                "caption": "V3 wheel drive and steering train"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp",
+                "caption": "Bearing opening on the V3 and V3.1 pods"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-05-v1-steering-belt-underside.webp",
+                "caption": "V1 steering belt seen from underneath"
+            },
+            {
+                "family": "A301",
+                "url": "figures/2026-12-04/a301-06-v1-steering-belt-underside-frosted.webp",
+                "caption": "V1 underside with the housing transparent"
+            },
+            {
+                "family": "OmniBot",
+                "url": "stills/2026-12-04/omni-complete.webp",
+                "caption": "Three fixed-axis wheels with both roller rows filled"
+            },
+            {
+                "family": "OmniBot",
+                "url": "figures/2026-12-04/omni-underside.webp",
+                "caption": "Three wheel stations around the center of the chassis"
+            },
+            {
+                "family": "OmniBot",
+                "url": "stills/2026-12-04/omni-complete-exploded.webp",
+                "caption": "Frame sections, wheels and electronics separated"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "figures/2026-12-04/kiwi-v1.webp",
+                "caption": "V1 electronics enclosure"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-odometry.webp",
+                "caption": "V2 with the smaller control hub and tracking wheels"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-underside.webp",
+                "caption": "V2 odometry layout from underneath"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-belts.webp",
+                "caption": "Pod drive and steering belt routes"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "figures/2026-12-04/kiwi-baseline.webp",
+                "caption": "Original plate profile"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "figures/2026-12-04/kiwi-plate.webp",
+                "caption": "Pocketed plate design"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "figures/2026-12-04/kiwi-pod.webp",
+                "caption": "Isolated V1 drive and steering pod"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "figures/2026-12-04/kiwi-revised.webp",
+                "caption": "Revised chassis and electronics packaging"
+            },
+            {
+                "family": "OmniBot",
+                "url": "figures/2026-12-04/omni-assembled.webp",
+                "caption": "Original assembly reference before completing the roller rows"
+            },
+            {
+                "family": "OmniBot",
+                "url": "figures/2026-12-04/omni-exploded.webp",
+                "caption": "Original exploded assembly reference"
+            }
+        ]
+    },
     "graphicsHint": {
         "message": "The page is responding slowly. If your browser offers graphics or hardware acceleration, turning it on in Settings and relaunching may help.",
         "dismiss": "Dismiss"
@@ -320,6 +588,11 @@
                 }
             ],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=kiwi-v2"
+                },
                 {
                     "type": "link",
                     "label": "GitHub Project",
@@ -864,6 +1137,11 @@
                 }
             ],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=omnibot"
+                },
                 {
                     "type": "cad",
                     "label": "CAD Files",
@@ -2231,6 +2509,11 @@
             ],
             "links": [
                 {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=swechanum"
+                },
+                {
                     "type": "github",
                     "label": "CAD & Build Notes",
                     "url": "https://github.com/NYC-FIRST/SystemcoreTesting/tree/Revlib4-testing/CAD%20Models/A301%20Chassis%20Swechanum"
@@ -2350,6 +2633,11 @@
                 }
             ],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=swerve"
+                },
                 {
                     "type": "github",
                     "label": "CAD & Design History",
@@ -2579,6 +2867,11 @@
                 }
             ],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=mecanum"
+                },
                 {
                     "type": "github",
                     "label": "CAD & Build Notes",

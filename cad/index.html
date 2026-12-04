@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#080808">
+    <title>CAD assembly viewer</title>
+    <link rel="icon" href="../favicon.svg">
+    <link rel="stylesheet" href="../fonts.css">
+    <link rel="stylesheet" href="../page.css">
+    <link rel="stylesheet" href="viewer.css">
+    <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+    <header class="mast">
+        <a href="../#projects" class="brand page-logo"><img src="../favicon.svg" width="29" height="29" alt=""><span id="owner"></span></a>
+        <span class="mast-title" data-word="workspace"></span>
+    </header>
+    <main>
+        <section class="drawing" aria-labelledby="title">
+            <div class="introduction">
+                <h1 id="title"></h1>
+                <p id="brief"></p>
+                <label id="variants-label" hidden><span data-word="variantLabel"></span> <select id="variants"></select></label>
+            </div>
+            <div class="stage" id="stage">
+                <img id="poster" alt="" hidden>
+                <p id="status" role="status" data-word="loading"></p>
+            </div>
+            <div class="drawing-foot">
+                <div><span class="caption" data-word="bounds"></span><output id="dimensions">—</output></div>
+                <p id="phase" role="status" aria-live="polite"></p>
+                <fieldset id="tools" disabled>
+                    <span id="kinematic" hidden data-word="kinematic"></span>
+                    <button type="button" id="run-drive" data-word="run"></button>
+                </fieldset>
+            </div>
+        </section>
+        <aside id="inspection" aria-labelledby="inspect-title" hidden>
+            <h2 id="inspect-title" data-word="inspect"></h2>
+            <fieldset class="inspection-panel" id="inspect-tools">
+                <label><span data-word="section"></span><select id="section"><option value="" data-word="off"></option><option>X</option><option>Y</option><option>Z</option></select></label>
+                <label id="cut-control" hidden><span data-word="offset"></span><input id="cut" type="range" min="0" max="100" value="50"></label>
+                <label><span data-word="explode"></span><input id="explode" type="range" min="0" max="100" value="0"></label>
+                <label><span data-word="component"></span><select id="component"></select></label>
+                <button type="button" id="reset" data-word="reset"></button>
+            </fieldset>
+        </aside>
+    </main>
+    <details id="references" hidden>
+        <summary data-word="referenceViews"></summary>
+        <div id="gallery"></div>
+    </details>
+    <footer>
+        <span id="gesture-hint" data-word="hint"></span>
+        <a id="source" class="source" target="_blank" rel="noopener" hidden data-word="original"></a>
+    </footer>
+    <script type="module" src="viewer.js"></script>
+</body>
+</html>
