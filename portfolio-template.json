@@ -19,6 +19,23 @@
             }
         ]
     },
+    "graphicsHint": {
+        "message": "The page is responding slowly. If your browser offers graphics or hardware acceleration, turning it on in Settings and relaunching may help.",
+        "dismiss": "Dismiss"
+    },
+    "displaySettings": {
+        "title": "Display settings",
+        "current": "Current effects",
+        "maximum": "Preferred maximum",
+        "none": "None",
+        "medium": "Medium",
+        "high": "High",
+        "instructions": "The page can lower effects if it slows down. At Medium or High, double-click or double-tap the slider, or press Enter on it, to switch between Eye and Space.",
+        "automatic": "Return to automatic",
+        "pending": "Checking graphics support…",
+        "unavailable": "This browser can’t render these effects. You can still explore every project.",
+        "noScript": "Turn on JavaScript to use visual effects."
+    },
     "sections": {
         "about": {
             "menu": "Word in the navigation bar",

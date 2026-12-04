@@ -44,6 +44,23 @@
             }
         ]
     },
+    "graphicsHint": {
+        "message": "The page is responding slowly. If your browser offers graphics or hardware acceleration, turning it on in Settings and relaunching may help.",
+        "dismiss": "Dismiss"
+    },
+    "displaySettings": {
+        "title": "Display settings",
+        "current": "Current effects",
+        "maximum": "Preferred maximum",
+        "none": "None",
+        "medium": "Medium",
+        "high": "High",
+        "instructions": "The page can lower effects if it slows down. At Medium or High, double-click or double-tap the slider, or press Enter on it, to switch between Eye and Space.",
+        "automatic": "Return to automatic",
+        "pending": "Checking graphics support…",
+        "unavailable": "This browser can’t render these effects. You can still explore every project.",
+        "noScript": "Turn on JavaScript to use visual effects."
+    },
     "sections": {
         "about": {
             "menu": "About",
@@ -67,7 +84,7 @@
             "menu": "",
             "label": "Archive",
             "title": "My Projects",
-            "summary": "Open a category to explore more of my personal, club, class, and research work."
+            "summary": "Open a category to explore my work, personal projects, research, and school projects."
         },
         "contact": {
             "menu": "Contact",
@@ -171,6 +188,17 @@
     ],
     "collections": [
         {
+            "id": "internship-work-projects",
+            "title": "Internship / Work Projects",
+            "summary": "Projects I worked on during internships and at work.",
+            "itemNoun": "project",
+            "itemNounPlural": "projects",
+            "carousel": true,
+            "categories": [
+                "Internship / Work Projects"
+            ]
+        },
+        {
             "id": "personal-projects",
             "title": "Personal Projects",
             "summary": "Robots, 3D printers, electronics, and software I worked on in my own time.",
@@ -185,28 +213,6 @@
             ]
         },
         {
-            "id": "internship-work-projects",
-            "title": "Internship / Work Projects",
-            "summary": "Projects I worked on during internships and at work.",
-            "itemNoun": "project",
-            "itemNounPlural": "projects",
-            "carousel": true,
-            "categories": [
-                "Internship / Work Projects"
-            ]
-        },
-        {
-            "id": "club-projects",
-            "title": "Club Projects",
-            "summary": "Robots I built with other students to test ideas, teach each other, and learn new skills.",
-            "itemNoun": "project",
-            "itemNounPlural": "projects",
-            "carousel": true,
-            "categories": [
-                "Club Projects"
-            ]
-        },
-        {
             "id": "awards-research",
             "title": "Awards, Certificates & Research",
             "summary": "My research, training programs, certificates, and other projects I worked on outside of class.",
@@ -215,6 +221,17 @@
             "carousel": true,
             "categories": [
                 "Awards & Certificates"
+            ]
+        },
+        {
+            "id": "club-projects",
+            "title": "School Projects",
+            "summary": "Robots I built with other students to test ideas, teach each other, and learn new skills.",
+            "itemNoun": "project",
+            "itemNounPlural": "projects",
+            "carousel": true,
+            "categories": [
+                "School Projects"
             ]
         },
         {
@@ -400,7 +417,7 @@
             "category": "Robotics",
             "additionalCategories": [],
             "period": "January to December 2025",
-            "collectionOrder": 3,
+            "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted to sell a compact swerve pod that FTC teams could put on a robot without designing their own.",
@@ -464,10 +481,10 @@
         {
             "id": "simple-swerve-drive",
             "title": "Simple Swerve Drive",
-            "category": "Robotics",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "March 4 to April 24, 2024",
-            "collectionOrder": 5,
+            "collectionOrder": 1,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I started this right after the 2023 to 2024 NYC FTC Championship to get hands on experience with swerve.",
@@ -535,10 +552,10 @@
         {
             "id": "ftc-9384-eggwuuhh",
             "title": "FTC 9384 Robot: EggWUUUHH",
-            "category": "Robotics",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "September 9, 2023 to March 16, 2024",
-            "collectionOrder": 6,
+            "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
             "summary": "This was Team 9384's CENTERSTAGE robot and my last FTC robot in high school.",
@@ -614,10 +631,10 @@
         {
             "id": "tubba-odometry",
             "title": "Tubba Odometry Pods",
-            "category": "Robotics",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Fall 2023 to March 2024",
-            "collectionOrder": 7,
+            "collectionOrder": 3,
             "featured": true,
             "featuredOrder": 4,
             "summary": "Few small FTC odometry pods were available to buy at the time, so I designed our own.",
@@ -681,10 +698,10 @@
         {
             "id": "ftc-9384-crabby",
             "title": "FTC 9384 Robot: Crabby",
-            "category": "Robotics",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "September 10, 2022 to March 5, 2023",
-            "collectionOrder": 8,
+            "collectionOrder": 9,
             "featured": false,
             "featuredOrder": 0,
             "summary": "We needed a robot that could cycle cones onto POWERPLAY's junctions quickly and accurately.",
@@ -752,10 +769,10 @@
         {
             "id": "omnibot",
             "title": "OmniBot",
-            "category": "Club Projects",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Fall 2026",
-            "collectionOrder": 1,
+            "collectionOrder": 8,
             "featured": false,
             "featuredOrder": 0,
             "summary": "OmniBot is the club robot I wish we had when I was first learning coding.",
@@ -1147,10 +1164,10 @@
         {
             "id": "self-balancing-robot",
             "title": "Self Balancing Robot",
-            "category": "Club Projects",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Spring 2026",
-            "collectionOrder": 2,
+            "collectionOrder": 7,
             "featured": false,
             "featuredOrder": 0,
             "summary": "PID control is easy to write down and hard to actually feel, and we wanted a project that changed that.",
@@ -1235,10 +1252,10 @@
         {
             "id": "crab-crawler",
             "title": "Crab Crawler",
-            "category": "Club Projects",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Spring 2026",
-            "collectionOrder": 3,
+            "collectionOrder": 5,
             "featured": false,
             "featuredOrder": 0,
             "summary": "We wanted a small walking robot students could understand and change without a complicated drivetrain.",
@@ -1306,10 +1323,10 @@
         {
             "id": "trainui-mini",
             "title": "TrainUI Mini",
-            "category": "Club Projects",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Fall 2026",
-            "collectionOrder": 6,
+            "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted each club lesson to build toward something useful instead of students only running example programs.",
@@ -2144,7 +2161,7 @@
             "category": "Internship / Work Projects",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 3,
+            "collectionOrder": 5,
             "featured": true,
             "featuredOrder": 2,
             "summary": "We needed one complete robot to test the new A301 motors on.",
@@ -2254,7 +2271,7 @@
             "category": "Internship / Work Projects",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 4,
+            "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I designed this from scratch during my internship as the Swechanum robot's swerve drive.",
@@ -2374,7 +2391,7 @@
             "category": "Internship / Work Projects",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 5,
+            "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
             "summary": "This program took two students all the way to a robot they designed, wired, and programmed themselves.",
@@ -2480,7 +2497,7 @@
             "category": "Internship / Work Projects",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 6,
+            "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
             "summary": "We needed something simple that could drive the new A301 hardware right away.",
@@ -2608,7 +2625,7 @@
             "category": "Electronics",
             "additionalCategories": [],
             "period": "Started October 2, 2026",
-            "collectionOrder": 17,
+            "collectionOrder": 9,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted a small character I could carry that reacts to being held and touched instead of looping one animation.",
@@ -2698,7 +2715,7 @@
             "category": "Internship / Work Projects",
             "additionalCategories": [],
             "period": "Started October 2026",
-            "collectionOrder": 7,
+            "collectionOrder": 1,
             "featured": true,
             "featuredOrder": 3,
             "summary": "I made Torque so a team could do all of their robot work in one free app, even before the robot exists.",
@@ -2947,10 +2964,10 @@
         {
             "id": "pushbot",
             "title": "PushBot",
-            "category": "Club Projects",
+            "category": "School Projects",
             "additionalCategories": [],
             "period": "Started September 2026",
-            "collectionOrder": 7,
+            "collectionOrder": 6,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted my old high school robot running again.",
@@ -3025,7 +3042,7 @@
             "category": "Electronics",
             "additionalCategories": [],
             "period": "September 2026",
-            "collectionOrder": 9,
+            "collectionOrder": 17,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I made this to fit MotionModule's dashboard style and updater into something much smaller.",
@@ -3096,7 +3113,7 @@
             "category": "Software",
             "additionalCategories": [],
             "period": "November 2026",
-            "collectionOrder": 2,
+            "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted something always on screen, and fun to look at, that tells me which Claude Code session needs me.",

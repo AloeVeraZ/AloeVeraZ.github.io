@@ -290,7 +290,9 @@ function Send-Click {
 
 function Send-Key {
     param($Page, [string]$Key, [string]$Code, [int]$KeyCode)
-    Invoke-Page $Page 'Input.dispatchKeyEvent' @{ type = 'keyDown'; key = $Key; code = $Code; windowsVirtualKeyCode = $KeyCode } | Out-Null
+    $down = @{ type = 'keyDown'; key = $Key; code = $Code; windowsVirtualKeyCode = $KeyCode }
+    if ($Key -eq 'Enter') { $down.text = "`r" }
+    Invoke-Page $Page 'Input.dispatchKeyEvent' $down | Out-Null
     Invoke-Page $Page 'Input.dispatchKeyEvent' @{ type = 'keyUp'; key = $Key; code = $Code; windowsVirtualKeyCode = $KeyCode } | Out-Null
 }
 
@@ -361,25 +363,32 @@ function Get-GpuProcessId {
 }
 
 # ---- Effects levels --------------------------------------------------------------
-# A script for Page.addScriptToEvaluateOnNewDocument that has every load start
-# at the given level ('low', 'medium' or 'high'), as a visitor who chose it on
-# the slider and has put it back up three times would: the frame monitor never
-# steps it down, so a run measures the level it asked for. With none, it
-# clears everything the visit kept, so every load is a first visit (Medium).
+# Set the visitor's preferred maximum at startup and discard earlier measurements.
+# An empty level starts a fresh automatic visit. "low" is a legacy CLI alias.
 function Get-EffectsLevelScript {
-    param([string]$Level = '')
-    if ($Level) { "try { sessionStorage.setItem('portfolio-effects-level', '$Level'); sessionStorage.setItem('portfolio-effects-overrides', '3'); sessionStorage.removeItem('portfolio-effects-lag'); } catch (e) {}" }
-    else { "try { ['portfolio-effects-level', 'portfolio-effects-lag', 'portfolio-effects-overrides'].forEach(k => sessionStorage.removeItem(k)); } catch (e) {}" }
+    param([ValidateSet('', 'none', 'medium', 'high', 'low')][string]$Level = '')
+    if ($Level -eq 'low') { $Level = 'none' }
+    $choice = if ($Level) { "sessionStorage.setItem('portfolio-effects-level', '$Level');" } else { "sessionStorage.removeItem('portfolio-effects-level');" }
+    "try { $choice sessionStorage.removeItem('portfolio-effects-lag'); sessionStorage.removeItem('portfolio-effects-renderer-ceiling'); } catch (e) {}"
 }
 
-# Moves the slider to a level the way the keyboard does: the range input's
-# value, then the change event the page listens for. Like a visitor's move it
-# can be stepped down again by the frame monitor, unless the load was pinned
-# with Get-EffectsLevelScript.
+# Use the footer disclosure and the native range's keyboard behavior. Browsers
+# that failed the graphics check leave this input disabled.
 function Set-EffectsLevel {
-    param($Page, [ValidateSet('low', 'medium', 'high')][string]$Level)
-    $index = @{ low = 0; medium = 1; high = 2 }[$Level]
-    Invoke-PageJs $Page "(() => { const i = document.getElementById('fx-level'); i.value = '$index'; i.dispatchEvent(new Event('change', { bubbles: true })); return document.documentElement.dataset.effects; })()"
+    param($Page, [ValidateSet('none', 'medium', 'high', 'low')][string]$Level)
+    if ($Level -eq 'low') { $Level = 'none' }
+    $current = Invoke-PageJs $Page "(() => { const input = document.getElementById('fx-level'); if (input.disabled) return -1; const settings = document.getElementById('display-settings'); if (!settings.open) settings.querySelector('summary').click(); input.focus(); return Number(input.value); })()"
+    if ($current -ge 0) {
+        switch ($Level) {
+            'none'   { Send-Key $Page 'Home' 'Home' 36 }
+            'high'   { Send-Key $Page 'End' 'End' 35 }
+            'medium' {
+                if ($current -eq 0) { Send-Key $Page 'ArrowRight' 'ArrowRight' 39 }
+                if ($current -eq 2) { Send-Key $Page 'ArrowLeft' 'ArrowLeft' 37 }
+            }
+        }
+    }
+    Invoke-PageJs $Page 'document.documentElement.dataset.effects'
 }
 
 function Start-BenchTrace {

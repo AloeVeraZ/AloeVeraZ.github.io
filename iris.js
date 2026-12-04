@@ -1,9 +1,7 @@
-/* The eye, at Medium: the first of Medium FX's hidden looks.
+/* The eye, at Medium: Medium FX's default backdrop.
 
-   Two quick presses on the effects slider's Medium stop go round Medium's looks: the still
-   stars, this, the pink desk (vapor.js), and the stars again (the slider code in
-   portfolio.js). It is the same eye as Low's (y2k.js) and High's (ego.js), with what lies
-   between them to spend.
+   A crack in the background, or two quick presses on the effects slider, goes between it and
+   the stars (portfolio.js). It is the same eye as High's (ego.js), with less to spend.
 
    Low's works out each cell on the page's own thread a few times a second. High's runs on
    the graphics card on every frame, through a second pass full of light. This is the one
@@ -75,12 +73,6 @@
                 a *= 0.5;
             }
             return s / 0.875;
-        }
-        float bayer(vec2 p) {
-            ivec2 c = ivec2(mod(p, 8.0));
-            int x = c.x, y = c.y, z = x ^ y;
-            int v = ((z & 1) << 5) | ((y & 1) << 4) | ((z & 2) << 2) | ((y & 2) << 1) | ((z & 4) >> 1) | ((y & 4) >> 2);
-            return (float(v) + 0.5) / 64.0;
         }
         void main() {
             vec2 cell = vec2(floor(gl_FragCoord.x), uGrid.y - 1.0 - floor(gl_FragCoord.y));
@@ -512,9 +504,12 @@
         canvas = document.createElement('canvas');
         canvas.className = 'iris-eye';
         canvas.setAttribute('aria-hidden', 'true');
-        gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' })
+        gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
             || canvas.getContext('webgl2');
         if (!gl) throw new Error('no WebGL 2');
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const renderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+        if (/swiftshader|llvmpipe|software|basic render/i.test(renderer)) throw new Error('software WebGL 2');
         canvas.addEventListener('webglcontextlost', event => event.preventDefault());
         const link = (fragment, names) => {
             const linked = gl.createProgram();
@@ -636,7 +631,8 @@
             // Under a project or in a hidden tab it stops; coming back wakes it (wake()).
             if (!shown || frame || underProject || document.hidden) return;
             // Asleep, its light breathes; that is all the screen pass draws then.
-            drawScreen(performance.now());
+            const now = performance.now();
+            if (Number.isFinite(window.portfolioSceneFrameInterval(now))) drawScreen(now);
             shimmer();
         }, sleep >= 1 ? SLEEP_MS : SHIMMER_MS);
     };
@@ -779,7 +775,7 @@
     const step = now => {
         frame = 0;
         if (!shown || underProject || document.hidden) return;
-        if (now - lastDraw < FRAME_MS) {
+        if (now - lastDraw < Math.max(FRAME_MS, window.portfolioSceneFrameInterval(now) - 3)) {
             frame = requestAnimationFrame(step);
             return;
         }
@@ -1054,8 +1050,12 @@
             document.removeEventListener('visibilitychange', onVisibility);
             document.removeEventListener('portfolio:modal-open', onModalOpen);
             document.removeEventListener('portfolio:modal-close', onModalClose);
-            // Off the page, but what was compiled for it is kept, so a switch back is at once.
-            canvas?.remove();
+            // Off the page and down to nothing, so its picture's memory goes back, but what was
+            // compiled for it is kept, so a switch back is at once.
+            if (canvas) {
+                canvas.width = canvas.height = 1;
+                canvas.remove();
+            }
         }
     };
 })();

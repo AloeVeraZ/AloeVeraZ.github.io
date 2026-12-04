@@ -625,7 +625,7 @@
     };
     const isBuilt = entry => !building || gl.getProgramParameter(entry.program, building.COMPLETION_STATUS_KHR);
     const finishProgram = entry => {
-        if (!gl.getProgramParameter(entry.program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(entry.program));
+        if (!gl.getProgramParameter(entry.program, gl.LINK_STATUS)) throw new DOMException(gl.getProgramInfoLog(entry.program), 'NotSupportedError');
         entry.uniforms = {};
         for (const name of UNIFORMS) entry.uniforms[name] = gl.getUniformLocation(entry.program, name);
         gl.useProgram(entry.program);
@@ -1303,7 +1303,8 @@
     };
     const setUp = target => {
         canvas = target;
-        gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+        gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
+            || canvas.getContext('webgl2');
         if (!gl || gl.isContextLost()) throw new Error('no WebGL 2');
         // A graphics card the browser only imitates, on the processor, would spend the whole
         // machine on this. The page keeps the still sky instead.
@@ -1652,20 +1653,16 @@
     };
     const tick = now => {
         frame = requestAnimationFrame(tick);
-        // Medium draws thirty times a second, and so does High on a machine the page has
-        // eased: at Medium only a world going into a hole takes it to every frame, and on an
-        // eased High only scrolling or the cursor moving. Every frame redrawn is the glass
-        // over it filtered again, which is most of what a frame of this costs.
-        // On an eased machine High keeps every frame for while someone is scrolling or moving;
-        // what moves fast on its own there is never far from moving, and the frames are dear.
-        // Medium's sky holds still, so it stays at thirty through a scroll (nothing in it
-        // changes), the cursor moving (it only bends the light under it a little) and a comet
-        // crossing. Any change under the glass sets the filtering off, so drawing the comets
-        // alone between the sky's frames saved nothing. On this laptop's 3x screen Medium had
-        // been drawing about 55 frames a second with a comet out, which was most of the time.
+        // Each draw also refreshes the glass over the sky. Leave frames available to
+        // scroll the page and show a pressed card, even during a fast-moving encounter.
         const rest = spec.rest || (eased || root.dataset.effectsPace ? 30 : 0);
         const quick = !rest || (spec.fixed ? fastThings > 0 : now - lastScrollAt < 450 || now - lastPointerAt < 600);
-        if (lastFrame && !quick && now - lastFrame < 1000 / rest - 4) return;
+        const interval = Math.max(window.portfolioSceneFrameInterval(now), quick ? 0 : 1000 / rest);
+        if (now - lastFrame < interval - 4) return;
+        if (!spec.fixed && lastScrollAt >= lastFrame) {
+            measureDepth();
+            scatter();
+        }
         const dt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 1 / 60;
         lastFrame = now;
         step(dt);
@@ -1682,7 +1679,7 @@
         // The other level's sky is built on the side meanwhile, so a change of level is at once.
         const other = level === 'high' ? 'medium' : 'high';
         (window.requestIdleCallback || (callback => window.setTimeout(callback, 1)))(() => {
-            if (gl && !broken) buildProgram(other);
+            if (gl && !broken && (other !== 'high' || root.dataset.rendererCeiling !== 'medium')) buildProgram(other);
         }, { timeout: 3000 });
     };
     const startLoop = () => {
@@ -1699,7 +1696,10 @@
             try {
                 finishProgram(prog);
             } catch (error) {
-                giveUp();
+                if (level === 'high' && !gl.isContextLost() && error.name === 'NotSupportedError') {
+                    window.portfolioCosmos.hide();
+                    document.dispatchEvent(new Event('portfolio:high-shader-failed'));
+                } else giveUp();
                 return;
             }
         }
@@ -1757,13 +1757,9 @@
         near.press(event.clientX, event.clientY);
     };
     const onScroll = () => {
-        // Medium's sky holds still as the page scrolls over it: nothing to measure or add.
-        // A change to High measures it afresh (show, arrive).
+        // Read the latest scroll position and page height in the next visible sky frame.
         if (spec.fixed) return;
-        measureDepth();
         lastScrollAt = performance.now();
-        // The page grows as its projects open; there is more of it to scatter things down.
-        scatter();
     };
     const onVisibility = () => {
         if (document.hidden) stopLoop();

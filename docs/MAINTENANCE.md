@@ -42,30 +42,15 @@ A project sheet has a quick overview (problem, method, result), a step-by-step "
 
 ## Visual effects
 
-A slider at the right of the navigation bar (the last row of the menu on a phone) sets one of three effects levels. Every visit starts at **Medium**, on a sleeping eye that opens on click. The choice holds for the rest of the visit, and if the page starts to stutter it steps down one level at a time.
+The homepage checks rendering support before starting a background. It starts compatible fresh visits at High and uses sustained frame times to adjust one level at a time in either direction. Upward trials wait for a quiet period and back off after failure. A graphics compatibility failure keeps the page on None.
 
-| Level | What you get | Built to run on |
-| --- | --- | --- |
-| **Low** | A 2D character eye; its alternate starfield is still and light | Windows' minimum spec: a ~1 GHz dual-core with basic graphics |
-| **Medium** (default) | A finer animated character eye, cursor-leaning cards and turning rings; its alternate space backdrop runs on the GPU (`cosmos.js`) | An ordinary 11th or 12th gen laptop |
-| **High** | The finest character eye with moving fibres, bloom and shafts; its alternate galaxy adds a beating black-hole heart, orbs, fleets, frosted glass and a custom cursor | No ceiling |
+| Level | Backdrop |
+| --- | --- |
+| **None** | Solid black, no eye, galaxy, or cracks |
+| **Medium** | A WebGL character eye or a moving space scene |
+| **High** | The more detailed eye or galaxy, plus refraction on supported browsers |
 
-All three share the same look: near black, almost colourless, lit at the rims, with glass cards modelled on Apple's Liquid Glass. The sky goes dark a few seconds after the last input and comes back when you move. Every change of level or look plays a transition (`shift` and `warp` in `portfolio.js`), and reduced-motion settings skip them.
-
-<details>
-<summary><b>Hidden looks</b> (spoilers)</summary>
-
-Click the diamond once, or press any stop of the slider twice quickly, to cycle through that level's hidden looks. Each level remembers its own choice during the visit; a reload returns all three to their eyes.
-
-| Level | Looks | Files |
-| --- | --- | --- |
-| Low | A dithered 2D eye in the style of the web around 2000, with glossy dialog windows; stars are one switch away | `y2k.js`, `y2k.css` |
-| Medium | A finely animated eye → stars → a pink late-90s desktop overrun by a broken robot and hundreds of pop-ups that link to the site's own projects and sections | `iris.js`, `iris.css`, `vapor.js`, `vapor.css` |
-| High | A fully animated eye with moving fibres, flaring veins and sparks → stars | `ego.js`, `ego.css` |
-
-The eye is the default at all levels and starts asleep until a page press rouses it (reduced motion starts awake). Medium and High show a stirring slit of tiny characters while asleep, then open on click and build from the bones out over five seconds before waking. If WebGL 2 cannot run, those levels use the 2D eye so the background still appears. At every level, double-press the visible eye to tint its iris and track the pointer for ten seconds; afterward its resting color returns and it stops tracking.
-
-</details>
+Open **Display settings** in the footer to see the current tier, choose a preferred maximum, or restore automatic selection. A maximum of None keeps the background off for the tab. On Medium and High, double-clicking or double-tapping the range, or pressing Enter while it is focused, plays the same transition as clicking a background crack. With reduced motion the scene changes directly. The active backdrop survives tier changes between Medium and High.
 
 ## Files
 
@@ -76,10 +61,10 @@ The eye is the default at all levels and starts asleep until a page press rouses
 | `portfolio-template.json` | One example of each kind of object in the data, to copy |
 | `portfolio.js` | Renders the page from the data; runs the slider, still sky, transitions and frame monitor |
 | `portfolio.css` | Layout, responsive rules, design tokens and effects |
-| `cosmos.js` | The living sky for Medium and High (never loaded at Low) |
+| `cosmos.js` | The living sky for Medium and High (never loaded in None) |
 | `glass.js` | The liquid glass on the bar, cards and buttons |
 | `navbar.css` | The floating navigation bar |
-| `y2k.*`, `iris.*`, `vapor.*`, `ego.*` | The hidden looks, loaded only on demand |
+| `iris.*`, `ego.*` | Medium's and High's eyes, loaded only on demand |
 | `privacy.html`, `terms.html`, `updates.html`, `404.html` | Other pages, styled by `page.css` and `page.js` (`updates.html` lists the site's major versions) |
 | `fonts.css`, `icons.css` | Self-hosted Inter, Barlow Condensed and Font Awesome subset |
 | `assets/` | Photos, GIFs, graphics and fonts |

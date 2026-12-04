@@ -24,7 +24,7 @@ The site feels like a window into space, with the engineering work in the foregr
 | **Motion & depth** | The cosmic backdrop moves behind the page while cards respond to the cursor. Animated transitions connect the different looks. |
 | **Images & space** | Large build photos sit inside a consistent card layout, with generous gaps between sections and compact tags for the technical details. |
 
-The navigation's three-dot slider sets **Low, Medium, or High** effects, from left to right. Every level starts with its own animated eye; Medium is the default. Low uses a light 2D eye, Medium adds cursor-leaning cards and turning rings, and High adds the most detailed eye plus a moving galaxy when you switch to its alternate sky. The page adapts to smaller screens and respects reduced-motion preferences.
+The site chooses **High, Medium, or None** using graphics support and measured frame times. Sustained slow frames lower the effects. When performance recovers, the page can try a higher level again. **Display settings** in the footer shows the current level and lets you set a maximum for the tab or return to automatic selection. None keeps the portfolio on solid black without background animation or cracks.
 
 ## The work
 
@@ -41,7 +41,7 @@ The page moves from an introduction and About Me into Skills, Featured Projects,
 
 ## Alternate looks
 
-The same portfolio has a different visual personality behind the star. **Click the star once, or press a slider stop twice quickly, to cycle through the looks available at that effects level.** These are the two main alternate styles:
+Medium and High have two backdrops, Eye and Space. Click a crack in the background, or open **Display settings** in the footer and double-click or double-tap the slider. Pressing **Enter** on the focused slider does the same thing. The crack opens to white and reveals the other scene. Reduced-motion visits switch directly.
 
 ### The eye · High effects
 
@@ -51,23 +51,11 @@ The same portfolio has a different visual personality behind the star. **Click t
 
 A giant eye fills the background with moving iris fibres, lit veins, sparks, and a flowing aura. Visible dithering, separated color channels, and light bleeding across the image give it the feel of a glowing digital display. Purple glass controls and luminous lettering carry that palette into the portfolio itself.
 
-The eye is the default backdrop at Low, Medium and High and starts asleep, lids shut on a black page (with a stirring slit of light at Medium and High). Click the background once: a ripple spreads from the click, the lids open on a plain circle, and the eye assembles from its internal structure before waking up. Low draws a 2D character eye, Medium builds a finer WebGL2 character eye, and High adds moving fibres, veins, sparks and bloom. If WebGL 2 is unavailable, Medium and High use the 2D eye so the background still works. **Double-click the eye** to tint its iris and let it follow your cursor for ten seconds; then its resting color returns and it goes back to looking around.
+On Medium and High, the eye starts asleep until you click the background. Medium draws a WebGL character eye. High adds moving fibres, veins, sparks and bloom. Double-click the visible eye to tint the iris and have it follow your cursor for ten seconds.
 
-*Try it: move the slider to High, then click the star.*
+### Space
 
-### The robot desktop · Medium effects
-
-![Medium-effects retro desktop: pink grid wallpaper, overlapping lavender and teal windows, pixel robots, progress bars, and scattered digital glitches](docs/images/portfolio-desktop-medium.webp)
-
-**Pastel pink · Pixel robots · A desktop coming apart**
-
-Pink grid wallpaper sits behind a growing stack of lavender, teal, and hot-pink windows. Heavy black borders, hard offset shadows, pixel lettering, and blocky progress bars give the interface a late-90s desktop feel. The mischievous robot appears in glitching windows while digital static spills across the screen.
-
-The windows are part of the portfolio: project and section links become desktop items, alongside a print job and an infill control. Drag windows around, minimize them to the bottom bar, or poke the robot. The familiar name and page sections remain underneath the disorder.
-
-*Try it: move the slider to Medium, then click the star to cycle past the eye to the desktop.*
-
-Alternate looks load only when selected. Each level remembers its own look during the visit; reloading returns all three to their default eyes. The star briefly glints on arrival and occasionally while browsing to invite exploration.
+Space shows a moving galaxy and orbiting objects. High adds more detail, depth and motion. Switching back through a crack returns to the resting eye while keeping your place in the portfolio.
 
 ## Behind the site
 
@@ -75,8 +63,8 @@ Built from scratch with **HTML, CSS, and JavaScript**, hosted directly on **GitH
 
 - **Structure:** `index.html` provides the page sections, navigation, and project-sheet shell. It includes initial text so the page can show useful content before the data loads.
 - **Content:** `portfolio-data.json` holds the profile, headings, skills, collections, projects, and links. `portfolio.js` fetches it and builds the cards, galleries, project sheets, and other interactions.
-- **Design:** `portfolio.css` defines the layout, typography, spacing, responsive rules, and transitions. `navbar.css` handles the floating navigation and effects slider; `glass.js` supplies the glass effects.
-- **Backdrops:** `cosmos.js` draws the animated space scene. Separate scripts and styles provide the eye and retro desktop looks when discovered.
+- **Design:** `portfolio.css` defines the layout, typography, footer controls, responsive rules, and transitions. `navbar.css` handles the floating navigation. `glass.js` supplies the glass effects.
+- **Backdrops:** `cosmos.js` draws the animated space scene. Medium and High load their respective eye scripts and styles on demand.
 - **Assets:** WebP photos, smaller card images, fonts, and icons are served from the repository. Project videos use YouTube embeds when opened.
 
 Content and presentation are kept separate: adding a build usually means adding its media and a project record, while the shared rendering code gives it the same card and sheet layout as the rest.

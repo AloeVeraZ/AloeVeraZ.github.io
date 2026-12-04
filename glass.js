@@ -580,8 +580,10 @@
         return 'lens';
     };
     const applyMode = () => {
-        const next = pickMode();
-        const high = root.dataset.effects === 'high';
+        // Don't build refraction maps until we know hardware can draw them.
+        const renderer = root.dataset.effectsRenderer;
+        const high = root.dataset.effects === 'high' && !!renderer && renderer !== 'software';
+        const next = high ? pickMode() : 'frost';
         if (high) startWatching();
         if (next !== mode) {
             mode = next;
@@ -619,7 +621,7 @@
             .observe(navbar, { attributes: true, attributeFilter: ['data-nav-open'] });
     }
 
-    new MutationObserver(applyMode).observe(root, { attributes: true, attributeFilter: ['data-effects', 'data-effects-pace'] });
+    new MutationObserver(applyMode).observe(root, { attributes: true, attributeFilter: ['data-effects', 'data-effects-pace', 'data-effects-renderer'] });
     if (plainGlass) {
         if (plainGlass.addEventListener) plainGlass.addEventListener('change', applyMode);
         else if (plainGlass.addListener) plainGlass.addListener(applyMode);

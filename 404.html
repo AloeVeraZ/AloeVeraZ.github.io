@@ -3,7 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <!-- WebKit upgrades localhost assets to HTTPS even on a plain HTTP preview server. -->
+    <script>
+    if (location.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+        const policy = document.createElement('meta');
+        policy.httpEquiv = 'Content-Security-Policy';
+        policy.content = 'upgrade-insecure-requests';
+        document.head.appendChild(policy);
+    }
+    </script>
+    <noscript><meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests"></noscript>
 
     <title>Page Not Found | Angelo Demetroulakos</title>
     <meta name="description" content="That page does not exist. Head back to the portfolio to find robotics, CAD and 3D printing projects.">

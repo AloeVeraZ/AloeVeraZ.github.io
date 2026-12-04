@@ -3,7 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <!-- WebKit upgrades localhost assets to HTTPS even on a plain HTTP preview server. -->
+    <script>
+    if (location.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+        const policy = document.createElement('meta');
+        policy.httpEquiv = 'Content-Security-Policy';
+        policy.content = 'upgrade-insecure-requests';
+        document.head.appendChild(policy);
+    }
+    </script>
+    <noscript><meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests"></noscript>
 
     <title>Angelo Demetroulakos | Mechanical Engineering & Robotics Portfolio</title>
     <meta name="description" content="Mechanical engineering portfolio of Angelo Demetroulakos: swerve drives, FTC competition robots, scratch-built 3D printers, CAD design, and controls work, with source files for every build.">
@@ -46,44 +55,50 @@
     <!-- The visual effects level, decided before anything is drawn so the
          stylesheets paint the right backdrop and glass from the first frame
          and the sky is never set up for a visitor who will not see it.
-         Written to html[data-effects] (low, medium or high) with the reason
+         Written to html[data-effects] (none, medium or high) with the reason
          in data-effects-reason; portfolio.js takes it from there.
 
-         Every visit starts Medium, the glass over a still backdrop, on every
-         machine: the frame monitor in portfolio.js steps it down a stop at
-         a time if it stutters. Within a visit (this tab, sessionStorage) a
-         reload or a trip to the policy pages and back carries on where the
-         visit was: the level last chosen on the slider, or the one the page
-         stepped down to after it, whichever came last -- choosing clears
-         the step. Levels used to be kept across visits in localStorage;
-         what an older visit left there is cleared. Anything unreadable or
-         unexpected in storage is ignored. -->
+         A fresh visit tries High first. A choice on the slider, or a level
+         selected for this tab by the performance monitor, survives reloads. -->
     <script>
     (function () {
-        var root = document.documentElement, levels = ['low', 'medium', 'high'];
+        var root = document.documentElement, levels = ['none', 'medium', 'high'];
         var read = function (area, key) { try { return window[area].getItem(key) || ''; } catch (error) { return ''; } };
         var forget = function (area, key) { try { window[area].removeItem(key); } catch (error) {} };
         forget('localStorage', 'portfolio-effects-level');
         forget('localStorage', 'portfolio-effects-override-v3');
-        var level = 'medium', reason = 'default';
+        var level = 'high', reason = 'default';
         var chosen = read('sessionStorage', 'portfolio-effects-level');
         var slow = read('sessionStorage', 'portfolio-effects-lag');
-        if (levels.indexOf(slow) > -1) { level = slow; reason = 'lag'; }
-        else if (levels.indexOf(chosen) > -1) { level = chosen; reason = 'manual'; }
+        if (chosen === 'low') chosen = 'none';
+        if (slow === 'low') slow = 'none';
+        if (levels.indexOf(chosen) >= 0) {
+            root.dataset.effectsCeiling = chosen;
+            level = chosen;
+            reason = 'manual';
+        }
+        if (levels.indexOf(slow) >= 0 && (reason === 'default' || levels.indexOf(slow) < levels.indexOf(level))) {
+            level = slow;
+            reason = 'lag';
+        }
         root.setAttribute('data-effects', level);
         root.setAttribute('data-effects-reason', reason);
     })();
     </script>
     <link rel="stylesheet" href="fonts.css?v=20261103a">
     <link rel="stylesheet" href="icons.css?v=20261103a">
-    <link rel="stylesheet" href="portfolio.css?v=20261203-centered-cards">
-    <link rel="stylesheet" href="navbar.css?v=20261202-nav-toggle">
+    <link rel="stylesheet" href="portfolio.css?v=20261203-explore-projects">
+    <link rel="stylesheet" href="navbar.css?v=20261203-display-settings">
     <!-- Set before the first paint, cleared once portfolio-data.json has been
          rendered: the sections below About wait for it (portfolio.css), so
          the cards arriving cannot push what a phone is already showing. Four
          seconds at most if the scripts never run, ten while portfolio.js is
          still waiting on a slow connection. -->
-    <script>document.documentElement.classList.add('awaiting-data'); setTimeout(function release(waited) { if (window.portfolioDataPending && waited < 10000) return setTimeout(release, 1000, waited + 1000); document.documentElement.classList.remove('awaiting-data'); }, 4000, 4000);</script>
+    <script>
+    const portfolioEntryHash = location.hash;
+    document.documentElement.classList.add('awaiting-data');
+    setTimeout(function release(waited) { if (window.portfolioDataPending && waited < 10000) return setTimeout(release, 1000, waited + 1000); document.documentElement.classList.remove('awaiting-data'); }, 4000, 4000);
+    </script>
 
     <script type="application/ld+json">
     {
@@ -105,6 +120,33 @@
     </script>
 </head>
 <body>
+    <template id="background-effects">
+        <div class="background-grid" aria-hidden="true"></div>
+        <div class="sky-life" aria-hidden="true" hidden>
+            <span class="sky-nebula-spin"></span>
+            <span class="sky-core-glow"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-glint"></span>
+            <span class="sky-shooting"></span>
+            <span class="sky-planet sky-ringed"></span>
+            <span class="sky-planet sky-mooned"><i class="sky-moon"></i></span>
+            <span class="sky-planet sky-orb"></span>
+        </div>
+        <canvas class="cosmos" aria-hidden="true" hidden></canvas>
+    </template>
+    <div class="page-scroll-progress" aria-hidden="true">
+        <span class="page-scroll-track"><i class="page-scroll-fill"></i></span>
+    </div>
 
     <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -119,25 +161,6 @@
                 <li><a href="#skills" data-content="sections.skills.menu">Skills</a></li>
                 <li><a href="#projects" data-content="sections.projects.menu">Projects</a></li>
                 <li><a href="#contact" data-content="sections.contact.menu">Contact</a></li>
-                <li class="performance-control">
-                    <!-- The effects slider: Low on the left, Medium in the
-                         middle, High on the right (portfolio.js), with no
-                         word shown for any of them. The range input carries
-                         the keyboard and the screen reader; the track drawn
-                         after it is what shows, and takes the pointer. Where
-                         the thumb sits comes from html[data-effects], so it
-                         is right from the first paint. -->
-                    <div class="fx-controls">
-                        <button class="fx-background-button" id="fx-background" type="button" aria-label="Switch background">
-                            <svg class="fx-slider-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 .75Q9.1 6.9 15.25 8 9.1 9.1 8 15.25 6.9 9.1.75 8 6.9 6.9 8 .75Z"/></svg>
-                        </button>
-                        <div class="fx-slider" id="fx-slider">
-                            <input class="fx-slider-input" id="fx-level" type="range" min="0" max="2" step="1" value="1" autocomplete="off" aria-label="Visual effects" aria-valuetext="Medium" aria-describedby="fx-slider-hint">
-                            <span class="fx-slider-track" aria-hidden="true"><span class="fx-slider-rail"><i class="fx-slider-fill"></i><i class="fx-slider-stop"></i><i class="fx-slider-stop"></i><i class="fx-slider-stop"></i></span><b class="fx-slider-thumb"></b></span>
-                            <span class="visually-hidden" id="fx-slider-hint">Every level starts with its own animated eye. Low uses a light 2D eye, Medium adds cursor-leaning cards and turning rings, and High adds the most detailed eye, a moving galaxy and frosted glass.</span>
-                        </div>
-                    </div>
-                </li>
             </ul>
         </div>
     </nav>
@@ -193,7 +216,7 @@
                 <div class="library-heading">
                     <span class="section-label" data-content="sections.archive.label">Archive</span>
                     <h3 data-content="sections.archive.title">My Projects</h3>
-                    <p data-content="sections.archive.summary">Open a category to explore more of my personal, club, class, and research work.</p>
+                    <p data-content="sections.archive.summary">Open a category to explore my work, personal projects, research, and school projects.</p>
                 </div>
                 <div class="project-collections" id="project-collections"></div>
             </div>
@@ -260,10 +283,59 @@
                 <a href="/updates.html">Updates</a>
                 <a href="https://github.com/AloeVeraZ/AloeVeraZ.github.io" target="_blank" rel="noopener">Source</a>
             </nav>
+            <details id="display-settings">
+                <summary data-content="displaySettings.title">Display settings</summary>
+                <div class="fx-settings-panel">
+                    <p class="fx-current"><span data-content="displaySettings.current">Current effects</span> <output id="fx-value" for="fx-level">None</output></p>
+                    <p class="fx-availability fx-pending" data-content="displaySettings.pending">Checking graphics support…</p>
+                    <p class="fx-availability fx-unavailable" data-content="displaySettings.unavailable">This browser can’t render these effects. You can still explore every project.</p>
+                    <noscript><p data-content="displaySettings.noScript">Turn on JavaScript to use visual effects.</p></noscript>
+                    <div id="fx-slider" class="fx-settings-controls">
+                        <label for="fx-level" data-content="displaySettings.maximum">Preferred maximum</label>
+                        <input id="fx-level" type="range" min="0" max="2" step="1" value="0" autocomplete="off" aria-valuetext="None" aria-describedby="fx-slider-hint" disabled>
+                        <div class="fx-scale" aria-hidden="true"><span data-content="displaySettings.none">None</span><span data-content="displaySettings.medium">Medium</span><span data-content="displaySettings.high">High</span></div>
+                        <p id="fx-slider-hint" data-content="displaySettings.instructions">The page can lower effects if it slows down. At Medium or High, double-click or double-tap the slider, or press Enter on it, to switch between Eye and Space.</p>
+                        <button type="button" id="fx-auto" data-content="displaySettings.automatic" disabled>Return to automatic</button>
+                    </div>
+                </div>
+            </details>
         </div>
     </footer>
 
-    <script src="portfolio.js?v=20261203-centered-cards"></script>
-    <script src="glass.js?v=20261103-audit"></script>
+    <div class="graphics-hint" id="graphics-hint" hidden>
+        <p data-content="graphicsHint.message">The page is responding slowly. If your browser offers graphics or hardware acceleration, turning it on in Settings and relaunching may help.</p>
+        <button type="button" data-content="graphicsHint.dismiss">Dismiss</button>
+    </div>
+    <div class="visually-hidden" id="graphics-hint-announcement" role="status"></div>
+
+    <template id="rift-template">
+        <span class="vapor-rift" aria-hidden="true">
+            <i class="vapor-rift-wave"></i>
+            <i class="vapor-rift-wave"></i>
+            <span class="vapor-crack-void"></span>
+            <svg class="vapor-crack-svg" viewBox="0 0 120 120">
+                <defs>
+                    <linearGradient id="crack-gradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#c9b8ff"/>
+                        <stop offset="50%" stop-color="#ffffff"/>
+                        <stop offset="100%" stop-color="#9dccff"/>
+                    </linearGradient>
+                </defs>
+                <g class="vapor-crack-half is-left">
+                    <path class="vapor-crack-branch" pathLength="100" d="M59 44 L47 36 L40 39 M58 63 L42 66 L34 74 M61 81 L49 91"/>
+                    <path class="vapor-crack-edge" pathLength="100" stroke="url(#crack-gradient)" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
+                </g>
+                <g class="vapor-crack-half is-right">
+                    <path class="vapor-crack-branch" pathLength="100" d="M62 32 L75 26 L82 29 M61 52 L78 48 L87 41 M62 72 L76 79 L83 89"/>
+                    <path class="vapor-crack-edge" pathLength="100" stroke="url(#crack-gradient)" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
+                </g>
+                <path class="vapor-crack-seam" pathLength="100" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
+            </svg>
+        </span>
+    </template>
+    <span class="cursor-dot" aria-hidden="true"></span>
+
+    <script src="portfolio.js?v=20261203-explore-projects"></script>
+    <script src="glass.js?v=20261202-software-13"></script>
 </body>
 </html>

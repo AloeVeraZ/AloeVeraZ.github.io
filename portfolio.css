@@ -193,6 +193,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { min-width: 0; scroll-behavior: smooth; scrollbar-width: none; background-color: var(--bg); }
+html[data-effects="none"]:not(:has(#projects:target)) { scroll-behavior: auto; }
 /* Trackpad swipes belong to this page. Keep vertical scrolling native. */
 html, body { overscroll-behavior-x: none; }
 body { position: relative; min-width: 0; isolation: isolate; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; overflow-x: hidden; -ms-overflow-style: none; transition: background-color .65s ease; }
@@ -333,7 +334,18 @@ html.effects-background-idle body { background-color: #000; }
     .page-scroll-track { left: 4px; }
 }
 
-.performance-control { display: flex; align-items: center; }
+/* Paint the portfolio immediately; show background effects only after the renderer is ready. */
+html:is([data-no-fx], [data-effects]:not([data-effects-renderer])),
+html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) body {
+    background: #000 !important;
+    transition: none;
+}
+html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) :is(.background-grid, .sky-life, .cosmos, .iris-eye,
+    .ego-scene, .switch-fx,
+    .vapor-rift, .rift-light, .cursor-dot, .cursor-spark, .cursor-ripple, .press-ripple),
+html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) body > p.visually-hidden[role="status"] {
+    display: none !important;
+}
 
 .hero-section { display: grid; overflow: hidden; isolation: isolate; }
 .badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(21,22,25,.68); border: 1px solid var(--line); color: var(--blue); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -364,6 +376,8 @@ html.awaiting-data footer { visibility: hidden; }
 main { width: min(var(--site-max-width), calc(100% - var(--page-inline-start) - var(--page-inline-end))); margin: auto; padding: 0; }
 .section { scroll-margin-top: var(--scroll-clearance); padding: var(--rhythm-section) 0; opacity: .72; transform: translateY(12px); transition: opacity .65s var(--ease), transform .65s var(--ease); content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .section.in-view { opacity: 1; transform: translateY(0); }
+/* Measure the sections above the anchor before the browser chooses where to land. */
+main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visible; }
 /* Wide enough that every section title stands on one line. At 45rem Skills &
    Expertise and Featured Projects broke onto two and read as twice the size
    of About Me and Contact & Links. */
@@ -504,6 +518,16 @@ main { width: min(var(--site-max-width), calc(100% - var(--page-inline-start) - 
    opened it. */
 .modal-overlay > .modal-card { transform: translateY(.75rem) scale(.98); transition: transform .18s var(--ease); }
 .modal-overlay.active > .modal-card { transform: none; transition-duration: .32s; }
+html[data-effects="none"] .modal-overlay,
+html[data-effects="none"] .modal-overlay > .modal-card {
+    transition: none;
+    transform: none;
+}
+html[data-effects="none"] main .section {
+    transition: none;
+    opacity: 1;
+    transform: none;
+}
 .modal-card { position: relative; width: min(var(--modal-max-width), 100%); max-height: min(calc(var(--visual-viewport-height) - max(var(--space-4), var(--safe-area-top)) - max(var(--space-4), var(--safe-area-bottom))), var(--modal-max-height)); overscroll-behavior: contain; background: var(--surface); color: var(--ink); }
 .modal-close { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 2; margin: 0; border: 1px solid var(--line); color: var(--ink); cursor: pointer; transition: transform .2s var(--ease), background .2s; }
 .modal-header { display: block; min-height: 2.625rem; padding-right: var(--space-8); margin-bottom: var(--rhythm-block); }
@@ -679,6 +703,16 @@ footer { background: transparent; }
     color: var(--ink);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    #hero-actions > a[href="#projects"] {
+        animation: explore-projects-pulse 1s ease-in-out .65s 1;
+    }
+    @keyframes explore-projects-pulse {
+        0%, 100% { scale: 1; }
+        45% { scale: 1.035; }
+    }
+}
+
 /* The About and Skills rows draw nothing of their own: the cards in them
    are the glass, and they stand on the page grid (below). */
 .about-highlights,
@@ -838,7 +872,7 @@ html :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
    which a gradient cannot. On a phone, which keeps the last button it touched
    hovered, the blue shows only while a finger is on the button. */
 :root { --glass-lit-ink: var(--ink); }
-html[data-effects="low"] {
+html[data-effects="none"] {
     --glass-lit-glow: 0 10px 26px -8px rgba(123, 168, 216, .55);
 }
 :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
@@ -1017,7 +1051,7 @@ html:is([data-effects="medium"], [data-effects="high"]) :is(.hero-buttons > .btn
    crossing the cards one in three. The glass is clear instead (Clear glass,
    below): nothing behind it is blurred, and the rim and the light on its
    face say glass. */
-html:is([data-effects="low"], [data-effects="medium"]) :is(.about-highlight, .skill-group, .project-card,
+html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) :is(.about-highlight, .skill-group, .project-card,
     .hero-buttons > .btn,
     .social-links > a, .social-links > .resume-icon-unavailable,
     .contact-links > .btn, .carousel-arrow, .icon-control) {
@@ -1054,7 +1088,7 @@ html[data-effects="medium"] {
    faint along the foot and right, a faint ring all round -- with no mask
    and no blur. Hover, focus and a press still turn the ring blue: it is
    whatever --glass-edge-paint says, transparent at rest. */
-html:is([data-effects="low"], [data-effects="medium"]) :is(.about-highlight, .skill-group, .project-card,
+html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) :is(.about-highlight, .skill-group, .project-card,
     .hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
     .contact-links > .btn, .carousel-arrow, .icon-control)::before {
     padding: 0;
@@ -1109,7 +1143,7 @@ html[data-effects="high"] {
     --glass-blur: 1.5px;
     --glass-brightness: .97;
 }
-html:is([data-effects="low"], [data-effects="medium"]) {
+html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) {
     --glass-edge-lights:
         inset 1px 1px 0 rgba(255, 255, 255, .36),
         inset -1px -1px 0 rgba(255, 255, 255, .15),
@@ -1388,8 +1422,8 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 
 /* Low FX drops the ring and the tilt but keeps the press: a click still has
    to say that it landed. */
-html[data-effects="low"] .project-carousel .project-card,
-html[data-effects="low"] .featured-project-carousel .project-card {
+html[data-effects="none"] .project-carousel .project-card,
+html[data-effects="none"] .featured-project-carousel .project-card {
     opacity: 1;
     transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
     will-change: auto;
@@ -1399,17 +1433,17 @@ html[data-effects="low"] .featured-project-carousel .project-card {
    again on every frame of each turn of the ring: the graphics process's biggest
    job by far in Low (cycle 37). Three steps instead of eighteen. That shadow only
    ever moves a pixel by 8/255, so each step is under 3/255, and nobody can tell. */
-html[data-effects="low"] .project-carousel .project-card {
+html[data-effects="none"] .project-carousel .project-card {
     transition: border-color .3s ease, box-shadow .3s steps(3), opacity .15s linear, var(--card-answer-transition);
 }
 /* A ring that lies flat places nothing (updateCardDepth), and whatever a level
    above left on its cards is not for here: every card answers the pointer, and
    the one in front stands over its neighbours by the shadow it throws. */
-html[data-effects="low"] .circular-project-carousel .project-card {
+html[data-effects="none"] .circular-project-carousel .project-card {
     z-index: 1 !important;
     pointer-events: auto !important;
 }
-html[data-effects="low"] .circular-project-carousel .project-card.is-carousel-active {
+html[data-effects="none"] .circular-project-carousel .project-card.is-carousel-active {
     z-index: 2 !important;
 }
 
@@ -1483,7 +1517,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .project-carousel.is-dra
     background: radial-gradient(ellipse 75% 65% at 76% 50%, #08080c, #030305 45%, #000000);
     opacity: 1;
 }
-html:is([data-effects="low"], [data-effects="medium"]) :is(.cursor-dot, .cursor-spark, .cursor-ripple) {
+html:is([data-effects="none"], [data-effects="medium"]) :is(.cursor-dot, .cursor-spark, .cursor-ripple) {
     display: none !important;
 }
 /* The still sky: deep space, nebulae, a band of stars and thousands more,
@@ -1543,7 +1577,118 @@ html.effects-background-idle :is(.background-grid, .sky-life, .cosmos) {
     pointer-events: none;
 }
 .sky-life[hidden],
-html:is([data-y2k], [data-iris], [data-vapor], [data-ego]) .sky-life { display: none; }
+html:is([data-iris], [data-ego]) .sky-life { display: none; }
+.sky-nebula-spin,
+.sky-core-glow {
+    position: absolute;
+    left: var(--sky-spot-x, 58%);
+    top: var(--sky-spot-y, 46%);
+    display: none;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+.sky-core-glow {
+    width: 34vmax;
+    height: 34vmax;
+    margin: -17vmax 0 0 -17vmax;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 198, 138, .24) 0, rgba(168, 128, 255, .14) 36%, transparent 72%);
+}
+.sky-nebula-spin {
+    width: 56vmax;
+    height: 56vmax;
+    margin: -28vmax 0 0 -28vmax;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0 42deg, rgba(155, 185, 255, .09) 78deg, transparent 125deg, transparent 215deg, rgba(210, 170, 255, .09) 256deg, transparent 310deg);
+    -webkit-mask-image: radial-gradient(circle, transparent 8%, #000 28%, transparent 70%);
+    mask-image: radial-gradient(circle, transparent 8%, #000 28%, transparent 70%);
+}
+/* Each planet carries its own light, ring or moon as it moves. The star field is painted once. */
+.sky-planet {
+    display: none;
+    position: absolute;
+    border-radius: 50%;
+    width: 6vmin;
+    height: 6vmin;
+    isolation: isolate;
+    animation: sky-world-drift var(--wander, 32s) ease-in-out var(--phase, -7s) infinite;
+}
+.sky-planet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--planet-surface, radial-gradient(circle at 20% 26%, #a29a92, #5d5452 18%, #292831 42%, #090a10 74%));
+    box-shadow: inset 1px 1px 1px #b4aaaa66;
+}
+html[data-cosmos-fallback]:is([data-effects="medium"], [data-effects="high"]) .sky-planet { display: block; }
+html[data-effects="medium"] .sky-planet.sky-orb { display: none; }
+.sky-ringed {
+    left: 74%;
+    top: 62%;
+}
+.sky-ringed::after {
+    content: "";
+    position: absolute;
+    inset: 30% -48%;
+    border: .35vmin double #948d84;
+    border-top-color: transparent;
+    border-radius: 50%;
+    transform: rotate(-22deg);
+}
+.sky-mooned {
+    left: 17%;
+    top: 36%;
+    width: 4.8vmin;
+    height: 4.8vmin;
+    --wander: 27s;
+    --phase: -16s;
+    --planet-surface: radial-gradient(circle at 80% 42%, #979fac, #444a57 27%, #13151c 57%, #06070c 82%);
+}
+.sky-moon {
+    position: absolute;
+    left: 38%;
+    top: 38%;
+    width: 24%;
+    height: 24%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 73% 32%, #aaa8a4, #48484a 42%, #14151a 80%);
+    transform: translateX(390%);
+    animation: sky-moon-orbit 20s linear -4s infinite;
+}
+.sky-orb {
+    left: 42%;
+    top: 78%;
+    width: 3.6vmin;
+    height: 3.6vmin;
+    --wander: 15s;
+    --phase: -3s;
+}
+@keyframes sky-world-drift {
+    0%, 100% { transform: translate(70%, -22%); }
+    25% { transform: translate(12%, 48%); }
+    50% { transform: translate(-70%, 22%); }
+    75% { transform: translate(-12%, -48%); }
+}
+@keyframes sky-moon-orbit {
+    0%, 100% { transform: translate(390%, 0) scale(1); z-index: 0; }
+    25% { transform: translate(0, 120%) scale(1.08); z-index: 1; }
+    50% { transform: translate(-390%, 0) scale(1); z-index: 0; }
+    75% { transform: translate(0, -120%) scale(.92); z-index: -1; }
+}
+html[data-effects="medium"][data-cosmos-fallback] .sky-core-glow {
+    display: block;
+    animation: sky-core-pulse 9s ease-in-out infinite;
+}
+html[data-effects="high"][data-cosmos-fallback] .sky-core-glow {
+    display: block;
+    background: radial-gradient(circle, rgba(255, 214, 160, .32) 0, rgba(190, 145, 255, .2) 38%, transparent 74%);
+    animation: sky-core-pulse 6.5s ease-in-out infinite;
+}
+html[data-effects="high"][data-cosmos-fallback] .sky-nebula-spin {
+    display: block;
+    animation: sky-nebula-turn 42s linear infinite;
+}
 .sky-glint {
     position: absolute;
     left: var(--x);
@@ -1562,22 +1707,30 @@ html:is([data-y2k], [data-iris], [data-vapor], [data-ego]) .sky-life { display: 
     will-change: transform, opacity;
 }
 /* At Low, only four, and those slow: up over six seconds in twelve steps, held, and down
-   again the same way. */
-html[data-effects="low"] .sky-glint:nth-of-type(n + 5) { display: none; }
-html[data-effects="low"] .sky-glint { animation: sky-breathe var(--slow, 22s) var(--delay, 0s) infinite steps(1, end); }
-@keyframes sky-breathe {
-    0%, 60%, 100% { opacity: .12; transform: scale(.4); }
-    62% { opacity: .2; transform: scale(.48); }
-    64% { opacity: .3; transform: scale(.56); }
-    66% { opacity: .42; transform: scale(.64); }
-    68% { opacity: .55; transform: scale(.72); }
-    70% { opacity: .66; transform: scale(.8); }
-    72% { opacity: .75; transform: scale(.86); }
-    78% { opacity: .66; transform: scale(.8); }
-    80% { opacity: .55; transform: scale(.72); }
-    82% { opacity: .42; transform: scale(.64); }
-    84% { opacity: .3; transform: scale(.56); }
-    86% { opacity: .2; transform: scale(.48); }
+   again the same way. When cosmos.js falls back, Medium gets 8 and High gets 12 smoothly. */
+html[data-effects="medium"][data-cosmos-fallback] .sky-glint:nth-of-type(n + 9) { display: none; }
+html[data-effects="medium"][data-cosmos-fallback] .sky-glint { animation: sky-twinkle calc(var(--slow, 22s) * .78) var(--delay, 0s) infinite ease-in-out; }
+html[data-effects="high"][data-cosmos-fallback] .sky-glint { animation: sky-twinkle calc(var(--slow, 22s) * .56) var(--delay, 0s) infinite ease-in-out; }
+/* Keep CPU compositing available for the page while its sky is moving. */
+html[data-effects-renderer="software"][data-cosmos-fallback] :is(.sky-core-glow, .sky-nebula-spin) {
+    animation: none;
+    will-change: auto;
+}
+html[data-effects-renderer="software"][data-cosmos-fallback] :is(.sky-planet, .sky-moon, .sky-glint) {
+    animation-timing-function: steps(12, end);
+}
+@keyframes sky-twinkle {
+    0%, 50%, 100% { opacity: .18; transform: scale(.45); }
+    68% { opacity: .92; transform: scale(1); }
+    84% { opacity: .42; transform: scale(.64); }
+}
+@keyframes sky-core-pulse {
+    0%, 100% { opacity: .65; transform: scale(.96); }
+    50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes sky-nebula-turn {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 .sky-shooting {
     position: absolute;
@@ -1598,10 +1751,9 @@ html[data-effects="low"] .sky-glint { animation: sky-breathe var(--slow, 22s) va
     15% { opacity: 1; }
     100% { opacity: 0; transform: rotate(var(--angle, 150deg)) translateX(var(--travel, 30vmax)) scaleX(1); }
 }
-/* Medium's and High's stars move in cosmos.js. */
-html:is([data-effects="medium"], [data-effects="high"]) .sky-life { display: none; }
-/* The same sky at Low, its stars dimmer. */
-html[data-effects="low"] .background-grid { --sky-shown: .62; }
+/* Medium's and High's stars move in cosmos.js when WebGL 2 is available. */
+html:is([data-effects="medium"], [data-effects="high"]):not([data-cosmos-fallback]) .sky-life { display: none; }
+.sky-life.is-handling-input *,
 .sky-life.is-resting *,
 html.effects-background-idle .sky-life * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
@@ -1619,42 +1771,7 @@ html.effects-background-idle .sky-life * { animation-play-state: paused; }
     transition: opacity .9s cubic-bezier(.16, .85, .3, 1);
 }
 .cosmos[hidden],
-html:is([data-y2k], [data-iris], [data-vapor], [data-ego]) .cosmos { display: none; }
-/* ---- Every switch is seen to happen -----------------------------------------
-   portfolio.js (shift) holds a snapshot of the page as it was and uncovers the
-   new one under it; html[data-shift] says how. The higher the level it goes
-   to, the more happens. A press goes straight through to the page under it. */
-::view-transition { pointer-events: none; }
-html[data-shift]::view-transition-old(root),
-html[data-shift]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-/* Up to Medium the page spreads out from the slider; down, it draws back into it. */
-html[data-shift="rise"]::view-transition-new(root) { animation: shift-spread .62s cubic-bezier(.65, 0, .2, 1) both; }
-html[data-shift="fall"]::view-transition-old(root) { z-index: 1; animation: shift-gather .56s cubic-bezier(.65, 0, .35, 1) both; }
-/* Up to High it bursts out of the slider, blinding at first and swelling as it
-   comes, while the page it leaves falls away into the dark behind it. */
-html[data-shift="surge"]::view-transition-old(root) { animation: shift-recede .95s cubic-bezier(.5, 0, .75, 0) both; }
-html[data-shift="surge"]::view-transition-new(root) { z-index: 1; animation: shift-surge .95s cubic-bezier(.16, .85, .3, 1) both; }
-/* The desk breaks in torn across, and leaving it switches off like an old screen. */
-html[data-shift="glitch"]::view-transition-new(root) { animation: shift-glitch .5s both; }
-html[data-shift="glitch"]::view-transition-old(root) { animation: shift-shake .5s both; }
-html[data-shift="off"]::view-transition-old(root) { z-index: 1; animation: shift-off .5s cubic-bezier(.5, 0, .9, .3) both; }
-@keyframes shift-spread {
-    from { clip-path: circle(0 at var(--shift-x) var(--shift-y)); }
-    to { clip-path: circle(150vmax at var(--shift-x) var(--shift-y)); }
-}
-@keyframes shift-gather {
-    from { clip-path: circle(150vmax at var(--shift-x) var(--shift-y)); }
-    to { clip-path: circle(0 at var(--shift-x) var(--shift-y)); }
-}
-@keyframes shift-recede {
-    to { transform: scale(.82) rotate(-2deg); filter: brightness(.15) blur(4px); }
-}
-@keyframes shift-surge {
-    0% { clip-path: circle(0 at var(--shift-x) var(--shift-y)); transform-origin: var(--shift-x) var(--shift-y); transform: scale(1.25); filter: brightness(3.5) saturate(1.6) contrast(1.3); }
-    40% { filter: brightness(1.8) saturate(1.3); }
-    70% { transform: scale(.985); filter: brightness(1.15); }
-    100% { clip-path: circle(150vmax at var(--shift-x) var(--shift-y)); transform-origin: var(--shift-x) var(--shift-y); transform: none; filter: none; }
-}
+html:is([data-iris], [data-ego]) .cosmos { display: none; }
 /* Between the stars and the eye (portfolio.js, warp): the canvas the burst, the
    blocks and the light pouring into an eye are drawn on, over the backdrop and under
    the page, there only while one plays; and at Low, where the old backdrop went. */
@@ -1666,123 +1783,171 @@ html[data-shift="off"]::view-transition-old(root) { z-index: 1; animation: shift
     height: 100%;
     pointer-events: none;
 }
-/* The ring a press sends out at Low as it rouses the sleeping eye (portfolio.js, ripple):
-   small, and scaled up, so it is never a large layer. */
-.eye-ripple {
-    position: fixed;
-    z-index: 0;
-    width: 30vmax;
-    height: 30vmax;
-    margin: -15vmax 0 0 -15vmax;
-    border: 3px solid rgba(206, 190, 255, .9);
-    border-radius: 50%;
-    pointer-events: none;
-    will-change: transform, opacity;
-}
-/* Random glitchy rift that ripples inside Medium's eye or stars backdrop; clicking it
-   plays the glitchy pastel desktop for twenty seconds. */
+/* Random world-crack in the background: small hairline fracture that forms progressively;
+   clicking it opens the tear and shuffles between Eye and Space. */
 .vapor-rift {
     position: fixed;
     z-index: 0;
-    width: 0;
-    height: 0;
+    width: 96px;
+    height: 96px;
+    margin: -48px 0 0 -48px;
     pointer-events: none;
-    transition: opacity .4s ease;
+    opacity: .88;
+    transform: rotate(var(--crack-angle, -14deg)) scale(calc(var(--crack-flip, 1) * var(--crack-scale, 1)), var(--crack-scale, 1));
+    transition: opacity .45s ease;
 }
+.rift-light {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: white;
+    pointer-events: none;
+    animation: rift-spread .43s ease-in .24s both;
+}
+.rift-light.is-clearing { animation: rift-clear .22s ease-out forwards; }
+@keyframes rift-spread {
+    from { clip-path: circle(0 at var(--rift-origin)); }
+    to { clip-path: circle(150vmax at var(--rift-origin)); }
+}
+@keyframes rift-clear { to { opacity: 0; } }
 .vapor-rift.is-fading { opacity: 0; }
-.vapor-rift-ring {
+.vapor-rift-wave {
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 240px;
-    height: 240px;
-    margin: -120px 0 0 -120px;
-    border: 2px solid rgba(248, 182, 238, .92);
+    left: 50%;
+    top: 50%;
+    width: 108px;
+    height: 108px;
+    margin: -54px 0 0 -54px;
+    border: 1px solid rgba(214, 198, 255, .2);
     border-radius: 50%;
-    box-shadow: 0 0 16px rgba(255, 92, 138, .48), inset 0 0 10px rgba(95, 240, 216, .28);
-    animation: vapor-rift-pulse 2.4s cubic-bezier(.18, .72, .32, 1) infinite;
+    box-shadow: none;
+    opacity: 0;
+    animation: vapor-rift-pulse 3.4s cubic-bezier(.18, .72, .32, 1) .55s infinite;
     will-change: transform, opacity;
 }
-.vapor-rift-ring:nth-child(2) {
-    border-color: rgba(95, 240, 216, .9);
-    animation-delay: .8s;
+.vapor-rift-wave:nth-child(2) {
+    border-color: rgba(157, 204, 255, .2);
+    animation-delay: 2.25s;
 }
-.vapor-rift-ring:nth-child(3) {
-    border-color: rgba(255, 92, 138, .86);
-    animation-delay: 1.6s;
-}
-.vapor-rift-core {
+.vapor-crack-void {
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 44px;
-    height: 14px;
-    margin: -7px 0 0 -22px;
-    border: 1px solid rgba(255, 255, 255, .85);
-    background:
-        repeating-linear-gradient(90deg, #f8b6ee 0 6px, #5ff0d8 6px 11px, #ff5c8a 11px 15px, #ffffff 15px 18px);
-    box-shadow: 2px 2px 0 #3a1a86, 0 0 18px rgba(248, 182, 238, .78);
-    animation: vapor-rift-glitch 1.1s steps(1, end) infinite;
-    will-change: transform, clip-path;
+    left: 50%;
+    top: 10px;
+    bottom: 10px;
+    width: 1.4px;
+    margin-left: -.7px;
+    opacity: 0;
+    clip-path: polygon(45% 0%, 62% 14%, 36% 26%, 60% 38%, 34% 50%, 64% 62%, 38% 74%, 60% 88%, 48% 100%, 40% 88%, 54% 74%, 30% 62%, 56% 50%, 30% 38%, 54% 26%, 32% 14%);
+    background: linear-gradient(180deg, rgba(16, 10, 32, .9), #c9b8ff 24%, #ffffff 50%, #9dccff 76%, rgba(16, 10, 32, .9));
+    box-shadow: 0 0 6px rgba(157, 204, 255, .42), 0 0 12px rgba(190, 150, 255, .3);
+    animation: vapor-crack-void-form .7s ease .55s both;
+    transition: width .22s ease, margin-left .22s ease, opacity .22s ease;
+}
+.vapor-crack-svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 1.5px rgba(190, 150, 255, .45));
+    animation: vapor-crack-flicker 2.4s steps(1, end) 1.1s infinite;
+}
+.vapor-crack-edge,
+.vapor-crack-branch,
+.vapor-crack-seam {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: bevel;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+}
+.vapor-crack-edge {
+    stroke-width: .72;
+    opacity: .9;
+    animation: vapor-crack-draw .82s cubic-bezier(.22, .68, .3, 1) forwards;
+}
+.vapor-crack-branch {
+    stroke: rgba(235, 224, 255, .58);
+    stroke-width: .45;
+    animation: vapor-crack-draw .72s cubic-bezier(.22, .68, .3, 1) .36s forwards;
+}
+.vapor-crack-seam {
+    stroke: rgba(255, 255, 255, .88);
+    stroke-width: .55;
+    animation: vapor-crack-draw .82s cubic-bezier(.22, .68, .3, 1) forwards;
+    transition: opacity .15s ease;
+}
+@keyframes vapor-crack-draw {
+    0% { stroke-dashoffset: 100; }
+    35% { stroke-dashoffset: 56; }
+    60% { stroke-dashoffset: 48; }
+    100% { stroke-dashoffset: 0; }
+}
+@keyframes vapor-crack-void-form {
+    from { opacity: 0; transform: scaleY(.15); }
+    to { opacity: .68; transform: scaleY(1); }
+}
+.vapor-crack-half {
+    transition: transform .22s cubic-bezier(.22, .8, .3, 1);
+    transform-origin: center;
 }
 html[data-vapor-rift-hover] body { cursor: pointer; }
-html[data-vapor-rift-hover] .vapor-rift-core {
-    filter: brightness(1.3);
-    box-shadow: 3px 3px 0 #5ff0d8, 0 0 24px rgba(255, 92, 138, .95);
+html[data-vapor-rift-hover] .vapor-crack-half.is-left { transform: translateX(-2px); }
+html[data-vapor-rift-hover] .vapor-crack-half.is-right { transform: translateX(2px); }
+html[data-vapor-rift-hover] .vapor-crack-void {
+    width: 8px;
+    margin-left: -4px;
+    opacity: .95;
+}
+html[data-vapor-rift-hover] .vapor-crack-svg {
+    filter: drop-shadow(0 0 5px rgba(190, 150, 255, .85)) drop-shadow(0 0 12px rgba(157, 204, 255, .72));
+}
+.vapor-rift.is-opening .vapor-rift-wave {
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.vapor-rift.is-opening .vapor-crack-seam { opacity: 0; }
+.vapor-rift.is-opening .vapor-crack-half.is-left {
+    animation: vapor-crack-split-left .56s cubic-bezier(.16, .88, .28, 1) forwards;
+}
+.vapor-rift.is-opening .vapor-crack-half.is-right {
+    animation: vapor-crack-split-right .56s cubic-bezier(.16, .88, .28, 1) forwards;
+}
+.vapor-rift.is-opening .vapor-crack-void {
+    opacity: 1;
+    animation: vapor-crack-tear-open .56s cubic-bezier(.16, .88, .28, 1) forwards;
 }
 @keyframes vapor-rift-pulse {
-    0% { transform: scale(.12); opacity: 0; }
-    16% { opacity: .95; }
-    100% { transform: scale(1); opacity: 0; }
+    0% { transform: scale(.24); opacity: 0; }
+    18% { opacity: .62; }
+    100% { transform: scale(1.18); opacity: 0; }
 }
-@keyframes vapor-rift-glitch {
-    0%, 100% { transform: translate(0, 0); clip-path: inset(0); }
-    18% { transform: translate(-3px, 1px); clip-path: inset(20% 0 30% 0); }
-    32% { transform: translate(4px, -1px); clip-path: inset(0 12% 0 0); }
-    48% { transform: translate(-2px, 0); clip-path: inset(0); }
-    68% { transform: translate(3px, 1px); clip-path: inset(35% 0 15% 0); }
-    82% { transform: translate(-1px, -1px); clip-path: inset(0 0 0 14%); }
+@keyframes vapor-crack-flicker {
+    0%, 100% { opacity: .9; transform: translate(0, 0); }
+    27% { opacity: 1; transform: translate(-1px, .5px); }
+    31% { opacity: .82; transform: translate(1.5px, -.5px); }
+    64% { opacity: .96; transform: translate(-.5px, 0); }
+    68% { opacity: .75; transform: translate(1px, 0); }
+}
+@keyframes vapor-crack-split-left {
+    0% { transform: translateX(0); }
+    45% { transform: translate(-22px, -3px) rotate(-3deg); }
+    100% { transform: translate(-110px, -12px) rotate(-7deg) scale(1.25); opacity: 0; }
+}
+@keyframes vapor-crack-split-right {
+    0% { transform: translateX(0); }
+    45% { transform: translate(22px, 3px) rotate(3deg); }
+    100% { transform: translate(110px, 12px) rotate(7deg) scale(1.25); opacity: 0; }
+}
+@keyframes vapor-crack-tear-open {
+    0% { width: 4px; margin-left: -2px; transform: scaleY(1); filter: brightness(1); }
+    45% { width: 64px; margin-left: -32px; transform: scaleY(1.65); filter: brightness(1.4); }
+    100% { width: 96px; margin-left: -48px; transform: scaleY(2); background: white; }
 }
 /* While the eye the page starts with sleeps, the colour behind it is out; it comes up as it
    is roused. */
-html:is([data-y2k], [data-iris]):not([data-eye-asleep]) .background-grid[data-look] { transition: opacity 1.8s ease; }
+html[data-iris]:not([data-eye-asleep]) .background-grid[data-look] { transition: opacity 1.8s ease; }
 html[data-eye-asleep] .background-grid[data-look] { opacity: 0 !important; transition: none !important; }
-.warp-flash {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    z-index: 0;
-    width: 60vmax;
-    height: 60vmax;
-    margin: -30vmax 0 0 -30vmax;
-    border-radius: 50%;
-    pointer-events: none;
-    background: radial-gradient(circle, #ffffff 0 2%, rgba(255, 226, 196, .8) 5%, rgba(255, 150, 90, .32) 16%, rgba(120, 60, 160, .12) 34%, transparent 62%);
-    opacity: 0;
-}
-@keyframes shift-glitch {
-    0% { clip-path: inset(0 0 100% 0); animation-timing-function: steps(1, end); }
-    12% { clip-path: inset(18% 0 62% 0); translate: -2vw 0; animation-timing-function: steps(1, end); }
-    24% { clip-path: inset(0 0 70% 0); translate: 1.5vw 0; animation-timing-function: steps(1, end); }
-    36% { clip-path: inset(40% 0 25% 0); translate: -1vw 0; animation-timing-function: steps(1, end); }
-    48% { clip-path: inset(0 0 35% 0); translate: 2vw 0; animation-timing-function: steps(1, end); }
-    60% { clip-path: inset(55% 0 0 0); translate: -.6vw 0; animation-timing-function: steps(1, end); }
-    72% { clip-path: inset(0 0 12% 0); translate: .8vw 0; animation-timing-function: steps(1, end); }
-    84% { clip-path: inset(0); translate: -.3vw 0; animation-timing-function: steps(1, end); }
-    100% { clip-path: inset(0); translate: 0 0; }
-}
-@keyframes shift-shake {
-    0%, 100% { translate: 0 0; animation-timing-function: steps(1, end); }
-    20% { translate: 1vw 0; animation-timing-function: steps(1, end); }
-    40% { translate: -1.4vw 0; animation-timing-function: steps(1, end); }
-    60% { translate: .8vw 0; animation-timing-function: steps(1, end); }
-    80% { translate: -.4vw 0; animation-timing-function: steps(1, end); }
-}
-@keyframes shift-off {
-    0% { transform: none; filter: none; }
-    55% { transform: scale(1, .004); filter: brightness(2.6); }
-    100% { transform: scale(0, .004); filter: brightness(3); }
-}
 /* ---- The page grid --------------------------------------------------------
    Every three-up region on the page runs on one track definition and one
    gutter, so About, Skills and Projects resolve to identical column widths
@@ -2224,6 +2389,32 @@ html[data-primary-input="touch"] .nav-toggle {
     border: 0;
 }
 
+.graphics-hint {
+    position: fixed;
+    right: max(var(--space-4), var(--safe-area-right));
+    bottom: max(var(--space-4), var(--safe-area-bottom));
+    left: max(var(--space-4), var(--safe-area-left));
+    z-index: 1100;
+    max-width: 26rem;
+    margin-left: auto;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: #18191d;
+    color: var(--ink);
+}
+.graphics-hint p { margin: 0; }
+.graphics-hint button {
+    min-height: 44px;
+    margin-top: var(--space-2);
+    padding-inline: var(--space-3);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid currentColor;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+}
+
 /* A visible focus ring on everything focusable, not just the few controls that
    already had one. */
 a:focus-visible,
@@ -2260,6 +2451,45 @@ button:focus-visible,
 @media (pointer: coarse) {
     .footer-links { row-gap: 0; }
     .footer-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
+
+#display-settings {
+    width: min(23rem, 100%);
+    color: var(--muted);
+    font-size: var(--type-small);
+}
+#display-settings summary {
+    width: fit-content;
+    margin-inline: auto;
+    padding: .65rem .5rem;
+    cursor: pointer;
+}
+.fx-settings-panel {
+    margin: .4rem auto 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    text-align: left;
+}
+.fx-current, .fx-scale { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+#fx-value { font-weight: 700; color: var(--ink); }
+.fx-settings-controls, .fx-availability { display: none; }
+html[data-effects-renderer="hardware"] .fx-settings-controls { display: block; margin-top: 1rem; }
+html[data-effects-renderer="software"] .fx-unavailable,
+html[data-effects]:not([data-effects-renderer]) .fx-pending { display: block; margin-top: .6rem; }
+#fx-level { display: block; width: 100%; height: 44px; accent-color: var(--blue); }
+.fx-scale { font-size: var(--type-label); }
+html[data-renderer-ceiling="medium"] .fx-scale [data-content="displaySettings.high"] { display: none; }
+#fx-slider-hint { margin-block: 1rem; }
+#fx-auto {
+    padding: .5rem .8rem;
+    min-height: 44px;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    cursor: pointer;
 }
 
 /* -------------------------------------------------------------- mobile nav */
@@ -3119,14 +3349,4 @@ body:has(.modal-overlay.active) { overflow: hidden; }
     font-weight: 700;
     letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
-}
-
-/* Paired glints invite a double press: during the first ten seconds, then
-   once a minute (portfolio.js). Only the icon changes, never the layout. */
-@keyframes fx-hint {
-    45% { color: #dce8ff; transform: scale(1.35); filter: drop-shadow(0 0 .5rem rgba(150, 190, 255, .95)); }
-}
-.navbar .fx-slider-icon.is-hinting-twice { animation: fx-hint .85s ease-in-out 2; }
-@media (prefers-reduced-motion: reduce) {
-    .navbar .fx-slider-icon.is-hinting-twice { animation: none; }
 }

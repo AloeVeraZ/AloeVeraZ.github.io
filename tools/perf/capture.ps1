@@ -15,9 +15,9 @@ param(
     [string[]]$Devices = @('mac', 'phone', 'tablet'),
     [switch]$TestPattern,
     # The effects level every load starts at, as if chosen on the slider;
-    # -LowFx is short for -Level low. Neither: the page picks, as for a first
+    # -LowFx is short for -Level none. Neither: the page picks, as for a first
     # visit.
-    [ValidateSet('', 'low', 'medium', 'high')][string]$Level = '',
+    [ValidateSet('', 'none', 'medium', 'high', 'low')][string]$Level = '',
     [switch]$LowFx,
     [string]$CompareWith = '',
     # file name as the page requests it -> path of the copy to serve instead
@@ -30,7 +30,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 Import-Module (Join-Path $here 'Cdp.psm1') -Force
-if ($LowFx -and -not $Level) { $Level = 'low' }
+if ($LowFx -and -not $Level) { $Level = 'none' }
 if (-not ('ImageDiff' -as [type])) { Add-Type -Path (Join-Path $here 'ImageDiff.cs') -ReferencedAssemblies System.Drawing }
 $repo = (Resolve-Path (Join-Path $here '..\..')).Path
 $root = Join-Path $repo 'tools\.cache\perf\visual'

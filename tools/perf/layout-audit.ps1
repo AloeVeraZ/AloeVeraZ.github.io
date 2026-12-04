@@ -15,8 +15,8 @@ param(
     [string]$Label = 'now',
     [string[]]$Only = @(),
     # The effects level every load starts at, as if chosen on the slider;
-    # -LowFx is short for -Level low.
-    [ValidateSet('', 'low', 'medium', 'high')][string]$Level = '',
+    # -LowFx is short for -Level none.
+    [ValidateSet('', 'none', 'medium', 'high', 'low')][string]$Level = '',
     [switch]$LowFx,
     [hashtable]$Overrides = @{},
     [int]$Port = 9336,
@@ -127,7 +127,7 @@ $audit = @'
   }
   // Controls: on a touch screen every one at least 44px (a 2px allowance).
   const touch = document.documentElement.dataset.primaryInput === 'touch';
-  const controls = [...document.querySelectorAll('a[href], button, [role="button"], [tabindex="0"], .fx-slider')]
+  const controls = [...document.querySelectorAll('a[href], button, summary, input[type="range"], [role="button"], [tabindex="0"]')]
     .filter(e => visible(e) && !e.closest('#project-modal, .carousel-clone, footer .footer-links, .skip-link') && !e.matches('.project-card, .about-highlight-link, .carousel-indicator'));
   if (touch) for (const e of controls) {
     const r = e.getBoundingClientRect();
@@ -153,7 +153,7 @@ $failures = 0
 try {
     $page = Open-BenchPage $chrome
     foreach ($domain in 'Page', 'Runtime') { Invoke-Page $page "$domain.enable" | Out-Null }
-    if ($LowFx -and -not $Level) { $Level = 'low' }
+    if ($LowFx -and -not $Level) { $Level = 'none' }
     Invoke-Page $page 'Page.addScriptToEvaluateOnNewDocument' @{ source = (Get-EffectsLevelScript $Level) } | Out-Null
     if ($Overrides.Count) { Set-BenchOverrides $page $Overrides }
     foreach ($d in $devices) {
@@ -167,7 +167,7 @@ try {
         Start-Sleep -Milliseconds 1500
         # Every section laid out (content-visibility skips the far ones), and
         # every collection open, so the checks see the whole page.
-        Invoke-PageJs $page "document.querySelectorAll('.collection-toggle').forEach(t => t.click()); document.querySelectorAll('.section').forEach(s => { s.style.contentVisibility = 'visible'; s.classList.add('in-view'); }); true" | Out-Null
+        Invoke-PageJs $page "document.getElementById('display-settings').open = true; document.querySelectorAll('.collection-toggle').forEach(t => t.click()); document.querySelectorAll('.section').forEach(s => { s.style.contentVisibility = 'visible'; s.classList.add('in-view'); }); true" | Out-Null
         Start-Sleep -Milliseconds 1200
         $result = Invoke-PageJs $page $audit | ConvertFrom-Json
         $status = if ($result.problems.Count) { $failures++; 'FAIL' } else { 'ok' }

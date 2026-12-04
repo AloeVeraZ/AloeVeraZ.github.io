@@ -15,6 +15,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/perf/serve.ps1
 | Script | What it does |
 | --- | --- |
 | `serve.ps1` | Static server on port 8862 that answers like GitHub Pages: gzip, ETags and 304s, `404.html`. `-CacheSeconds 600` for warm-cache runs. |
+| `smoke.ps1` | Exercises navigation, project dialogs, settings, automatic effects levels and crack transitions. Run again with `-Software` to exercise Chrome with acceleration disabled. |
 | `bench.ps1` | Runs the interaction scenarios and records a trace of each. Results land in `tools/.cache/perf/` (git-ignored). |
 | `ab.ps1` | Runs variants of the page against each other, interleaved round by round, and prints medians side by side. |
 | `capture.ps1` | Screenshots of the main states on several screens; `-CompareWith` diffs two captures pixel by pixel. |
@@ -32,7 +33,7 @@ is named after: they are this machine (an Intel Iris Xe laptop with a
 | `native` | 1280 x 720 | 3x | This laptop as it is. The page sees Intel graphics and starts with its sky eased. |
 | `mac` | 1470 x 860 | 2x | A 13-inch MacBook Air's default size. The page is told it runs on Apple graphics, so it runs its sky at full rate as it would on a Mac. |
 | `lowend` | 1366 x 650 | 1x | No graphics acceleration at all (software compositing) and the main thread slowed 4x. |
-| `minimum` | 1366 x 650 | 1x | The same, slowed 6x: Windows' own minimum, a dual-core at about 1 GHz with 4 GB and basic graphics. Low FX has to run here. Medium FX is held to `native`, an 11th-generation i7 laptop on Iris Xe, close to the 12th-generation laptops it is meant for. |
+| `minimum` | 1366 x 650 | 1x | The same, slowed 6x: Windows' own minimum, a dual-core at about 1 GHz with 4 GB and basic graphics. The site uses its plain black background here. |
 | `phone` | 390 x 844 | 3x | A touch phone, main thread slowed 4x. Says nothing about a phone's graphics. |
 
 ## Scenarios
@@ -44,8 +45,9 @@ three featured cards for five seconds. `ring`: an archive ring turned six
 times. `modal`: two projects opened, scrolled and closed. `modal-idle`: a
 project left open for eight seconds. `modal-scroll`: an open project scrolled
 from top to bottom, timed from two seconds after it opened. `fx-toggle`: the
-effects slider walked from where the page starts down to Low a stop at a
-time and back up to High, a second and a half on each.
+footer settings opened and the keyboard slider moved through Medium, None,
+Medium and High, a second and a half on each. This scenario requires a
+hardware renderer.
 `collections`: every collection opened, then a scroll to the foot of the page.
 
 Every scenario starts from a freshly loaded page, nine seconds after load so
@@ -54,15 +56,18 @@ so every run draws the same sky.
 
 ## Effects levels
 
-`bench.ps1`, `capture.ps1` and `layout-audit.ps1` take `-Level low`,
-`medium` or `high`, which starts every load at that level as if the visitor
-had chosen it on the slider and insisted on it, so the frame monitor never
-steps it down (`-LowFx` still means `-Level low`). Without it each load is a
-first visit and starts Medium. In `ab.ps1` a level is an arm's `Js`, for
-example
-`@{ medium = @{ Js = "sessionStorage.setItem('portfolio-effects-level', 'medium'); sessionStorage.setItem('portfolio-effects-overrides', '3');" } }`.
-`Set-EffectsLevel` in `Cdp.psm1` moves the slider during a run; a level set
-that way can still be stepped down, as a visitor's can.
+`bench.ps1`, `capture.ps1` and `layout-audit.ps1` accept `-Level none`,
+`medium` or `high` as the visit's preferred maximum. Older invocations using
+`-Level low` or the existing `-LowFx` switch select None. Omitting the
+level starts a fresh automatic visit at High on compatible hardware.
+
+The page measures frames and can step down below the selected maximum or
+recover toward it. The results record the active level. In `ab.ps1` set an
+arm's maximum in its startup script, for example
+`@{ medium = @{ Js = "sessionStorage.setItem('portfolio-effects-level', 'medium');" } }`.
+`Set-EffectsLevel` opens the footer disclosure and uses the native slider's
+keyboard controls. When graphics acceleration is unavailable, the footer
+shows the current level as None and explains why the controls are disabled.
 
 ## Reading the numbers
 

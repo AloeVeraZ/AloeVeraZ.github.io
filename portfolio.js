@@ -1,10 +1,6 @@
 // This file's own version (its ?v=), for the file it fetches later.
 const PORTFOLIO_SCRIPT_QUERY = document.currentScript?.src ? new URL(document.currentScript.src).search : '';
 
-// What the page asks WebGL for when it wants to know what it is drawing on (see
-// askAboutGraphics): a context that fails rather than run in software.
-const GRAPHICS_QUESTION = { powerPreference: 'low-power', failIfMajorPerformanceCaveat: true };
-
 // Most idle glances stay near the last point of interest, with occasional
 // wider looks and a return toward the viewer. The eyes share this rhythm.
 function restingEyeGaze(yaw, pitch, maxYaw, maxPitch) {
@@ -94,63 +90,14 @@ function setupResponsiveEnvironment() {
 document.addEventListener('DOMContentLoaded', () => {
     setupResponsiveEnvironment();
 
-    const backgroundGrid = document.createElement('div');
-    backgroundGrid.className = 'background-grid';
-    backgroundGrid.setAttribute('aria-hidden', 'true');
-    document.body.prepend(backgroundGrid);
-    const cosmosCanvas = document.createElement('canvas');
-    cosmosCanvas.className = 'cosmos';
-    cosmosCanvas.setAttribute('aria-hidden', 'true');
-    cosmosCanvas.hidden = true;
-    backgroundGrid.after(cosmosCanvas);
-    const pageScrollProgress = document.createElement('div');
-    pageScrollProgress.className = 'page-scroll-progress';
-    pageScrollProgress.setAttribute('aria-hidden', 'true');
-    pageScrollProgress.innerHTML = '<span class="page-scroll-track"><i class="page-scroll-fill"></i></span>';
-    cosmosCanvas.after(pageScrollProgress);
-    const cursorDot = document.createElement('span');
-    cursorDot.className = 'cursor-dot';
-    cursorDot.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cursorDot);
+    let backgroundGrid, stillSky, cosmos, cursor;
+    const pageScrollProgress = document.querySelector('.page-scroll-progress');
+    const cursorDot = document.querySelector('.cursor-dot');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const stillSky = setupStillSky(backgroundGrid, reducedMotion);
-    const cosmos = setupDeferredCosmos(cosmosCanvas, stillSky);
-    const cursor = setupCursorEffects(cursorDot, reducedMotion);
-    setupPointerReactiveSurfaces(reducedMotion);
-    setupSteadyLift();
-    // ---- Effects levels -------------------------------------------------
-    // Three, chosen on the slider in the bar, left to right:
-    //
-    //   low     a still sky (setupStillSky), painted once, under clear glass,
-    //           and nothing moves that need not
-    //   medium  that sky with a spiral in it, a few things floating over it
-    //           that act on one another (cosmos.js), and the cards leaning
-    //           toward the cursor, its light on them and the rings turning
-    //   high    a galaxy of its own, everything in it alive and a war across
-    //           it, behind glass that frosts and bends what is behind it, and
-    //           the cursor's own light
-    //
-    // The level is decided before the first paint by the script in
-    // index.html's head and written to html[data-effects], with the reason
-    // in data-effects-reason: 'manual' for a level the visitor chose,
-    // 'default' for the Medium every visit starts at, 'lag' for one the page
-    // had to step down to. It is read back from there.
-    const EFFECT_LEVELS = ['low', 'medium', 'high'];
-    const EFFECT_NAMES = { low: 'Low', medium: 'Medium', high: 'High' };
-    // A level chosen on the slider, for the rest of the tab's life (the head
-    // script reads this). A fresh visit starts at Medium again.
+    const EFFECT_LEVELS = ['none', 'medium', 'high'];
+    const EFFECT_NAMES = { none: 'None', medium: 'Medium', high: 'High' };
     const levelStorageKey = 'portfolio-effects-level';
-    // A visit that had to step down for being slow keeps the lower level for
-    // the rest of the tab's life too. A reload, or a trip to the policy pages
-    // and back, used to start High FX all over again on the machine that had
-    // just shown it could not keep up, and the reader sat through the same
-    // seconds of stutter before the monitor below stepped in again.
     const lagStorageKey = 'portfolio-effects-lag';
-    // How many times this visit the visitor has put the level back up after
-    // the page stepped it down. The third time, the page takes the hint and
-    // stops stepping it down for the rest of the visit.
-    const overrideStorageKey = 'portfolio-effects-overrides';
-    const OVERRIDES_BEFORE_HOLD = 3;
     const storeEffects = (area, key, value) => {
         try {
             if (value) window[area].setItem(key, value);
@@ -161,84 +108,39 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
     const root = document.documentElement;
-    let effectsMode = EFFECT_LEVELS.includes(root.dataset.effects) ? root.dataset.effects : 'medium';
+    const rendererCeilingKey = 'portfolio-effects-renderer-ceiling';
+    try {
+        if (sessionStorage.getItem(rendererCeilingKey) === 'medium') root.dataset.rendererCeiling = 'medium';
+    } catch { /* The current page can still remember a shader failure. */ }
+    const supportedLevel = level => level === 'high' && root.dataset.rendererCeiling === 'medium' ? 'medium' : level;
+    let effectsMode = EFFECT_LEVELS.includes(root.dataset.effects) ? root.dataset.effects : 'high';
+    let manualCeiling = EFFECT_LEVELS.includes(root.dataset.effectsCeiling) ? root.dataset.effectsCeiling : null;
     let effectsReason = ['manual', 'lag', 'default'].includes(root.dataset.effectsReason)
         ? root.dataset.effectsReason : 'default';
-    let overrides = 0;
+    const graphicsHint = document.getElementById('graphics-hint');
+    const graphicsHintKey = 'portfolio-graphics-hint-shown';
+    let graphicsHintShown = false;
+    let slowInputWindows = 0;
+    let lastInputAt = -Infinity;
+    graphicsHint.querySelector('button').addEventListener('click', () => { graphicsHint.hidden = true; });
     try {
-        overrides = Math.min(Number(sessionStorage.getItem(overrideStorageKey)) || 0, OVERRIDES_BEFORE_HOLD);
-    } catch (error) {
-        overrides = 0;
-    }
-    // Whether the page has stepped the level down since the visitor last put
-    // it up; a reload after a step down still counts.
-    let pageLowered = effectsReason === 'lag';
-    const logicalCores = navigator.hardwareConcurrency || 4;
-    const deviceMemory = navigator.deviceMemory || 0;
-    // The level is stepped down, one stop at a time, as soon as it turns
-    // clunky: two seconds in a row where the typical frame runs at 30fps or
-    // worse, or where a quarter of the frames stutter -- High to Medium, which
-    // puts the sky away and keeps the glass, and Medium to Low. A lone spike
-    // -- a GC pause, a collection opening -- is neither, so it never costs
-    // anyone a level. Seconds are only measured while the page is visible,
-    // focused and settled, so the hitches every machine produces at first
-    // paint, when a tab comes back or when a window is resized are never
-    // scored either. A level the visitor chose is stepped down the same way,
-    // until they have put it back up three times (OVERRIDES_BEFORE_HOLD):
-    // from then on it is theirs for the rest of the visit.
+        graphicsHintShown = sessionStorage.getItem(graphicsHintKey) === '1';
+    } catch (error) { /* Storage can be unavailable. */ }
     const PERFORMANCE_WINDOW_MS = 1000;
-    const PERFORMANCE_WARMUP_MS = 4000;
-    const PERFORMANCE_RESUME_DELAY_MS = 2000;
-    const MIN_SMOOTH_FPS = 33;
-    const CLUNKY_WINDOWS_BEFORE_DOWNGRADE = 2;
-    // The steps before that, each taken after two strained seconds running:
-    // first the sky is slowed rather than switched off, then the glass stops
-    // bending the light at its rim and keeps only its frost -- the frost is
-    // most of what it looks like -- and the sky is drawn at CSS-pixel
-    // resolution rather than 1.25x. A page is strained when it runs steadily
-    // under fifty frames a second, or when it keeps missing frames: one in
-    // ten late by a display frame or more is a page that visibly hitches
-    // while it scrolls, however good its average. That is what a laptop with
-    // other work on it looks like, and it used to pass as smooth. Slowing the
-    // sky changes how often it is drawn and nothing in it, so it is the one
-    // step still taken once the visitor has insisted on High.
-    const MIN_STEADY_FPS = 50;
-    const STRAINED_WINDOWS_BEFORE_EASING = 2;
-    const MISSED_FRAME_SHARE = .1;
-    // And a floor under all of it: a page crawling along at ten frames a
-    // second or worse for five seconds running steps down a level at once,
-    // whatever easing it has reached. Those seconds count across the easing
-    // -- easing the sky does not start them over -- so nobody sits through a
-    // slideshow while the page tries its gentler options one by one. A new
-    // level gets five seconds of its own before it is judged crawling too.
-    const CRAWLING_FPS = 12;
-    const CRAWLING_MS = 5000;
-    // The monitor measures by asking for every display frame, and a page that
-    // asks for every frame keeps the machine awake whether or not it draws
-    // anything in them. So it watches while the page is in use -- a cursor
-    // moving, a page scrolling, a key or a finger down, which is also when
-    // the page is working hardest -- and for a moment after, and otherwise
-    // looks in for a second at a time every few seconds. A second's window
-    // is filled from those looks, however far apart they are.
+    const PERFORMANCE_WARMUP_MS = 3000;
+    const PERFORMANCE_RESUME_DELAY_MS = 1200;
     const PERFORMANCE_WATCH_AFTER_INPUT_MS = 1500;
-    const PERFORMANCE_SPOT_EVERY_MS = 8000;
-    const PERFORMANCE_SPOT_MS = 1300;
     let performanceMonitorFrame = 0;
     let performanceMonitorLastFrame = 0;
     let performanceWindowSampled = 0;
-    let performanceWatchUntil = 0;
-    let performanceSpotTimer = 0;
-    const performanceMonitorFrameTimes = [];
     let performanceSamplingResumesAt = 0;
-    let clunkyWindows = 0;
-    // When the current run of crawling seconds began, by the clock.
-    let crawlingSince = 0;
-    let crawlingWindows = 0;
-    let strainedWindows = 0;
-    let skyEased = false;
-    let glassEased = false;
-    // Set once the page is as low as the monitor will take it.
-    let monitorDone = false;
+    const performanceMonitorFrameTimes = [];
+    let slowWindows = 0, smoothWindows = 0, probeWindows = 0;
+    let performanceTimer = 0, performanceTimerDue = 0, restUntil = 0, projectOpen = false;
+    // Only delay the expensive level that failed; Medium may still be a good fit after High.
+    const retryAfter = { medium: 0, high: 0 };
+    const retryDelay = { medium: 20000, high: 20000 };
+    let trialTier = '', trialStarted = 0;
     let backgroundIdleTimer = 0;
     let backgroundFadeTimer = 0;
 
@@ -279,298 +181,176 @@ document.addEventListener('DOMContentLoaded', () => {
         if (darkensWhenIdle && !document.hidden) backgroundIdleTimer = window.setTimeout(darkenBackdrop, IDLE_DARK_MS);
     };
 
-    document.documentElement.dataset.effectsHardware = `${logicalCores}-threads-${deviceMemory || 'unknown'}gb`;
-
     const resetPerformanceWindow = timestamp => {
         performanceWindowSampled = 0;
         performanceMonitorLastFrame = timestamp;
         performanceMonitorFrameTimes.length = 0;
     };
-
-    // Pause sampling for a moment after anything that stalls rAF by itself:
-    // page load, tab switches, window resizes. The catch-up frames afterwards
-    // look exactly like jank but say nothing about how the page really runs.
     const deferPerformanceSampling = (delay, timestamp = performance.now()) => {
-        clunkyWindows = 0;
-        strainedWindows = 0;
+        slowInputWindows = slowWindows = smoothWindows = probeWindows = 0;
         performanceSamplingResumesAt = Math.max(performanceSamplingResumesAt, timestamp + delay);
-        resetPerformanceWindow(timestamp);
+        resetPerformanceWindow(0);
     };
-
-    // The frame time a given share of the samples come in under: .5 is the
-    // median, .25 the quickest quarter.
-    const frameTimeAt = (samples, share) => {
-        const sorted = [...samples].sort((a, b) => a - b);
-        return sorted[Math.floor(sorted.length * share)] || 16.7;
+    const resetPerformanceTuning = () => {
+        retryAfter.medium = retryAfter.high = restUntil = 0;
+        retryDelay.medium = retryDelay.high = 20000;
+        trialTier = '';
+        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
     };
-
-    // Whether the page may still step the level down this visit.
-    const mayStepDown = () => overrides < OVERRIDES_BEFORE_HOLD;
-    // Nothing left to decide: the page is in Low FX, the call has already
-    // been made, or the visitor has insisted on their level and there is
-    // nothing left the monitor may do under it (slowing a High FX sky, once).
-    // The loop below asks for a frame every frame for as long as it runs,
-    // which in Low and Medium FX would be the only thing left on the page
-    // still asking -- no sky is drawn there -- and a page that asks for a
-    // frame it does nothing with keeps the machine awake for no one. It is
-    // started again by whatever could change the answer.
-    const monitorIdle = () => monitorDone || effectsMode === 'low'
-        || (!mayStepDown() && (effectsMode !== 'high' || skyEased));
-    // One stop down: High to Medium, Medium to Low. Each level gets a clean
-    // look of its own, crawling seconds included, before it is judged.
-    const stepDown = timestamp => {
-        const lower = effectsMode === 'high' ? 'medium' : 'low';
-        if (lower === 'low') monitorDone = true;
-        crawlingSince = 0;
-        crawlingWindows = 0;
-        applyEffectsMode(lower, false, 'lag');
-        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS, timestamp);
-    };
-    // Frames are timed by when they actually run, not by the time the browser
-    // stamps on them. A frame held up by the page is stamped with the time it
-    // was due, and the one after it with the next -- measured by the stamps,
-    // a page that stalls for twenty milliseconds in every fourth frame runs
-    // at a flawless sixty, while on the screen every fourth frame is late.
-    const monitorPerformance = () => {
-        const timestamp = performance.now();
-        performanceMonitorFrame = 0;
-        if (monitorIdle()) return;
-        // Nothing to watch: nap until the next look or the next input.
-        if (performance.now() > performanceWatchUntil) {
-            schedulePerformanceSpot();
-            return;
-        }
-        performanceMonitorFrame = requestAnimationFrame(monitorPerformance);
-        // An unfocused window still reports visibilityState 'visible', but the
-        // browser suspends rAF for it. Sampling then measures the suspension,
-        // not our rendering cost.
-        if (document.hidden
-            || !document.hasFocus()
-            || timestamp < performanceSamplingResumesAt) {
-            resetPerformanceWindow(timestamp);
-            return;
-        }
-
-        // The first frame after a nap: the gap before it was the nap, not a
-        // frame, and is not scored as one.
-        if (!performanceMonitorLastFrame) {
-            performanceMonitorLastFrame = timestamp;
-            return;
-        }
-        const frameTime = timestamp - performanceMonitorLastFrame;
-        performanceMonitorLastFrame = timestamp;
-        // A long gap is the browser suspending rAF (backgrounded, power saving,
-        // another app hogging the GPU), not this page rendering slowly. Let it
-        // settle instead of scoring the recovery frames.
-        if (frameTime > 400) {
-            deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS, timestamp);
-            return;
-        }
-        performanceMonitorFrameTimes.push(frameTime);
-        performanceWindowSampled += frameTime;
-        if (performanceWindowSampled < PERFORMANCE_WINDOW_MS) return;
-
-        const frames = performanceMonitorFrameTimes.length;
-        const sampledTime = performanceWindowSampled;
-        // Judged by the quicker frames, not the average: if even the quickest
-        // quarter of a second's frames take longer than a 30fps frame, the
-        // page itself is slow, while a lone spike that drags an average down
-        // never touches them. Stutter is measured against the display's own
-        // cadence, the median frame (16.7ms at 60Hz, 6.9ms at 144Hz): a frame
-        // counts as long when it takes three of those or more.
-        const quickFrameTime = frameTimeAt(performanceMonitorFrameTimes, .25);
-        const longFrameLimit = Math.max(frameTimeAt(performanceMonitorFrameTimes, .5) * 3, 50);
-        let longFrames = 0;
-        for (const sample of performanceMonitorFrameTimes) {
-            if (sample > longFrameLimit) longFrames += 1;
-        }
-        const clunky = quickFrameTime > 1000 / MIN_SMOOTH_FPS
-            || longFrames / Math.max(frames, 1) > .25;
-        // A lighter test, for a page that is not falling apart but is not
-        // keeping up either: half its frames miss a fifty-frame pace, one in
-        // eight stutters, or one in ten comes a display frame or more late.
-        // That is what a sky redrawn at sixty behind a screen of frosted glass
-        // looks like on a laptop that can almost manage it, or that has other
-        // work on it -- never clunky enough to lose High FX, never smooth.
-        const medianFrameTime = frameTimeAt(performanceMonitorFrameTimes, .5);
-        let missedFrames = 0;
-        for (const sample of performanceMonitorFrameTimes) {
-            if (sample > medianFrameTime * 1.5) missedFrames += 1;
-        }
-        const strained = clunky
-            || medianFrameTime > 1000 / MIN_STEADY_FPS
-            || longFrames / Math.max(frames, 1) > .12
-            || missedFrames / Math.max(frames, 1) > MISSED_FRAME_SHARE;
-        resetPerformanceWindow(timestamp);
-
-        // Seconds actually sampled, so a window filled from short looks is
-        // judged by the frames in it, not by the time between the looks.
-        // The five seconds are counted by the clock, so the pauses the page
-        // takes to settle after each gentler step count toward them too.
-        const crawling = frames / Math.max(sampledTime, 1) * 1000 <= CRAWLING_FPS;
-        // At least three of those seconds actually measured, so two brief
-        // looks eight seconds apart cannot make the call on their own.
-        if (!crawling) { crawlingSince = 0; crawlingWindows = 0; }
-        else {
-            if (!crawlingSince) crawlingSince = timestamp - sampledTime;
-            crawlingWindows += 1;
-        }
-        // Once the visitor has put the level back up three times it is
-        // theirs, crawling or not: they can see the page, and the slider, as
-        // well as the monitor can.
-        const automatic = mayStepDown();
-        if (automatic && crawlingWindows >= 3 && timestamp - crawlingSince >= CRAWLING_MS) {
-            stepDown(timestamp);
-            return;
-        }
-
-        // Before a level is given up, the page is asked for less, a step at a
-        // time: in High FX the sky is drawn nearer the screen's own pixels,
-        // every effect kept; then the glass keeps its frost and lets go of the
-        // bend at its rim (glass.js). Only once those have been tried, and the
-        // page is still clunky, does it step down a level -- High to Medium,
-        // then Medium to Low. Each step gets a clean look of its own before
-        // the page is judged again.
-        const canEaseSky = effectsMode === 'high' && !skyEased;
-        // Medium FX draws no frost and bend, and its sky is already drawn at
-        // the screen's own pixels, so there is nothing to ease there first.
-        const canEaseGlass = automatic && !glassEased && effectsMode === 'high';
-        if (canEaseSky || canEaseGlass) {
-            strainedWindows = strained ? strainedWindows + 1 : 0;
-            if (strainedWindows >= STRAINED_WINDOWS_BEFORE_EASING) {
-                if (canEaseSky) {
-                    skyEased = true;
-                    cosmos.ease();
-                } else {
-                    glassEased = true;
-                }
-                syncEffectsPace();
-                deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS, timestamp);
-            }
-            return;
-        }
-        if (!automatic) return;
-        clunkyWindows = clunky ? clunkyWindows + 1 : 0;
-        if (clunkyWindows >= CLUNKY_WINDOWS_BEFORE_DOWNGRADE) stepDown(timestamp);
+    const canTune = () => root.dataset.effectsRenderer === 'hardware' && manualCeiling !== 'none';
+    const monitoringHint = () => !graphicsHintShown && root.dataset.effectsRenderer === 'software';
+    const inputActive = now => now - lastInputAt < PERFORMANCE_WATCH_AFTER_INPUT_MS;
+    const canSample = now => !document.hidden && document.hasFocus() && !projectOpen
+        && (canTune() || (monitoringHint() && inputActive(now)));
+    const sleepUntil = due => {
+        if (performanceTimer && performanceTimerDue <= due) return;
+        clearTimeout(performanceTimer);
+        performanceTimerDue = due;
+        performanceTimer = window.setTimeout(() => {
+            performanceTimer = 0;
+            startPerformanceMonitor();
+        }, Math.max(0, due - performance.now()));
     };
     const startPerformanceMonitor = () => {
-        if (performanceMonitorFrame || monitorIdle()) return;
-        if (performanceSpotTimer) window.clearTimeout(performanceSpotTimer);
-        performanceSpotTimer = 0;
-        performanceMonitorLastFrame = 0;
+        const now = performance.now();
+        if (performanceMonitorFrame || !canSample(now)) return;
+        // No need to run rAF on the plain page while it is ineligible to retry Medium.
+        const due = Math.max(performanceSamplingResumesAt, restUntil, canTune() && effectsMode === 'none' ? retryAfter.medium : 0);
+        if (now < due) { sleepUntil(due); return; }
+        clearTimeout(performanceTimer);
+        performanceTimer = 0;
         performanceMonitorFrame = requestAnimationFrame(monitorPerformance);
     };
-    // Keep watching for at least `duration` from now.
-    const watchPerformance = duration => {
-        performanceWatchUntil = Math.max(performanceWatchUntil, performance.now() + duration);
+    const suspendPerformanceMonitor = () => {
+        cancelAnimationFrame(performanceMonitorFrame);
+        clearTimeout(performanceTimer);
+        performanceMonitorFrame = performanceTimer = 0;
+        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
+    };
+    const monitorPerformance = () => {
+        performanceMonitorFrame = 0;
+        const now = performance.now();
+        if (!canSample(now)) { suspendPerformanceMonitor(); return; }
+        // Don't score loading, a shader's first frame, or the animation that swaps two backgrounds.
+        if (canTune() && (vaporRiftOpening
+            || (effectsMode !== 'none' && wantedSky(effectsMode) !== showingSky))) {
+            deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS, now);
+        }
+        if (now < performanceSamplingResumesAt) { startPerformanceMonitor(); return; }
+        const delta = now - performanceMonitorLastFrame;
+        if (performanceMonitorLastFrame) {
+            performanceMonitorFrameTimes.push(delta);
+            performanceWindowSampled += delta;
+        }
+        performanceMonitorLastFrame = now;
+        if (performanceWindowSampled < PERFORMANCE_WINDOW_MS) { startPerformanceMonitor(); return; }
+        const samples = performanceMonitorFrameTimes.sort((a, b) => a - b);
+        const median = samples[Math.floor(samples.length / 2)];
+        const slow = median > 30 || (samples.length >= 4 && samples.filter(ms => ms > 45).length / samples.length >= .2);
+        const smooth = median <= 21 && samples[Math.floor(samples.length * .95)] <= 28;
+        resetPerformanceWindow(now);
+        slowInputWindows = monitoringHint() && inputActive(now) && slow ? slowInputWindows + 1 : 0;
+        if (slowInputWindows >= 3 && !document.querySelector('.navbar[data-nav-open]')) {
+            graphicsHintShown = true;
+            storeEffects('sessionStorage', graphicsHintKey, '1');
+            graphicsHint.hidden = false;
+            document.getElementById('graphics-hint-announcement').textContent = graphicsHint.querySelector('p').textContent;
+        }
+        if (canTune()) {
+            slowWindows = slow ? slowWindows + 1 : 0;
+            smoothWindows = smooth ? smoothWindows + 1 : 0;
+            const at = EFFECT_LEVELS.indexOf(effectsMode);
+            const higher = EFFECT_LEVELS[at + 1];
+            if (slowWindows >= 3 && at > 0) {
+                const lower = EFFECT_LEVELS[at - 1];
+                if (trialTier === effectsMode && now - trialStarted < 90000) {
+                    retryDelay[effectsMode] = Math.min(300000, retryDelay[effectsMode] * 2);
+                } else retryDelay[effectsMode] = 20000;
+                retryAfter[effectsMode] = now + retryDelay[effectsMode];
+                trialTier = '';
+                if (lower !== 'none') skyLook[lower] = skyLook[effectsMode];
+                applyEffectsMode(lower, false, 'lag');
+                return;
+            }
+            if (smoothWindows >= 5 && at < EFFECT_LEVELS.indexOf(supportedLevel(manualCeiling || 'high'))
+                && now >= retryAfter[higher] && !inputActive(now)) {
+                // This is a trial on the actual next renderer. The same three bad windows will
+                // undo it and double the waiting time before that particular tier is tried again.
+                trialTier = higher;
+                trialStarted = now;
+                if (effectsMode !== 'none') skyLook[higher] = skyLook[effectsMode];
+                applyEffectsMode(higher, false, 'recovery');
+                return;
+            }
+        }
+        if (++probeWindows >= 6) {
+            deferPerformanceSampling(0, now);
+            restUntil = now + 2000;
+            if (canTune()) sleepUntil(inputActive(now) ? restUntil : now + 20000);
+        } else startPerformanceMonitor();
+    };
+    let scrollPaintUntil = 0, cardPaintUntil = 0;
+    window.portfolioSceneFrameInterval = now => {
+        if (now < cardPaintUntil) return Infinity;
+        if (now < scrollPaintUntil) return slowWindows || effectsReason === 'lag' ? 50 : 1000 / 30;
+        return 0;
+    };
+    const watchPerformanceAfterInput = event => {
+        lastInputAt = performance.now();
+        if (effectsMode !== 'none') {
+            if (event.type === 'wheel' || event.type === 'touchmove' || (event.type === 'scroll' && event.target === document)) {
+                scrollPaintUntil = lastInputAt + 140;
+            } else if ((event.type === 'pointerdown' || (event.type === 'keydown' && (event.key === 'Enter' || event.key === ' ')))
+                && event.target.closest?.('.project-card')) {
+                cardPaintUntil = lastInputAt + 200;
+            }
+        }
         startPerformanceMonitor();
     };
-    // The looks in every few seconds are for the sky, which moves whether
-    // or not anyone is using the page; below High FX nothing does.
-    const schedulePerformanceSpot = () => {
-        if (performanceSpotTimer || monitorIdle() || effectsMode !== 'high') return;
-        performanceSpotTimer = window.setTimeout(() => {
-            performanceSpotTimer = 0;
-            watchPerformance(PERFORMANCE_SPOT_MS);
-        }, PERFORMANCE_SPOT_EVERY_MS);
-    };
-    const watchPerformanceAfterInput = () => watchPerformance(PERFORMANCE_WATCH_AFTER_INPUT_MS);
     ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown'].forEach(type => {
         window.addEventListener(type, watchPerformanceAfterInput, { passive: true });
     });
-    // Captured, so a panel or a list scrolling inside the page counts too.
     window.addEventListener('scroll', watchPerformanceAfterInput, { passive: true, capture: true });
-
-    // How far the page has eased itself, for the stylesheets, glass.js and
-    // the perf tools: 'eased' once the sky is drawn softer, 'lighter' once
-    // the glass has let go of its bend as well.
-    const syncEffectsPace = () => {
-        if (glassEased) root.dataset.effectsPace = 'lighter';
-        else if (skyEased) root.dataset.effectsPace = 'eased';
-        else delete root.dataset.effectsPace;
-    };
-    // Set once the page has found it is drawing on the graphics built into
-    // an Intel processor (askAboutGraphics, below): High FX there runs its
-    // sky eased from the start, whenever it is turned on.
-    let builtInGraphics = false;
-    const easeForBuiltInGraphics = () => {
-        if (!builtInGraphics || skyEased || effectsMode !== 'high') return;
-        skyEased = true;
-        cosmos.ease();
-        syncEffectsPace();
-    };
+    window.addEventListener('blur', suspendPerformanceMonitor);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPerformanceMonitor(); });
+    document.addEventListener('portfolio:modal-open', () => { projectOpen = true; suspendPerformanceMonitor(); });
+    document.addEventListener('portfolio:modal-close', () => {
+        projectOpen = false;
+        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
+        startPerformanceMonitor();
+    });
 
     // What lies behind the glass (portfolio.css): at every level the still
     // sky, painted once; at Medium and High the living sky drawn over it
     // (cosmos.js), which is fetched the first time either wants it. A look
     // (the eye, the desk) brings its own and puts these away.
     const showOwnBackdrop = mode => {
-        stillSky.show();
-        if (mode === 'low') cosmos.hide();
-        else cosmos.show(mode);
+        if (root.hasAttribute('data-no-fx')) return;
         darkensWhenIdle = true;
+        stillSky.show();
+        cosmos.show(mode);
         wakeEffectsBackground();
     };
-    const setBackdropLook = mode => {
-        backgroundGrid.dataset.look = mode;
-        if (!wantedSky(mode)) showOwnBackdrop(mode);
-    };
-
     // ---- The other skies -------------------------------------------------
-    // Two quick presses on any stop of the slider go round that level's looks,
-    // so anyone pressing about finds them. Each level starts on its own eye and
-    // remembers its own choice; Medium has a pink desktop as its last look.
-    // Medium has a pink desktop last of all, which only Medium can show; the other
-    // two show whichever of the stars and the eye was on when it came up. A gap in
-    // the presses starts the count again. All of it is in files fetched only when
-    // asked for (y2k.*, iris.*, vapor.*, ego.*), so this counter is the only thing
-    // it costs
-    // anyone who never finds it. Each belongs to its level alone: leaving the
-    // level, by choice or because the page had to, hands everything back, and
-    // coming back brings the choice back with it. A reload forgets all of it and
-    // the page starts as it always does.
-    const SKY_PRESS_GAP_MS = 500;
-    const SKY_PRESSES = 2;
-    const SKY_QUIET_MS = 700;
-    const SKY_VERSION = '20261202-ascii-eye-wake-3';
+    // Clicking a background crack shuffles between each level's Eye and Space look.
     const SKIES = {
-        y2k: { level: 'low', script: 'portfolioY2k', file: 'y2k.js' },
         iris: { level: 'medium', script: 'portfolioIris', file: 'iris.js' },
-        vapor: { level: 'medium', script: 'portfolioVapor', file: 'vapor.js' },
         ego: { level: 'high', script: 'portfolioEgo', file: 'ego.js' }
     };
-    const EYES = { low: 'y2k', medium: 'iris', high: 'ego' };
-    // A look this machine could not show (no WebGL 2, say) is skipped from then on, so
-    // it does not stand in the way of the one after it.
-    const skippedSkies = new Set();
-    // Each level remembers its own look, so changing effects never carries stars
-    // from one level over the eye that should greet visitors at another.
-    const skyLook = { low: 'eye', medium: 'eye', high: 'eye' };
+    const EYES = { medium: 'iris', high: 'ego' };
+    // Each level remembers its own look, carried across when sliding levels so switching
+    // Medium/High keeps showing the active backdrop.
+    const skyLook = { medium: 'eye', high: 'eye' };
     // Start with the eye shut until a page press wakes it; reduced-motion visits start still.
     // Each level remembers its own look, and changing levels does not wake a sleeping eye.
     let eyeAsleep = !reducedMotion.matches;
-    let skiesFound = false;
+    const skippedSkies = new Set();
     const wantedSky = level => {
-        if (level === 'medium' && skyLook.medium === 'desk' && !skippedSkies.has('vapor')) return 'vapor';
         const eye = EYES[level];
-        return skyLook[level] === 'eye' && eye && !skippedSkies.has(eye) ? eye : '';
+        return skyLook[level] === 'eye' && !skippedSkies.has(eye) ? eye : '';
     };
     let showingSky = '';
     let shownSkyRenderer = null;
-    // When a visitor cycles back to sleep, the eye itself does not show. Low's page is simply
-    // black; Medium and High draw their own sleeping line in characters (`rest()` in iris.js
-    // and ego.js):
-    // Medium a long low light, breathing; High a beam that stops short of the screen's edges,
-    // its middle pulsing and glints running along it.
-    // What the backdrop will be once every switch already on its way has played: '' for
-    // the page's own sky, a look's name, or null for nothing, while a look put away for
-    // another level's is still getting ready. A switch changes the page only partway
-    // through playing, and presses keep coming while it plays.
-    let targetSky = '';
-    let pressedLevel = '';
-    let skyPresses = 0;
-    let lastSkyPress = 0;
-    let skyQuietUntil = 0;
     // Bumped by every change of mind, so a sky still getting ready when the
     // visitor moves on is not shown over whatever they moved on to.
     let skyRequest = 0;
@@ -592,88 +372,14 @@ document.addEventListener('DOMContentLoaded', () => {
             id: `${name}-styles`, rel: 'stylesheet', href: `${name}.css${PORTFOLIO_SCRIPT_QUERY}`
         }), element => document.head.appendChild(element));
         const code = window[script] ? Promise.resolve() : fetched(Object.assign(document.createElement('script'), {
-            src: `${file}?v=${SKY_VERSION}`
+            src: `${file}${PORTFOLIO_SCRIPT_QUERY}`
         }), element => document.head.appendChild(element));
         const load = Promise.all([sheet, code]).then(() => window[script]);
         load.catch(() => { delete skyLoads[name]; });
         skyLoads[name] = load;
         return load;
     };
-    /* ---- Every switch is seen to happen ----------------------------------
-       A change of level or of look is never a cut and never a bare pause, and
-       the higher the level the more happens. A change of level holds the page
-       as it was while the new one is put together under it, and uncovers the
-       new one in a way that says what changed (portfolio.css, html[data-shift]):
-       going up to Medium it spreads out from the slider; going up to High it
-       bursts out of the slider, blinding at first, while the old page falls
-       away behind it; going down it draws back into the slider. The desk breaks
-       in torn across, and leaving it switches off like an old screen. Between
-       the stars and the eye only the backdrop changes, so only the backdrop
-       moves (warp, below). While one plays, anything else that changes shows on
-       its new side rather than starting another. Anything new that switches
-       the page's look gets one of these, or a new kind of its own. */
-    let shiftToken = 0, shiftPlaying = false;
-    const shift = (kind, change) => {
-        if (shiftPlaying || !document.startViewTransition || reducedMotion.matches || document.hidden) {
-            change();
-            return;
-        }
-        const slider = document.getElementById('fx-slider')?.getBoundingClientRect();
-        root.style.setProperty('--shift-x', slider?.width ? `${Math.round(slider.left + slider.width / 2)}px` : '85vw');
-        root.style.setProperty('--shift-y', slider?.width ? `${Math.round(slider.top + slider.height / 2)}px` : '2rem');
-        const token = ++shiftToken;
-        root.dataset.shift = kind;
-        shiftPlaying = true;
-        document.startViewTransition(change).finished.finally(() => {
-            if (token !== shiftToken) return;
-            shiftPlaying = false;
-            delete root.dataset.shift;
-        });
-    };
-    /* Between the stars and the eye. The page stays where it is; only the backdrop -- all
-       that comes before the scroll bar in the body -- changes, and only it moves.
-
-       Low: the old one swells, swirls down into a point with a flash where it went, the
-       screen behind the page goes black, and the new one climbs up out of the deep from
-       behind and overshoots. Transforms and opacity only, for the cheapest machine there is.
-
-       Medium and High go further, both as hard as they like. Leaving the stars, the galaxy falls in on itself to a point, streaks of
-       it dragged in after, and goes off like the first moment of everything: a flash, a
-       ring going out, sparks thrown everywhere, burning down to black, out of which the eye
-       comes (and once it has built itself, light pours into its iris and it starts out at
-       the viewer; the eyes do that themselves, and `gather` below draws the light). Leaving
-       the eye, it dies: its pupil blows and its lids drop, it tears and jumps, and it comes
-       apart into blocks, the iris first, chips of it thrown off, down to pitch black, out
-       of which the stars burst back, the dark torn open from the middle. */
-    const SPIN = {
-        out: [
-            { transform: 'none', opacity: 1 },
-            { transform: 'scale(1.06) rotate(1.5deg)', opacity: 1, offset: .14 },
-            { transform: 'scale(.5) rotate(-70deg)', opacity: .9, offset: .58 },
-            { transform: 'scale(.01) rotate(-280deg)', opacity: 0 }
-        ],
-        outFor: 950, hold: 280,
-        in: [
-            { transform: 'perspective(1000px) translate3d(0, 16%, -1100px) rotateX(20deg)', opacity: 0 },
-            { transform: 'perspective(1000px) translate3d(0, 3%, -160px) rotateX(5deg)', opacity: 1, offset: .55 },
-            { transform: 'perspective(1000px) translate3d(0, -.6%, 30px) rotateX(-1deg)', opacity: 1, offset: .8 },
-            { transform: 'none', opacity: 1 }
-        ],
-        inFor: 1300
-    };
-    let warping = false;
-    // How long an eye brought in under the burst stays out of sight; it waits that out.
-    let arrival = 0;
-    const backdropLayers = () => {
-        const layers = [];
-        for (const element of document.body.children) {
-            if (element === pageScrollProgress) break;
-            if (!element.matches('.switch-fx, .warp-flash, .eye-ripple')) layers.push(element);
-        }
-        return layers;
-    };
     const settle = animations => Promise.all(animations.map(animation => animation.finished.catch(() => {})));
-    const pause = ms => new Promise(resolve => window.setTimeout(resolve, ms));
     // One canvas over the backdrop and under the page, put up only while a switch draws on
     // it. Each piece of drawing is given how far through it is, 0 to 1, and drawn at 1 on
     // its last frame, so the next piece takes over with nothing showing between them.
@@ -693,12 +399,12 @@ document.addEventListener('DOMContentLoaded', () => {
             canvas.setAttribute('aria-hidden', 'true');
             w = document.documentElement.clientWidth;
             h = window.innerHeight;
-            ratio = Math.min(window.devicePixelRatio || 1, 2);
-            canvas.width = Math.round(w * ratio);
-            canvas.height = Math.round(h * ratio);
+            ratio = 1;
+            canvas.width = w;
+            canvas.height = h;
             context = canvas.getContext('2d');
             const coarse = Math.max(3, Math.sqrt(w * h / 100000));
-            const tall = effectsMode === 'high' ? Math.max(7, coarse * 1.5) : effectsMode === 'medium' ? Math.max(8, coarse * 2) : Math.max(9, coarse * 3);
+            const tall = effectsMode === 'high' ? Math.max(10, coarse * 2.2) : effectsMode === 'medium' ? Math.max(11, coarse * 2.6) : Math.max(12, coarse * 3.2);
             glyphs = window.portfolioGlyphs(tall * ratio);
             cols = Math.ceil(canvas.width / glyphs.width);
             rows = Math.ceil(canvas.height / glyphs.height);
@@ -774,34 +480,25 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         return {
             play(duration, draw) {
+                if (root.hasAttribute('data-no-fx')) return Promise.resolve();
                 if (!canvas) open();
                 return new Promise(resolve => {
                     jobs.add({ start: performance.now(), duration, draw, done: resolve });
                     if (!frame) frame = requestAnimationFrame(tick);
                 });
             },
+            stop() {
+                cancelAnimationFrame(frame);
+                frame = 0;
+                for (const job of jobs) job.done();
+                jobs.clear();
+                canvas?.remove();
+                canvas = null;
+            },
             size: () => [w || document.documentElement.clientWidth, h || window.innerHeight]
         };
     })();
-    const easeIn = t => t * t * t, easeOut = t => 1 - (1 - t) ** 3;
-    // Low's: the old one swirled away, black, and the new one up from the deep.
-    const spin = async change => {
-        const outgoing = backdropLayers().map(layer => layer.animate(SPIN.out, { duration: SPIN.outFor, easing: 'cubic-bezier(.5, 0, .8, .4)', fill: 'forwards' }));
-        const flash = document.createElement('span');
-        flash.className = 'warp-flash';
-        flash.setAttribute('aria-hidden', 'true');
-        pageScrollProgress.before(flash);
-        flash.animate([
-            { transform: 'scale(0)', opacity: 1 },
-            { transform: 'scale(.6)', opacity: .95, offset: .3 },
-            { transform: 'scale(1.5)', opacity: 0 }
-        ], { duration: 620, delay: SPIN.outFor - 120, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'both' }).finished.finally(() => flash.remove());
-        await pause(SPIN.outFor + SPIN.hold);
-        change();
-        const incoming = backdropLayers().map(layer => layer.animate(SPIN.in, { duration: SPIN.inFor, easing: 'cubic-bezier(.2, .7, .25, 1)', fill: 'backwards' }));
-        outgoing.forEach(animation => animation.cancel());
-        await settle(incoming);
-    };
+    const easeOut = t => 1 - (1 - t) ** 3;
     // As an eye comes alive (the eyes send portfolio:eye-gather when they are whole): its own
     // dots, thousands of them loose across the screen, are drawn in to its pupil, each on a
     // path of its own that tightens and quickens as it nears, so they make a whirlpool of dust
@@ -840,7 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const reach = Math.hypot(Math.max(cx, cols - cx), Math.max(cy, rows - cy));
         // Every dot: how far out it starts (spread evenly over the screen's area), at what
         // angle, when it reaches the pupil, how hard it winds, and whether it is a cold one.
-        const count = Math.min(4200, Math.round(cols * rows * .2));
+        const count = Math.min(1800, Math.round(cols * rows * .16));
         const from = new Float32Array(count), angle = new Float32Array(count), arrive = new Float32Array(count);
         const wind = new Float32Array(count), cold = new Uint8Array(count);
         for (let i = 0; i < count; i++) {
@@ -866,13 +563,13 @@ document.addEventListener('DOMContentLoaded', () => {
             for (let i = 0; i < count; i++) {
                 // Each dot and a tail curving behind it, along its own way in, so the whole
                 // reads as a whirlpool turning.
-                for (let tail = 0; tail < 6; tail++) {
-                    const s = Math.min(1, Math.max(0, t - tail * .02) / arrive[i]);
+                for (let tail = 0; tail < 3; tail++) {
+                    const s = Math.min(1, Math.max(0, t - tail * .035) / arrive[i]);
                     if (s >= 1) break;
                     const r = Math.max(.4, from[i] * (1 - s) ** 1.7);
                     const a = angle[i] + t * 2.4 + wind[i] * Math.log(from[i] / r);
                     const colour = cold[i] ? CYAN : irisColour(r / iris);
-                    put(cx + Math.cos(a) * r, cy + Math.sin(a) * r, colour, Math.round(235 * swell * (1 - tail * .15)));
+                    put(cx + Math.cos(a) * r, cy + Math.sin(a) * r, colour, Math.round(235 * swell * (1 - tail * .28)));
                 }
             }
             dots.putImageData(image, 0, 0);
@@ -890,232 +587,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    // Leaving the stars: the galaxy falls in on itself and goes off.
-    const bigBang = async change => {
-        const [w, h] = fx.size(), cx = w / 2, cy = h / 2, far = Math.hypot(w, h) / 2;
-        const fallFor = 900, bangFor = 1000, clearFor = 520;
-        const outgoing = backdropLayers().map(layer => layer.animate([
-            { transform: 'none', clipPath: 'circle(150vmax at 50% 50%)', filter: 'brightness(1)' },
-            { transform: 'scale(.55)', clipPath: 'circle(55vmax at 50% 50%)', filter: 'brightness(1.6)', offset: .6 },
-            { transform: 'scale(.02)', clipPath: 'circle(1vmax at 50% 50%)', filter: 'brightness(4)' }
-        ], { duration: fallFor, easing: 'cubic-bezier(.55, 0, .9, .35)', fill: 'forwards' }));
-        // Streaks of it dragged in after it.
-        const streaks = Array.from({ length: 150 }, () => {
-            const angle = Math.random() * Math.PI * 2;
-            return { angle, from: far * (.5 + Math.random() * .7), late: Math.random() * .35, rgb: Math.random() < .7 ? '226,216,255' : '196,160,255' };
-        });
-        await fx.play(fallFor, (context, t) => {
-            context.globalCompositeOperation = 'lighter';
-            context.lineCap = 'round';
-            for (const streak of streaks) {
-                const k = Math.max(0, (t - streak.late) / (1 - streak.late));
-                if (k <= 0) continue;
-                const r = streak.from * (1 - easeIn(k)), tail = Math.min(r, 20 + 160 * k);
-                const dx = Math.cos(streak.angle), dy = Math.sin(streak.angle);
-                context.strokeStyle = `rgba(${streak.rgb},${(.15 + .6 * k).toFixed(3)})`;
-                context.lineWidth = 1 + k * 1.5;
-                context.beginPath();
-                context.moveTo(cx + dx * r, cy + dy * r);
-                context.lineTo(cx + dx * (r + tail), cy + dy * (r + tail));
-                context.stroke();
-            }
-        });
-        // The eye goes up unseen, under the burst, and waits to build itself till it can be seen.
-        arrival = bangFor + clearFor * .5;
-        change();
-        arrival = 0;
-        outgoing.forEach(animation => animation.cancel());
-        const sparks = Array.from({ length: 320 }, () => {
-            const angle = Math.random() * Math.PI * 2;
-            return { dx: Math.cos(angle), dy: Math.sin(angle), speed: far * (.4 + Math.random() * 1.6), size: .8 + Math.random() * 2.2, rgb: ['250,246,255', '214,190,255', '170,140,255'][Math.floor(Math.random() * 3)] };
-        });
-        await fx.play(bangFor, (context, t) => {
-            context.globalCompositeOperation = 'source-over';
-            context.fillStyle = '#000';
-            context.fillRect(0, 0, w, h);
-            context.globalCompositeOperation = 'lighter';
-            const core = 30 + far * 1.1 * easeOut(Math.min(1, t * 1.6));
-            const flash = context.createRadialGradient(cx, cy, 0, cx, cy, core);
-            flash.addColorStop(0, `rgba(255,255,255,${((1 - t) ** 1.6).toFixed(3)})`);
-            flash.addColorStop(.25, `rgba(226,208,255,${((1 - t) ** 2 * .7).toFixed(3)})`);
-            flash.addColorStop(1, 'rgba(120,90,160,0)');
-            context.fillStyle = flash;
-            context.fillRect(0, 0, w, h);
-            for (const [reach, alpha, width] of [[1.25, .85, 26], [.8, .4, 10]]) {
-                context.strokeStyle = `rgba(238,230,255,${((1 - t) ** 1.4 * alpha).toFixed(3)})`;
-                context.lineWidth = Math.max(1, width * (1 - t));
-                context.beginPath();
-                context.arc(cx, cy, far * reach * easeOut(t), 0, Math.PI * 2);
-                context.stroke();
-            }
-            const fadeBy = (1 - t) ** 1.2;
-            for (const spark of sparks) {
-                const r = spark.speed * easeOut(t), trail = 6 + spark.speed * .05 * (1 - t);
-                context.strokeStyle = `rgba(${spark.rgb},${fadeBy.toFixed(3)})`;
-                context.lineWidth = spark.size;
-                context.beginPath();
-                context.moveTo(cx + spark.dx * r, cy + spark.dy * r);
-                context.lineTo(cx + spark.dx * Math.max(0, r - trail), cy + spark.dy * Math.max(0, r - trail));
-                context.stroke();
-            }
-        });
-        // Burnt down to black, and out of it the eye.
-        await fx.play(clearFor, (context, t) => {
-            context.globalCompositeOperation = 'source-over';
-            context.fillStyle = `rgba(0,0,0,${(1 - easeOut(t)).toFixed(3)})`;
-            context.fillRect(0, 0, w, h);
-        });
-    };
-    // Leaving the eye: it dies, and comes apart, down to black; the stars burst back.
-    const decompile = async (change, from) => {
-        const [w, h] = fx.size();
-        const eye = shownSkyRenderer || window[SKIES[from]?.script];
-        const at = eye?.irisAt?.() || { x: w * .56, y: h * .5, r: Math.min(w, h) * .2 };
-        const dieFor = 1250, burstFor = 1000;
-        eye?.die?.(dieFor);
-        // It tears and jumps as it goes.
-        const jolts = backdropLayers().map(layer => layer.animate([
-            { translate: '0 0', clipPath: 'inset(0)' },
-            { translate: '-1.2vw 0', clipPath: 'inset(0 0 0 0)', offset: .12 },
-            { translate: '1.6vw 0', clipPath: 'inset(12% 0 64% 0)', offset: .2 },
-            { translate: '-.6vw 0', clipPath: 'inset(0)', offset: .3 },
-            { translate: '2vw 0', clipPath: 'inset(48% 0 20% 0)', offset: .42 },
-            { translate: '-1vw 0', clipPath: 'inset(0 0 30% 0)', offset: .55 },
-            { translate: '.4vw 0', clipPath: 'inset(0)', offset: .66 },
-            { translate: '0 0', clipPath: 'inset(0)' }
-        ], { duration: dieFor, easing: 'steps(1, end)', fill: 'forwards' }));
-        // Blocks, the iris first and outward from it, each flaring in the eye's own light
-        // before it goes black; chips of it thrown off.
-        const cell = 16, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
-        const reach = Math.hypot(Math.max(at.x, w - at.x), Math.max(at.y, h - at.y));
-        const when = new Float32Array(cols * rows);
-        for (let row = 0; row < rows; row++) {
-            for (let col = 0; col < cols; col++) {
-                const d = Math.hypot((col + .5) * cell - at.x, (row + .5) * cell - at.y) / reach;
-                when[row * cols + col] = .22 + .58 * (d * .65 + Math.random() * .35);
-            }
-        }
-        const chips = [];
-        const tint = '205,185,255';
-        await fx.play(dieFor, (context, t) => {
-            context.globalCompositeOperation = 'source-over';
-            context.fillStyle = '#000';
-            context.beginPath();
-            const flaring = [];
-            for (let i = 0; i < when.length; i++) {
-                const k = (t - when[i]) / .07;
-                if (k <= 0) continue;
-                const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
-                if (k < 1) {
-                    flaring.push(x, y, k);
-                    // Its dots evaporate: lifted off upward, wavering, going out.
-                    if (chips.length < 1400 && Math.random() < .3) {
-                        const angle = -Math.PI / 2 + (Math.random() - .5) * .9, speed = 40 + Math.random() * 120;
-                        chips.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, born: t, size: cell * (.5 + Math.random() * .4), sway: Math.random() * 6 });
-                    }
-                } else context.rect(x, y, cell, cell);
-            }
-            context.fill();
-            context.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < flaring.length; i += 3) {
-                context.fillStyle = `rgba(${tint},${((1 - flaring[i + 2]) * .85).toFixed(3)})`;
-                context.fillRect(flaring[i], flaring[i + 1], cell, cell);
-            }
-            for (const chip of chips) {
-                const age = (t - chip.born) * dieFor / 1000, life = 1.3;
-                if (age > life) continue;
-                const colour = DOTS[Math.floor(chip.sway) % 5].join(',');
-                context.fillStyle = `rgba(${colour},${((1 - age / life) * .75).toFixed(3)})`;
-                const sway = Math.sin(age * 7 + chip.sway) * 6 * age;
-                context.fillRect(Math.round(chip.x + chip.vx * age + sway), Math.round(chip.y + chip.vy * age), chip.size, chip.size);
-            }
-            if (t > .9) {
-                context.globalCompositeOperation = 'source-over';
-                context.fillStyle = `rgba(0,0,0,${((t - .9) / .1).toFixed(3)})`;
-                context.fillRect(0, 0, w, h);
-            }
-        });
-        // Pitch black a moment, the stars put up under it, and the dark torn open from the
-        // middle with the light of them coming through.
-        change();
-        jolts.forEach(animation => animation.cancel());
-        await fx.play(260, context => {
-            context.fillStyle = '#000';
-            context.fillRect(0, 0, w, h);
-        });
-        const incoming = backdropLayers().map(layer => layer.animate([
-            { transform: 'scale(1.3)', filter: 'brightness(2.4)' },
-            { transform: 'scale(.97)', filter: 'brightness(1.15)', offset: .6 },
-            { transform: 'none', filter: 'none' }
-        ], { duration: burstFor + 300, easing: 'cubic-bezier(.2, .8, .3, 1)' }));
-        const cx = w / 2, cy = h / 2, far = Math.hypot(w, h) / 2;
-        await fx.play(burstFor, (context, t) => {
-            const open = far * 1.05 * easeOut(t);
-            context.globalCompositeOperation = 'source-over';
-            context.fillStyle = '#000';
-            context.fillRect(0, 0, w, h);
-            context.globalCompositeOperation = 'destination-out';
-            const hole = context.createRadialGradient(cx, cy, open * .7, cx, cy, Math.max(open, 1));
-            hole.addColorStop(0, 'rgba(0,0,0,1)');
-            hole.addColorStop(1, 'rgba(0,0,0,0)');
-            context.fillStyle = hole;
-            context.beginPath();
-            context.arc(cx, cy, Math.max(open, 1), 0, Math.PI * 2);
-            context.fill();
-            context.globalCompositeOperation = 'lighter';
-            context.strokeStyle = `rgba(225,232,255,${((1 - t) * .7).toFixed(3)})`;
-            context.lineWidth = Math.max(1, 14 * (1 - t));
-            context.beginPath();
-            context.arc(cx, cy, open, 0, Math.PI * 2);
-            context.stroke();
-        });
-        await settle(incoming);
-    };
     // Where the cursor last was, so an eye a switch brings in looks at it straight away
-    // rather than waiting for it to move (ego.js, iris.js, y2k.js).
+    // rather than waiting for it to move (ego.js, iris.js).
     window.addEventListener('pointermove', event => {
         window.portfolioPointer = { x: event.clientX, y: event.clientY, mouse: event.pointerType === 'mouse' };
     }, { passive: true });
     document.addEventListener('portfolio:eye-gather', ({ detail }) => {
-        if (!reducedMotion.matches && !document.hidden) pourIntoIris(detail);
+        if (!root.hasAttribute('data-no-fx') && !reducedMotion.matches && !document.hidden) pourIntoIris(detail);
     });
-    const warp = (level, change, from, to) => {
-        if (warping || shiftPlaying || reducedMotion.matches || document.hidden || !Element.prototype.animate) {
-            change();
-            return;
-        }
-        warping = true;
-        deferPerformanceSampling(5000);
-        // Said on the page while it plays, for the smoke test.
-        root.dataset.warp = level;
-        let changed = false;
-        const once = () => {
-            if (changed) return;
-            changed = true;
-            change();
-        };
-        const sequence = level === 'low' ? spin(once) : to ? bigBang(once) : decompile(once, from);
-        sequence.catch(() => once()).finally(() => {
-            warping = false;
-            delete root.dataset.warp;
-        });
-    };
-    // The switch still waiting to change the page, partway through its transition: it runs
-    // once, when the transition gets there or sooner, if the page is asked to change again.
-    let pendingSwap = null;
-    const swapSkies = (change, animate, from, to) => {
-        let ran = false;
-        const once = () => {
-            if (ran) return;
-            ran = true;
-            if (pendingSwap === once) pendingSwap = null;
-            change();
-        };
-        pendingSwap = once;
-        if (!animate) once();
-        else if (from === 'vapor' || to === 'vapor') shift(to === 'vapor' ? 'glitch' : 'off', once);
-        else warp(effectsMode, once, from, to);
-    };
     const putSkyAway = () => {
         if (!showingSky) return;
         delete root.dataset[showingSky];
@@ -1124,83 +603,57 @@ document.addEventListener('DOMContentLoaded', () => {
         shownSkyRenderer = null;
         showingSky = '';
     };
-    const syncSkies = async animate => {
+    const syncSkies = async () => {
+        if (root.hasAttribute('data-no-fx')) return;
         const want = wantedSky(effectsMode);
-        // Already on its way: but a change asked for while a switch plays applies at once,
-        // as every change does then (CLAUDE.md), rather than waiting for the switch to get
-        // round to it -- a level changed under a look going away takes the look with it.
-        if (want === targetSky) {
-            pendingSwap?.();
-            return;
-        }
         const from = showingSky;
         const request = ++skyRequest;
-        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
-        // Another level's sky does not stay up while this level's is fetched.
-        if (want && showingSky && SKIES[showingSky].level !== effectsMode) {
-            putSkyAway();
-            targetSky = null;
-        }
+        backgroundGrid.dataset.look = effectsMode;
         if (!want) {
-            targetSky = '';
-            swapSkies(() => {
-                // Each switch changes the page partway through playing; by then a newer one
-                // may have been asked for, and that one has the last word.
-                if (request !== skyRequest) return;
-                putSkyAway();
-                showOwnBackdrop(effectsMode);
-            }, animate, from, want);
+            putSkyAway();
+            showOwnBackdrop(effectsMode);
             return;
         }
+        if (want === from) return;
+        deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
+        let sky;
         try {
-            let sky;
-            try {
-                sky = await loadSky(want);
-                await sky.prepare();
-            } catch (error) {
-                if (want !== 'iris' && want !== 'ego') throw error;
-                // WebGL 2 is missing or blocked: the 2D eye still works in this level.
-                sky = await loadSky('y2k');
-                await sky.prepare();
-            }
+            sky = await loadSky(want);
+        } catch {
+            if (request !== skyRequest) return;
+            skippedSkies.add(want);
+            putSkyAway();
+            showOwnBackdrop(effectsMode);
+            return;
+        }
+        if (request !== skyRequest) return;
+        try {
+            await sky.prepare();
             // Moved on while it got ready: another level, or more presses. Not put away if it
             // is up after all, from an earlier press, for whatever comes next to take down.
-            if (wantedSky(effectsMode) !== want) {
-                if (showingSky !== want) sky.release();
+            if (root.hasAttribute('data-no-fx') || wantedSky(effectsMode) !== want) {
+                if (shownSkyRenderer !== sky) sky.release();
                 return;
             }
             if (request !== skyRequest) return;
-            targetSky = want;
-            swapSkies(() => {
-                if (request !== skyRequest) return;
-                putSkyAway();
-                showingSky = want;
-                shownSkyRenderer = sky;
-                root.dataset[want] = '';
-                // From one level's eye to another's it is simply there, where that one was:
-                // asleep still, if nobody has pressed the page yet.
-                const sleeping = eyeAsleep && want === EYES[effectsMode];
-                if (sleeping) root.dataset.eyeAsleep = '';
-                sky.show({ after: arrival, settled: Object.values(EYES).includes(from), sleeping, level: effectsMode });
-                if (want === 'vapor' && vaporEventReturnLook && !vaporEventTimer) {
-                    vaporEventTimer = window.setTimeout(endVaporEvent, VAPOR_EVENT_MS);
-                }
-                stillSky.hide();
-                cosmos.hide();
-                darkensWhenIdle = false;
-                wakeEffectsBackground();
-            }, animate, from, want);
+            putSkyAway();
+            showingSky = want;
+            shownSkyRenderer = sky;
+            root.dataset[want] = '';
+            // From one level's eye to another's it is simply there, where that one was:
+            // asleep still, if nobody has pressed the page yet.
+            const sleeping = eyeAsleep && want === EYES[effectsMode];
+            if (sleeping) root.dataset.eyeAsleep = '';
+            sky.show({ settled: Object.values(EYES).includes(from), sleeping, level: effectsMode });
+            stillSky.hide();
+            cosmos.hide();
+            darkensWhenIdle = false;
+            wakeEffectsBackground();
             deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
         } catch (error) {
-            // Offline, or blocked: the page simply keeps the sky it has, or puts its own
-            // back if another level's was put away for this one.
             if (request !== skyRequest) return;
-            skippedSkies.add(want);
-            delete root.dataset[want];
-            if (!showingSky) {
-                targetSky = '';
-                showOwnBackdrop(effectsMode);
-            } else targetSky = showingSky;
+            if (want === EYES.high && error.name === 'NotSupportedError') limitToMedium();
+            else useNoEffects();
         }
     };
     /* The eye the page starts with is asleep. One press on the page, anywhere that is not a
@@ -1211,23 +664,6 @@ document.addEventListener('DOMContentLoaded', () => {
        switch canvas, High's more of them with a flash where the press was. */
     const ROUSE_IGNORES = 'a, button, input, select, textarea, label, summary, [role="button"], .project-card, .about-highlight, .skill-group, .navbar, .modal-overlay, .collection-toggle';
     const ripple = (x, y) => {
-        if (effectsMode === 'low' || !Element.prototype.animate) {
-            const ring = document.createElement('span');
-            ring.className = 'eye-ripple';
-            ring.setAttribute('aria-hidden', 'true');
-            ring.style.left = `${Math.round(x)}px`;
-            ring.style.top = `${Math.round(y)}px`;
-            pageScrollProgress.before(ring);
-            if (!ring.animate) {
-                ring.remove();
-                return;
-            }
-            ring.animate([
-                { transform: 'scale(.02)', opacity: .95 },
-                { transform: 'scale(9)', opacity: 0 }
-            ], { duration: 1200, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'both' }).finished.finally(() => ring.remove());
-            return;
-        }
         const high = effectsMode === 'high';
         const [w, h] = fx.size();
         const reach = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) * 1.05;
@@ -1255,48 +691,40 @@ document.addEventListener('DOMContentLoaded', () => {
             context.globalCompositeOperation = 'source-over';
         });
     };
-    /* Random glitchy rift on Medium's eye or stars backdrop: ripples periodically in the
-       background; clicking it switches into the glitchy pink desktop (`vapor`) for 20 seconds,
-       then returns to the previous background. */
-    const VAPOR_RIFT_FIRST_MIN_MS = 8000;
-    const VAPOR_RIFT_FIRST_SPREAD_MS = 8000;
-    const VAPOR_RIFT_MIN_MS = 14000;
-    const VAPOR_RIFT_SPREAD_MS = 16000;
-    const VAPOR_RIFT_LIFE_MS = 8000;
-    const VAPOR_EVENT_MS = 20000;
-    const VAPOR_RIFT_HIT_RADIUS = 120;
-    let vaporRiftTimer = 0, vaporRiftEndTimer = 0, vaporRiftFadeTimer = 0, vaporEventTimer = 0;
-    let activeVaporRift = null, vaporEventReturnLook = '';
+    /* Random world-crack in the background: a small thin hairline fracture that forms progressively
+       over Eye or Space; clicking it opens the tear and shuffles between Eye and Space. */
+    const VAPOR_RIFT_FIRST_MIN_MS = 3500;
+    const VAPOR_RIFT_FIRST_SPREAD_MS = 3500;
+    const VAPOR_RIFT_MIN_MS = 8000;
+    const VAPOR_RIFT_SPREAD_MS = 7000;
+    const VAPOR_RIFT_LIFE_MS = 9500;
+    const VAPOR_RIFT_HIT_RADIUS = 72;
+    let vaporRiftTimer = 0, vaporRiftEndTimer = 0, vaporRiftFadeTimer = 0;
+    let activeVaporRift = null, vaporRiftOpening = false;
 
     const clearVaporRift = () => {
         clearTimeout(vaporRiftEndTimer);
         clearTimeout(vaporRiftFadeTimer);
+        activeVaporRift?.light?.remove();
         vaporRiftEndTimer = vaporRiftFadeTimer = 0;
+        vaporRiftOpening = false;
         delete root.dataset.vaporRiftHover;
         activeVaporRift?.element.remove();
         activeVaporRift = null;
     };
-    const cancelVaporEvent = () => {
-        clearTimeout(vaporEventTimer);
-        vaporEventTimer = 0;
-        vaporEventReturnLook = '';
-    };
-    const canSpawnVaporRift = () => effectsMode === 'medium'
-        && skyLook.medium !== 'desk'
-        && !eyeAsleep
+    const riftsEnabled = () => (effectsMode === 'medium' || effectsMode === 'high')
+        && root.dataset.effectsRenderer === 'hardware' && !root.hasAttribute('data-no-fx');
+    const canSpawnVaporRift = () => riftsEnabled() && !eyeAsleep
         && !reducedMotion.matches
         && !document.hidden
-        && !warping
-        && !shiftPlaying
-        && !skippedSkies.has('vapor')
-        && !vaporEventTimer
-        && !vaporEventReturnLook
+        && !vaporRiftOpening
         && !document.querySelector('.modal-overlay.active');
 
     const scheduleVaporRift = (soon = false) => {
         clearTimeout(vaporRiftTimer);
         vaporRiftTimer = 0;
-        if (effectsMode !== 'medium' || skyLook.medium === 'desk' || eyeAsleep || reducedMotion.matches || vaporEventReturnLook) return;
+        if (activeVaporRift && activeVaporRift.level !== effectsMode) clearVaporRift();
+        if (!riftsEnabled() || eyeAsleep || reducedMotion.matches) return;
         const wait = soon
             ? VAPOR_RIFT_FIRST_MIN_MS + Math.random() * VAPOR_RIFT_FIRST_SPREAD_MS
             : VAPOR_RIFT_MIN_MS + Math.random() * VAPOR_RIFT_SPREAD_MS;
@@ -1309,75 +737,100 @@ document.addEventListener('DOMContentLoaded', () => {
     const pickVaporRiftPoint = () => {
         const w = document.documentElement.clientWidth || window.innerWidth;
         const h = window.innerHeight;
-        const minX = Math.round(w * .14), maxX = Math.max(minX + 1, Math.round(w * .86));
+        const minX = Math.round(w * .22), maxX = Math.max(minX + 1, Math.round(w * .88));
         const minY = Math.max(108, Math.round(h * .16)), maxY = Math.max(minY + 1, Math.round(h * .84));
-        let fallback = [Math.round(w * .72), Math.round(h * .42)];
-        for (let attempt = 0; attempt < 10; attempt++) {
-            const x = Math.round(minX + Math.random() * (maxX - minX));
+        const avoidText = `${ROUSE_IGNORES}, .hero-name, .hero-tagline, .hero-badge, .section-header, .bio-text`;
+        let fallback = [Math.round(w * .74), Math.round(h * .48)];
+        for (let attempt = 0; attempt < 16; attempt++) {
+            const preferRight = attempt < 10 && w >= 900;
+            const loX = preferRight ? Math.round(w * .48) : minX;
+            const x = Math.round(loX + Math.random() * Math.max(1, maxX - loX));
             const y = Math.round(minY + Math.random() * (maxY - minY));
             fallback = [x, y];
             const under = document.elementFromPoint(x, y);
-            if (!under || !under.closest?.(ROUSE_IGNORES)) return fallback;
+            if (!under || !under.closest?.(avoidText)) return fallback;
         }
         return fallback;
     };
 
+    const mountVaporRift = () => {
+        clearVaporRift();
+        if (skyLook[effectsMode] === 'stars') wakeEffectsBackground();
+        const [x, y] = pickVaporRiftPoint();
+        const tilt = (-42 + Math.random() * 84).toFixed(1);
+        const flip = Math.random() < .5 ? -1 : 1;
+        const sizeScale = (.85 + Math.random() * .28).toFixed(2);
+        const rift = document.getElementById('rift-template').content.firstElementChild.cloneNode(true);
+        rift.style.left = `${x}px`;
+        rift.style.top = `${y}px`;
+        rift.style.setProperty('--crack-angle', `${tilt}deg`);
+        rift.style.setProperty('--crack-flip', `${flip}`);
+        rift.style.setProperty('--crack-scale', sizeScale);
+        pageScrollProgress.before(rift);
+        activeVaporRift = { element: rift, x, y, radius: VAPOR_RIFT_HIT_RADIUS, level: effectsMode };
+        return activeVaporRift;
+    };
     const spawnVaporRift = () => {
         if (!canSpawnVaporRift()) {
             scheduleVaporRift();
             return;
         }
-        clearVaporRift();
-        if (skyLook.medium === 'stars') wakeEffectsBackground();
-        const [x, y] = pickVaporRiftPoint();
-        const rift = document.createElement('span');
-        rift.className = 'vapor-rift';
-        rift.setAttribute('aria-hidden', 'true');
-        rift.style.left = `${x}px`;
-        rift.style.top = `${y}px`;
-        rift.innerHTML = '<i class="vapor-rift-ring"></i><i class="vapor-rift-ring"></i><i class="vapor-rift-ring"></i><b class="vapor-rift-core"></b>';
-        pageScrollProgress.before(rift);
-        activeVaporRift = { element: rift, x, y, radius: VAPOR_RIFT_HIT_RADIUS };
-        loadSky('vapor').catch(() => {});
+        const { element: rift } = mountVaporRift();
         vaporRiftEndTimer = window.setTimeout(() => {
             vaporRiftEndTimer = 0;
-            if (!activeVaporRift || activeVaporRift.element !== rift) return;
+            if (!activeVaporRift || activeVaporRift.element !== rift || vaporRiftOpening) return;
             rift.classList.add('is-fading');
             delete root.dataset.vaporRiftHover;
             vaporRiftFadeTimer = window.setTimeout(() => {
                 clearVaporRift();
                 scheduleVaporRift();
-            }, 420);
+            }, 450);
         }, VAPOR_RIFT_LIFE_MS);
     };
 
-    const endVaporEvent = () => {
-        vaporEventTimer = 0;
-        const backTo = vaporEventReturnLook;
-        vaporEventReturnLook = '';
-        if (!backTo || effectsMode !== 'medium' || skyLook.medium !== 'desk') return;
-        skyLook.medium = backTo;
-        eyeAsleep = false;
-        syncSkies(true);
-        scheduleVaporRift();
-    };
-
-    const triggerVaporEvent = () => {
-        if (!activeVaporRift || effectsMode !== 'medium' || skyLook.medium === 'desk' || warping || shiftPlaying) return;
-        clearVaporRift();
+    const triggerVaporEvent = async (fromSlider = false) => {
+        if (!riftsEnabled() || document.hidden || vaporRiftOpening
+            || document.querySelector('.modal-overlay.active')) return;
+        if (!activeVaporRift && !fromSlider) return;
+        const opening = activeVaporRift || mountVaporRift();
+        vaporRiftOpening = true;
+        clearTimeout(vaporRiftEndTimer);
+        clearTimeout(vaporRiftFadeTimer);
         clearTimeout(vaporRiftTimer);
-        vaporRiftTimer = 0;
-        cancelVaporEvent();
-        vaporEventReturnLook = skyLook.medium === 'stars' ? 'stars' : 'eye';
-        skyLook.medium = 'desk';
-        eyeAsleep = false;
-        syncSkies(true);
+        vaporRiftEndTimer = vaporRiftFadeTimer = vaporRiftTimer = 0;
+        delete root.dataset.vaporRiftHover;
+        const rift = opening.element;
+        if (!reducedMotion.matches) {
+            rift.classList.remove('is-fading');
+            rift.classList.add('is-opening');
+            const light = document.createElement('div');
+            light.className = 'rift-light';
+            light.setAttribute('aria-hidden', 'true');
+            opening.light = light;
+            rift.before(light);
+            light.style.setProperty('--rift-origin', `${opening.x}px ${opening.y}px`);
+            await settle(light.getAnimations?.() || []);
+        }
+        if (activeVaporRift !== opening) return;
+        rift.hidden = true;
+        const nextLook = wantedSky(effectsMode) ? 'stars' : 'eye';
+        skyLook.medium = skyLook.high = nextLook;
+        eyeAsleep = nextLook === 'eye' && !reducedMotion.matches;
+        await syncSkies();
+        if (activeVaporRift !== opening) return;
+        if (opening.light) {
+            opening.light.classList.add('is-clearing');
+            await settle(opening.light.getAnimations?.() || []);
+        }
+        if (activeVaporRift !== opening) return;
+        clearVaporRift();
+        scheduleVaporRift(true);
     };
 
     const rouseEye = (x, y) => {
         const eye = EYES[effectsMode];
         // Not up yet (still being fetched), or this machine cannot show it: it stays as it is.
-        if (!eyeAsleep || showingSky !== eye || warping || shiftPlaying) return;
+        if (!eyeAsleep || showingSky !== eye) return;
         eyeAsleep = false;
         delete root.dataset.eyeAsleep;
         // Its own build is not the machine struggling.
@@ -1416,250 +869,125 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     // By when the press happened, not when the page got round to it: on a machine
     // that is struggling, quick presses can be answered slowly.
-    const countSkyPress = (level, now, presses = SKY_PRESSES) => {
-        if (level !== pressedLevel || now - lastSkyPress >= SKY_PRESS_GAP_MS) skyPresses = 0;
-        pressedLevel = level;
-        lastSkyPress = now;
-        // Nobody spamming a button stops at exactly the right number. A sky
-        // takes a moment to get ready, and a hand still going through it must
-        // not count on and call the whole thing off before it is seen.
-        if (now < skyQuietUntil) {
-            skyPresses = 0;
-            return;
-        }
-        skyPresses += 1;
-        if (skyPresses < presses) return;
-        skyPresses = 0;
-        skyQuietUntil = now + SKY_QUIET_MS;
-        clearVaporRift();
-        cancelVaporEvent();
-        // Once found, every look is fetched, so a switch from here on is at once.
-        if (!skiesFound) Object.keys(SKIES).forEach(name => loadSky(name).catch(() => {}));
-        skiesFound = true;
-        // Round from the eye to the stars, at Medium on to the desk, and back to the eye.
-        if (level === 'medium') {
-            skyLook.medium = skyLook.medium === 'eye' ? 'stars'
-                : skyLook.medium === 'stars' && !skippedSkies.has('vapor') ? 'desk' : 'eye';
-        } else skyLook[level] = skyLook[level] === 'eye' ? 'stars' : 'eye';
-        // Coming back round to the eye is coming back to the page as it first was: asleep,
-        // black, until the page is pressed. Any other look has no sleep of its own.
-        eyeAsleep = !reducedMotion.matches && skyLook[level] === 'eye' && wantedSky(level) === EYES[level];
-        syncSkies(true);
-        scheduleVaporRift();
-    };
-
-    // ---- The slider ------------------------------------------------------
-    // Three stops on a short track in the bar; in the phone menu, the last
-    // row. A native range input underneath carries the keyboard (arrows,
-    // Home, End, Page Up and Down) and what a screen reader announces; the
-    // track takes the pointer itself, so a press anywhere on it lands on the
-    // nearest stop in every browser -- iOS Safari only moves a range input
-    // by its thumb -- and a drag carries the thumb under the finger before
-    // it settles on a stop. The thumb's place comes from html[data-effects]
-    // (navbar.css), so it is right before any of this runs. No word names
-    // the level on screen: the thumb's place and the track's blue say it.
-    const fxSlider = document.getElementById('fx-slider');
-    const fxBackground = document.getElementById('fx-background');
     const fxInput = document.getElementById('fx-level');
-    fxBackground?.addEventListener('click', event => {
-        countSkyPress(effectsMode, event.timeStamp, 1);
-    });
-    const fxTrack = fxSlider?.querySelector('.fx-slider-track');
-    // A level the page steps down to by itself is read out from here; one the
-    // visitor chose, the slider reads out itself. Outside the menu, which on
-    // a phone hides everything in it until it is opened.
-    const fxStatus = document.createElement('p');
-    fxStatus.className = 'visually-hidden';
-    fxStatus.setAttribute('role', 'status');
-    document.body.appendChild(fxStatus);
+    const autoButton = document.getElementById('fx-auto');
     const syncSlider = () => {
-        if (!fxInput) return;
-        const index = EFFECT_LEVELS.indexOf(effectsMode);
-        if (Number(fxInput.value) !== index) fxInput.value = String(index);
-        fxInput.setAttribute('aria-valuetext', EFFECT_NAMES[effectsMode]);
+        const available = root.dataset.effectsRenderer === 'hardware';
+        const selected = available ? supportedLevel(manualCeiling || effectsMode) : 'none';
+        fxInput.max = String(EFFECT_LEVELS.indexOf(supportedLevel('high')));
+        fxInput.value = String(EFFECT_LEVELS.indexOf(selected));
+        fxInput.setAttribute('aria-valuetext', EFFECT_NAMES[selected]);
+        fxInput.disabled = !available;
+        document.getElementById('fx-value').textContent = available ? EFFECT_NAMES[effectsMode] : EFFECT_NAMES.none;
+        autoButton.disabled = !available || !manualCeiling;
     };
 
-    const applyEffectsMode = (mode, remember = false, reason = 'manual', animate = true) => {
-        const stepped = reason === 'lag' && mode !== effectsMode;
+    const applyEffectsMode = (mode, remember = false, reason = 'manual') => {
+        if (root.dataset.effectsRenderer !== 'hardware' && reason !== 'compatibility') return;
+        mode = supportedLevel(mode);
+        const modeChanged = effectsMode !== mode;
         effectsMode = mode;
         effectsReason = reason;
         root.dataset.effects = mode;
         root.dataset.effectsReason = reason;
-        easeForBuiltInGraphics();
-        syncEffectsPace();
-        // The space sky is not started for a visitor who has swapped it for
-        // the other one.
-        setBackdropLook(mode);
-        cursor.setEnabled(mode === 'high');
-        if (mode !== 'high') {
-            document.querySelectorAll('.cursor-spark, .cursor-ripple').forEach(effect => effect.remove());
+        root.toggleAttribute('data-no-fx', mode === 'none');
+        if (modeChanged) document.dispatchEvent(new Event('portfolio:effects-changed'));
+        if (remember) {
+            manualCeiling = mode;
+            root.dataset.effectsCeiling = mode;
+            storeEffects('sessionStorage', levelStorageKey, mode);
         }
-        // Low leans no card: one still leaning under a cursor that has not moved goes flat.
-        if (mode === 'low') retargetPointerSurfaces();
-        wakeEffectsBackground();
+        if (reason !== 'compatibility') {
+            const belowCeiling = EFFECT_LEVELS.indexOf(mode) < EFFECT_LEVELS.indexOf(supportedLevel(manualCeiling || 'high'));
+            storeEffects('sessionStorage', lagStorageKey, belowCeiling ? mode : '');
+        }
         syncSlider();
-        if (stepped) {
-            pageLowered = true;
-            fxStatus.textContent = `Visual effects lowered to ${EFFECT_NAMES[mode]} because the page was running slowly.`;
-        }
-        if (remember) storeEffects('sessionStorage', levelStorageKey, mode);
-        // See lagStorageKey. Whichever came last wins on a reload.
-        if (reason === 'lag') storeEffects('sessionStorage', lagStorageKey, mode);
-        else if (remember) storeEffects('sessionStorage', lagStorageKey, '');
-        // Turning a level on is one of the things that gives the monitor its
-        // job again.
-        startPerformanceMonitor();
-        if (mode !== 'medium') {
-            clearVaporRift();
-            cancelVaporEvent();
-            clearTimeout(vaporRiftTimer);
-            vaporRiftTimer = 0;
-        }
-        syncSkies(animate);
-        scheduleVaporRift();
-    };
-
-    // A level chosen on the slider, kept for the rest of the visit. The
-    // monitor may still step it down; putting it back up after it has is
-    // counted, and the third time the page stops stepping it down.
-    const chooseLevel = level => {
-        if (!EFFECT_LEVELS.includes(level)) return;
-        if (level === effectsMode && effectsReason === 'manual') {
-            syncSlider();
-            return;
-        }
-        if (pageLowered && EFFECT_LEVELS.indexOf(level) > EFFECT_LEVELS.indexOf(effectsMode)) {
-            pageLowered = false;
-            overrides = Math.min(overrides + 1, OVERRIDES_BEFORE_HOLD);
-            storeEffects('sessionStorage', overrideStorageKey, String(overrides));
-        }
-        // The page took the bend off the glass, not the visitor: a level
-        // chosen by hand gets it back. The sky stays as soft as it was eased
-        // to, which only changes how finely it is drawn.
-        glassEased = false;
-        monitorDone = false;
-        crawlingSince = 0;
-        crawlingWindows = 0;
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
-        // Kept at once: the level itself goes up a frame or more later, inside its
-        // transition, and a reload in between must still find the visitor's choice.
-        storeEffects('sessionStorage', levelStorageKey, level);
-        storeEffects('sessionStorage', lagStorageKey, '');
-        // The level already showing, chosen by hand (a first visit's Medium, or the one the
-        // page stepped down to): nothing on the page changes, so nothing plays. A "going
-        // down" played here held the page through the next quick press, and the two presses
-        // that go round the looks lost their second.
-        if (level === effectsMode) {
-            applyEffectsMode(level, true, 'manual', false);
-            return;
+        if (mode === 'none') {
+            stopBackdrops();
+        } else {
+            mountBackdrops();
+            cursor.setEnabled(mode === 'high');
+            if (mode !== 'high') document.querySelectorAll('.cursor-spark, .cursor-ripple').forEach(effect => effect.remove());
+            wakeEffectsBackground();
+            syncSkies();
+            if (effectsMode === mode) scheduleVaporRift(!eyeAsleep);
         }
-        const rising = EFFECT_LEVELS.indexOf(level) > EFFECT_LEVELS.indexOf(effectsMode);
-        shift(!rising ? 'fall' : level === 'high' ? 'surge' : 'rise', () => applyEffectsMode(level, true, 'manual'));
+        startPerformanceMonitor();
     };
 
-    if (fxSlider && fxInput && fxTrack) {
-        // The pointer that is pressing the track, while it is down.
-        let drag = null;
-        // Keys and assistive technology move the input itself.
-        const fromInput = () => {
-            const level = EFFECT_LEVELS[Number(fxInput.value)];
-            if (level) chooseLevel(level);
-        };
-        fxInput.addEventListener('input', fromInput);
-        fxInput.addEventListener('change', fromInput);
+    const chooseLevel = level => {
+        if (root.dataset.effectsRenderer !== 'hardware' || !EFFECT_LEVELS.includes(level) || level !== supportedLevel(level)) return;
+        if (manualCeiling === level && effectsMode === level) return;
+        resetPerformanceTuning();
+        if (level !== 'none' && effectsMode !== 'none') skyLook[level] = skyLook[effectsMode];
+        applyEffectsMode(level, true);
+    };
+    autoButton.addEventListener('click', () => {
+        if (root.dataset.effectsRenderer !== 'hardware') return;
+        manualCeiling = null;
+        delete root.dataset.effectsCeiling;
+        storeEffects('sessionStorage', levelStorageKey, '');
+        resetPerformanceTuning();
+        applyEffectsMode(effectsMode === 'none' ? 'medium' : effectsMode, false, 'default');
+    });
 
-        // The centres of the three stops, where the thumb's centre comes to
-        // rest, measured fresh for each press: the bar changes size with the
-        // window, and the stop is in a different place in the phone menu.
-        const stopCentres = () => [...fxTrack.querySelectorAll('.fx-slider-stop')].map(stop => {
-            const box = stop.getBoundingClientRect();
-            return box.left + box.width / 2;
+    if (fxInput) {
+        // Native range input handles dragging and arrow keys. A change without a preceding
+        // input can also come from assistive technology.
+        let inputValue = null;
+        fxInput.addEventListener('input', () => {
+            inputValue = fxInput.value;
+            chooseLevel(EFFECT_LEVELS[Number(inputValue)]);
         });
-        const nearestStop = (stops, x) => {
-            let best = 0;
-            stops.forEach((centre, index) => {
-                if (Math.abs(x - centre) < Math.abs(x - stops[best])) best = index;
-            });
-            return best;
-        };
-        const endDrag = () => {
-            if (!drag) return;
-            try { fxSlider.releasePointerCapture(drag.id); } catch (error) { /* already released */ }
-            drag = null;
-            fxSlider.classList.remove('is-dragging');
-            fxSlider.style.removeProperty('--fx-drag');
-        };
-        fxSlider.addEventListener('pointerdown', event => {
-            if (!event.isPrimary || event.button !== 0) return;
-            const stops = stopCentres();
+        fxInput.addEventListener('change', () => {
+            if (fxInput.value !== inputValue) chooseLevel(EFFECT_LEVELS[Number(fxInput.value)]);
+            inputValue = null;
+        });
+
+        let press = null, lastTap = null;
+        const resetTaps = () => { press = lastTap = null; };
+        fxInput.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button !== 0) { resetTaps(); return; }
+            press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp };
+        });
+        fxInput.addEventListener('pointermove', event => {
+            if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) resetTaps();
+        });
+        fxInput.addEventListener('pointerup', event => {
+            if (press?.id !== event.pointerId) return;
+            const tap = press;
+            press = null;
+            if (fxInput.disabled || vaporRiftOpening || event.timeStamp - tap.at > 450
+                || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) { lastTap = null; return; }
+            if (!riftsEnabled()) {
+                lastTap = null;
+                if (!manualCeiling && effectsMode === 'none') chooseLevel('none');
+                return;
+            }
+            const previous = lastTap;
+            lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, value: fxInput.value, level: effectsMode, type: event.pointerType };
+            if (previous && previous.value === lastTap.value && previous.level === effectsMode && previous.type === event.pointerType
+                && event.timeStamp - previous.at <= 420 && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 16) {
+                lastTap = null;
+                triggerVaporEvent(true);
+            } else if (!manualCeiling) {
+                // A native range emits no change when its current stop is clicked. Give
+                // a second tap time to change the scene before pinning this maximum.
+                const single = lastTap;
+                window.setTimeout(() => {
+                    if (lastTap === single && effectsMode === single.level && !manualCeiling) chooseLevel(single.level);
+                }, 430);
+            }
+        });
+        fxInput.addEventListener('pointercancel', resetTaps);
+        fxInput.addEventListener('blur', resetTaps);
+        fxInput.addEventListener('keydown', event => {
+            resetTaps();
+            if (event.key !== 'Enter') return;
             event.preventDefault();
-            // So the arrow keys carry on from a click, without a focus ring
-            // for it (:focus-visible). A finger has no keys to carry on with.
-            if (event.pointerType === 'mouse') fxInput.focus({ preventScroll: true });
-            drag = { id: event.pointerId, x: event.clientX, moved: false, stops };
-            try { fxSlider.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
+            if (!event.repeat) triggerVaporEvent(true);
         });
-        fxSlider.addEventListener('pointermove', event => {
-            if (!drag || event.pointerId !== drag.id) return;
-            if (!drag.moved && Math.abs(event.clientX - drag.x) < 4) return;
-            drag.moved = true;
-            const { stops } = drag;
-            const offset = Math.min(Math.max(event.clientX - stops[0], 0), stops[2] - stops[0]);
-            fxSlider.classList.add('is-dragging');
-            fxSlider.style.setProperty('--fx-drag', `${offset.toFixed(1)}px`);
-        });
-        fxSlider.addEventListener('pointerup', event => {
-            if (!drag || event.pointerId !== drag.id) return;
-            const level = EFFECT_LEVELS[nearestStop(drag.stops, event.clientX)];
-            endDrag();
-            chooseLevel(level);
-            countSkyPress(level, event.timeStamp);
-        });
-        // A vertical swipe that started on the slider is the page scrolling
-        // (touch-action: pan-y): the thumb goes back where it was.
-        fxSlider.addEventListener('pointercancel', event => {
-            if (!drag || event.pointerId !== drag.id) return;
-            endDrag();
-        });
-    }
-
-    // ---- The star's hint -------------------------------------------------
-    // Paired glints suggest the two presses that reveal another look. Repeat
-    // them through the opening ten seconds, then leave a minute between hints.
-    // Using the control ends the introduction and gives it a minute's rest.
-    // Keep the small animation quiet in hidden tabs, project sheets and for
-    // reduced motion; missed opening hints are never replayed on returning.
-    const fxIcon = fxBackground?.querySelector('.fx-slider-icon');
-    if (fxIcon) {
-        const INTRO_MS = 10000, INTRO_EVERY_MS = 3000, HINT_EVERY_MS = 60000;
-        const introUntil = performance.now() + INTRO_MS;
-        let introducing = true;
-        let nextHint = performance.now() + 1000;
-        const clearHint = () => fxIcon.classList.remove('is-hinting-twice');
-        fxIcon.addEventListener('animationend', clearHint);
-        const restHint = () => {
-            introducing = false;
-            clearHint();
-            nextHint = performance.now() + HINT_EVERY_MS;
-        };
-        fxSlider.addEventListener('pointerdown', restHint, { passive: true });
-        fxSlider.addEventListener('keydown', restHint);
-        fxBackground.addEventListener('click', restHint);
-        const checkHint = () => {
-            const now = performance.now();
-            if (introducing && now >= introUntil) {
-                introducing = false;
-                nextHint = introUntil + HINT_EVERY_MS;
-            }
-            const quiet = document.hidden || reducedMotion.matches
-                || document.getElementById('project-modal')?.classList.contains('active');
-            if (now >= nextHint && !quiet) {
-                fxIcon.classList.add('is-hinting-twice');
-                nextHint = now + (introducing ? INTRO_EVERY_MS : HINT_EVERY_MS);
-            }
-            window.setTimeout(checkHint, 1000);
-        };
-        window.setTimeout(checkHint, 1000);
     }
     document.addEventListener('visibilitychange', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
@@ -1672,91 +1000,107 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             wakeEffectsBackground();
             scheduleVaporRift();
+            startPerformanceMonitor();
         }
     });
     // Returning to the window resumes rAF mid-stall; start a clean measurement
     // window so the catch-up frames are not mistaken for jank.
     window.addEventListener('focus', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
+        startPerformanceMonitor();
     });
     // Resizing re-lays out every canvas in the scene; that cost belongs to the
     // resize, not to the machine running it.
     window.addEventListener('resize', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
     }, { passive: true });
-    applyEffectsMode(effectsMode, false, effectsReason, false);
-    // Measure nothing until the page has had time to load, decode images and
-    // settle -- startup jank on its own used to be enough to drop a perfectly
-    // capable machine to Low FX.
-    //
-    // applyEffectsMode above has already started the monitor, so this only
-    // holds its sampling back. It used to start a second loop of its own as
-    // well, and the two ran side by side for the rest of the visit: both are
-    // handed the same frame's timestamp, so every frame the second one logged
-    // a frame time of zero. With half of every window's samples at zero, the
-    // quickest quarter of frames always read as instant, and a page running a
-    // steady twenty-five frames a second was never once judged slow.
-    //
-    // The first look runs past the warm-up for three whole windows, enough
-    // for a machine that cannot keep up to have its sky eased straight away.
-    // Only High FX has a sky moving at rest to look at: below it the page
-    // is still until it is used, and is watched only then.
-    deferPerformanceSampling(PERFORMANCE_WARMUP_MS);
-    if (effectsMode === 'high') watchPerformance(PERFORMANCE_WARMUP_MS + 3 * PERFORMANCE_WINDOW_MS + 500);
+    syncSlider();
 
-    // A laptop drawing on the graphics built into an Intel processor -- the
-    // UHD and Iris chips in most thin laptops -- is the machine that cannot
-    // hold the sky at sixty behind a screen of glass, and it was left to find
-    // that out the hard way: seconds of stutter before the monitor stepped
-    // in. It starts with the sky eased instead, which it would have ended up
-    // at anyway: every effect kept, the sky only drawn less often. Asked once
-    // the page is idle, because opening a graphics context to ask is not
-    // free, and it is thrown away at once.
-    //
-    // The same question finds a machine with no graphics to draw with at all
-    // -- none fitted, its driver on the browser's blocklist, a remote desktop,
-    // a virtual machine. Asked to refuse a context that would come with a
-    // major performance caveat, WebGL refuses exactly there, where the
-    // browser would draw in software or not at all. Such a machine used to
-    // be put in Low FX here, when the page started in High and Medium still
-    // frosted its glass. Neither is true now: Medium draws nothing the
-    // processor cannot keep up with (scrolling and the cursor over the cards
-    // both under one frame in a hundred dropped, cycle 24), so it keeps the
-    // level it started at and the frame monitor steps it down if it has to.
-    // It is asked in every level: a visitor can move the slider up at any
-    // moment, and the answer is kept for when they do (easeForBuiltInGraphics).
+    function mountBackdrops() {
+        if (backgroundGrid?.isConnected) return;
+        const template = document.getElementById('background-effects');
+        template.after(template.content);
+        if (backgroundGrid) return;
+        backgroundGrid = document.querySelector('.background-grid');
+        stillSky = setupStillSky(backgroundGrid, reducedMotion, useNoEffects);
+        cosmos = setupDeferredCosmos(document.querySelector('.cosmos'), stillSky, useNoEffects);
+        cursor = setupCursorEffects(cursorDot, reducedMotion);
+        setupPointerReactiveSurfaces(reducedMotion);
+        setupSteadyLift();
+    }
+
+    function stopBackdrops() {
+        ++skyRequest;
+        clearTimeout(vaporRiftTimer);
+        clearVaporRift();
+        putSkyAway();
+        fx.stop();
+        cosmos?.hide();
+        stillSky?.hide();
+        cursor?.setEnabled(false);
+        retargetPointerSurfaces();
+        darkensWhenIdle = false;
+        clearBackgroundIdleTimer();
+        root.classList.remove('effects-background-idle');
+        const template = document.getElementById('background-effects');
+        for (const layer of document.querySelectorAll('body > .background-grid, body > .sky-life, body > .cosmos')) {
+            template.content.appendChild(layer);
+        }
+        document.querySelectorAll('.cursor-spark, .cursor-ripple, .press-ripple, .switch-fx').forEach(layer => layer.remove());
+    }
+
+    function limitToMedium() {
+        if (root.dataset.effectsRenderer !== 'hardware' || root.dataset.rendererCeiling === 'medium') return;
+        root.dataset.rendererCeiling = 'medium';
+        storeEffects('sessionStorage', rendererCeilingKey, 'medium');
+        if (effectsMode === 'high') {
+            skyLook.medium = skyLook.high;
+            applyEffectsMode('medium', false, 'renderer');
+        } else syncSlider();
+    }
+    document.addEventListener('portfolio:high-shader-failed', limitToMedium);
+    function useNoEffects() {
+        if (root.dataset.effectsRenderer === 'software') return;
+        root.dataset.effectsRenderer = 'software';
+        applyEffectsMode('none', false, 'compatibility');
+    }
+    const lostBackdrop = event => {
+        if (event.target.matches?.('.iris-eye, .ego-scene, .cosmos, .switch-fx')) useNoEffects();
+    };
+    document.addEventListener('webglcontextlost', lostBackdrop, true);
+    document.addEventListener('contextlost', lostBackdrop, true);
     const answerAboutGraphics = (renderer, software) => {
-        if (software) {
-            root.dataset.effectsRenderer = 'software';
+        if (root.dataset.effectsRenderer === 'software') return;
+        if (software || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer)) {
+            useNoEffects();
             return;
         }
-        root.dataset.effectsRenderer = /intel/i.test(renderer) ? 'intel' : 'other';
-        // Intel's own graphics cards (Arc) are not built in and keep up.
-        builtInGraphics = /intel/i.test(renderer) && !/\barc\b/i.test(renderer);
-        easeForBuiltInGraphics();
+        // Every tier also uses Canvas 2D for its character art.
+        try {
+            if (!document.createElement('canvas').getContext('2d')) return useNoEffects();
+        } catch {
+            return useNoEffects();
+        }
+        root.dataset.effectsRenderer = 'hardware';
+        applyEffectsMode(effectsMode, false, effectsReason);
+        deferPerformanceSampling(PERFORMANCE_WARMUP_MS);
     };
     const askAboutGraphicsHere = () => {
         let renderer = '';
         let software = false;
         try {
-            const gl = document.createElement('canvas').getContext('webgl', GRAPHICS_QUESTION);
+            const gl = document.createElement('canvas').getContext('webgl2');
             if (gl) {
                 const info = gl.getExtension('WEBGL_debug_renderer_info');
                 renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
                 gl.getExtension('WEBGL_lose_context')?.loseContext();
             } else software = true;
         } catch (error) {
-            renderer = '';
+            software = true;
         }
         answerAboutGraphics(renderer, software);
     };
-    // Opening that context holds the thread that asks until the graphics
-    // process has built it: 10 to 40 milliseconds on a quiet machine, more
-    // than half a second with High's sky being set up behind it. A worker can
-    // wait as long as it likes. It only answers for the machine when it gets a
-    // context: a refusal might mean no graphics, or only that this browser
-    // gives its workers no WebGL, so a refusal is asked again here, where a
-    // refusal costs nothing.
+    // Probe off the UI thread when possible. Some browsers only give WebGL to the page.
     const askAboutGraphics = () => {
         // A testing hook, as window.__glassForce is in glass.js: a worker is
         // out of reach of what the perf tools lay over the page.
@@ -1768,10 +1112,11 @@ document.addEventListener('DOMContentLoaded', () => {
             askAboutGraphicsHere();
             return;
         }
-        let worker = null, source = '', asked = false;
+        let worker = null, source = '', asked = false, deadline;
         const finish = answer => {
             if (asked) return;
             asked = true;
+            clearTimeout(deadline);
             worker?.terminate();
             if (source) URL.revokeObjectURL(source);
             if (answer) answerAboutGraphics(answer, false);
@@ -1781,7 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
             source = URL.createObjectURL(new Blob([`
                 let renderer = '';
                 try {
-                    const gl = new OffscreenCanvas(1, 1).getContext('webgl', ${JSON.stringify(GRAPHICS_QUESTION)});
+                    const gl = new OffscreenCanvas(1, 1).getContext('webgl2');
                     if (gl) {
                         const info = gl.getExtension('WEBGL_debug_renderer_info');
                         renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || 'unnamed');
@@ -1794,14 +1139,13 @@ document.addEventListener('DOMContentLoaded', () => {
             worker = new Worker(source);
             worker.onmessage = ({ data }) => finish(data);
             worker.onerror = () => finish('');
+            deadline = setTimeout(() => finish(''), 2000);
         } catch (error) {
             finish('');
         }
     };
-    // Half a second at most: a machine drawing in software is never idle,
-    // and it used to wait out a two-second timeout in High FX.
-    if ('requestIdleCallback' in window) window.requestIdleCallback(askAboutGraphics, { timeout: 500 });
-    else window.setTimeout(askAboutGraphics, 500);
+    // Load the portfolio immediately. Only start its backdrops after the graphics check.
+    askAboutGraphics();
 
     let pointerFrame = 0;
     let latestPointerEvent;
@@ -1809,7 +1153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let touchSwipeReleased = false;
     const queueHighEffectsMovement = event => {
         wakeEffectsBackground();
-        if (effectsMode !== 'high') return;
+        if (effectsMode !== 'high' || root.dataset.effectsRenderer !== 'hardware') return;
         latestPointerEvent = event;
         if (pointerFrame) return;
         pointerFrame = requestAnimationFrame(() => {
@@ -1933,12 +1277,10 @@ function revealLinkedSection() {
     if (!target || !target.closest('main')) return;
     const toggle = target.matches('.project-collection') ? target.querySelector('.collection-toggle') : null;
     if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
-    const root = document.documentElement;
     const sections = [...document.querySelectorAll('main .section')];
     sections.forEach(section => { section.style.contentVisibility = 'visible'; });
-    root.style.scrollBehavior = 'auto';
-    target.scrollIntoView({ block: 'start' });
-    root.style.removeProperty('scroll-behavior');
+    // Correct an incoming deep link immediately; let an in-page click follow the CSS motion preference.
+    target.scrollIntoView({ block: 'start', behavior: location.hash === portfolioEntryHash ? 'instant' : 'auto' });
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
         sections.forEach(section => section.style.removeProperty('content-visibility'));
     }));
@@ -2039,9 +1381,9 @@ function setupMobileNav() {
 // (setupStillSky), anywhere across the screen, and everything bright is spread wide with
 // it; without one (Low, as Aloe settled it) the glow is off to the right, the words'
 // side kept quiet. With `live` false -- no
-// cosmos.js on this machine -- it has the black holes, the ringed world and the dying
+// cosmos.js on this machine -- it has the black holes and the dying
 // star painted in too, which cosmos.js otherwise floats over it.
-function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
+function* paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
     const TAU = Math.PI * 2;
     let state = seed;
     const random = () => {
@@ -2090,25 +1432,27 @@ function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
     const violet = '70,52,140', magenta = '110,40,96', blue = '40,64,140', teal = '30,86,104';
     const ember = '150,70,46', rose = '130,46,70';
     const glow = dark ? .5 : full ? .6 : .72;
-    const nebula = (x, y, reach, palette, puffs, strength) => {
+    function* nebula(x, y, reach, palette, puffs, strength) {
         let px = x, py = y, heading = random() * TAU;
         for (let i = 0; i < puffs; i++) {
+            if (i % 4 === 0) yield;
             heading += bell() * 1.1;
             px += Math.cos(heading) * reach * .07;
             py += Math.sin(heading) * reach * .07;
             const rgb = palette[Math.floor(random() * palette.length)];
             puff(px, py, reach * (.1 + random() * .28), rgb, strength * (.5 + random()) * quiet(px), .35 + random() * .65, random() * TAU);
         }
-    };
+    }
     context.globalCompositeOperation = 'lighter';
-    nebula(gx + span * .08, gy - height * .2, span * .5, [violet, magenta, blue], 46, .05 * glow);
-    nebula(gx - span * .06, gy + height * .22, span * .42, [blue, teal, violet], 40, .045 * glow);
-    nebula(width * .12, height * .88, span * .34, [teal, blue], 26, .035 * glow);
-    nebula(width * (tall ? .2 : .34), height * .08, span * .3, [violet, rose], 22, .028 * glow);
-    nebula(width * .95, height * .92, span * .3, [ember, rose, magenta], 24, .03 * glow);
+    yield* nebula(gx + span * .08, gy - height * .2, span * .5, [violet, magenta, blue], 46, .05 * glow);
+    yield* nebula(gx - span * .06, gy + height * .22, span * .42, [blue, teal, violet], 40, .045 * glow);
+    yield* nebula(width * .12, height * .88, span * .34, [teal, blue], 26, .035 * glow);
+    yield* nebula(width * (tall ? .2 : .34), height * .08, span * .3, [violet, rose], 22, .028 * glow);
+    yield* nebula(width * .95, height * .92, span * .3, [ember, rose, magenta], 24, .03 * glow);
     // Dark dust drifting across the brightest of it.
     context.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 26; i++) {
+        if (i % 4 === 0) yield;
         const along = random() - .5;
         puff(gx + along * span * .9 + bell() * 60, gy - along * height * .3 + bell() * height * .2,
             30 + random() * 110, '4,4,10', .12 + random() * .16, .25 + random() * .4, -.5 + bell() * .5);
@@ -2158,6 +1502,7 @@ function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
     };
     const count = Math.round(width * height / 640);
     for (let i = 0; i < count; i++) {
+        if (i % 64 === 0) yield;
         let x = random() * width, y = random() * height;
         if (random() < .3) {
             const along = (random() - .5) * span * 1.5, across = bell() * bandWidth;
@@ -2206,11 +1551,13 @@ function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
         blot(0, 0, radius * .34, '150,128,110', .12);
         for (let arm = 0; arm < 2; arm++) {
             for (let u = .07; u < 1; u += .008) {
+                yield;
                 const [x, y] = at(u + bell() * .03, arm * Math.PI + turnAt(u) + bell() * .1);
                 blot(x, y, (10 + random() * 22) * unit, '110,124,160', .05 * (1.1 - u * .6));
             }
         }
         for (let i = 0; i < 2600; i++) {
+            if (i % 128 === 0) yield;
             const arm = random() < .5 ? 0 : Math.PI, onArm = random() < .7;
             const u = onArm ? .07 + random() ** .8 * .93 : Math.abs(bell()) * .3;
             const angle = onArm ? arm + turnAt(u) + bell() * (.05 + u * .1) : random() * TAU;
@@ -2226,6 +1573,7 @@ function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
         context.globalCompositeOperation = 'source-over';
         for (let arm = 0; arm < 2; arm++) {
             for (let u = .1; u < .92; u += .007) {
+                yield;
                 const [x, y] = at(u + bell() * .015, arm * Math.PI + turnAt(u) - .24 + bell() * .05);
                 blot(x, y, (7 + random() * 13) * unit, '2,1,5', .22 + random() * .22);
             }
@@ -2270,31 +1618,6 @@ function paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
                 context.arc(x, y, r, 0, TAU);
                 context.fill();
             }
-            // A world with a ring, lit from the upper left, the ring behind it and in front.
-            const [wx, wy, wr] = tall ? [width * .2, height * .9, 20] : [width * .9, height * .86, 24];
-            const ring = (from, to) => {
-                context.save();
-                context.translate(wx, wy);
-                context.rotate(-.3);
-                context.scale(1, .24);
-                context.strokeStyle = 'rgba(170,150,126,.42)';
-                context.lineWidth = wr * .9;
-                context.beginPath();
-                context.arc(0, 0, wr * 1.75, from, to);
-                context.stroke();
-                context.restore();
-            };
-            context.globalCompositeOperation = 'source-over';
-            ring(Math.PI, TAU);
-            const ball = context.createRadialGradient(wx - wr * .45, wy - wr * .4, wr * .1, wx, wy, wr);
-            ball.addColorStop(0, 'rgb(150,116,90)');
-            ball.addColorStop(.55, 'rgb(48,34,30)');
-            ball.addColorStop(1, 'rgb(5,4,6)');
-            context.fillStyle = ball;
-            context.beginPath();
-            context.arc(wx, wy, wr, 0, TAU);
-            context.fill();
-            ring(0, Math.PI);
             // A star dying, deep red, with the shells it threw off standing round it.
             const [sx, sy] = tall ? [width * .82, height * .07] : [width * .67, height * .09];
             context.globalCompositeOperation = 'lighter';
@@ -2335,13 +1658,14 @@ const stillSkyWorkerSource = () => `
             const canvas = new OffscreenCanvas(Math.round(width * ratio), Math.round(height * ratio));
             const context = canvas.getContext('2d');
             context.setTransform(ratio, 0, 0, ratio, 0, 0);
-            paint(context, width, height, seed, full, live, dark, spot);
+            const sky = paint(context, width, height, seed, full, live, dark, spot);
+            while (!sky.next().done) { /* The worker has the thread to itself. */ }
             postMessage(await canvas.convertToBlob({ type: 'image/png' }));
         } catch (error) {
             postMessage(null);
         }
     };`;
-function setupStillSky(layer, reducedMotion) {
+function setupStillSky(layer, reducedMotion, useNoEffects) {
     const seed = Math.floor(Math.random() * 4294967296);
     const idle = window.requestIdleCallback || (callback => window.setTimeout(callback, 1));
     // `adopted`: the build whose picture is on the layer. `fading`: the picture before it,
@@ -2367,10 +1691,7 @@ function setupStillSky(layer, reducedMotion) {
 
     // What moves on it, at Low (the other levels hide it): four stars that glint and a
     // shooting star. Where the glints stand is part of the visit's sky too.
-    const life = document.createElement('div');
-    life.className = 'sky-life';
-    life.setAttribute('aria-hidden', 'true');
-    life.hidden = true;
+    const life = document.querySelector('.sky-life');
     {
         let state = seed ^ 0x2545f491;
         const random = () => {
@@ -2379,26 +1700,27 @@ function setupStillSky(layer, reducedMotion) {
             t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
-        for (let i = 0; i < 4; i++) {
-            const glint = document.createElement('span');
-            glint.className = 'sky-glint';
+        for (const glint of life.querySelectorAll('.sky-glint')) {
             // Most of them off to the right, clear of the page's words.
             const x = random() < .72 ? 44 + random() * 54 : 2 + random() * 42;
             const y = 4 + random() * 92;
             // A draw no longer used, kept so each visit's glints stand and turn where they did.
             random();
             glint.style.cssText = `--x:${x.toFixed(1)}%;--y:${y.toFixed(1)}%;--slow:${(16 + random() * 14).toFixed(2)}s;--delay:${(-random() * 30).toFixed(2)}s`;
-            life.appendChild(glint);
         }
     }
-    const shooter = document.createElement('span');
-    shooter.className = 'sky-shooting';
+    const syncLifeSpot = () => {
+        const tall = window.innerHeight >= window.innerWidth * 1.1;
+        const [sx, sy] = skySpot(tall);
+        life.style.setProperty('--sky-spot-x', `${(sx * 100).toFixed(2)}%`);
+        life.style.setProperty('--sky-spot-y', `${(sy * 100).toFixed(2)}%`);
+    };
+    syncLifeSpot();
+    const shooter = life.querySelector('.sky-shooting');
     shooter.addEventListener('animationend', () => shooter.classList.remove('is-shooting'));
-    life.appendChild(shooter);
-    layer.after(life);
     const living = () => wanted && !life.hidden && !document.hidden && !reducedMotion.matches;
 
-    // Now and then, at Low, a slow shooting star, seldom.
+    // Shooting star cadence by level (High/Medium animate only when cosmos.js falls back).
     let shootTimer = 0, resting = false;
     const shoot = fromLeft => {
         shooter.style.setProperty('--from-x', `${(fromLeft ? 8 + Math.random() * 30 : 45 + Math.random() * 50).toFixed(1)}vw`);
@@ -2409,16 +1731,32 @@ function setupStillSky(layer, reducedMotion) {
         void shooter.offsetWidth;
         shooter.classList.add('is-shooting');
     };
-    // Only Low shows them, so only Low keeps a timer for them; show() runs on every
-    // change of level, which starts or stops it.
     const scheduleShot = () => {
         clearTimeout(shootTimer);
-        if (root.dataset.effects !== 'low' || reducedMotion.matches) return;
+        const level = root.dataset.effects;
+        const fallbackActive = !live && (level === 'medium' || level === 'high');
+        if ((level !== 'low' && !fallbackActive) || reducedMotion.matches) return;
+        const wait = level === 'high' ? 4000 + Math.random() * 4000
+            : level === 'medium' ? 9000 + Math.random() * 7000
+                : 18000 + Math.random() * 16000;
         shootTimer = window.setTimeout(() => {
             if (living() && !resting) shoot(Math.random() < .35);
             if (wanted) scheduleShot();
-        }, 18000 + Math.random() * 16000);
+        }, wait);
     };
+    let resumeMotion = 0;
+    const pauseForInput = () => {
+        if (life.hidden || root.dataset.effectsRenderer !== 'software' || reducedMotion.matches) return;
+        if (!resumeMotion) life.classList.add('is-handling-input');
+        clearTimeout(resumeMotion);
+        resumeMotion = setTimeout(() => {
+            life.classList.remove('is-handling-input');
+            resumeMotion = 0;
+        }, 180);
+    };
+    for (const type of ['wheel', 'scroll', 'touchmove', 'pointerdown', 'keydown']) {
+        window.addEventListener(type, pauseForInput, { capture: true, passive: true });
+    }
     const rest = () => {
         resting = true;
         life.classList.add('is-resting');
@@ -2477,23 +1815,33 @@ function setupStillSky(layer, reducedMotion) {
             }
         });
     };
-    // At Low, for the cheapest machine there is, at the screen's plain resolution: a
-    // quarter of the memory of the sharper picture, and the stars are points anyway.
-    const targetRatio = () => Math.min(window.devicePixelRatio || 1, root.dataset.effects === 'low' ? 1 : 1.5);
-    // For a browser with no canvas for its workers to draw on. All of it runs on the
-    // page's thread.
+    // Stars can be upscaled while the foreground keeps its native resolution.
+    const softwareRatio = () => Math.min(1, 1440 / Math.max(1, window.innerWidth, window.innerHeight));
+    const targetRatio = () => !live || root.dataset.effectsRenderer === 'software' ? softwareRatio()
+        : Math.min(window.devicePixelRatio || 1, root.dataset.effects === 'low' ? 1 : 1.5);
+    // Without a worker, yield between drawing batches so scrolling and presses get a turn.
     const buildHere = (width, height, ratio, ticket) => {
+        ratio = Math.min(ratio, softwareRatio());
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
         const context = canvas.getContext('2d');
-        if (!context) return;
+        if (!context) return useNoEffects();
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
-        paintGalaxySky(context, width, height, seed, wantFull(), live, wantDark(), wantSpot(width, height));
-        canvas.toBlob(blob => adopt(blob, ticket), 'image/png');
+        const sky = paintGalaxySky(context, width, height, seed, wantFull(), live, wantDark(), wantSpot(width, height));
+        const drawSlice = () => {
+            if (ticket !== job) return;
+            const end = performance.now() + 4;
+            do {
+                if (sky.next().done) {
+                    canvas.toBlob(blob => adopt(blob, ticket), 'image/png');
+                    return;
+                }
+            } while (performance.now() < end);
+            idle(drawSlice, { timeout: 120 });
+        };
+        idle(drawSlice, { timeout: 120 });
     };
-    // Every visit starts at Medium, so this is drawn on every load. Off the page's
-    // thread none of it can hold anything up.
     const build = () => {
         const width = window.innerWidth, height = window.innerHeight;
         const ratio = targetRatio();
@@ -2547,10 +1895,12 @@ function setupStillSky(layer, reducedMotion) {
         || wantDark() !== drawnDark
         || !!wantSpot(window.innerWidth, window.innerHeight) !== drawnSpot
         || (drawnFull && live !== drawnLive);
+    const buildIfNeeded = () => { if (wanted && reshaped()) build(); };
     window.addEventListener('resize', () => {
+        syncLifeSpot();
         if (!wanted) return;
         clearTimeout(resizeTimer);
-        resizeTimer = window.setTimeout(() => { if (wanted && reshaped()) build(); }, 250);
+        resizeTimer = window.setTimeout(buildIfNeeded, 250);
     }, { passive: true });
 
     const release = () => {
@@ -2565,6 +1915,7 @@ function setupStillSky(layer, reducedMotion) {
     return {
         show() {
             clearTimeout(releaseTimer);
+            syncLifeSpot();
             if (wanted) {
                 // From one level to another: the picture at the resolution, and with the
                 // things, that level wants, started at once so it is in by the end of the
@@ -2574,11 +1925,10 @@ function setupStillSky(layer, reducedMotion) {
                 return;
             }
             wanted = true;
+            life.hidden = false;
             scheduleShot();
-            if (url && !reshaped()) {
-                layer.dataset.sky = '';
-                life.hidden = false;
-            } else idle(() => { if (wanted) build(); }, { timeout: 600 });
+            if (url && !reshaped()) layer.dataset.sky = '';
+            else idle(buildIfNeeded, { timeout: 600 });
         },
         // Handed back once the layer's fade has carried it out.
         hide() {
@@ -2597,39 +1947,41 @@ function setupStillSky(layer, reducedMotion) {
             // Kept a while, so coming back from an eye has it at once.
             releaseTimer = window.setTimeout(release, 20000);
         },
-        // cosmos.js could not run here: Medium's picture gets the things it would have floated.
+        // cosmos.js could not run here: Medium's and High's sky animations take over on CSS.
         alone() {
-            if (!live) return;
+            root.dataset.cosmosFallback = '';
+            if (!live) {
+                if (wanted) scheduleShot();
+                return;
+            }
             live = false;
-            if (wanted && reshaped()) idle(() => { if (wanted) build(); }, { timeout: 600 });
+            if (wanted) {
+                scheduleShot();
+                if (reshaped()) idle(buildIfNeeded, { timeout: 600 });
+            }
         }
     };
 }
 
 // ---- The living sky (Medium and High FX) -----------------------------------------
-// cosmos.js, fetched the first time Medium or High wants it and never for Low. Every visit
-// starts at Medium, so it is asked for on every load -- once the page has settled, so the
-// first paint does not wait on it. Its canvas is put up now, empty and hidden, so it has
-// its place among the backdrop's layers. Where it cannot run (no WebGL 2, or a graphics
-// card the browser only imitates), the still sky is painted with what it would have
-// floated over it.
-function setupDeferredCosmos(canvas, stillSky) {
-    let wanted = '', script = null, failed = false, eased = false, asked = false;
+// cosmos.js is fetched the first time Space opens at Medium or High. Its canvas is put up now, empty and hidden, so it has
+// its place among the backdrop's layers. A rendering failure switches the page to No FX.
+function setupDeferredCosmos(canvas, stillSky, useNoEffects) {
+    let wanted = '', script = null, failed = false, eased = false;
     const fail = () => {
         failed = true;
-        stillSky.alone();
+        useNoEffects();
     };
     document.addEventListener('portfolio:cosmos-failed', fail);
     const arrive = () => {
-        // A script that loaded but could not run here (too old a browser for it) defines
-        // nothing: the still sky paints in what it would have drawn.
+        if (!wanted || failed) return;
         if (!window.portfolioCosmos) {
-            fail();
+            stillSky.alone();
             return;
         }
-        if (!wanted || failed) return;
         if (eased) window.portfolioCosmos.ease();
         if (!window.portfolioCosmos.show(canvas, wanted)) fail();
+        else delete document.documentElement.dataset.cosmosFallback;
     };
     const load = () => {
         // Not for a visitor who went to Low before the page got round to it.
@@ -2638,6 +1990,7 @@ function setupDeferredCosmos(canvas, stillSky) {
         script.src = `cosmos.js${PORTFOLIO_SCRIPT_QUERY}`;
         script.onload = arrive;
         script.onerror = () => {
+            if (wanted) stillSky.alone();
             script.remove();
             script = null;
         };
@@ -2647,16 +2000,15 @@ function setupDeferredCosmos(canvas, stillSky) {
         show(level) {
             wanted = level;
             if (failed) return;
+            if (document.documentElement.dataset.effectsRenderer === 'software') {
+                fail();
+                return;
+            }
             if (window.portfolioCosmos) {
                 arrive();
                 return;
             }
-            if (asked) {
-                load();
-                return;
-            }
-            asked = true;
-            (window.requestIdleCallback || (callback => window.setTimeout(callback, 200)))(load, { timeout: 1500 });
+            load();
         },
         hide() {
             wanted = '';
@@ -2770,7 +2122,7 @@ function setupSteadyLift() {
         tracks.forEach(lower);
     };
     document.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse' || !finePointer.matches) return leave();
+        if (event.pointerType !== 'mouse' || !finePointer.matches || document.documentElement.hasAttribute('data-no-fx')) return leave();
         x = event.clientX;
         y = event.clientY;
         if (event.target !== lastTarget) {
@@ -2785,6 +2137,7 @@ function setupSteadyLift() {
     // A scroll or a carousel step moves the surfaces under a cursor that has
     // not moved: ask once a frame what is under it now.
     const relift = () => {
+        if (document.documentElement.hasAttribute('data-no-fx')) return leave();
         if (frame || !tracks.some(t => t.raised) && !lastTarget) return;
         frame = window.requestAnimationFrame(() => {
             frame = 0;
@@ -2807,7 +2160,8 @@ function setupSteadyLift() {
 // the cursor at a time.
 function setupPointerReactiveSurfaces(reducedMotion) {
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const highEffects = () => document.documentElement.dataset.effects !== 'low';
+    const highEffects = () => document.documentElement.dataset.effects !== 'none'
+        && document.documentElement.dataset.effectsRenderer === 'hardware';
 
     let activeCard = null;
     let activeRect = null;
@@ -3166,7 +2520,7 @@ function youtubeEmbedUrl(src) {
 // would have anyway.
 let graphicsAdapter = null;
 function holdGraphicsAdapter() {
-    if (graphicsAdapter || !navigator.gpu) return;
+    if (graphicsAdapter || !navigator.gpu || document.documentElement.dataset.effects !== 'high') return;
     graphicsAdapter = navigator.gpu.requestAdapter({ powerPreference: 'low-power' }).catch(() => null);
 }
 
@@ -3489,7 +2843,9 @@ function setupResponsiveCardSlider(container, options) {
     container.addEventListener('scrollend', settleScroll);
     // A new manual gesture takes over from any pending button animation.
     container.addEventListener('pointerdown', settleScroll, { passive: true });
-    container.addEventListener('wheel', settleScroll, { passive: true });
+    container.addEventListener('wheel', event => {
+        if (scrollTarget !== null && Math.abs(event.deltaX) > Math.abs(event.deltaY)) settleScroll();
+    }, { passive: true });
 
     // A mouse drags the row the way it drags Featured, with the same landing
     // rules. Touch is left to the browser: its own swipe already carries
@@ -3859,13 +3215,12 @@ function createProjectCard(project, options = {}) {
         card.addEventListener('pointerenter', showMotion, { passive: true });
         card.addEventListener('pointerleave', showStill, { passive: true });
     }
-    const activateCard = () => openModal(project);
-    card._openProject = activateCard;
-    card.addEventListener('click', event => { if (!event.target.closest('a')) activateCard(); });
+    card._openProject = opener => openModal(project, opener);
+    card.addEventListener('click', event => { if (!event.target.closest('a')) card._openProject(card); });
     card.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== card || (event.key !== 'Enter' && event.key !== ' ')) return;
         event.preventDefault();
-        activateCard();
+        card._openProject(card);
     });
     return card;
 }
@@ -4086,6 +3441,8 @@ function setupCarousel(carousel, controls, options = {}) {
     let dragStartX = 0;
     let dragStartY = 0;
     let dragStartScrollLeft = 0;
+    let interruptedTurn = false;
+    let centerAfterModal = false;
     let dragLastX = 0;
     let dragDirection = null;
     let suppressSwipeClick = false;
@@ -4201,7 +3558,7 @@ function setupCarousel(carousel, controls, options = {}) {
         // (portfolio.css): every write below would only have the browser work
         // the card's style out afresh, for nothing, and on a slow machine that
         // was most of what a turn cost. All that shows is which card is in front.
-        if (settings.ring && document.documentElement.dataset.effects === 'low') {
+        if (settings.ring && document.documentElement.dataset.effects === 'none') {
             // Every place read first, then every class written: read and written by
             // turns, a change of the card in front had the browser work the style
             // out again part-way through.
@@ -4516,6 +3873,9 @@ function setupCarousel(carousel, controls, options = {}) {
         interactionActive = true;
         dragPointerId = event.pointerId;
         cancelAutoplay();
+        // A new press is a new gesture even if the last swipe produced no click.
+        suppressSwipeClick = false;
+        interruptedTurn = isAnimating;
         // Stop where it stands. Re-centring here slid the card out from under
         // the cursor between press and release, so the click landed on the
         // track instead of on a card and the first press appeared to do
@@ -4571,14 +3931,14 @@ function setupCarousel(carousel, controls, options = {}) {
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
     }, { passive: true });
-    carousel.addEventListener('touchmove', event => {
+    const guardTouchSwipe = event => {
         if (!isEnabled() || event.touches.length > 1 || !event.cancelable) return;
         if (dragDirection === 'vertical') return;
         const touch = event.touches[0];
         const dx = Math.abs(touch.clientX - touchStartX);
         const dy = Math.abs(touch.clientY - touchStartY);
         if (dragDirection === 'horizontal' || dx > dy) event.preventDefault();
-    }, { passive: false });
+    };
     const finishDrag = event => {
         if (!interactionActive || (event.pointerId !== undefined && event.pointerId !== dragPointerId)) return;
         const horizontalDistance = dragLastX - dragStartX;
@@ -4592,6 +3952,10 @@ function setupCarousel(carousel, controls, options = {}) {
         // Stepping one card from where the drag *started* is what put the ring
         // on the card before the one under the cursor: drag past two and it
         // still only moved by one, backwards from where you let go.
+        if (!dragDirection && !interruptedTurn) {
+            pauseAfterInteraction();
+            return;
+        }
         const dragMetrics = getMetrics();
         const cardTravel = dragMetrics ? dragMetrics.distance : 0;
         if (dragDirection === 'horizontal'
@@ -4608,7 +3972,6 @@ function setupCarousel(carousel, controls, options = {}) {
             // between two with nothing ever moving it on.
             snapToNearestCard();
         }
-        if (suppressSwipeClick) window.setTimeout(() => { suppressSwipeClick = false; }, 820);
         dragDirection = null;
         pauseAfterInteraction();
     };
@@ -4627,20 +3990,30 @@ function setupCarousel(carousel, controls, options = {}) {
         if (event.target === carousel) finishDrag(event);
     });
     window.addEventListener('blur', () => finishDrag({}));
-    carousel.addEventListener('wheel', event => {
+    const onWheel = event => {
         if (!isEnabled()) return;
         // Cancel even the small momentum tail: letting it escape can start
         // Chrome's back/forward swipe at the edge of a track. Pinch zoom and
         // predominantly vertical scrolling remain native.
         if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-        event.preventDefault();
+        if (document.documentElement.dataset.effects !== 'none') event.preventDefault();
         if (Math.abs(event.deltaX) < 8) return;
         pauseAfterInteraction();
         if (wheelLocked) return;
         wheelLocked = true;
         move(event.deltaX > 0 ? 1 : -1);
         window.setTimeout(() => { wheelLocked = false; }, 760);
-    }, { passive: false });
+    };
+    // Vertical scroll can start on the compositor without waiting for any carousel JS.
+    const syncScrollInput = () => {
+        const native = document.documentElement.dataset.effects === 'none';
+        carousel.removeEventListener('touchmove', guardTouchSwipe);
+        carousel.removeEventListener('wheel', onWheel);
+        if (!native) carousel.addEventListener('touchmove', guardTouchSwipe, { passive: false });
+        carousel.addEventListener('wheel', onWheel, { passive: native });
+    };
+    syncScrollInput();
+    document.addEventListener('portfolio:effects-changed', syncScrollInput);
     carousel.addEventListener('scroll', () => {
         window.clearTimeout(snapTimer);
         if (isAnimating || interactionActive || performance.now() < suppressSnapUntil) return;
@@ -4650,26 +4023,39 @@ function setupCarousel(carousel, controls, options = {}) {
     }, { passive: true });
     carousel.addEventListener('click', event => {
         if (!isEnabled()) return;
-        if (suppressSwipeClick) {
+        if (suppressSwipeClick && event.detail !== 0) {
+            suppressSwipeClick = false;
             event.preventDefault();
             event.stopPropagation();
             return;
         }
+        if (event.target.closest('a')) return;
         const selectedCard = event.target.closest('.project-card');
         if (!selectedCard || !carousel.contains(selectedCard)) return;
+        const logicalIndex = Number(selectedCard.dataset.carouselIndex);
+        const original = originalCards[logicalIndex];
+        // Center the software ring when it is visible again. Opening the project needs no layout reads.
+        if (document.documentElement.dataset.effects === 'none') {
+            event.stopPropagation();
+            centerAfterModal = isAnimating || interruptedTurn || currentPhysicalIndex !== cloneCount + logicalIndex;
+            currentIndex = logicalIndex;
+            original._openProject(original);
+            return;
+        }
         const clickMetrics = getMetrics();
         const selectedPosition = clickMetrics?.distance
             ? (selectedCard.offsetLeft + selectedCard.offsetWidth / 2 - carousel.scrollLeft - carousel.clientWidth / 2) / clickMetrics.distance
             : 0;
-        const logicalIndex = Number(selectedCard.dataset.carouselIndex);
         // The card in front opens where it stands, through its own click
         // listener -- unless it is a clone, which has none: cloneNode copies
         // markup, not handlers, and the ring can come to rest on one.
         if (Math.abs(selectedPosition) < .55) {
             if (!selectedCard.classList.contains('carousel-clone')) return;
+            centerAfterModal = true;
+            currentIndex = logicalIndex;
             event.preventDefault();
             event.stopPropagation();
-            originalCards[logicalIndex]?._openProject?.();
+            original._openProject(original);
             return;
         }
         // Any other card is brought round first, by however many places it is
@@ -4679,7 +4065,7 @@ function setupCarousel(carousel, controls, options = {}) {
         stopAndCenterCurrentMotion();
         move(Math.round(selectedPosition) || Math.sign(selectedPosition));
         carousel.dataset.keepAnimatingThroughModal = 'true';
-        originalCards[logicalIndex]?._openProject?.();
+        original._openProject(original);
         delete carousel.dataset.keepAnimatingThroughModal;
         pauseAfterInteraction();
     }, true);
@@ -4740,10 +4126,19 @@ function setupCarousel(carousel, controls, options = {}) {
     }
     document.addEventListener('portfolio:modal-open', () => {
         cancelAutoplay();
-        if (!initialized || carousel.closest('[hidden]')) return;
-        if (carousel.dataset.keepAnimatingThroughModal !== 'true') stopAndCenterCurrentMotion();
+        window.clearTimeout(snapTimer);
+        if (!isAnimating || carousel.dataset.keepAnimatingThroughModal === 'true') return;
+        if (document.documentElement.dataset.effects === 'none') {
+            window.cancelAnimationFrame(scrollAnimation);
+            isAnimating = false;
+            centerAfterModal = true;
+        } else stopAndCenterCurrentMotion();
     });
     document.addEventListener('portfolio:modal-close', () => {
+        if (centerAfterModal) {
+            centerAfterModal = false;
+            if (isEnabled() && !carousel.closest('[hidden]')) initialize();
+        }
         pauseAfterInteraction(2500);
     });
     document.addEventListener('visibilitychange', () => {
@@ -4765,7 +4160,7 @@ function buildLinkButtons(links = []) {
         .join('');
 }
 
-function openModal(project) {
+function openModal(project, opener = document.activeElement) {
     const modal = document.getElementById('project-modal');
     const modalCard = modal.querySelector('.modal-scroll');
     modal.scrollTop = 0;
@@ -4836,7 +4231,7 @@ function openModal(project) {
     if (featureVideo && featureVideoPlayer) {
         featureVideo.hidden = !project.featureVideo?.src;
         featureVideoPlayer.innerHTML = project.featureVideo?.src
-            ? buildVideoEmbed(project.featureVideo.src, project.featureVideo.label || `${project.title} video`)
+            ? buildVideoEmbed(project.featureVideo.src, project.featureVideo.label || `${project.title} video`, { lazy: true })
             : '';
     }
     deepDiveHeading.hidden = isCoursework || !detailSections.length || overviewItems.length === 0;
@@ -4854,10 +4249,13 @@ function openModal(project) {
     document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links);
     const image = document.getElementById('modal-image');
     const leadMedia = project.motionImage || project.image;
+    const modalSrcset = project.imageSrcset && !project.motionImage
+        ? ` srcset="${escapeAttribute(project.imageSrcset)}" sizes="(min-width: 2560px) 1060px, min(100vw, 900px)"`
+        : '';
     image.classList.toggle('has-motion-media', Boolean(project.motionImage));
     image.classList.toggle('is-certificate', project.imagePresentation === 'certificate');
     image.innerHTML = leadMedia
-        ? `<img src="${escapeAttribute(leadMedia)}" alt="${escapeAttribute(describeImage(project, project.motionImage ? 'motion' : 'still'))}" decoding="async"${project.motionImage ? ' class="is-motion-media"' : ''}>`
+        ? `<img src="${escapeAttribute(leadMedia)}"${modalSrcset} alt="${escapeAttribute(describeImage(project, project.motionImage ? 'motion' : 'still'))}" decoding="async"${project.motionImage ? ' class="is-motion-media"' : ''}>`
         : `<div class="media-placeholder"><i class="fa-solid fa-film" aria-hidden="true"></i><span>Pictures coming soon</span><small>I have not added pictures for this project yet.</small></div>`;
     const media = document.getElementById('modal-media');
     // A media slot with nothing in it yet is left off the page.
@@ -4873,7 +4271,7 @@ function openModal(project) {
     // The keyboard goes into the project with the eye: the page behind is
     // shut off while it is open, and whatever opened it (usually the card)
     // gets the focus back when it closes (setupModal).
-    if (!modal.classList.contains('active')) modal._returnFocusTo = document.activeElement;
+    if (!modal.classList.contains('active')) modal._returnFocusTo = opener;
     setPageBehindModalInert(true);
     modal.inert = false;
     modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
@@ -4935,7 +4333,7 @@ function setupModal() {
     });
 }
 
-/* The characters every level's eye is drawn in (y2k.js, iris.js, ego.js): a strip of them,
+/* The characters every level's eye is drawn in (iris.js, ego.js): a strip of them,
    white on clear, each in a cell `height` device pixels tall and three fifths of that wide,
    from the empty one to the fullest. They are ranked by how much of their cell they ink,
    in whatever monospace this machine has, and a few are kept at even steps of it, so a
@@ -5016,7 +4414,7 @@ window.portfolioGlyphs = (() => {
             strip.putImageData(img, 0, 0);
         }
         const glyphs = { atlas, image: atlas, count: kept.length, width, height, characters: kept.map(glyph => glyph.character).join('') };
-        // For drawing it thousands of times a frame on a 2D canvas (y2k.js, the switches),
+        // For drawing it thousands of times a frame on a 2D canvas (the switches),
         // `image` becomes a bitmap the graphics card holds once it is ready: drawn from the
         // canvas itself, every character went up to the card afresh, and a screen full of
         // them held a frame for a second.

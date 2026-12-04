@@ -16,7 +16,7 @@
     lowend  no graphics acceleration (software compositing), a 1366x768 1x
             screen and a main thread slowed 4x: a cheap, old or locked-down PC
     minimum the same, slowed 6x: Windows' own minimum, a dual-core at about
-            1 GHz with 4 GB and basic graphics. What Low FX has to run on
+            1 GHz with 4 GB and basic graphics. Exercises the plain background
     phone   a 390x844 3x touch phone, main thread slowed 4x
 #>
 param(
@@ -41,9 +41,9 @@ param(
     # URL patterns the browser refuses to load (Network.setBlockedURLs), for
     # telling the page's own cost from an embed's.
     [string[]]$BlockUrls = @(),
-    # The effects level every load starts at, as if chosen on the slider.
+    # Preferred maximum on each load. The actual level can adapt below it.
     # Empty: a first visit, which the page decides for itself.
-    [ValidateSet('', 'low', 'medium', 'high')][string]$Level = ''
+    [ValidateSet('', 'none', 'medium', 'high', 'low')][string]$Level = ''
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -195,6 +195,10 @@ try {
             # Past the frame monitor's warm-up, so it is not mid-judgement.
             Start-Sleep -Seconds 9
             $state = Invoke-PageJs $page "JSON.stringify({ effects: document.documentElement.dataset.effects, reason: document.documentElement.dataset.effectsReason, renderer: document.documentElement.dataset.effectsRenderer || '', pace: document.documentElement.dataset.effectsPace || '', glass: document.documentElement.dataset.glass })"
+            if ($scenario -eq 'fx-toggle' -and (ConvertFrom-Json $state).renderer -ne 'hardware') {
+                Write-Host "[$Config] skipping fx-toggle: graphics controls unavailable"
+                continue
+            }
             $row = $null
             switch ($scenario) {
                 { $_ -in 'load-cold', 'load-warm' } {
@@ -261,7 +265,7 @@ try {
                             Send-Key $page 'Escape' 'Escape' 27
                             Start-Sleep -Milliseconds 300
                             $from = Invoke-PageJs $page 'document.documentElement.dataset.effects'
-                            Set-EffectsLevel $page $(if ($from -eq 'low') { 'high' } else { 'low' }) | Out-Null
+                            Set-EffectsLevel $page $(if ($from -eq 'none') { 'high' } else { 'none' }) | Out-Null
                             Start-Sleep -Milliseconds 400
                             Set-EffectsLevel $page $from | Out-Null
                             Start-Sleep -Milliseconds 400
@@ -362,12 +366,11 @@ try {
                     Send-Key $page 'Escape' 'Escape' 27
                 }
                 'fx-toggle' {
-                    # The slider walked down a stop at a time and back up,
-                    # each level given a second and a half.
-                    Scroll-To $page "document.getElementById('projects').getBoundingClientRect().top + scrollY"
+                    # Start with the actual footer control in view.
+                    Invoke-PageJs $page "document.getElementById('display-settings').open = true; document.getElementById('fx-level').scrollIntoView({block:'center',behavior:'instant'});" | Out-Null
                     Start-Sleep -Seconds 1
                     $row = Measure-Scenario $page $chrome $scenario {
-                        foreach ($to in 'medium', 'low', 'medium', 'high') {
+                        foreach ($to in 'medium', 'none', 'medium', 'high') {
                             Set-EffectsLevel $page $to | Out-Null
                             Start-Sleep -Milliseconds 1500
                         }

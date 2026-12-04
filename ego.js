@@ -1,7 +1,7 @@
 /* The eye, in full: High FX's other backdrop.
 
    Two quick presses on the effects slider's High stop go between it and the stars (the
-   slider code in portfolio.js). It is the same dithered eye as Low's (y2k.js) and Medium's
+   slider code in portfolio.js). It is the same dithered eye as Medium's
    (iris.js), with all that High can spend on it. It arrives by building itself over five
    seconds from the bones out, as a machine would draw it, then has light pour into its iris
    (portfolio.js draws that) and starts out at the viewer as it wakes; it leaves by dying.
@@ -79,12 +79,6 @@
                 a *= 0.5;
             }
             return s;
-        }
-        float bayer(vec2 p) {
-            ivec2 c = ivec2(mod(p, 8.0));
-            int x = c.x, y = c.y, z = x ^ y;
-            int v = ((z & 1) << 5) | ((y & 1) << 4) | ((z & 2) << 2) | ((y & 2) << 1) | ((z & 4) >> 1) | ((y & 4) >> 2);
-            return (float(v) + 0.5) / 64.0;
         }
         void main() {
             vec2 cell = vec2(floor(gl_FragCoord.x), uGrid.y - 1.0 - floor(gl_FragCoord.y));
@@ -609,7 +603,7 @@
     // are half the size, so it is the finest of the three.
     const DETAIL = 2;
     let canvas = null, gl = null, scene = null, target = null, eyeProgram = null, screenProgram = null, eyeUniforms = null, screenUniforms = null, vao = null;
-    let shown = false, frame = 0, lastFrame = 0, clock = 0, underProject = false, underProjectTimer = 0, resizeTimer = 0;
+    let shown = false, frame = 0, lastFrame = 0, clock = 0, underProject = false, resizeTimer = 0;
     let reducedMotion = null;
     let cols = 0, rows = 0, cell = 4, cx = 0, cy = 0, A = 0, upper = 0, lower = 0, irisR = 0, ball = 1, tall = 0, builtWidth = 0, builtHeight = 0;
     // A pointer is remembered, but followed only during the ten-second double-press response.
@@ -622,11 +616,12 @@
     let asleep = false, rouseAt = -1, blank = 0, skin = 0, sleep = 0;
     const turn = new Float32Array(9);
 
+    const shaderFailure = message => new DOMException(message, gl.isContextLost() ? 'InvalidStateError' : 'NotSupportedError');
     const compile = (type, source) => {
         const shader = gl.createShader(type);
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw shaderFailure(gl.getShaderInfoLog(shader));
         return shader;
     };
     const link = (fragment, names) => {
@@ -634,7 +629,7 @@
         gl.attachShader(program, compile(gl.VERTEX_SHADER, QUAD));
         gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
         gl.linkProgram(program);
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw shaderFailure(gl.getProgramInfoLog(program));
         const uniforms = {};
         for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
         return { program, uniforms };
@@ -643,9 +638,12 @@
         canvas = document.createElement('canvas');
         canvas.className = 'ego-scene';
         canvas.setAttribute('aria-hidden', 'true');
-        gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
+        gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false })
             || canvas.getContext('webgl2');
         if (!gl) throw new Error('no WebGL 2');
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const renderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+        if (/swiftshader|llvmpipe|software|basic render/i.test(renderer)) throw new Error('software WebGL 2');
         canvas.addEventListener('webglcontextlost', event => event.preventDefault());
         const eye = link(EYE, ['uGrid', 'uEye', 'uLookAt', 'uLid', 'uSize', 'uTurn', 'uBall', 'uCap', 'uIris', 'uTime', 'uOpen', 'uPupil', 'uShock', 'uTall', 'uFollow', 'uBirth', 'uBlank', 'uSkin', 'uSleep']);
         const letters = link(LETTERS, ['uScene', 'uGlyphs', 'uGlyph', 'uRes', 'uTime', 'uGlitch', 'uScramble', 'uRest', 'uEye', 'uPointer', 'uStrain', 'uPx', 'uSleepNow', 'uRestGlyphs', 'uRestGlyph']);
@@ -973,8 +971,8 @@
         frame = requestAnimationFrame(tick);
         // Under the switch that brings it there is nothing of it to see yet.
         if (!asleep && rouseAt < 0 && performance.now() < birthStart) return;
-        const interval = document.documentElement.dataset.effectsPace ? 33.3 : 16.6;
-        if (lastFrame && now - lastFrame < interval - 3) return;
+        const interval = Math.max(window.portfolioSceneFrameInterval(now), document.documentElement.dataset.effectsPace ? 33.3 : 16.6);
+        if (now - lastFrame < interval - 3) return;
         const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 1 / 60;
         lastFrame = now;
         clock += dt;
@@ -996,14 +994,10 @@
         else startLoop();
     };
     const onModalOpen = () => {
-        clearTimeout(underProjectTimer);
-        underProjectTimer = window.setTimeout(() => {
-            underProject = true;
-            stopLoop();
-        }, 260);
+        underProject = true;
+        stopLoop();
     };
     const onModalClose = () => {
-        clearTimeout(underProjectTimer);
         if (!underProject) return;
         underProject = false;
         startLoop();
@@ -1053,6 +1047,7 @@
                 if (!gl || gl.isContextLost()) setUp();
                 return Promise.resolve();
             } catch (error) {
+                if (gl && error.name === 'NotSupportedError') gl.getExtension('WEBGL_lose_context')?.loseContext();
                 gl = null;
                 canvas = null;
                 return Promise.reject(error);
@@ -1156,7 +1151,6 @@
             rouseAt = -1;
             stopLoop();
             clearTimeout(resizeTimer);
-            clearTimeout(underProjectTimer);
             underProject = false;
             followUntil = 0;
             document.removeEventListener('visibilitychange', onVisibility);
@@ -1169,6 +1163,11 @@
             // compiled for it is kept, so a switch back is at once.
             if (canvas) {
                 canvas.width = canvas.height = 1;
+                // The characters' picture is as big as the canvas was; size() makes it again.
+                if (gl && lettersTexture) {
+                    gl.bindTexture(gl.TEXTURE_2D, lettersTexture);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                }
                 canvas.remove();
             }
         }
