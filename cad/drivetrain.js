@@ -263,6 +263,18 @@ export function createSimulation(model, batches, bounds, scene) {
         a.shaft.dot(cameraSide) > b.shaft.dot(cameraSide) ? a : b);
     const body = new T.Matrix4(), shift = new T.Vector3();
     const cell = pod ? .025 : .1;
+    // The standalone camera stays on the pod. Integrate its rolling direction
+    // once so the ground moves the correct distance even when playback seeks.
+    const steerSweep=rad(95), podTravel=pod ? 10*Math.PI*modules[0].radius : 0;
+    const steeringPath=[new T.Vector2()];
+    if (pod) {
+        const steps=160;
+        for (let i=0;i<steps;i++) {
+            const heading=steerSweep*Math.sin(Math.PI*(i+.5)/steps);
+            const step=new T.Vector2(-Math.cos(heading),Math.sin(heading)).multiplyScalar(podTravel/steps);
+            steeringPath.push(step.add(steeringPath[i]));
+        }
+    }
     const grid = floorGrid(cell,Math.max(...size(bounds).toArray())*(pod ? 1.5 : 1.15));
     grid.position.y = bounds.min.y - .0001;
     scene.add(grid);
@@ -377,6 +389,15 @@ export function createSimulation(model, batches, bounds, scene) {
         grid.visible = true;
         grid.position.x = -(lateral % cell);
         grid.position.z = -(forward % cell);
+        if (pod) {
+            const index=steer*(steeringPath.length-1), lo=Math.floor(index);
+            const from=lo/(steeringPath.length-1), travel=(steer-from)*podTravel;
+            const heading=steerSweep*Math.sin(Math.PI*(from+steer)/2);
+            const x=steeringPath[lo].x-podTravel*progress.spin-travel*Math.cos(heading);
+            const z=steeringPath[lo].y+travel*Math.sin(heading);
+            grid.position.x=-x%cell;
+            grid.position.z=-z%cell;
+        }
 
         const access = (progress.openArm || 0)-(progress.closeArm || 0);
         const travel = (progress.slideOut || 0)-(progress.slideIn || 0);
@@ -395,7 +416,7 @@ export function createSimulation(model, batches, bounds, scene) {
                     }
                 }
             } else {
-                m.angle = pod ? rad(95)*Math.sin(Math.PI*steer) :
+                m.angle = pod ? steerSweep*Math.sin(Math.PI*steer) :
                     Math.PI/2*progress.orient*(1-T.MathUtils.smoothstep(strafe,0,.25));
                 m.spin = pod ? Math.PI*10*(progress.spin + steer) : Math.PI*10*(drive+sidewalk);
             }
