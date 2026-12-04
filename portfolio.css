@@ -715,6 +715,19 @@ footer { background: transparent; }
         14% { scale: 1.02; filter: brightness(1.15) drop-shadow(0 0 5px rgba(168, 208, 255, .35)); }
     }
 }
+/* With reduced motion it does not move: one slow, soft glow every five seconds. The
+   !important answers the rule above that ends every animation at once. */
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-explored]) #hero-actions > a[href="#projects"] {
+        animation: explore-projects-glow 5s ease-in-out .65s infinite;
+        animation-duration: 5s !important;
+        animation-iteration-count: infinite !important;
+    }
+    @keyframes explore-projects-glow {
+        0%, 40%, 100% { filter: none; }
+        20% { filter: brightness(1.3) drop-shadow(0 0 8px rgba(168, 208, 255, .5)); }
+    }
+}
 
 /* The About and Skills rows draw nothing of their own: the cards in them
    are the glass, and they stand on the page grid (below). */
