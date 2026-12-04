@@ -61,7 +61,8 @@ FORMATS = {
                 ('sections', ['part']), ('media', ['media']), ('links', ['link'])],
     'video': [('src', 'str'), ('label', 'str')],
     'overview': [('headings', ['str']), ('problem', 'str'), ('method', 'str'), ('result', 'str')],
-    'part': [('heading', 'str'), ('body', 'str')],
+    'part': [('heading', 'str'), ('body', 'str'), ('figures', ['articleFigure'])],
+    'articleFigure': [('src', 'str'), ('caption', 'str'), ('alt', 'str'), ('width', 'int'), ('height', 'int')],
     'media': [('type', 'str'), ('src', 'str'), ('label', 'str'), ('alt', 'str'), ('fit', 'str')],
 }
 
@@ -225,6 +226,13 @@ for i, project in enumerate(listed(data.get('projects'))):
     for category in [project.get('category')] + listed(project.get('additionalCategories')):
         if category not in categories:
             problem(where, 'category "%s" is in no folder, so the project shows nowhere in the archive' % category)
+    for section in listed(project.get('sections')):
+        for figure in listed(section.get('figures')) if isinstance(section, dict) else []:
+            if not isinstance(figure, dict):
+                continue
+            src = figure.get('src')
+            if isinstance(src, str) and local(src) and not exists(src):
+                problem(where, 'missing project figure %s' % src)
     if project.get('featured'):
         order = project.get('featuredOrder', 0)
         if not isinstance(order, int) or isinstance(order, bool) or order < 1:

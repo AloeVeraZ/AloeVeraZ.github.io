@@ -50,7 +50,9 @@ function readAssembly(gltf,entry) {
         }
         if (node.isMesh) {
             let shells = [node.geometry];
-            if (!entry.imported && /^(COMPOUND|Always needed)/i.test(part.name)) {
+            const kiwiFrame=entry.id==='kiwi-v2' && part.name==='COMPOUND' && part.parent?.parent===root;
+            const omniWheel=entry.id==='omnibot' && part.name==='COMPOUND' && part.parent?.name==='Omni wheel better';
+            if (kiwiFrame || omniWheel || (!entry.imported && /^(COMPOUND|Always needed)/i.test(part.name))) {
                 if (!shellCache.has(node.geometry)) shellCache.set(node.geometry,solidGeometries(node.geometry));
                 shells = shellCache.get(node.geometry);
             }
@@ -60,7 +62,11 @@ function readAssembly(gltf,entry) {
                 else for (const index of geometry.index.array) {
                     box.expandByPoint(vertex.fromBufferAttribute(position,index).applyMatrix4(node.matrixWorld));
                 }
-                const piece = { part, box, matrix: node.matrixWorld.clone() };
+                const extent=box.getSize(vec());
+                // Three tall perimeter rails share a CAD compound with the
+                // 6.35 mm plate and the two much smaller odometry mounts.
+                if (kiwiFrame && extent.y>.035 && extent.x>.18 && extent.z>.12) continue;
+                const piece = { part, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
                 for (let ancestor = part; ancestor; ancestor = ancestor.parent) ancestor.box.union(box);
                 const key = geometry.uuid + node.material.uuid;
                 if (!batches.has(key)) batches.set(key, { geometry, material:node.material, pieces: [] });
@@ -124,7 +130,10 @@ export async function inspect(model, words, entry, revision) {
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias = span * .001;
     key.shadow.radius = 3;
-    scene.add(key, key.target, new T.HemisphereLight(0xffffff, 0x738998, software ? 1.55 : .52));
+    const rim=new T.DirectionalLight(0xd8c6ff,software ? .73 : .52);
+    rim.position.copy(center).addScaledVector(new T.Vector3(1.6,1.25,-1.8),span);
+    rim.target.position.copy(center);
+    scene.add(key,key.target,rim,rim.target,new T.HemisphereLight(0xfaf7ff,0x6a606e,software ? 1.12 : .48));
     const floor = new T.Mesh(new T.PlaneGeometry(span*20, span*20), new T.ShadowMaterial({ opacity: .17, depthWrite: false }));
     floor.rotation.x = -Math.PI/2;
     floor.position.set(center.x, bounds.min.y, center.z);
@@ -134,13 +143,14 @@ export async function inspect(model, words, entry, revision) {
         tile.width = tile.height = 64;
         const ctx = tile.getContext('2d');
         const wash = ctx.createRadialGradient(32,32,0,32,32,32);
-        wash.addColorStop(0,'rgba(40,52,58,.23)');
-        wash.addColorStop(1,'rgba(40,52,58,0)');
+        wash.addColorStop(0,'rgba(3,2,5,.55)');
+        wash.addColorStop(1,'rgba(3,2,5,0)');
         ctx.fillStyle=wash; ctx.fillRect(0,0,64,64);
         floor.material = new T.MeshBasicMaterial({map:new T.CanvasTexture(tile),transparent:true,depthWrite:false});
         floor.scale.set(size.x/(span*13),size.z/(span*13),1);
     }
     scene.add(floor);
+    const simulation = entry.imported ? createImportedSimulation(model,joints,batches,bounds,scene,parts) : createSimulation(model,batches,bounds,scene);
     const diffuseMaterials = new Map();
     for (const batch of batches.values()) {
         if (software) {
@@ -160,7 +170,6 @@ export async function inspect(model, words, entry, revision) {
         batch.material.metalness = .55;
     }
 
-    const simulation = entry.imported ? createImportedSimulation(model,joints,batches,bounds,scene) : createSimulation(model,batches,bounds,scene);
     if (entry.drive) floor.position.y=simulation.floorY;
     const restFloor=floor.position.clone();
     const plane = new T.Plane();
@@ -250,6 +259,22 @@ export async function inspect(model, words, entry, revision) {
     // empty. Fit its projected CAD silhouette once, keeping the orbit center
     // and the resting view consistent across portrait and landscape.
     let silhouette = null;
+    const driveCells=new Map();
+    const samplePoint=vec();
+    // Cache small occupied regions to track the CAD silhouette through a
+    // turn. Reprojecting these regions costs much less than visiting meshes.
+    function cacheDriveFootprint(vertices,piece,indices) {
+        const count=indices?.length ?? vertices.count;
+        const step=Math.max(1,Math.floor(count/180));
+        for (let n=0;n<count;n+=step) {
+            samplePoint.fromBufferAttribute(vertices,indices ? indices[n] : n).applyMatrix4(piece.matrix);
+            const col=Math.floor((samplePoint.x-bounds.min.x)*12/span);
+            const row=Math.floor((samplePoint.z-bounds.min.z)*12/span);
+            const k=col+row*32;
+            if (!driveCells.has(k)) driveCells.set(k,new T.Box3());
+            driveCells.get(k).expandByPoint(samplePoint);
+        }
+    }
     if (entry.imported) {
         camera.position.copy(center).addScaledVector(homeDirection,span*4);
         camera.lookAt(center);
@@ -259,8 +284,11 @@ export async function inspect(model, words, entry, revision) {
             const vertices=batch.geometry.attributes.position;
             for (const piece of batch.pieces) {
                 if (piece.alternative) continue;
+                if (entry.drive) cacheDriveFootprint(vertices,piece,piece.shell ? batch.geometry.index.array : null);
                 view.multiplyMatrices(camera.matrixWorldInverse,piece.matrix);
-                for (let i=0;i<vertices.count;i++) {
+                if (piece.shell) {
+                    for (const i of batch.geometry.index.array) outline.expandByPoint(projectedVertex.fromBufferAttribute(vertices,i).applyMatrix4(view));
+                } else for (let i=0;i<vertices.count;i++) {
                     outline.expandByPoint(projectedVertex.fromBufferAttribute(vertices,i).applyMatrix4(view));
                 }
             }
@@ -297,7 +325,21 @@ export async function inspect(model, words, entry, revision) {
         projected.copy(box).applyMatrix4(camera.matrixWorldInverse).getSize(extents);
         return Math.max(extents.y,extents.x/aspect);
     }
+    const driveProjection=new T.Matrix4(), cellBox=new T.Box3();
     function frameTour() {
+        if (entry.drive && !reducedMotion.matches) {
+            target.copy(center).applyMatrix4(simulation.body);
+            orbit.target.copy(target);
+            camera.position.copy(target).addScaledVector(homeDirection,span*4);
+            camera.lookAt(target);camera.updateMatrixWorld(true);
+            driveProjection.multiplyMatrices(camera.matrixWorldInverse,simulation.body);
+            projected.makeEmpty();
+            for (const cell of driveCells.values()) projected.union(cellBox.copy(cell).applyMatrix4(driveProjection));
+            const half=Math.max(projected.max.y,-projected.min.y,projected.max.x/aspect,-projected.min.x/aspect);
+            const blend=T.MathUtils.smoothstep(Math.min(tourTime,simulation.duration-tourTime),0,.65);
+            setHeight(T.MathUtils.lerp(homeHeight,half*2.24,blend));
+            return;
+        }
         const {detail,wheel,overview,box} = simulation.shot;
         if (reducedMotion.matches) { fitInspection(); return; }
         visibleBounds.getCenter(target);
@@ -414,14 +456,19 @@ export async function inspect(model, words, entry, revision) {
         homeView();
         render();
     }
+    let previousFrame=0, slowFrames=0;
     function render() {
         if (queued) return;
         queued = true;
         requestAnimationFrame(time => {
             queued = false;
             if (playing) {
-                if (started===null) started=time;
-                let seconds=(time-started)/1000;
+                if (software && previousFrame) {
+                    slowFrames=time-previousFrame>52 ? slowFrames+1 : 0;
+                    if (slowFrames===5) renderer.setPixelRatio(Math.min(restingPixelRatio,.85));
+                }
+                previousFrame=time;
+                let seconds=Math.max(0,(time-started)/1000);
                 if (stopping) {
                     const dt=(time-stopping.time)/1000*3;
                     const distance=stopping.to-stopping.from;
@@ -455,8 +502,10 @@ export async function inspect(model, words, entry, revision) {
         clearInspection();
         simulation.reset();
         homeView();
+        previousFrame=slowFrames=0;
+        started=performance.now();
         playing = true;
-        if (software) renderer.setPixelRatio(Math.min(.85,restingPixelRatio));
+        if (software) renderer.setPixelRatio(Math.min(1.18,restingPixelRatio));
         orbit.enabled = false;
         stage.classList.add('playing');
         el('run-drive').textContent = words.stop;
@@ -542,7 +591,7 @@ export async function inspect(model, words, entry, revision) {
         orbit.update();
         returnAfterRelease();
     });
-    document.addEventListener('visibilitychange',() => { if (document.hidden && playing) finish(); });
+    document.addEventListener('visibilitychange',() => { if (!document.hidden && playing) render(); });
     canvas.addEventListener('webglcontextlost',() => { if (playing) finish(); });
     function resize() {
         const w = Math.max(1,stage.clientWidth), h = Math.max(1,stage.clientHeight);

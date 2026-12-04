@@ -3503,11 +3503,16 @@ function setupCarousel(carousel, controls, options = {}) {
     let carouselFocused = false;
     let manualPauseUntil = 0;
     let interactionActive = false;
-    let wheelLocked = false;
+    let wheelDirection = 0;
+    let wheelTravel = 0;
+    let wheelStepped = false;
+    let lastWheelAt = -Infinity;
     let dragPointerId = null;
     let dragStartX = 0;
     let dragStartY = 0;
     let dragStartScrollLeft = 0;
+    let dragCycleStart = 0;
+    let dragCycleWidth = 0;
     let interruptedTurn = false;
     let centerAfterModal = false;
     let dragLastX = 0;
@@ -3783,11 +3788,21 @@ function setupCarousel(carousel, controls, options = {}) {
         window.cancelAnimationFrame(scrollAnimation);
         const start = carousel.scrollLeft;
         const change = target - start;
+        const finishTurn = () => {
+            isAnimating = false;
+            const originalIndex = cloneCount + currentIndex;
+            if (cloneCount && currentPhysicalIndex !== originalIndex) {
+                // A settled card owns the real click, keyboard and focus handlers.
+                // The identical clone only carries the animation across the seam.
+                currentPhysicalIndex = originalIndex;
+                setInternalScrollPosition(getTargetForPhysicalIndex(originalIndex));
+            }
+        };
         // Nowhere to go -- a press or an upward drag that ended where it began:
         // the cards are placed once, not on every frame of a turn that goes
         // nowhere.
         if (Math.abs(change) < 1) {
-            isAnimating = false;
+            finishTurn();
             updateCardDepth();
             return;
         }
@@ -3804,12 +3819,12 @@ function setupCarousel(carousel, controls, options = {}) {
             const progress = animationProgress;
             const eased = progress * progress * (3 - 2 * progress);
             carousel.scrollTo({ left: start + (change * eased), behavior: 'auto' });
-            updateCardDepth();
             if (progress < 1) {
                 scrollAnimation = window.requestAnimationFrame(frame);
             } else {
-                isAnimating = false;
+                finishTurn();
             }
+            updateCardDepth();
         };
         scrollAnimation = window.requestAnimationFrame(frame);
     };
@@ -3936,6 +3951,10 @@ function setupCarousel(carousel, controls, options = {}) {
     });
     carousel.addEventListener('pointerdown', event => {
         if (!isEnabled()) return;
+        if (!event.isPrimary) {
+            if (event.pointerType === 'touch' && interactionActive) finishDrag({type:'pointercancel'});
+            return;
+        }
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         interactionActive = true;
         dragPointerId = event.pointerId;
@@ -3956,6 +3975,7 @@ function setupCarousel(carousel, controls, options = {}) {
         dragStartY = event.clientY;
         dragLastX = event.clientX;
         dragStartScrollLeft = carousel.scrollLeft;
+        dragCycleWidth = 0;
         dragDirection = null;
     }, { passive: true });
     carousel.addEventListener('pointermove', event => {
@@ -3971,6 +3991,12 @@ function setupCarousel(carousel, controls, options = {}) {
             // exists to capture, and the throw would take the rest of the drag
             // handler with it.
             if (dragDirection === 'horizontal') {
+                if (cloneCount) {
+                    const first = getTargetForPhysicalIndex(cloneCount);
+                    const next = getTargetForPhysicalIndex(cloneCount + 1);
+                    dragCycleStart = first - (next - first) / 2;
+                    dragCycleWidth = getTargetForPhysicalIndex(cloneCount + originalCards.length) - first;
+                }
                 try { carousel.setPointerCapture?.(event.pointerId); } catch { /* gone already */ }
                 // Only now: a press, or the start of a scroll up the page, is no drag.
                 carousel.classList.add('is-dragging');
@@ -3980,7 +4006,17 @@ function setupCarousel(carousel, controls, options = {}) {
             event.preventDefault();
             suppressSwipeClick = Math.abs(horizontalDistance) > 7;
             manualPauseUntil = Date.now() + 9000;
-            carousel.scrollTo({ left: dragStartScrollLeft - horizontalDistance, behavior: 'auto' });
+            let left = dragStartScrollLeft - horizontalDistance;
+            if (dragCycleWidth > 0) {
+                // Keep the grabbed card under the finger while crossing the seam.
+                // Move the drag anchor and pending index by the same whole turn.
+                const turns = Math.floor((left - dragCycleStart) / dragCycleWidth);
+                const shift = turns * dragCycleWidth;
+                left -= shift;
+                dragStartScrollLeft -= shift;
+                currentPhysicalIndex -= turns * originalCards.length;
+            }
+            carousel.scrollTo({ left, behavior: 'auto' });
             updateCardDepth();
         }
     }, { passive: false });
@@ -3999,7 +4035,7 @@ function setupCarousel(carousel, controls, options = {}) {
         touchStartY = touch.clientY;
     }, { passive: true });
     const guardTouchSwipe = event => {
-        if (!isEnabled() || event.touches.length > 1 || !event.cancelable) return;
+        if (!interactionActive || event.touches.length > 1 || !event.cancelable) return;
         if (dragDirection === 'vertical') return;
         const touch = event.touches[0];
         const dx = Math.abs(touch.clientX - touchStartX);
@@ -4029,7 +4065,7 @@ function setupCarousel(carousel, controls, options = {}) {
             && cardTravel > 0
             && Math.abs(horizontalDistance) >= cardTravel * .5) {
             snapToNearestCard();
-        } else if (dragDirection === 'horizontal' && Math.abs(horizontalDistance) >= 36) {
+        } else if (dragDirection === 'horizontal' && event.type === 'pointerup' && Math.abs(horizontalDistance) >= 36) {
             // Too short to have reached the next card, but quick and deliberate:
             // a flick still advances one, which is how a phone expects to swipe.
             move(horizontalDistance < 0 ? 1 : -1);
@@ -4064,12 +4100,21 @@ function setupCarousel(carousel, controls, options = {}) {
         // predominantly vertical scrolling remain native.
         if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
         if (document.documentElement.dataset.effects !== 'none') event.preventDefault();
-        if (Math.abs(event.deltaX) < 8) return;
         pauseAfterInteraction();
-        if (wheelLocked) return;
-        wheelLocked = true;
-        move(event.deltaX > 0 ? 1 : -1);
-        window.setTimeout(() => { wheelLocked = false; }, 760);
+        const direction = Math.sign(event.deltaX);
+        const now = performance.now();
+        if (direction !== wheelDirection || now - lastWheelAt > 160) {
+            wheelStepped = false;
+            wheelTravel = 0;
+        }
+        wheelDirection = direction;
+        lastWheelAt = now;
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? carousel.clientWidth : 1;
+        wheelTravel += Math.abs(event.deltaX * unit);
+        if (!wheelStepped && wheelTravel >= 8) {
+            wheelStepped = true;
+            move(direction);
+        }
     };
     // Vertical scroll can start on the compositor without waiting for any carousel JS.
     const syncScrollInput = () => {
@@ -4320,9 +4365,14 @@ function openModal(project, opener = document.activeElement) {
         deepDiveTitle.textContent = project.detailsHeading || deepDiveTitle.dataset.fallback;
     }
     const details = document.getElementById('modal-details');
-    details.innerHTML = isCoursework
-        ? '<section class="modal-detail-section"><h4>Want to see more?</h4><p>The class README on GitHub has more details and all of the work I saved from the class.</p></section>'
-        : detailSections.map(section => `<section class="modal-detail-section"><h4>${escapeAttribute(section.heading)}</h4><p>${escapeAttribute(section.body)}</p></section>`).join('');
+    const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
+    details.innerHTML = illustratedSections.map(section => {
+            const figures=(section.figures || []).map(({src,caption,alt,width,height}) =>
+                `<figure class="article-cad-figure"><a href="${escapeAttribute(src)}" target="_blank" rel="noopener"><img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${Number(width)}" height="${Number(height)}" loading="lazy" decoding="async"></a><figcaption>${escapeAttribute(caption)}</figcaption></figure>`
+            ).join('');
+            return `<section class="modal-detail-section"><h4>${escapeAttribute(section.heading)}</h4>${figures}<p>${escapeAttribute(section.body)}</p></section>`;
+        }).join('');
+    if (isCoursework) details.insertAdjacentHTML('beforeend','<section class="modal-detail-section"><h4>Want to see more?</h4><p>The class README on GitHub has more details and all of the work I saved from the class.</p></section>');
     document.getElementById('modal-tags').innerHTML = (project.tags || []).map(tag => `<span class="tag">${escapeAttribute(tag)}</span>`).join('');
     document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links);
     const image = document.getElementById('modal-image');

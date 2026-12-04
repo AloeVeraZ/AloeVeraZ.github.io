@@ -1,6 +1,6 @@
-/* The standalone portfolio stylesheet supplies the lattice, fonts, colors,
-   focus ring and spacing tokens used by the other secondary pages. */
-:root { color-scheme: dark; }
+/* Purple controls use the portfolio’s Iris and Ego accent colors. */
+:root { color-scheme: dark; --blue: #c4a8ff; --blue-light: #cdb6ff; }
+body { background: var(--bg); }
 [hidden] { display: none !important; }
 .mast, main, footer { width: min(100%, 90rem); margin-inline: auto; }
 .mast { display: flex; align-items: center; gap: var(--space-4); padding: .75rem clamp(1rem,3vw,3rem); border-bottom: 1px solid var(--line); }
@@ -14,7 +14,7 @@ main:has(#inspection[hidden]) { grid-template-columns: 1fr; }
 h1, #inspect-title { color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; letter-spacing: var(--tracking-display); text-transform: uppercase; }
 h1 { font-size: clamp(2.5rem,5vw,4.5rem); line-height: .98; }
 .introduction p { max-width: 44rem; margin-top: .65rem; color: var(--muted); font-size: 1rem; }
-.stage { position: relative; flex: 1; min-height: clamp(16rem,45svh,34rem); isolation: isolate; background: radial-gradient(ellipse at 52% 48%,#444b54,#252a31 62%,#171a1e 100%); }
+.stage { position: relative; flex: 1; min-height: clamp(16rem,45svh,34rem); isolation: isolate; background: radial-gradient(ellipse at 52% 48%,#252129,#151417 62%,#0b0b0d 100%); }
 .stage canvas,.stage img { position: absolute; width: 100%; height: 100%; inset: 0; display: block; }
 .stage canvas { touch-action: none; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }

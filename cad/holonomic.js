@@ -1,22 +1,13 @@
 import * as T from 'three';
 
+import {floorGrid} from './floor-grid.js';
+import {joint,rotate,colorDrivetrain,fitKiwiTransmission,fitOmniRollers,prepareRollerMotion,sampleRollers} from './transmissions.js';
+
 const up = new T.Vector3(0,1,0);
-const identity = new T.Matrix4();
 const center = part => part.box.getCenter(new T.Vector3());
 const clamp = T.MathUtils.clamp;
 const ease = t => T.MathUtils.smoothstep(t,0,1);
 const arc = angle => Math.atan2(Math.sin(angle),Math.cos(angle));
-
-function joint(origin, axis, parent) {
-    return {origin, axis, parent, matrix:new T.Matrix4()};
-}
-
-// Rotate around a CAD axis expressed in assembled coordinates, then inherit
-// its parent's displacement. The bearings and their centerline remain coaxial.
-function rotate(j, angle) {
-    const position = j.origin.clone().applyAxisAngle(j.axis,angle).negate().add(j.origin);
-    j.matrix.makeRotationAxis(j.axis,angle).setPosition(position).premultiply(j.parent?.matrix || identity);
-}
 
 function ancestors(part) {
     const path = [];
@@ -29,12 +20,12 @@ function makeStations(rows) {
         const origin = new T.Vector3(...row.origin), axis = new T.Vector3(...row.axis).normalize();
         const mount = {matrix:new T.Matrix4()};
         const steer = row.steer && joint(new T.Vector3(...row.steer),up,mount);
-        return {origin, radius:row.radius, mount, steer, angle:0, spin:0,
+        return {origin, radius:row.radius, mount, steer, members:[], angle:0, spin:0,
             axle:joint(origin,axis,steer || mount), roll:axis.clone().cross(up)};
     });
 }
 
-export function createImportedSimulation(model, rows, batches, bounds, scene) {
+export function createImportedSimulation(model, rows, batches, bounds, scene, parts) {
     const stations = makeStations(rows);
     const middle = bounds.getCenter(new T.Vector3());
     const span = bounds.getSize(new T.Vector3()).length();
@@ -65,6 +56,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
         const stationPos=module ? center(module) : pos;
         const station=stations.reduce((best,m)=>!best || m.origin.distanceToSquared(stationPos)<best.origin.distanceToSquared(stationPos) ? m : best,null);
         if (station && (module || /^(Roller|Drive belt)/i.test(group.name))) {
+            station.members.push({piece,names});
             piece.joint=station.mount;
             if (model==='omnibot') {
                 piece.joint=station.axle; piece.spinModule=station;
@@ -76,9 +68,13 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
             }
         } else if (group !== path[0]) piece.joint=mount(group);
     }
+    for (const m of stations) {
+        if (m.steer) fitKiwiTransmission(m,batches,parts);
+        else fitOmniRollers(m,batches);
+    }
+    if (stations.length) colorDrivetrain(batches);
     const cell=.05;
-    const grid=new T.GridHelper(cell*100,100,0x879aa3,0xadbcc1);
-    grid.material.transparent=true; grid.material.opacity=.22; grid.material.depthWrite=false;
+    const grid=floorGrid(cell,span*.79);
     const floorY=stations.length ? Math.min(...stations.map(m=>m.origin.y-m.radius)) : bounds.min.y;
     grid.position.y=floorY-.0001; grid.visible=false;
     scene.add(grid);
@@ -89,6 +85,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
         for (const m of stations) {
             if (m.steer) rotate(m.steer,m.angle);
             rotate(m.axle,m.spin);
+            m.transmission();
         }
     }
 
@@ -109,10 +106,11 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
                 if (Math.abs(delta)>Math.PI/2) { delta=arc(delta+Math.PI); sign=-1; }
                 heading=previous+delta; travel=sign*v.length();
             }
-            const step={from:previous,to:heading,spin:travel/m.radius};
+            const step={from:previous,to:heading,spin:travel/m.radius,lateral:v.dot(m.axle.axis)};
             previous=heading;
             return step;
         });
+        if (m.rollers) prepareRollerMotion(m);
     }
     const phaseLength=4, half=phaseLength*moves.length, duration=2*half;
     function sample(t) {
@@ -125,6 +123,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
         const translation=pivot.clone().applyMatrix4(body).negate().add(pivot);
         translation.x+=dx; translation.z+=dz;
         body.setPosition(translation);
+        grid.position.x=Math.round((pivot.x+dx)/cell)*cell;
+        grid.position.z=Math.round((pivot.z+dz)/cell)*cell;
         grid.visible=true;
         for (const m of stations) {
             m.angle=m.spin=0;
@@ -132,13 +132,14 @@ export function createImportedSimulation(model, rows, batches, bounds, scene) {
                 m.angle+=(s.to-s.from)*(align ? ease(progress[i]/align) : 0);
                 m.spin+=s.spin*drive[i];
             });
+            if (m.rollers) sampleRollers(m,drive);
         }
         manual(0);
         const index=Math.min(moves.length-1,Math.floor(elapsed/phaseLength));
         return reverse ? 'returnHome' : progress[index]<align ? 'alignPods' : moves[index].key;
     }
     function reset() {
-        for (const m of stations) m.angle=m.spin=0;
+        for (const m of stations) { m.angle=m.spin=0; for (const r of m.rollers || []) r.angle=0; }
         body.identity(); grid.visible=false; grid.position.x=grid.position.z=0; manual(0);
     }
     reset();

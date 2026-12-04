@@ -579,6 +579,14 @@ html[data-effects="none"] main .section {
 /* Long-form copy, so a touch more leading than a card's -- but not the 1.75
    it had, which loosened every paragraph in the sheet into separate lines. */
 .modal-details { margin: var(--rhythm-heading) 0 var(--rhythm-block); color: var(--muted); line-height: 1.65; }
+.modal-detail-section:has(.article-cad-figure) { display: flow-root; }
+.article-cad-figure { float: right; width: min(37%, 21rem); margin: 0 0 .75rem 1.25rem; }
+.article-cad-figure img { display: block; width: 100%; height: auto; border-radius: .55rem; }
+.article-cad-figure figcaption { color: var(--muted); font-size: var(--type-meta); line-height: 1.4; margin-top: .4rem; }
+@media (max-width: 40rem) {
+    .modal-detail-section:has(.article-cad-figure) { display: flex; flex-direction: column; }
+    .article-cad-figure { order: 1; float: none; width: 100%; margin: .8rem 0 0; }
+}
 .modal-detail-section + .modal-detail-section { margin-top: var(--rhythm-block); }
 /* A heading's own leading. It inherited the copy's 1.75, which stood it
    nearly as far from its own paragraph as from the one before it. */

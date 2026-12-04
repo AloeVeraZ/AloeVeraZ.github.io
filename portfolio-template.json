@@ -189,7 +189,16 @@
             "sections": [
                 {
                     "heading": "Design",
-                    "body": "A paragraph about the design."
+                    "body": "A paragraph about the design.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/omnibot.webp",
+                            "caption": "Describe what the two views explain.",
+                            "alt": "OmniBot assembled and with its wheels separated.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 }
             ],
             "media": [

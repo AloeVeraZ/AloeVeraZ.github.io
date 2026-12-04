@@ -53,7 +53,7 @@
         "loading": "Loading CAD geometry…",
         "failed": "Interactive 3D is unavailable. Explore the CAD reference views below.",
         "missing": "This assembly could not be found.",
-        "bounds": "Assembly envelope",
+        "bounds": "Source assembly envelope",
         "run": "Run simulation",
         "stop": "Stop simulation",
         "orient": "Turning onto the swerve wheels",
@@ -136,7 +136,7 @@
                 "project": "omnibot",
                 "family": "OmniBot",
                 "label": "OmniBot",
-                "brief": "Three fixed-axis omni wheels share the drive. Each wheel has two staggered rows of seven rollers.",
+                "brief": "Three fixed-axis omni wheels share the drive. Each wheel has two staggered rows of seven rollers. The teal rollers turn as the chassis travels across each axle.",
                 "poster": "stills/2026-12-04/omni-complete.webp",
                 "imported": true,
                 "drive": true,
@@ -147,7 +147,7 @@
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
                 "label": "Kiwi V1",
-                "brief": "Three independently steering pods surround the original electronics enclosure.",
+                "brief": "Three independently steering pods surround the original electronics enclosure. Teal follows wheel drive. Amber follows pod steering.",
                 "poster": "figures/2026-12-04/kiwi-v1.webp",
                 "imported": true,
                 "drive": true,
@@ -158,8 +158,8 @@
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
                 "label": "Kiwi V2 · Odometry",
-                "brief": "A smaller REV Control Hub runs Angelo’s Kiwi software and leaves room for two tracking wheels.",
-                "poster": "stills/2026-12-04/kiwi-odometry.webp",
+                "brief": "A smaller REV Control Hub runs Angelo’s Kiwi software and leaves room for two tracking wheels. The perimeter bumper is hidden to expose the wheels. Teal follows wheel drive. Amber follows pod steering.",
+                "poster": "stills/2026-12-04/kiwi-v2-drive-preview.webp",
                 "imported": true,
                 "drive": true,
                 "single": false
@@ -278,7 +278,7 @@
             {
                 "family": "Kiwi Swerve",
                 "url": "stills/2026-12-04/kiwi-belts.webp",
-                "caption": "Pod drive and steering belt routes"
+                "caption": "GT2 wheel drive and HTD5 pod steering. The illustrated lower route intersects a frame standoff."
             },
             {
                 "family": "Kiwi Swerve",
@@ -549,19 +549,39 @@
             "sections": [
                 {
                     "heading": "Where Dorito Came From",
-                    "body": "I had been developing my coaxial pod into a product for FTC teams, but FTC announced a move away from the brushed DC motors and standalone servos it was built around. Instead of building a product around outgoing hardware, I built Dorito as a complete chassis from general purpose parts."
+                    "body": "I had been developing my coaxial pod into a product for FTC teams, but FTC announced a move away from the brushed DC motors and standalone servos it was built around. Instead of building a product around outgoing hardware, I built Dorito as a complete chassis from general purpose parts.",
+                    "figures": []
                 },
                 {
                     "heading": "First Prototype Build",
-                    "body": "I 3D printed the smaller parts and CNC cut the aluminum plates, with M4 hardware on most of the chassis and M3 on the smaller pieces. Each pod steers with a continuous rotation servo through an HTD5 belt, a lighter HTD2 belt drives the wheel, and a 12 bit encoder reads the pod's angle. Both motors stay fixed in the chassis, so the pods turn a full 360 degrees with no hard stop."
+                    "body": "I 3D printed the smaller parts and CNC cut the aluminum plates, with M4 hardware on most of the chassis and M3 on the smaller pieces. Each pod steers with a continuous rotation servo through an HTD5 belt, a lighter HTD2 belt drives the wheel, and a 12 bit encoder reads the pod's angle. Both motors stay fixed in the chassis, so the pods turn a full 360 degrees with no hard stop.",
+                    "figures": []
                 },
                 {
                     "heading": "Electronics and Code",
-                    "body": "The robot runs on a Raspberry Pi 4 with three 10 amp motor drivers, a servo HAT, and a 12 bit encoder board, chosen for what the robot needed and how easy they are to replace. The code turns driver or autonomous commands into a speed and angle for each module, corrects each servo against its encoder, and limits combined motor current so the battery doesn't brown out."
+                    "body": "The robot runs on a Raspberry Pi 4 with three 10 amp motor drivers, a servo HAT, and a 12 bit encoder board, chosen for what the robot needed and how easy they are to replace. The code turns driver or autonomous commands into a speed and angle for each module, corrects each servo against its encoder, and limits combined motor current so the battery doesn't brown out.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/kiwi-swerve-drivetrain.webp",
+                            "caption": "The V1 electronics enclosure and the V2 chassis with its bumper hidden to show the wheel stations.",
+                            "alt": "Two generations of Kiwi. V1 · Original electronics and V2 · Odometry chassis.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Slipping Belts and Broken Bearings",
-                    "body": "Driving tests showed two weak spots. The belts slipped, and the drive shaft bearings broke under high load. Steering response, encoder feedback, and the triangular layout all held up, so the problems are in the drive hardware, not the concept. These two aren't fixed yet. The second robot I'm working on now keeps the mechanical design, electronics, and code from the first prototype and is built around fixing the belt slip and the bearings."
+                    "body": "Driving tests showed two weak spots. The belts slipped, and the drive shaft bearings broke under high load. Steering response, encoder feedback, and the triangular layout all held up, so the problems are in the drive hardware, not the concept. These two aren't fixed yet. The second robot I'm working on now keeps the mechanical design, electronics, and code from the first prototype and is built around fixing the belt slip and the bearings.",
+                    "figures": [
+                        {
+                            "src": "cad/stills/2026-12-04/kiwi-belts.webp",
+                            "caption": "Upper GT2 wheel drive and lower HTD5 pod steering.",
+                            "alt": "Cutaway of the Kiwi pod showing the teal drive belt and orange steering belt on separate pulley planes.",
+                            "width": 1440,
+                            "height": 810
+                        }
+                    ]
                 }
             ],
             "media": [
@@ -647,19 +667,31 @@
             "sections": [
                 {
                     "heading": "Building the Eye",
-                    "body": "Two servos inside the eyeball tilt it up and down and pan it left and right. Two more drive the upper and lower eyelids through short linkages. A central bolt mounts it all to a spare monitor arm, with the upper lid servo on four holes already in the arm."
+                    "body": "Two servos inside the eyeball tilt it up and down and pan it left and right. Two more drive the upper and lower eyelids through short linkages. A central bolt mounts it all to a spare monitor arm, with the upper lid servo on four holes already in the arm.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/a-eye-animatronic-chatbot.webp",
+                            "caption": "Servo placement in the eye assembly alongside the printed mechanism on its mount.",
+                            "alt": "Inside the animatronic eye. CAD · Servo linkages and Assembled eye.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Adding the Assistant",
-                    "body": "After the wake phrase, the Pi transcribes speech with Google speech recognition, sends it to OpenAI's gpt-3.5-turbo, and speaks the reply with Google text to speech. When idle the lids stay closed and the eye centered, and on waking it opens, double blinks, and looks around at random. It keeps listening while it talks, so the wake phrase or goodbye cuts the answer off and it returns to listening."
+                    "body": "After the wake phrase, the Pi transcribes speech with Google speech recognition, sends it to OpenAI's gpt-3.5-turbo, and speaks the reply with Google text to speech. When idle the lids stay closed and the eye centered, and on waking it opens, double blinks, and looks around at random. It keeps listening while it talks, so the wake phrase or goodbye cuts the answer off and it returns to listening.",
+                    "figures": []
                 },
                 {
                     "heading": "Broken Pivots and Colliding Lids",
-                    "body": "The parts sticking out of the arm mount were too fragile in early versions, so I thickened them. Then the upper eyelid pivot broke in testing, so I reinforced the upper lid linkage and made the lower lid pivot about 5 mm thicker, with a longer linkage for the more distant servo. Both lids rotate around the same area and could collide, so I added a relief slot that lets the upper lid nest into the lower lid's area."
+                    "body": "The parts sticking out of the arm mount were too fragile in early versions, so I thickened them. Then the upper eyelid pivot broke in testing, so I reinforced the upper lid linkage and made the lower lid pivot about 5 mm thicker, with a longer linkage for the more distant servo. Both lids rotate around the same area and could collide, so I added a relief slot that lets the upper lid nest into the lower lid's area.",
+                    "figures": []
                 },
                 {
                     "heading": "Stiff, Noisy Motion",
-                    "body": "Linear servo moves looked mechanical, and their hard starts and stops made noise right next to the microphone, which can interfere with speech recognition. I made every servo move ease in and out on a cosine curve, which looks natural and runs quieter. Each servo also has calibrated limits backed off from its hard stops and runs on its own supply with a common ground to the Pi."
+                    "body": "Linear servo moves looked mechanical, and their hard starts and stops made noise right next to the microphone, which can interfere with speech recognition. I made every servo move ease in and out on a cosine curve, which looks natural and runs quieter. Each servo also has calibrated limits backed off from its hard stops and runs on its own supply with a common ground to the Pi.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -718,15 +750,26 @@
             "sections": [
                 {
                     "heading": "V1 in a Four Inch Cube",
-                    "body": "V1 packs coaxial bevel gears, thrust bearings, and two shafts into an L shaped housing. Drive power passes through the center of the rotating module, so the wheel steers without interfering with the drive. Bench testing proved the compact layout worked."
+                    "body": "V1 packs coaxial bevel gears, thrust bearings, and two shafts into an L shaped housing. Drive power passes through the center of the rotating module, so the wheel steers without interfering with the drive. Bench testing proved the compact layout worked.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/coaxial-swerve-drive.webp",
+                            "caption": "Two prototype builds of the coaxial swerve pod.",
+                            "alt": "Coaxial pod prototypes. First prototype and Second prototype.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The $400 Problem",
-                    "body": "V1 worked, but the custom turned shafts, complicated printed housing, and specialized hardware brought one module to nearly $400. At that price a four module drivetrain was unrealistic for most FTC teams. For V2 I redesigned the L shaped housing into a simpler rectangular module built around off the shelf gears, bearings, and shafts, under about 4.25 inches tall. GoBILDA 16mm, REV 8mm, and AndyMark mounting patterns let teams on any of those systems mount it without custom adapters, and drive and module tests of the second prototype are on YouTube."
+                    "body": "V1 worked, but the custom turned shafts, complicated printed housing, and specialized hardware brought one module to nearly $400. At that price a four module drivetrain was unrealistic for most FTC teams. For V2 I redesigned the L shaped housing into a simpler rectangular module built around off the shelf gears, bearings, and shafts, under about 4.25 inches tall. GoBILDA 16mm, REV 8mm, and AndyMark mounting patterns let teams on any of those systems mount it without custom adapters, and drive and module tests of the second prototype are on YouTube.",
+                    "figures": []
                 },
                 {
                     "heading": "Why I Stopped the Product",
-                    "body": "During V2, FTC announced a transition from brushed DC motors and standalone servos to a new actuator system. Redesigning around hardware that wasn't established yet didn't make sense, so I stopped the commercial version and carried the pods into Dorito, my three module Kiwi swerve chassis."
+                    "body": "During V2, FTC announced a transition from brushed DC motors and standalone servos to a new actuator system. Redesigning around hardware that wasn't established yet didn't make sense, so I stopped the commercial version and carried the pods into Dorito, my three module Kiwi swerve chassis.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -785,19 +828,31 @@
             "sections": [
                 {
                     "heading": "How Differential Swerve Works",
-                    "body": "When a pod's two motors spin the same way the wheel drives, and when they spin at different speeds the pod turns. That keeps full wheel traction, which mecanum and omni drives give up to move sideways."
+                    "body": "When a pod's two motors spin the same way the wheel drives, and when they spin at different speeds the pod turns. That keeps full wheel traction, which mecanum and omni drives give up to move sideways.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/simple-swerve-drive.webp",
+                            "caption": "The V1 module and its paired motor and gear layout.",
+                            "alt": "Differential swerve module. V1 · Module assembly and V1 · Internal layout.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Simplifying the Gearbox",
-                    "body": "Differential gearboxes usually need a lot of machining, and set screws on D shafts tend to slip. I rebuilt the gear stack around M3x45 bolts with ball bearings inside the printed gears, so there are no D bores at all."
+                    "body": "Differential gearboxes usually need a lot of machining, and set screws on D shafts tend to slip. I rebuilt the gear stack around M3x45 bolts with ball bearings inside the printed gears, so there are no D bores at all.",
+                    "figures": []
                 },
                 {
                     "heading": "18.25 Inches Wide",
-                    "body": "My first complete layout came out at 18.25 inches, a quarter inch over the limit, so it would not pass inspection. The prototype had already proven the differential worked, so I rotated the motors 90 degrees with REV Ultra 90 gearboxes, which brought the width inside the limit, and cut the powered pods to two with passive omni wheels at the four corners. That became V1."
+                    "body": "My first complete layout came out at 18.25 inches, a quarter inch over the limit, so it would not pass inspection. The prototype had already proven the differential worked, so I rotated the motors 90 degrees with REV Ultra 90 gearboxes, which brought the width inside the limit, and cut the powered pods to two with passive omni wheels at the four corners. That became V1.",
+                    "figures": []
                 },
                 {
                     "heading": "V2 and the Four Releases",
-                    "body": "V2 went back to more efficient inline motors with no bevel stage, with versions for REV UltraPlanetary and GoBILDA Yellow Jacket motors. The repository keeps all four CAD releases and the development pictures."
+                    "body": "V2 went back to more efficient inline motors with no bevel stage, with versions for REV UltraPlanetary and GoBILDA Yellow Jacket motors. The repository keeps all four CAD releases and the development pictures.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -856,27 +911,41 @@
             "sections": [
                 {
                     "heading": "Chassis and Lift",
-                    "body": "The robot ran a mecanum drivetrain on a custom chassis of four parallel aluminum plates tied together with extrusions. The lift was stacked drawer slides pulled by one motor and a string, with 3D printed spacers that double as pulley supports. Magnetic limit switches at each end told the code where the lift stopped."
+                    "body": "The robot ran a mecanum drivetrain on a custom chassis of four parallel aluminum plates tied together with extrusions. The lift was stacked drawer slides pulled by one motor and a string, with 3D printed spacers that double as pulley supports. Magnetic limit switches at each end told the code where the lift stopped.",
+                    "figures": []
                 },
                 {
                     "heading": "Intake, Launcher and Climber",
-                    "body": "The intake moved pixels in three stages, with star wheels to grab, counter rotating rollers to pull, and zip ties to sweep them into the outtake. A spring powered launcher fired the plane, with one servo to release it and one to set the angle. The climber was a winch pulling pivoting hooks, reset by rubber bands."
+                    "body": "The intake moved pixels in three stages, with star wheels to grab, counter rotating rollers to pull, and zip ties to sweep them into the outtake. A spring powered launcher fired the plane, with one servo to release it and one to set the angle. The climber was a winch pulling pivoting hooks, reset by rubber bands.",
+                    "figures": []
                 },
                 {
                     "heading": "The Intake Redesign Before Our First Competition",
-                    "body": "The first intake lifted a linkage with two servos, and the wheels were too heavy for them, which also hurt the transfer into the outtake. We redesigned it the day before our first competition into the roller and star wheel version we kept."
+                    "body": "The first intake lifted a linkage with two servos, and the wheels were too heavy for them, which also hurt the transfer into the outtake. We redesigned it the day before our first competition into the roller and star wheel version we kept.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/ftc-9384-eggwuuhh.webp",
+                            "caption": "Opposite views of the intake assembly from the team’s published CAD.",
+                            "alt": "EggWUUUHH intake. Intake · Drive side and Intake · Roller side.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "An Outtake That Couldn't Score",
-                    "body": "The outtake took the most rework. A sloped design didn't move pixels, and a box with printed belts was fast but couldn't release at the backdrop's angle, so it failed at our first competition. We adapted the pivoting box from our 2021 Freight Frenzy robot so each pixel slides onto the backdrop, then added a servo finger to hold one pixel while the other scores."
+                    "body": "The outtake took the most rework. A sloped design didn't move pixels, and a box with printed belts was fast but couldn't release at the backdrop's angle, so it failed at our first competition. We adapted the pivoting box from our 2021 Freight Frenzy robot so each pixel slides onto the backdrop, then added a servo finger to hold one pixel while the other scores.",
+                    "figures": []
                 },
                 {
                     "heading": "Slides, Brackets and Hooks",
-                    "body": "The REV slides' plastic guides caused friction and made the slide snap, so we switched to ball bearing drawer slides and added 95A TPU braces when they sagged under load. Small plastic L brackets let the chassis flex until three full span extrusions with metal brackets fixed it. We lengthened the climber hook tip so it caught the truss every time."
+                    "body": "The REV slides' plastic guides caused friction and made the slide snap, so we switched to ball bearing drawer slides and added 95A TPU braces when they sagged under load. Small plastic L brackets let the chassis flex until three full span extrusions with metal brackets fixed it. We lengthened the climber hook tip so it caught the truss every time.",
+                    "figures": []
                 },
                 {
                     "heading": "Four Versions",
-                    "body": "Version two was mostly the new outtake, version three added a servo hook on the intake to pull pixels off the stack in autonomous, and version four added the climber. The stack hook took three tries and ended up with toy car wheels on a brass rod for grip."
+                    "body": "Version two was mostly the new outtake, version three added a servo hook on the intake to pull pixels off the stack in autonomous, and version four added the climber. The stack hook took three tries and ended up with toy car wheels on a brass rod for grip.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -935,15 +1004,26 @@
             "sections": [
                 {
                     "heading": "Building the First Pod",
-                    "body": "The first case started from a GrabCAD design that was easy to extend, so I could fit a larger omni wheel than the standard REV one for better traction. I added an end bearing for smoother rotation and capped the bearings against dust. The encoder reads the free spinning wheel at 8192 counts per revolution, and the PLA test print held up well enough that we kept PLA for the final robot."
+                    "body": "The first case started from a GrabCAD design that was easy to extend, so I could fit a larger omni wheel than the standard REV one for better traction. I added an end bearing for smoother rotation and capped the bearings against dust. The encoder reads the free spinning wheel at 8192 counts per revolution, and the PLA test print held up well enough that we kept PLA for the final robot.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/tubba-odometry.webp",
+                            "caption": "The tracking wheel and its housing in the final odometry pod CAD.",
+                            "alt": "Inside the odometry pod. Wheel and housing and Opposite side.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Bent Screws and Bolts in the Way",
-                    "body": "On the chassis, protruding nuts and bolts got in the way of mounting, so I added pockets for them. The pivot screw often bent and threw off the readings, and a 5mm hex shaft fixed that."
+                    "body": "On the chassis, protruding nuts and bolts got in the way of mounting, so I added pockets for them. The pivot screw often bent and threw off the readings, and a 5mm hex shaft fixed that.",
+                    "figures": []
                 },
                 {
                     "heading": "Catching on Pixels",
-                    "body": "The swing arm layout on the sides and back of the chassis caught on pixels when the robot drove over them, which wasn't going to work for the game. For the final pod I kept the same wheel and encoder but moved the suspension inside the pod, so the spring moves the wheel straight up and down. That stopped it catching on pixels and made it compact enough to fit between the robot's parallel plates. Two pods sit inside the chassis and one at the back, and the code turns their ticks into an x and y position for autonomous paths."
+                    "body": "The swing arm layout on the sides and back of the chassis caught on pixels when the robot drove over them, which wasn't going to work for the game. For the final pod I kept the same wheel and encoder but moved the suspension inside the pod, so the spring moves the wheel straight up and down. That stopped it catching on pixels and made it compact enough to fit between the robot's parallel plates. Two pods sit inside the chassis and one at the back, and the code turns their ticks into an x and y position for autonomous paths.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1002,19 +1082,31 @@
             "sections": [
                 {
                     "heading": "The First Robot",
-                    "body": "Version one put a single REV linear slide on an H shaped mecanum chassis of aluminum C channels and L brackets, based on REV's mecanum kit. The intake hung from the slide's last stage and gripped cones between two compliant wheels on servos."
+                    "body": "Version one put a single REV linear slide on an H shaped mecanum chassis of aluminum C channels and L brackets, based on REV's mecanum kit. The intake hung from the slide's last stage and gripped cones between two compliant wheels on servos.",
+                    "figures": []
                 },
                 {
                     "heading": "Cones Falling Out",
-                    "body": "The wheel intake could pull in a centered cone smoothly, but it didn't reliably keep cones upright or stop them falling out. In version two we replaced it with a claw, which solved the cone problem for the rest of the season, so version three kept it."
+                    "body": "The wheel intake could pull in a centered cone smoothly, but it didn't reliably keep cones upright or stop them falling out. In version two we replaced it with a claw, which solved the cone problem for the rest of the season, so version three kept it.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/ftc-9384-crabby.webp",
+                            "caption": "Two views of the intake CAD with the cone placed between the jaws.",
+                            "alt": "Crabby’s cone gripper. Cone in the gripper and Jaw arrangement.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Turning the Whole Robot to Aim",
-                    "body": "The lift was slow, and because it was fixed to the chassis the robot had to turn to face every junction before scoring. Version two regeared the slide motor for speed and mounted the lift on a lazy Susan turret driven directly by a motor shaft at its center, so the lift could aim without turning the chassis. We weren't aware of any earlier FTC robot driving a turret that way."
+                    "body": "The lift was slow, and because it was fixed to the chassis the robot had to turn to face every junction before scoring. Version two regeared the slide motor for speed and mounted the lift on a lazy Susan turret driven directly by a motor shaft at its center, so the lift could aim without turning the chassis. We weren't aware of any earlier FTC robot driving a turret that way.",
+                    "figures": []
                 },
                 {
                     "heading": "Sway at Full Height",
-                    "body": "The tall single slide swayed at full extension when the chassis moved, which could drop the cone. Version three added a second slide to square the lift and cut the sway, on a larger lazy Susan that could carry both slides. Four 90 degree bevel gearboxes also moved the drive motors inside the C channels so the chassis sat lower, and extra cross members kept the turret base square."
+                    "body": "The tall single slide swayed at full extension when the chassis moved, which could drop the cone. Version three added a second slide to square the lift and cut the sway, on a larger lazy Susan that could carry both slides. Four 90 degree bevel gearboxes also moved the drive motors inside the C channels so the chassis sat lower, and extra cross members kept the turret base square.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1073,23 +1165,44 @@
             "sections": [
                 {
                     "heading": "Printing the Chassis and Wheels",
-                    "body": "Almost every structural part is printed, including the chassis, mounts, wheel bodies and rollers. The chassis prints in three sections joined underneath, so it fits a normal desktop printer and one section can be replaced on its own. The rigid wheel bodies carry TPU rollers that grip enough to drive but slip a little on rubber field tiles, which keeps rubber on rubber friction from loading the small motors. Heat set inserts let it be assembled and taken apart over and over."
+                    "body": "Almost every structural part is printed, including the chassis, mounts, wheel bodies and rollers. The chassis prints in three sections joined underneath, so it fits a normal desktop printer and one section can be replaced on its own. The rigid wheel bodies carry TPU rollers that grip enough to drive but slip a little on rubber field tiles, which keeps rubber on rubber friction from loading the small motors. Heat set inserts let it be assembled and taken apart over and over.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/omnibot.webp",
+                            "caption": "Three fixed-axis omni wheels shown assembled and separated from the frame.",
+                            "alt": "OmniBot wheel stations. Assembled and Frame and wheel separation.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Drive Code and Controls",
-                    "body": "The three wheels sit 120 degrees apart, and the drive math mixes forward, strafe and rotation into a power for each motor. The code gives the motors a short 100% breakaway pulse before shaped 75 to 100% output, and coasts for 80 ms before reversing one. The dashboard only arms after Enable is pressed with the controls held neutral for 0.25 seconds, and the Pi stops the motors if commands stop for 200 ms."
+                    "body": "The three wheels sit 120 degrees apart, and the drive math mixes forward, strafe and rotation into a power for each motor. The code gives the motors a short 100% breakaway pulse before shaped 75 to 100% output, and coasts for 80 ms before reversing one. The dashboard only arms after Enable is pressed with the controls held neutral for 0.25 seconds, and the Pi stops the motors if commands stop for 200 ms.",
+                    "figures": [
+                        {
+                            "src": "cad/figures/2026-12-04/omni-underside.webp",
+                            "caption": "Three fixed wheel axes, spaced 120 degrees apart.",
+                            "alt": "Underside of OmniBot showing the orientation of its three omni wheels.",
+                            "width": 1440,
+                            "height": 1080
+                        }
+                    ]
                 },
                 {
                     "heading": "Getting the Installer to Work",
-                    "body": "The installer took many rounds to get right. It kept failing on a fresh Pi during package setup, so I changed it to install and report each package separately and print the last 30 apt lines with the OS and clock details when one fails. Certificate errors also showed up when the Pi's clock was wrong, so it now syncs the clock and rebuilds the certificates itself instead of turning off verification."
+                    "body": "The installer took many rounds to get right. It kept failing on a fresh Pi during package setup, so I changed it to install and report each package separately and print the last 30 apt lines with the OS and clock details when one fails. Certificate errors also showed up when the Pi's clock was wrong, so it now syncs the clock and rebuilds the certificates itself instead of turning off verification.",
+                    "figures": []
                 },
                 {
                     "heading": "Camera and Screen Fixes",
-                    "body": "The robot also had to work with whatever generic USB webcam is plugged in, and different cameras show up at different device paths. The camera code tries the stable paths first, falls back through every usable video device, and reconnects on its own if the webcam is unplugged, while driving keeps working. The Pygame interface on the 800x480 onboard screen also covered the Raspberry Pi desktop panel, so it now leaves the top 40 pixels free."
+                    "body": "The robot also had to work with whatever generic USB webcam is plugged in, and different cameras show up at different device paths. The camera code tries the stable paths first, falls back through every usable video device, and reconnects on its own if the webcam is unplugged, while driving keeps working. The Pygame interface on the 800x480 onboard screen also covered the Raspberry Pi desktop panel, so it now leaves the top 40 pixels free.",
+                    "figures": []
                 },
                 {
                     "heading": "Where It Stands",
-                    "body": "Rerunning the same command also handles updates. It only installs what is missing, rolls back to the previous version if a new one fails its tests, and never reboots after a failed check. The chassis can still flex a little when lifted because of how the three sections join underneath, and that isn't fixed yet. The next step for the software is lightweight image recognition that runs locally on the Pi instead of through a large language model."
+                    "body": "Rerunning the same command also handles updates. It only installs what is missing, rolls back to the previous version if a new one fails its tests, and never reboots after a failed check. The chassis can still flex a little when lifted because of how the three sections join underneath, and that isn't fixed yet. The next step for the software is lightweight image recognition that runs locally on the Pi instead of through a large language model.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -1216,23 +1329,36 @@
             "sections": [
                 {
                     "heading": "First Camera",
-                    "body": "V1 ran on a Seeed Studio XIAO ESP32S3 Sense with a power switch, shutter button, and LED I added, and it served photos on a Wi-Fi download page."
+                    "body": "V1 ran on a Seeed Studio XIAO ESP32S3 Sense with a power switch, shutter button, and LED I added, and it served photos on a Wi-Fi download page.",
+                    "figures": []
                 },
                 {
                     "heading": "Adding a Screen",
-                    "body": "The Media Kit already had a camera, display, MicroSD slot, and physical controls on one board. The center control takes a photo, and photos save to MicroSD as BMP files. Playback opens the newest photo first and can switch to an eight photo grid."
+                    "body": "The Media Kit already had a camera, display, MicroSD slot, and physical controls on one board. The center control takes a photo, and photos save to MicroSD as BMP files. Playback opens the newest photo first and can switch to an eight photo grid.",
+                    "figures": []
                 },
                 {
                     "heading": "Case and Battery",
-                    "body": "The case fits the board, screen, controls, and a KBT 883545PL 3.7 V 1500 mAh LiPo, and the STEP and Fusion 360 files are public. The battery's connector polarity was reversed for the Media Kit and had to be corrected, so the docs now warn to check positive to positive."
+                    "body": "The case fits the board, screen, controls, and a KBT 883545PL 3.7 V 1500 mAh LiPo, and the STEP and Fusion 360 files are public. The battery's connector polarity was reversed for the Media Kit and had to be corrected, so the docs now warn to check positive to positive.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/digital-camera.webp",
+                            "caption": "The camera enclosure export alongside the assembled camera.",
+                            "alt": "Camera enclosure. Section through the case and Assembled camera.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The Battery Reading",
-                    "body": "Battery percentage was the hardest problem. In 73 logged samples the reading was about 4.17 V and 96% on USB, then dropped right away to about 3.76 V and 40 to 42% on battery, a jump of around 408 mV caused by the power condition, not lost charge. The schematic showed the ADC reads a node behind a transistor, and no pin tells the firmware about USB power or charging. So instead of a fixed percentage the display shows a filtered live estimate marked with ~, sampled in the background and trimmed of spikes, and it shows --% while readings are noisy or settling."
+                    "body": "Battery percentage was the hardest problem. In 73 logged samples the reading was about 4.17 V and 96% on USB, then dropped right away to about 3.76 V and 40 to 42% on battery, a jump of around 408 mV caused by the power condition, not lost charge. The schematic showed the ADC reads a node behind a transistor, and no pin tells the firmware about USB power or charging. So instead of a fixed percentage the display shows a filtered live estimate marked with ~, sampled in the background and trimmed of spikes, and it shows --% while readings are noisy or settling.",
+                    "figures": []
                 },
                 {
                     "heading": "Still an Estimate",
-                    "body": "It doesn't fake a percentage while charging, since the board's blue LED shows that instead. Serial commands record battery tests to the card, with steps for calibrating against a multimeter, but the number is still only an estimate."
+                    "body": "It doesn't fake a percentage while charging, since the board's blue LED shows that instead. Serial commands record battery tests to the card, with steps for calibrating against a multimeter, but the number is still only an estimate.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -1326,23 +1452,36 @@
             "sections": [
                 {
                     "heading": "The Frame and Shell",
-                    "body": "The case splits into a faceplate, middle plate, and back plate so it prints on common desktop printers while staying rigid enough for the 10.1 inch display. Heat set inserts and four M3 by 25 mm screws close it, the Pi mounts only one way, and a keyhole slot hangs it on a drywall screw. An optional outer shell hides the joints and layer lines and can be swapped for wood or decorative panels."
+                    "body": "The case splits into a faceplate, middle plate, and back plate so it prints on common desktop printers while staying rigid enough for the 10.1 inch display. Heat set inserts and four M3 by 25 mm screws close it, the Pi mounts only one way, and a keyhole slot hangs it on a drywall screw. An optional outer shell hides the joints and layer lines and can be swapped for wood or decorative panels.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/trainui.webp",
+                            "caption": "The display enclosure and the internal wiring before the rear plate goes on.",
+                            "alt": "TrainUI XL enclosure. Section through screen case and Rear wiring before closure.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "What the Board Shows",
-                    "body": "The main screen shows arrivals in both directions for the chosen station from the MTA's GTFS realtime feeds, along with service status and alerts for that route. Beside them are New York City weather, the time, Wi-Fi status, and the Pi's system health. An optional daily sleep schedule powers down only the display, so it wakes straight back into the board."
+                    "body": "The main screen shows arrivals in both directions for the chosen station from the MTA's GTFS realtime feeds, along with service status and alerts for that route. Beside them are New York City weather, the time, Wi-Fi status, and the Pi's system health. An optional daily sleep schedule powers down only the display, so it wakes straight back into the board.",
+                    "figures": []
                 },
                 {
                     "heading": "Text Getting Cut Off",
-                    "body": "On the real 600 by 1024 panel, text was clipped in four ways. A three character limit cut the E off DUE, a truncate helper chopped the weather line and Wi-Fi name, font sizing was measured against the full screen width instead of each label's column, and fixed card heights cropped anything that grew. I replaced all four with one wrapping label that sizes text to the space it actually gets, and a test renders both boards at panel size and fails if anything clips."
+                    "body": "On the real 600 by 1024 panel, text was clipped in four ways. A three character limit cut the E off DUE, a truncate helper chopped the weather line and Wi-Fi name, font sizing was measured against the full screen width instead of each label's column, and fixed card heights cropped anything that grew. I replaced all four with one wrapping label that sizes text to the space it actually gets, and a test renders both boards at panel size and fails if anything clips.",
+                    "figures": []
                 },
                 {
                     "heading": "Freezes",
-                    "body": "The board is meant to run for days, but a stuck clock or crash meant walking over to restart it. Now the app writes a heartbeat on every clock update and the launcher restarts it if that goes stale for 45 seconds, with a daily restart and the Pi's hardware watchdog as backups."
+                    "body": "The board is meant to run for days, but a stuck clock or crash meant walking over to restart it. Now the app writes a heartbeat on every clock update and the launcher restarts it if that goes stale for 45 seconds, with a daily restart and the Pi's hardware watchdog as backups.",
+                    "figures": []
                 },
                 {
                     "heading": "Lost Wi-Fi",
-                    "body": "Losing Wi-Fi had the same problem, since there is no keyboard on the Pi to fix the connection. If the Pi is offline for 30 seconds it now starts a TrainUI hotspot with a setup page, and the screen shows how to join it only while the hotspot is on."
+                    "body": "Losing Wi-Fi had the same problem, since there is no keyboard on the Pi to fix the connection. If the Pi is offline for 30 seconds it now starts a TrainUI hotspot with a setup page, and the screen shows how to join it only while the hotspot is on.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1401,15 +1540,26 @@
             "sections": [
                 {
                     "heading": "Motion and Bed",
-                    "body": "Both XY motors stay fixed on the rear of the frame and the belts move the toolhead, which keeps moving mass low. On startup Klipper probes the bed's three pivots with the Beacon and moves each Z stepper separately to square the bed to the gantry, then builds an adaptive mesh over just the print area. The Beacon measures by eddy current without touching the bed and doubles as the input shaping accelerometer."
+                    "body": "Both XY motors stay fixed on the rear of the frame and the belts move the toolhead, which keeps moving mass low. On startup Klipper probes the bed's three pivots with the Beacon and moves each Z stepper separately to square the bed to the gantry, then builds an adaptive mesh over just the print area. The Beacon measures by eddy current without touching the bed and doubles as the input shaping accelerometer.",
+                    "figures": []
                 },
                 {
                     "heading": "Electronics Bay",
-                    "body": "A ventilated bay under the bed holds the main controller, a USB hub for the Beacon and toolhead boards, a 24 V power supply, the Linux computer running Klipper, and a solid state relay for the 110 V heated bed. Running the bed heater off mains through the relay lets it heat quickly, and keeping everything in one bay makes the printer easier to service."
+                    "body": "A ventilated bay under the bed holds the main controller, a USB hub for the Beacon and toolhead boards, a 24 V power supply, the Linux computer running Klipper, and a solid state relay for the 110 V heated bed. Running the bed heater off mains through the relay lets it heat quickly, and keeping everything in one bay makes the printer easier to service.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/zerog-hydra-3d-printer.webp",
+                            "caption": "The ZeroG build’s electronics bay and toolhead reference render.",
+                            "alt": "ZeroG motion hardware. Electronics bay and Toolhead CAD reference.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The Toolhead",
-                    "body": "The toolhead is based on the Filametrix filament cutting system, with a Phaetus Rapido high flow hotend and a Clockwork 2 direct drive extruder. One filament sensor above the extruder pauses on runout, and a second below the cutter confirms the filament was cut and pulled back. It also carries the Beacon probe, RGB lighting, and a small status display."
+                    "body": "The toolhead is based on the Filametrix filament cutting system, with a Phaetus Rapido high flow hotend and a Clockwork 2 direct drive extruder. One filament sensor above the extruder pauses on runout, and a second below the cutter confirms the filament was cut and pulled back. It also carries the Beacon probe, RGB lighting, and a small status display.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1473,23 +1623,36 @@
             "sections": [
                 {
                     "heading": "Three Versions",
-                    "body": "Version 1 used a modified car chassis to check the sensor orientation, the motor directions and the first balance corrections. Version 2 moved to a custom printed body to place the components better and put the center of gravity where we wanted it. Version 3 switched to a Raspberry Pi Pico to test faster loop timing and smoother motor response. Every version kept the MPU6050 and H-bridge, so the control problem stayed the same while the hardware changed."
+                    "body": "Version 1 used a modified car chassis to check the sensor orientation, the motor directions and the first balance corrections. Version 2 moved to a custom printed body to place the components better and put the center of gravity where we wanted it. Version 3 switched to a Raspberry Pi Pico to test faster loop timing and smoother motor response. Every version kept the MPU6050 and H-bridge, so the control problem stayed the same while the hardware changed.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/self-balancing-robot.webp",
+                            "caption": "The final chassis export and a wired prototype from the development series.",
+                            "alt": "Two-wheel balance chassis. Final chassis CAD and Wired prototype.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Reading the Angle",
-                    "body": "A complementary filter combines the MPU6050's accelerometer and gyroscope data over I2C, trusting the gyro for fast changes and the accelerometer for the long term angle, with the final firmware weighting the gyro at 0.99 or 0.995. On the Nano the sensor ended up mounted the other way, so the code flips the math. This mattered more than anything else, because even a small angle error makes the robot think it is leaning when it is upright."
+                    "body": "A complementary filter combines the MPU6050's accelerometer and gyroscope data over I2C, trusting the gyro for fast changes and the accelerometer for the long term angle, with the final firmware weighting the gyro at 0.99 or 0.995. On the Nano the sensor ended up mounted the other way, so the code flips the math. This mattered more than anything else, because even a small angle error makes the robot think it is leaning when it is upright.",
+                    "figures": []
                 },
                 {
                     "heading": "The Tuning Problem",
-                    "body": "The wheels reacting to a fall came early, and the amount was the hard part. Too much proportional gain made it swing back and forth around its balance point and too little let it fall, so the derivative term went in to slow those fast corrections down. The integral term kept the motors pushing after the robot was already coming back upright, so we kept it small and clamped it in both firmwares. Values that worked on one chassis also didn't carry over to the next, so each one was tuned on its own, and the final Nano runs Kp 80, Ki 1.2, Kd 4.8 while the Pico runs Kp 75, Ki 2, Kd 3."
+                    "body": "The wheels reacting to a fall came early, and the amount was the hard part. Too much proportional gain made it swing back and forth around its balance point and too little let it fall, so the derivative term went in to slow those fast corrections down. The integral term kept the motors pushing after the robot was already coming back upright, so we kept it small and clamped it in both firmwares. Values that worked on one chassis also didn't carry over to the next, so each one was tuned on its own, and the final Nano runs Kp 80, Ki 1.2, Kd 4.8 while the Pico runs Kp 75, Ki 2, Kd 3.",
+                    "figures": []
                 },
                 {
                     "heading": "Finding the Balance Point",
-                    "body": "Zero degrees was never the best balance point. Battery placement, the electronics, the wheel position and how the chassis went together all shifted it, so we tuned the target angle like another gain, and it ended up at -2 degrees on the Nano and -3 on the Pico. Moving weight around the chassis was part of that tuning too."
+                    "body": "Zero degrees was never the best balance point. Battery placement, the electronics, the wheel position and how the chassis went together all shifted it, so we tuned the target angle like another gain, and it ended up at -2 degrees on the Nano and -3 on the Pico. Moving weight around the chassis was part of that tuning too.",
+                    "figures": []
                 },
                 {
                     "heading": "Motors That Wouldn't Start",
-                    "body": "The motors needed a minimum power before they would move, so very small corrections didn't move the wheels at all. The fix was mapping the PID output into a PWM window that starts above that minimum, 150 to 255 on the Pico, while the Nano's floor steps up from 145 to 195 as the error grows and a 0.2 degree deadzone ignores tiny errors. The Pico was also weaker falling forward than backward, so its code boosts the error by 40% on that side and holds at least 185 PWM there. Both also cut the motors once the robot tips past about 35 degrees, so a bad gain can't keep the wheels spinning after a fall."
+                    "body": "The motors needed a minimum power before they would move, so very small corrections didn't move the wheels at all. The fix was mapping the PID output into a PWM window that starts above that minimum, 150 to 255 on the Pico, while the Nano's floor steps up from 145 to 195 as the error grows and a 0.2 degree deadzone ignores tiny errors. The Pico was also weaker falling forward than backward, so its code boosts the error by 40% on that side and holds at least 185 PWM there. Both also cut the motors once the robot tips past about 35 degrees, so a bad gain can't keep the wheels spinning after a fall.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -1561,19 +1724,31 @@
             "sections": [
                 {
                     "heading": "Walking With Servos",
-                    "body": "The crawler walks by stepping its legs through a timed sequence that shifts its weight and pushes against the floor. Small changes to servo position and timing made a noticeable difference in grip, so we tuned the printed legs and the sequence together. The PCA9685 board produces steady PWM for the leg servos so the ESP32 doesn't have to."
+                    "body": "The crawler walks by stepping its legs through a timed sequence that shifts its weight and pushes against the floor. Small changes to servo position and timing made a noticeable difference in grip, so we tuned the printed legs and the sequence together. The PCA9685 board produces steady PWM for the leg servos so the ESP32 doesn't have to.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/crab-crawler.webp",
+                            "caption": "The final servo-driven frame and the physical crawler builds.",
+                            "alt": "Crab Crawler leg layout. Final assembly CAD and Built crawlers.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Wireless Control and Camera",
-                    "body": "A phone or computer joins the robot's own network and sends a direction from the browser, the ESP32 picks the matching gait, and the camera streams video back, so you can drive it from its own point of view. The OLED faces show its status."
+                    "body": "A phone or computer joins the robot's own network and sends a direction from the browser, the ESP32 picks the matching gait, and the camera streams video back, so you can drive it from its own point of view. The OLED faces show its status.",
+                    "figures": []
                 },
                 {
                     "heading": "Version 1: Stripped Servos",
-                    "body": "The first crawler used an Arduino Nano, a servo driver and a large printed body. It proved the walking sequence, but the body asked too much torque from the small servos, and some of them stripped under the load. Some parts were also too thin or put the load straight onto the servo mounts. So the second version shrank the frame around an ESP32 CAM, which took weight off the servos and added the Wi-Fi control and camera."
+                    "body": "The first crawler used an Arduino Nano, a servo driver and a large printed body. It proved the walking sequence, but the body asked too much torque from the small servos, and some of them stripped under the load. Some parts were also too thin or put the load straight onto the servo mounts. So the second version shrank the frame around an ESP32 CAM, which took weight off the servos and added the Wi-Fi control and camera.",
+                    "figures": []
                 },
                 {
                     "heading": "Version 2: Cracks and Crowded Wiring",
-                    "body": "The smaller frame was thin enough that it cracked and broke under load during testing, and the wiring space inside was too tight, which made connections less reliable and parts harder to replace. The third version kept the ESP32 CAM, the servo driver and the four leg gait, thickened the frame where testing showed failures and cleaned up the wiring. That frame handled the load and walked more consistently, with fewer connection problems. The main lesson was that smaller isn't automatically stronger, since servo torque, linkage geometry, wall thickness, layer orientation and wire routing all decide whether a printed walker survives."
+                    "body": "The smaller frame was thin enough that it cracked and broke under load during testing, and the wiring space inside was too tight, which made connections less reliable and parts harder to replace. The third version kept the ESP32 CAM, the servo driver and the four leg gait, thickened the frame where testing showed failures and cleaned up the wiring. That frame handled the load and walked more consistently, with fewer connection problems. The main lesson was that smaller isn't automatically stronger, since servo torque, linkage geometry, wall thickness, layer orientation and wire routing all decide whether a printed walker survives.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1632,23 +1807,36 @@
             "sections": [
                 {
                     "heading": "Live Data on One Board",
-                    "body": "The ESP32 pulls the MTA's public realtime data, splits the chosen station's arrivals by direction, and shows the next three for each side. Arrivals refresh every minute, service alerts every five minutes, and the Open-Meteo weather every ten, with the clock synced over the internet."
+                    "body": "The ESP32 pulls the MTA's public realtime data, splits the chosen station's arrivals by direction, and shows the next three for each side. Arrivals refresh every minute, service alerts every five minutes, and the Open-Meteo weather every ten, with the clock synced over the internet.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/trainui-mini.webp",
+                            "caption": "Station arrivals and alerts update on separate schedules on the ESP32 display.",
+                            "alt": "E-paper refresh schedule. TrainUI Mini display and Refresh intervals.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Setup and Controls",
-                    "body": "On first boot the board makes its own TrainUIMini network and serves a setup page where you enter your Wi-Fi, pick an NYC train and pick a station on that route, and the settings survive a restart or unplug. The buttons reopen setup or refresh, and pressing the dial switches to an offline sample mode with example arrivals and weather in the same layout. That mode keeps a club lesson working if the network or the MTA data is down."
+                    "body": "On first boot the board makes its own TrainUIMini network and serves a setup page where you enter your Wi-Fi, pick an NYC train and pick a station on that route, and the settings survive a restart or unplug. The buttons reopen setup or refresh, and pressing the dial switches to an offline sample mode with example arrivals and weather in the same layout. That mode keeps a club lesson working if the network or the MTA data is down.",
+                    "figures": []
                 },
                 {
                     "heading": "Designing Around E-Paper",
-                    "body": "E-paper can't redraw dozens of times a second like a normal screen, so the layout only holds information that changes every few minutes. Most updates use the faster partial refresh, and every tenth one is a full refresh to clear the ghosting."
+                    "body": "E-paper can't redraw dozens of times a second like a normal screen, so the layout only holds information that changes every few minutes. Most updates use the faster partial refresh, and every tenth one is a full refresh to clear the ghosting.",
+                    "figures": []
                 },
                 {
                     "heading": "The Picture Flipping Between Refreshes",
-                    "body": "The screen's picture could change orientation between full and fast refreshes, because resetting the display controller also reset its scan direction and memory window. I fixed it by reapplying that setup after every controller reset and keeping the rotation in one place, so every refresh path draws the same way up."
+                    "body": "The screen's picture could change orientation between full and fast refreshes, because resetting the display controller also reset its scan direction and memory window. I fixed it by reapplying that setup after every controller reset and keeping the rotation in one place, so every refresh path draws the same way up.",
+                    "figures": []
                 },
                 {
                     "heading": "Temperature and Off Center Badges",
-                    "body": "The temperature wasn't updating because the code searched the whole weather response for its numbers instead of only the current conditions part of it. Now it reads only the current conditions, shows TEMP ERR when the request fails, and retries every minute until it works again. The route badge also looked off center, because the letters don't fill their character boxes evenly. The first fix centered on the width of the letters, and the final one centers on the pixels that are actually lit, so every route letter sits in the middle of its circle."
+                    "body": "The temperature wasn't updating because the code searched the whole weather response for its numbers instead of only the current conditions part of it. Now it reads only the current conditions, shows TEMP ERR when the request fails, and retries every minute until it works again. The route badge also looked off center, because the letters don't fill their character boxes evenly. The first fix centered on the width of the letters, and the final one centers on the pixels that are actually lit, so every route letter sits in the middle of its circle.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1707,15 +1895,26 @@
             "sections": [
                 {
                     "heading": "Drawing Precisely",
-                    "body": "The early work was geometric construction, like tangent arcs, filter plates and practice layouts. I placed lines exactly with polar tracking, object snaps and direct distance entry instead of eyeballing them, and built repeated features with circular, polar and rectangular arrays."
+                    "body": "The early work was geometric construction, like tangent arcs, filter plates and practice layouts. I placed lines exactly with polar tracking, object snaps and direct distance entry instead of eyeballing them, and built repeated features with circular, polar and rectangular arrays.",
+                    "figures": []
                 },
                 {
                     "heading": "Dimensions, Views and Title Blocks",
-                    "body": "From there the drawings became multi view projections, like the Quiz 3 bracket with top, front and right views. I set up ANSI linear, aligned, radial and angular dimensions, scaled paper space viewports, and built my own title block template that fills in the drawing information automatically."
+                    "body": "From there the drawings became multi view projections, like the Quiz 3 bracket with top, front and right views. I set up ANSI linear, aligned, radial and angular dimensions, scaled paper space viewports, and built my own title block template that fills in the drawing information automatically.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/autocad-i.webp",
+                            "caption": "The AutoCAD quiz sheet uses three orthographic views to describe one part.",
+                            "alt": "Orthographic projection. Dimensioned drawing and Reading the sheet.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Quizzes, Midterms and the Final",
-                    "body": "The quizzes were timed drawings, alongside two midterm drawing sets and a final. Everything was plotted with monochrome ANSI plot settings and standard title block revisions, and the archive ended at 95 files, with 41 drawings, 28 backup revisions and 23 plotted PDFs."
+                    "body": "The quizzes were timed drawings, alongside two midterm drawing sets and a final. Everything was plotted with monochrome ANSI plot settings and standard title block revisions, and the archive ended at 95 files, with 41 drawings, 28 backup revisions and 23 plotted PDFs.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -1774,15 +1973,26 @@
             "sections": [
                 {
                     "heading": "Inch and Metric",
-                    "body": "A lot of the class was dimensioning the same kind of part in both inch and metric. ANSI and ISO differ in how dimensions and tolerances are written, so the two kinds of drawing wouldn't match on their own. I set up inch and metric dimension styles for each standard and picked the right one before any dimension went on the drawing."
+                    "body": "A lot of the class was dimensioning the same kind of part in both inch and metric. ANSI and ISO differ in how dimensions and tolerances are written, so the two kinds of drawing wouldn't match on their own. I set up inch and metric dimension styles for each standard and picked the right one before any dimension went on the drawing.",
+                    "figures": []
                 },
                 {
                     "heading": "Too Many Sheets",
-                    "body": "Once the sets got big, giving every sheet its own border and title block meant small differences started showing up between them, inch and metric alike. So I built the layout once, as title block templates and drawing borders in a TitleBlocks folder, and used them on every sheet so the 2D and 3D work all followed the same format. AutoCAD's .bak backups also became a revision history, with 44 of them kept next to 61 drawings."
+                    "body": "Once the sets got big, giving every sheet its own border and title block meant small differences started showing up between them, inch and metric alike. So I built the layout once, as title block templates and drawing borders in a TitleBlocks folder, and used them on every sheet so the 2D and 3D work all followed the same format. AutoCAD's .bak backups also became a revision history, with 44 of them kept next to 61 drawings.",
+                    "figures": []
                 },
                 {
                     "heading": "3D Solids and the Final",
-                    "body": "The 3D work included a helical coil swept along a set pitch and diameter, and an isometric part dimensioned with linear, radius and diameter callouts. The final had multiple stages with sub assemblies 5A and 5B, and quiz 2 covered section views."
+                    "body": "The 3D work included a helical coil swept along a set pitch and diameter, and an isometric part dimensioned with linear, radius and diameter callouts. The final had multiple stages with sub assemblies 5A and 5B, and quiz 2 covered section views.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/autocad-ii.webp",
+                            "caption": "The helical coil and an isometric part with dimension callouts from AutoCAD II.",
+                            "alt": "From profile to solid. Helical solid and Dimensioned 3D part.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 }
             ],
             "media": [],
@@ -1841,23 +2051,36 @@
             "sections": [
                 {
                     "heading": "Setting Up Each Job",
-                    "body": "Every tutorial started by bringing in the part geometry. The workpiece coordinate system is what tells the machine where zero is, and each tool, whether an endmill, ball mill or drill, got its own chip load, cutting speed and stepover."
+                    "body": "Every tutorial started by bringing in the part geometry. The workpiece coordinate system is what tells the machine where zero is, and each tool, whether an endmill, ball mill or drill, got its own chip load, cutting speed and stepover.",
+                    "figures": []
                 },
                 {
                     "heading": "Seven Tutorials",
-                    "body": "Tutorial 1 was basic facing and contouring around a perimeter, and Tutorial 2 added pocketing around islands with staged roughing. Tutorial 3 had multi depth slotting and peck drilling, Tutorial 4 needed three setups with chamfering, and Tutorial 5 was circular interpolation and reaming a bore. Tutorial 6 moved into 3D surface roughing and finish contouring, and Tutorial 7 was a multi tool milling project."
+                    "body": "Tutorial 1 was basic facing and contouring around a perimeter, and Tutorial 2 added pocketing around islands with staged roughing. Tutorial 3 had multi depth slotting and peck drilling, Tutorial 4 needed three setups with chamfering, and Tutorial 5 was circular interpolation and reaming a bore. Tutorial 6 moved into 3D surface roughing and finish contouring, and Tutorial 7 was a multi tool milling project.",
+                    "figures": []
                 },
                 {
                     "heading": "Choices the CAD Doesn't Make",
-                    "body": "Picking the cutter, deciding where the stock starts and choosing the order of features all change how long a part takes and whether a tool can even reach a feature. That's how a part that looks simple in CAD can still be slow or awkward to cut. Going through the same setup on every job meant each of those choices got made on purpose, and the simulation showed whether they worked before anything was posted."
+                    "body": "Picking the cutter, deciding where the stock starts and choosing the order of features all change how long a part takes and whether a tool can even reach a feature. That's how a part that looks simple in CAD can still be slow or awkward to cut. Going through the same setup on every job meant each of those choices got made on purpose, and the simulation showed whether they worked before anything was posted.",
+                    "figures": []
                 },
                 {
                     "heading": "Checking Before Posting",
-                    "body": "The backplot and simulation were there to make sure the toolpath cleared the stock and nothing collided. The class produced 11 posted NC programs and 10 text post outputs from educational post processors, so none of them should go to a real machine without checking controller compatibility, tool stickout, stock size, work zero and clearance heights first."
+                    "body": "The backplot and simulation were there to make sure the toolpath cleared the stock and nothing collided. The class produced 11 posted NC programs and 10 text post outputs from educational post processors, so none of them should go to a real machine without checking controller compatibility, tool stickout, stock size, work zero and clearance heights first.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/mastercam-coursework.webp",
+                            "caption": "The CAM views show the cutter and stock during a simulated operation.",
+                            "alt": "Checking a toolpath. Pocket machining and Toolpath simulation.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "On a Real Machine",
-                    "body": "The tutorials were simulated, but during my internship on Roosevelt Island I used the same process for real, preparing workholding, setting up tooling, posting code and running three axis CNC mills to make robot parts."
+                    "body": "The tutorials were simulated, but during my internship on Roosevelt Island I used the same process for real, preparing workholding, setting up tooling, posting code and running three axis CNC mills to make robot parts.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -1924,19 +2147,31 @@
             "sections": [
                 {
                     "heading": "Weekly Work and Exams",
-                    "body": "The weekly classwork and textbook problems covered scripts, matrices, functions and plotting, from a sine wave plot to cone area, torus geometry and subplots, with three tests on top. By the end the folder had 88 .m scripts and functions along with published reports and figures."
+                    "body": "The weekly classwork and textbook problems covered scripts, matrices, functions and plotting, from a sine wave plot to cone area, torus geometry and subplots, with three tests on top. By the end the folder had 88 .m scripts and functions along with published reports and figures.",
+                    "figures": []
                 },
                 {
                     "heading": "The Seven Projects",
-                    "body": "Project 1 charted Steam's April 2023 GPU survey as a horizontal bar chart, and Project 2 worked out how much bone mass astronauts lose in microgravity. Project 3 calculated atmospheric scale height at 700 K and 1600 K and the density at 250 km, and Project 4 found the angular size of the sun from Earth, 0.5457 degrees, and from Solar Probe Plus, 13.7634 degrees. Project 5 simulated an orbit, Project 6 generated sound with ADSR shaping and saved it as a .wav, and Project 7 imported a CSV of youth smoking data and looked at the trend with moving averages."
+                    "body": "Project 1 charted Steam's April 2023 GPU survey as a horizontal bar chart, and Project 2 worked out how much bone mass astronauts lose in microgravity. Project 3 calculated atmospheric scale height at 700 K and 1600 K and the density at 250 km, and Project 4 found the angular size of the sun from Earth, 0.5457 degrees, and from Solar Probe Plus, 13.7634 degrees. Project 5 simulated an orbit, Project 6 generated sound with ADSR shaping and saved it as a .wav, and Project 7 imported a CSV of youth smoking data and looked at the trend with moving averages.",
+                    "figures": []
                 },
                 {
                     "heading": "Thinking in Matrices",
-                    "body": "The adjustment was writing code around whole arrays instead of looping through values one at a time like I would have in Python. Once each problem was set up that way, rerunning it with a different temperature or data set was just changing an input."
+                    "body": "The adjustment was writing code around whole arrays instead of looping through values one at a time like I would have in Python. Once each problem was set up that way, rerunning it with a different temperature or data set was just changing an input.",
+                    "figures": []
                 },
                 {
                     "heading": "Checking With Plots",
-                    "body": "Plotting became the way I checked my work as much as the way I presented it. If a curve or bar chart didn't look like the physical problem should, the code was wrong somewhere. Each project ended as a published report with the code, output and figures together."
+                    "body": "Plotting became the way I checked my work as much as the way I presented it. If a curve or bar chart didn't look like the physical problem should, the code was wrong somewhere. Each project ended as a published report with the code, output and figures together.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/matlab-coursework.webp",
+                            "caption": "GPU share plot from the coursework and the steps connecting data preparation to the chart.",
+                            "alt": "GPU data analysis. GPU share by series and Analysis workflow.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 }
             ],
             "media": [],
@@ -1995,19 +2230,31 @@
             "sections": [
                 {
                     "heading": "Layout",
-                    "body": "On September 25 we started with the blank plate, coated it in blue Dykem layout dye, scribed the reference centerlines with a height gauge and center punched every hole location. Everything after that was cut to those marks, so the layout had to be right first."
+                    "body": "On September 25 we started with the blank plate, coated it in blue Dykem layout dye, scribed the reference centerlines with a height gauge and center punched every hole location. Everything after that was cut to those marks, so the layout had to be right first.",
+                    "figures": []
                 },
                 {
                     "heading": "Making the Holes",
-                    "body": "On October 9 we drilled four pilot holes with a No. 5 bit and opened four outer holes to 1/4 in. and the center hole to 1/2 in. On October 30 we tapped the smallest hole to 1/4-20 UNC, reamed the center hole, countersunk the left hole and counterbored the right one."
+                    "body": "On October 9 we drilled four pilot holes with a No. 5 bit and opened four outer holes to 1/4 in. and the center hole to 1/2 in. On October 30 we tapped the smallest hole to 1/4-20 UNC, reamed the center hole, countersunk the left hole and counterbored the right one.",
+                    "figures": []
                 },
                 {
                     "heading": "Notch and Edges",
-                    "body": "On November 6 we sanded the rough edge until the length measured 3.0 in. and cut a 1/2 in. square notch in the top. The next week we scribed 0.0625 in. corner details, and on November 20 we draw filed the corners down to the lines, deburred every edge and smoothed the bottom."
+                    "body": "On November 6 we sanded the rough edge until the length measured 3.0 in. and cut a 1/2 in. square notch in the top. The next week we scribed 0.0625 in. corner details, and on November 20 we draw filed the corners down to the lines, deburred every edge and smoothed the bottom.",
+                    "figures": []
                 },
                 {
                     "heading": "What the Inspection Found",
-                    "body": "The length came out at exactly 3.000 in. and the notch at exactly 0.500 in., and the thickness was 0.369 in. against 0.368, inside its ±0.001. The width measured 2.830 in. against 3.000, and the sheet's reason is that too much was cut. The countersink diameter was 0.516 in., just over the 1/64 tolerance, with the note that the center of the hole was too far from the side of the part, and the Ø.500 hole came out 0.480 in. and the counterbore diameter came out too small. Inspection was the last step in the shop log, and the class records don't show any of the four being reworked afterward, so they stand as measured."
+                    "body": "The length came out at exactly 3.000 in. and the notch at exactly 0.500 in., and the thickness was 0.369 in. against 0.368, inside its ±0.001. The width measured 2.830 in. against 3.000, and the sheet's reason is that too much was cut. The countersink diameter was 0.516 in., just over the 1/64 tolerance, with the note that the center of the hole was too far from the side of the part, and the Ø.500 hole came out 0.480 in. and the counterbore diameter came out too small. Inspection was the last step in the shop log, and the class records don't show any of the four being reworked afterward, so they stand as measured.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/mech-1101-machine-shop.webp",
+                            "caption": "The shop workpiece and the corresponding inspection documentation.",
+                            "alt": "From stock to inspection. Finished workpiece and Inspection sheet.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 }
             ],
             "media": [],
@@ -2066,19 +2313,31 @@
             "sections": [
                 {
                     "heading": "Parts and Sheet Metal",
-                    "body": "The homework sets, 1 through 12, built up from constrained sketches and equations to extrudes, revolves, sweeps, lofts and threads. The sheet metal work covered K factor bend allowances, relief cuts, flanges and hems, with flat patterns generated for laser cutting and bending."
+                    "body": "The homework sets, 1 through 12, built up from constrained sketches and equations to extrudes, revolves, sweeps, lofts and threads. The sheet metal work covered K factor bend allowances, relief cuts, flanges and hems, with flat patterns generated for laser cutting and bending.",
+                    "figures": []
                 },
                 {
                     "heading": "Assemblies, Drawings and FEA",
-                    "body": "Assemblies used mate, flush, insert and tangent constraints, and exploded presentations showed how they come apart with a parts list. The drawings were associative, so section and detail views update with the model. Homework 12 was a plate stress study with a fine mesh, Von Mises stress contours and displacement plots, and another study loaded a bracket with 500 N on a fixed face."
+                    "body": "Assemblies used mate, flush, insert and tangent constraints, and exploded presentations showed how they come apart with a parts list. The drawings were associative, so section and detail views update with the model. Homework 12 was a plate stress study with a fine mesh, Von Mises stress contours and displacement plots, and another study loaded a bracket with 500 N on a fixed face.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/autodesk-inventor.webp",
+                            "caption": "Numbered balloons connect components in the assembly drawing to the parts list.",
+                            "alt": "Wheel assembly drawing. Assembly sheet and Drawing references.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Keeping the Files Linked",
-                    "body": "Every drawing and presentation pointed back to another model, so file organization stopped being optional. If an assembly got separated from its part files it lost track of them, so I kept the .iam assemblies in the same folders as the .ipt parts they reference. Changing an early dimension could also break features and constraints that depended on it, so I built the parts from constrained sketches and dimensions that let an early change carry through to the rest."
+                    "body": "Every drawing and presentation pointed back to another model, so file organization stopped being optional. If an assembly got separated from its part files it lost track of them, so I kept the .iam assemblies in the same folders as the .ipt parts they reference. Changing an early dimension could also break features and constraints that depended on it, so I built the parts from constrained sketches and dimensions that let an early change carry through to the rest.",
+                    "figures": []
                 },
                 {
                     "heading": "The Mini Project and Final",
-                    "body": "The mini project put four parts, an axle, base plate, bracket and wheel, into one assembly with PDF drawings. The final was a reusable bottle with a holder, a threaded lid and straw parts, an exploded presentation and my own drawing borders. By the end the archive had 109 parts, 20 assemblies and 4 presentations."
+                    "body": "The mini project put four parts, an axle, base plate, bracket and wheel, into one assembly with PDF drawings. The final was a reusable bottle with a holder, a threaded lid and straw parts, an exploded presentation and my own drawing borders. By the end the archive had 109 parts, 20 assemblies and 4 presentations.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -2137,27 +2396,41 @@
             "sections": [
                 {
                     "heading": "Changing the Printer",
-                    "body": "The redesigned mount moved the extruder and the CR Touch probe so the carriage could hold more than one extruder and the extruder and tube were easy to reach. The printer hosts its own control page over local Wi-Fi and runs without internet, which matters for the lunar construction side of the research. G-code comes from CAD models sliced in PrusaSlicer with profiles set up for paste and no retraction."
+                    "body": "The redesigned mount moved the extruder and the CR Touch probe so the carriage could hold more than one extruder and the extruder and tube were easy to reach. The printer hosts its own control page over local Wi-Fi and runs without internet, which matters for the lunar construction side of the research. G-code comes from CAD models sliced in PrusaSlicer with profiles set up for paste and no retraction.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/cuny-geopolymer-research.webp",
+                            "caption": "The modified printer used for the geopolymer deposition work.",
+                            "alt": "Geopolymer printer conversion. Modified printer and Separate engineering tasks.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Finding a Mix That Prints",
-                    "body": "Filament is solid until the hot end melts it, but our geopolymer started as a thick paste that had to move under pressure and then stop flowing once it reached the bed. Too stiff and the pump struggled, and too wet and the layer flattened. To find something in between we changed the amounts of fly ash, potassium silicate, potassium hydroxide and water between tests, and some trials added 5% or 10% sand or used finer fly ash. Each mix was judged by how it traveled through the hose, how smoothly it extruded, and how well it held its shape and bonded between layers, aiming for something like clay. The best results came from 65% fly ash, 17.5% potassium silicate and 17.5% potassium hydroxide, with water added a little at a time until the viscosity was right."
+                    "body": "Filament is solid until the hot end melts it, but our geopolymer started as a thick paste that had to move under pressure and then stop flowing once it reached the bed. Too stiff and the pump struggled, and too wet and the layer flattened. To find something in between we changed the amounts of fly ash, potassium silicate, potassium hydroxide and water between tests, and some trials added 5% or 10% sand or used finer fly ash. Each mix was judged by how it traveled through the hose, how smoothly it extruded, and how well it held its shape and bonded between layers, aiming for something like clay. The best results came from 65% fly ash, 17.5% potassium silicate and 17.5% potassium hydroxide, with water added a little at a time until the viscosity was right.",
+                    "figures": []
                 },
                 {
                     "heading": "Incomplete Klipper Config",
-                    "body": "The Raspberry Pi was first connected to the printer's BTT SKR E3 Mini mainboard, which came with Klipper already flashed but with incomplete configuration files, so the printer setup had to be filled in before anything else worked. The config files in the repo now cover the kinematics, axis limits, CR Touch probing and pinouts, plus macros for homing, bed mesh, priming and cancelling a print."
+                    "body": "The Raspberry Pi was first connected to the printer's BTT SKR E3 Mini mainboard, which came with Klipper already flashed but with incomplete configuration files, so the printer setup had to be filled in before anything else worked. The config files in the repo now cover the kinematics, axis limits, CR Touch probing and pinouts, plus macros for homing, bed mesh, priming and cancelling a print.",
+                    "figures": []
                 },
                 {
                     "heading": "A Pump With No Controller",
-                    "body": "The pump needed its own motor control. The only other way to run it was a separate Arduino that wouldn't follow the printer's G-code, and the older config ran the pump as its own second extruder, apart from the toolhead's moves. I added a second board, a BTT Octopus, so Klipper runs the pump alongside the SKR E3 and no Arduino is needed. The pump is now an extruder_stepper tied to the toolhead extruder, so both follow the same extrusion moves in the G-code, and that synchronized control gave consistent flow on the single layer prints."
+                    "body": "The pump needed its own motor control. The only other way to run it was a separate Arduino that wouldn't follow the printer's G-code, and the older config ran the pump as its own second extruder, apart from the toolhead's moves. I added a second board, a BTT Octopus, so Klipper runs the pump alongside the SKR E3 and no Arduino is needed. The pump is now an extruder_stepper tied to the toolhead extruder, so both follow the same extrusion moves in the G-code, and that synchronized control gave consistent flow on the single layer prints.",
+                    "figures": []
                 },
                 {
                     "heading": "The CO2 Samples",
-                    "body": "For the carbon dioxide side, the materials team mixed fly ash geopolymer with 0 to 15 wt% hydrotalcite and surfactant, cured the samples at 90 °C for 5 hours, and heated some of them again at 300 °C. The idea was more pore surface for the gas to adsorb onto while keeping enough strength for structural or printed parts. The samples came out too porous after oven curing to be usable, so there's no test data and that study has to start over. The plan on the poster is to keep characterizing new samples with SEM, STA, BET and tensile testing to see if they can do as well as concrete or better."
+                    "body": "For the carbon dioxide side, the materials team mixed fly ash geopolymer with 0 to 15 wt% hydrotalcite and surfactant, cured the samples at 90 °C for 5 hours, and heated some of them again at 300 °C. The idea was more pore surface for the gas to adsorb onto while keeping enough strength for structural or printed parts. The samples came out too porous after oven curing to be usable, so there's no test data and that study has to start over. The plan on the poster is to keep characterizing new samples with SEM, STA, BET and tensile testing to see if they can do as well as concrete or better.",
+                    "figures": []
                 },
                 {
                     "heading": "What's Next for the Printer",
-                    "body": "The next steps from the poster are a stable mount for the pump extruder to make it more precise, a partial enclosure that also deals with cooling the electronics, and a local heater that cures the geopolymer while it prints so there's less post processing."
+                    "body": "The next steps from the poster are a stable mount for the pump extruder to make it more precise, a partial enclosure that also deals with cooling the electronics, and a local heater that cures the geopolymer while it prints so there's less post processing.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -2229,23 +2502,36 @@
             "sections": [
                 {
                     "heading": "Learning the Material First",
-                    "body": "The first two days, May 27 and 28, covered materials characterization, optical metallography and mounting specimens. I examined microstructures, grain boundaries, fracture surfaces and elemental composition maps with optical microscopy and SEM/EDS. It showed me how much a surface that looks ordinary without magnification can reveal about a material or a failure."
+                    "body": "The first two days, May 27 and 28, covered materials characterization, optical metallography and mounting specimens. I examined microstructures, grain boundaries, fracture surfaces and elemental composition maps with optical microscopy and SEM/EDS. It showed me how much a surface that looks ordinary without magnification can reveal about a material or a failure.",
+                    "figures": []
                 },
                 {
                     "heading": "Three Ways to Print a Part",
-                    "body": "June 9 and 10 were SolidWorks, and June 11 and 12 were powder bed fusion, SLA resin and composite FDM printing. Side by side, the differences in surface finish, accuracy and material choice were much clearer. A separate session on May 29 covered cybersecurity and intellectual property in additive manufacturing."
+                    "body": "June 9 and 10 were SolidWorks, and June 11 and 12 were powder bed fusion, SLA resin and composite FDM printing. Side by side, the differences in surface finish, accuracy and material choice were much clearer. A separate session on May 29 covered cybersecurity and intellectual property in additive manufacturing.",
+                    "figures": []
                 },
                 {
                     "heading": "Making and Checking a CNC Part",
-                    "body": "From June 2 to 5 I programmed facing, pocketing, contouring and engraving on a three axis CNC vertical mill and machined a camp part from aluminum, which connected CAD geometry to the actual sequence of operations, tool movement and setup. From June 23 to 25 I checked part features against their intended dimensions with GD&T and a coordinate measuring machine. Tolerances felt a lot more practical once I could see how they were verified on a real component."
+                    "body": "From June 2 to 5 I programmed facing, pocketing, contouring and engraving on a three axis CNC vertical mill and machined a camp part from aluminum, which connected CAD geometry to the actual sequence of operations, tool movement and setup. From June 23 to 25 I checked part features against their intended dimensions with GD&T and a coordinate measuring machine. Tolerances felt a lot more practical once I could see how they were verified on a real component.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/city-tech-nyu-summer-camp.webp",
+                            "caption": "Pocketing practice and a machined part from the manufacturing camp.",
+                            "alt": "CNC pocketing practice. Machining exercise and Course workpiece.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Engineering Beyond Manufacturing",
-                    "body": "June 16 and 17 covered technology commercialization, innovation and pitching, and June 18 was biocompatible materials and medical device development with 3D printing. Those sessions showed how cost, regulations, intellectual property and whether a product can realistically be manufactured all affect design decisions."
+                    "body": "June 16 and 17 covered technology commercialization, innovation and pitching, and June 18 was biocompatible materials and medical device development with 3D printing. Those sessions showed how cost, regulations, intellectual property and whether a product can realistically be manufactured all affect design decisions.",
+                    "figures": []
                 },
                 {
                     "heading": "Capstone and Documentation",
-                    "body": "On June 26 we gave our capstone presentations at a symposium with industry experts. Because I'd kept notes, files and recap videos all month, I had a record of the work and not only the final part."
+                    "body": "On June 26 we gave our capstone presentations at a symposium with industry experts. Because I'd kept notes, files and recap videos all month, I had a record of the work and not only the final part.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -2317,23 +2603,36 @@
             "sections": [
                 {
                     "heading": "Building Skills in Stages",
-                    "body": "The smaller builds, including two ESP32-S3 and ESP32-CAM robots that make their own Wi-Fi networks, let the students learn motors, controllers, wiring and code without troubleshooting a whole robot at once. When something failed, I tried not to give them the answer right away. We worked out whether the problem was the mechanical build, the wiring, the firmware or the software, and I showed them how to trace wiring and isolate a fault instead of swapping parts at random."
+                    "body": "The smaller builds, including two ESP32-S3 and ESP32-CAM robots that make their own Wi-Fi networks, let the students learn motors, controllers, wiring and code without troubleshooting a whole robot at once. When something failed, I tried not to give them the answer right away. We worked out whether the problem was the mechanical build, the wiring, the firmware or the software, and I showed them how to trace wiring and isolate a fault instead of swapping parts at random.",
+                    "figures": []
                 },
                 {
                     "heading": "Building 3TSahur",
-                    "body": "3TSahur is a Raspberry Pi 4 with four mecanum wheels on two dual H-bridge drivers, a Logitech USB camera, and a two servo ramp meant to carry the smaller robots from earlier in the program. The 12 V motor power is kept separate from the Pi's 5 V logic, with a fuse, a common ground, a buck converter for the servos and custom PCBs. The students built the mechanical side with CAD, 3D printing, the bandsaw, drilling and manual milling, and I made printed parts with them that fit around the electronics and drivetrain."
+                    "body": "3TSahur is a Raspberry Pi 4 with four mecanum wheels on two dual H-bridge drivers, a Logitech USB camera, and a two servo ramp meant to carry the smaller robots from earlier in the program. The 12 V motor power is kept separate from the Pi's 5 V logic, with a fuse, a common ground, a buck converter for the servos and custom PCBs. The students built the mechanical side with CAD, 3D printing, the bandsaw, drilling and manual milling, and I made printed parts with them that fit around the electronics and drivetrain.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/research-project-03.webp",
+                            "caption": "The lab robot brought the wheel drives, camera and loading ramp onto a shared platform.",
+                            "alt": "3TSahur teaching platform. Finished mecanum robot and Hardware roles.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The Ramp Servos",
-                    "body": "The ramp was supposed to run off a PCA9685 servo board over I2C, but the board didn't work, so we moved both servos onto the Pi's GPIO12 and GPIO18 pins. The Pi's normal software PWM isn't steady, so the idle servos hunted and jittered. The first fix held each position for 0.6 seconds and then cut the signal. The fix that stuck was the pigpio daemon, which times continuous pulses independently of the Linux process, so both servos now hold the ramp at 0° closed or 120° open without jitter."
+                    "body": "The ramp was supposed to run off a PCA9685 servo board over I2C, but the board didn't work, so we moved both servos onto the Pi's GPIO12 and GPIO18 pins. The Pi's normal software PWM isn't steady, so the idle servos hunted and jittered. The first fix held each position for 0.6 seconds and then cut the signal. The fix that stuck was the pigpio daemon, which times continuous pulses independently of the Linux process, so both servos now hold the ramp at 0° closed or 120° open without jitter.",
+                    "figures": []
                 },
                 {
                     "heading": "Getting the Wheels to Agree",
-                    "body": "The motor directions didn't match what the wiring said they should. Physical testing first showed the two left motors had opposite polarity, and the mapping changed again the next day before it settled. Instead of moving wires, we fixed the directions in software and put the mix that matched the real robot in mixer.py, with a test that checks every direction at the actual GPIO pins. The final setup inverts forward and back for the whole chassis, keeps strafing as it was, and turns the robot on the spot with Q and E at 75% on all four wheels."
+                    "body": "The motor directions didn't match what the wiring said they should. Physical testing first showed the two left motors had opposite polarity, and the mapping changed again the next day before it settled. Instead of moving wires, we fixed the directions in software and put the mix that matched the real robot in mixer.py, with a test that checks every direction at the actual GPIO pins. The final setup inverts forward and back for the whole chassis, keeps strafing as it was, and turns the robot on the spot with Q and E at 75% on all four wheels.",
+                    "figures": []
                 },
                 {
                     "heading": "After the Program",
-                    "body": "After the program I moved 3TSahur onto MotionModule, so it now runs a Driver Station at 3tsahur.local, falls back to its own hotspot after 30 seconds without Wi-Fi, stops the motors if commands stop for 300 ms, and takes code updates over Wi-Fi."
+                    "body": "After the program I moved 3TSahur onto MotionModule, so it now runs a Driver Station at 3tsahur.local, falls back to its own hotspot after 30 seconds without Wi-Fi, stops the motors if commands stop for 300 ms, and takes code updates over Wi-Fi.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -2392,23 +2691,36 @@
             "sections": [
                 {
                     "heading": "Starting With a Test Platform",
-                    "body": "The mecanum chassis got us something running quickly, and it showed things CAD alone wouldn't, like how much room the electronics needed, where wiring should go and how the new hardware behaved moving a robot. In the last week that chassis was cut from metal so the nose drawer could mount above it."
+                    "body": "The mecanum chassis got us something running quickly, and it showed things CAD alone wouldn't, like how much room the electronics needed, where wiring should go and how the new hardware behaved moving a robot. In the last week that chassis was cut from metal so the nose drawer could mount above it.",
+                    "figures": []
                 },
                 {
                     "heading": "Five Versions of the Pod",
-                    "body": "I printed the early versions so I could change parts quickly without wasting machining time, and each test exposed packaging, steering, gearing or assembly problems. V1 steered through a 16T to 36T pulley, and V2 replaced the belt with a center shaft bolted straight to the pod and a fully geared drive into a 2.8:1 Axon bevel, reworked in V2.25 and V2.5. V3 put the steering motor directly at the center of rotation, made the pod slimmer, and switched to a 3.1:1 offset bevel. Its wheel became a print in place part with a TPU tread, easier to manage than the old bolted tread and with less friction than rubber on FTC mats."
+                    "body": "I printed the early versions so I could change parts quickly without wasting machining time, and each test exposed packaging, steering, gearing or assembly problems. V1 steered through a 16T to 36T pulley, and V2 replaced the belt with a center shaft bolted straight to the pod and a fully geared drive into a 2.8:1 Axon bevel, reworked in V2.25 and V2.5. V3 put the steering motor directly at the center of rotation, made the pod slimmer, and switched to a 3.1:1 offset bevel. Its wheel became a print in place part with a TPU tread, easier to manage than the old bolted tread and with less friction than rubber on FTC mats.",
+                    "figures": []
                 },
                 {
                     "heading": "Two Pods First",
-                    "body": "The two pod chassis on casters was for working out steering and diagonal driving before building four pods. Another intern focused on the software, with test modes for calibrating the pods with their absolute encoders and checking drive and steering direction. A301 position control through REVLib turned the encoder readings into impossible values and threw Sensor Faults, and that wasn't solved during the internship. The team stopped using the position control test because the feedback couldn't be trusted, and wrote the fault up as an issue report with the firmware and library versions."
+                    "body": "The two pod chassis on casters was for working out steering and diagonal driving before building four pods. Another intern focused on the software, with test modes for calibrating the pods with their absolute encoders and checking drive and steering direction. A301 position control through REVLib turned the encoder readings into impossible values and threw Sensor Faults, and that wasn't solved during the internship. The team stopped using the position control test because the feedback couldn't be trusted, and wrote the fault up as an issue report with the firmware and library versions.",
+                    "figures": []
                 },
                 {
                     "heading": "The V3 Bearing Problem",
-                    "body": "V3 was the first version I CNC machined instead of printing. During assembly the main bearing hole turned out too tight, which squeezed the bearing and kept the pod from rotating smoothly. I fixed it in V3.1, which is toleranced specifically for CNC, with a bearing hole that gives the bearing room to seat and the pod room to turn and the same drivetrain layout as V3. That fix is in the CAD, and the pods on the robot are still the machined V3s."
+                    "body": "V3 was the first version I CNC machined instead of printing. During assembly the main bearing hole turned out too tight, which squeezed the bearing and kept the pod from rotating smoothly. I fixed it in V3.1, which is toleranced specifically for CNC, with a bearing hole that gives the bearing room to seat and the pod room to turn and the same drivetrain layout as V3. That fix is in the CAD, and the pods on the robot are still the machined V3s.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/research-project-04.webp",
+                            "caption": "The V3 drivetrain and the revised bearing opening in the CAD-only V3.1 design.",
+                            "alt": "A301 bearing revision. V3 · Machined pod and V3.1 · Bearing revision.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The Ratchet and the Final Robot",
-                    "body": "The ratchet couldn't be ordered in time, so the physical pods run without it, but its mounting holes are already in the module so it can go in later without a redesign. The final robot has no casters, and its eight A301 motors run through Systemcore and Motioncore. I also finished training on the center's CNC machines, laser cutter and 3D printers, and by the end I was making the final parts on them."
+                    "body": "The ratchet couldn't be ordered in time, so the physical pods run without it, but its mounting holes are already in the module so it can go in later without a redesign. The final robot has no casters, and its eight A301 motors run through Systemcore and Motioncore. I also finished training on the center's CNC machines, laser cutter and 3D printers, and by the end I was making the final parts on them.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -2468,27 +2780,49 @@
             "sections": [
                 {
                     "heading": "Two Drivetrains on One Platform",
-                    "body": "Students start with fixed mecanum wheels to learn individual motor control and omnidirectional movement, then move to modules where each wheel also controls its own steering angle. I left the mechanisms exposed so students can watch the gears, motors, and steering while connecting them to the encoders, IMUs, and code."
+                    "body": "Students start with fixed mecanum wheels to learn individual motor control and omnidirectional movement, then move to modules where each wheel also controls its own steering angle. I left the mechanisms exposed so students can watch the gears, motors, and steering while connecting them to the encoders, IMUs, and code.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/internship-project-01.webp",
+                            "caption": "The full chassis and its four upper swerve pods in the exploded view.",
+                            "alt": "Swechanum assembly. Assembled chassis and Four pods separated.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Building the Final Chassis",
-                    "body": "The test structure started in plywood because it was fast to make and change. Once the dimensions and layout were set, I rebuilt it in goBILDA metal channel, plates, and hardware and mounted the four swerve modules. Systemcore and Motioncore on the robot control all eight A301 motors."
+                    "body": "The test structure started in plywood because it was fast to make and change. Once the dimensions and layout were set, I rebuilt it in goBILDA metal channel, plates, and hardware and mounted the four swerve modules. Systemcore and Motioncore on the robot control all eight A301 motors.",
+                    "figures": []
                 },
                 {
                     "heading": "Going from Two Pods to Four",
-                    "body": "In weeks 4 and 5 the robot ran on two powered swerve pods with casters holding up the rest, which let us develop the steering and an early diagonal two pod drive while I built the other pods. In week 6 the casters came off and all four V3 pods went on."
+                    "body": "In weeks 4 and 5 the robot ran on two powered swerve pods with casters holding up the rest, which let us develop the steering and an early diagonal two pod drive while I built the other pods. In week 6 the casters came off and all four V3 pods went on.",
+                    "figures": [
+                        {
+                            "src": "cad/figures/2026-12-04/a301-01-four-pod-chassis.webp",
+                            "caption": "The final four-pod layout above the mecanum base.",
+                            "alt": "Four swerve modules mounted around the completed A301 chassis.",
+                            "width": 1440,
+                            "height": 993
+                        }
+                    ]
                 },
                 {
                     "heading": "Only Eight Motors",
-                    "body": "Powering both drivetrains takes twelve A301 motors, and we had eight. Each swerve pod needs a drive and a steering motor, so all eight went into the swerve modules and the mecanum wheels became passive supports. That isn't fixed yet, and the mecanum side will be powered once we get more motors."
+                    "body": "Powering both drivetrains takes twelve A301 motors, and we had eight. Each swerve pod needs a drive and a steering motor, so all eight went into the swerve modules and the mecanum wheels became passive supports. That isn't fixed yet, and the mecanum side will be powered once we get more motors.",
+                    "figures": []
                 },
                 {
                     "heading": "The Slower Cartridges",
-                    "body": "The drivetrain was designed for 2,000 RPM A301 gearbox cartridges, but the alpha testing hardware came with 500 RPM cartridges. That isn't fixed yet either, so the robot is much slower than intended, but all four modules could still be tested steering and driving together."
+                    "body": "The drivetrain was designed for 2,000 RPM A301 gearbox cartridges, but the alpha testing hardware came with 500 RPM cartridges. That isn't fixed yet either, so the robot is much slower than intended, but all four modules could still be tested steering and driving together.",
+                    "figures": []
                 },
                 {
                     "heading": "How It Runs Now",
-                    "body": "The robot drives entirely on the four swerve pods in the final four module drive mode. The code includes the calibration and direction tests for aligning each pod's absolute encoder and checking every motor. The CAD and code are open source, including the earlier two pod CAD."
+                    "body": "The robot drives entirely on the four swerve pods in the final four module drive mode. The code includes the calibration and direction tests for aligning each pod's absolute encoder and checking every motor. The CAD and code are open source, including the earlier two pod CAD.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -2583,23 +2917,44 @@
             "sections": [
                 {
                     "heading": "Prototyping Before CNC",
-                    "body": "Printing the early versions let me check clearances, assembly order, gear placement, and overall size while parts were cheap and fast to replace."
+                    "body": "Printing the early versions let me check clearances, assembly order, gear placement, and overall size while parts were cheap and fast to replace.",
+                    "figures": []
                 },
                 {
                     "heading": "Drive Layout",
-                    "body": "The drive motor sits above the rotating part and sends power through two 1:1 spur stages, 64T to 64T and 20T to 20T, to a 3.1:1 offset bevel at the wheel, which does the full reduction. V2 and V2.5 used a 2.8:1 Axon bevel, and V3 made the pod slimmer with the 3.1:1 offset bevel set."
+                    "body": "The drive motor sits above the rotating part and sends power through two 1:1 spur stages, 64T to 64T and 20T to 20T, to a 3.1:1 offset bevel at the wheel, which does the full reduction. V2 and V2.5 used a 2.8:1 Axon bevel, and V3 made the pod slimmer with the 3.1:1 offset bevel set.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/internship-project-02.webp",
+                            "caption": "The drive pod with the wheel installed and in the service position.",
+                            "alt": "Swerve wheel service. Assembled pod and Axle and wheel removal.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Wheel and Tread",
-                    "body": "The wheel's rigid body and TPU tread print together on a multimaterial printer, which is easier to manage than the earlier bolted tread. On FTC mats the TPU grips well without grabbing the mat as hard as rubber."
+                    "body": "The wheel's rigid body and TPU tread print together on a multimaterial printer, which is easier to manage than the earlier bolted tread. On FTC mats the TPU grips well without grabbing the mat as hard as rubber.",
+                    "figures": []
                 },
                 {
                     "heading": "Simplifying the Steering",
-                    "body": "V1 steered through a belt and pulleys, and the extra belt, pulleys, and tensioning hardware added complexity without enough benefit. V2 switched to a direct bolted center shaft, and by V3 the steering motor sits directly over the center of rotation and turns the lower assembly one to one."
+                    "body": "V1 steered through a belt and pulleys, and the extra belt, pulleys, and tensioning hardware added complexity without enough benefit. V2 switched to a direct bolted center shaft, and by V3 the steering motor sits directly over the center of rotation and turns the lower assembly one to one.",
+                    "figures": []
                 },
                 {
                     "heading": "The V3 Bearing Problem",
-                    "body": "V3 was the first CNC machined version, and its fits hadn't been toleranced for machining. The main bearing bore came out too tight, and pressing the bearing in squeezed it enough that the pod wouldn't rotate smoothly. In the V3.1 CAD I kept the V3 package and drivetrain and only changed the bearing hole fit, so the bearing has the clearance to seat correctly and the pod can turn smoothly. The four pods on the robot are the machined V3s, and the ratchet isn't on them yet because it couldn't be ordered in time, though its mounting holes are already in place."
+                    "body": "V3 was the first CNC machined version, and its fits hadn't been toleranced for machining. The main bearing bore came out too tight, and pressing the bearing in squeezed it enough that the pod wouldn't rotate smoothly. In the V3.1 CAD I kept the V3 package and drivetrain and only changed the bearing hole fit, so the bearing has the clearance to seat correctly and the pod can turn smoothly. The four pods on the robot are the machined V3s, and the ratchet isn't on them yet because it couldn't be ordered in time, though its mounting holes are already in place.",
+                    "figures": [
+                        {
+                            "src": "cad/figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp",
+                            "caption": "Bearing opening in V3 and the V3.1 CAD revision.",
+                            "alt": "Side-by-side CAD details of the original and revised bearing openings.",
+                            "width": 1440,
+                            "height": 716
+                        }
+                    ]
                 }
             ],
             "media": [
@@ -2708,31 +3063,46 @@
             "sections": [
                 {
                     "heading": "Power, Wiring, and Signals",
-                    "body": "I taught how the robot's power was split between 12 volts for the motors and 5 volts from buck converters for the Pi and servos. We covered common grounds, fuses, motor drivers, connectors, soldering, and checking connections before power, then PWM, USB communication, firmware flashing, and how commands move between devices."
+                    "body": "I taught how the robot's power was split between 12 volts for the motors and 5 volts from buck converters for the Pi and servos. We covered common grounds, fuses, motor drivers, connectors, soldering, and checking connections before power, then PWM, USB communication, firmware flashing, and how commands move between devices.",
+                    "figures": []
                 },
                 {
                     "heading": "Learning Linux",
-                    "body": "The Raspberry Pi introduced them to a full operating system instead of only flashing a microcontroller. I walked them through Raspberry Pi OS, basic Linux, hardware connections, starting the robot software, and what happens at boot."
+                    "body": "The Raspberry Pi introduced them to a full operating system instead of only flashing a microcontroller. I walked them through Raspberry Pi OS, basic Linux, hardware connections, starting the robot software, and what happens at boot.",
+                    "figures": []
                 },
                 {
                     "heading": "Building 3TSahur",
-                    "body": "The final robot has a Raspberry Pi 4, four mecanum wheels on two H-bridge drivers, a Logitech C270 camera, and a two servo ramp. The students programmed the mecanum drive and ramp servos, and the mentors guided the networking and browser interface. The ramp carries two minibots from the first three weeks, built on ESP32 S3 and ESP32 CAM boards."
+                    "body": "The final robot has a Raspberry Pi 4, four mecanum wheels on two H-bridge drivers, a Logitech C270 camera, and a two servo ramp. The students programmed the mecanum drive and ramp servos, and the mentors guided the networking and browser interface. The ramp carries two minibots from the first three weeks, built on ESP32 S3 and ESP32 CAM boards.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/internship-project-03.webp",
+                            "caption": "The completed 3TSahur robot and the team that assembled it.",
+                            "alt": "Building the lab robot. Completed platform and Lab team and robot.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Wheels Going the Wrong Way",
-                    "body": "In the first test with the wheels raised, some motors spun backwards for where they were mounted. We swapped those motors' forward and reverse pins in software, ending with the two rear motors flipped. I had the students narrow problems down to power, wiring, firmware, code, or mechanical before changing anything."
+                    "body": "In the first test with the wheels raised, some motors spun backwards for where they were mounted. We swapped those motors' forward and reverse pins in software, ending with the two rear motors flipped. I had the students narrow problems down to power, wiring, firmware, code, or mechanical before changing anything.",
+                    "figures": []
                 },
                 {
                     "heading": "The Servo Driver That Didn't Work",
-                    "body": "The planned Adafruit PCA9685 servo driver didn't work on the robot, so we moved both ramp servos straight onto the Pi's GPIO12 and GPIO18. Powering them from the Pi's 5 V pins then risked undervoltage resets from servo current spikes, so the servos now run from a buck converter set to 5.0 V with its ground tied to the Pi."
+                    "body": "The planned Adafruit PCA9685 servo driver didn't work on the robot, so we moved both ramp servos straight onto the Pi's GPIO12 and GPIO18. Powering them from the Pi's 5 V pins then risked undervoltage resets from servo current spikes, so the servos now run from a buck converter set to 5.0 V with its ground tied to the Pi.",
+                    "figures": []
                 },
                 {
                     "heading": "Twitching Ramp Servos",
-                    "body": "Linux software PWM has timing jitter, which made the servos hunt while holding still. Our first fix cut the signal 0.6 seconds after each move, which stopped the hunting, but then the ramp wouldn't hold against anything pushing on it. We switched to pigpio, which times the pulses outside the dashboard's process and keeps sending them, so both servos now hold their position steadily."
+                    "body": "Linux software PWM has timing jitter, which made the servos hunt while holding still. Our first fix cut the signal 0.6 seconds after each move, which stopped the hunting, but then the ramp wouldn't hold against anything pushing on it. We switched to pigpio, which times the pulses outside the dashboard's process and keeps sending them, so both servos now hold their position steadily.",
+                    "figures": []
                 },
                 {
                     "heading": "Moving to MotionModule",
-                    "body": "After the program I moved 3TSahur onto MotionModule, so one command over SSH sets everything up. The Pi joins saved Wi-Fi or starts its own hotspot, drives from a keyboard, controller, or phone with the camera streaming, and stops the motors if commands stop."
+                    "body": "After the program I moved 3TSahur onto MotionModule, so one command over SSH sets everything up. The Pi joins saved Wi-Fi or starts its own hotspot, drives from a keyboard, controller, or phone with the camera streaming, and stops the motors if commands stop.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -2814,19 +3184,39 @@
             "sections": [
                 {
                     "heading": "A One Day Prototype",
-                    "body": "Plywood let me build a complete chassis on the first day, so the team could start testing motors, electronics, software, and component placement immediately."
+                    "body": "Plywood let me build a complete chassis on the first day, so the team could start testing motors, electronics, software, and component placement immediately.",
+                    "figures": []
                 },
                 {
                     "heading": "Finding Room for Everything",
-                    "body": "Once the motors, battery, and control hardware were mounted together, the electronics and wiring needed more room than the first layout allowed. I kept revising the plywood version as the rest of the robot developed instead of locking the design in early."
+                    "body": "Once the motors, battery, and control hardware were mounted together, the electronics and wiring needed more room than the first layout allowed. I kept revising the plywood version as the rest of the robot developed instead of locking the design in early.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/internship-project-04.webp",
+                            "caption": "The center electronics package and the service travel of the four wheel pods.",
+                            "alt": "Lower chassis packaging. Assembled and Wheel pod access.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Designing Around Maintenance",
-                    "body": "Working on a motor or cartridge shouldn't mean taking the drivetrain apart, so each motor and wheel assembly pivots outward from the chassis. That gives direct access to the A301 motor, gearbox cartridge, wiring, wheel, and locking collar."
+                    "body": "Working on a motor or cartridge shouldn't mean taking the drivetrain apart, so each motor and wheel assembly pivots outward from the chassis. That gives direct access to the A301 motor, gearbox cartridge, wiring, wheel, and locking collar.",
+                    "figures": [
+                        {
+                            "src": "assets/cad-lower-mecanum-section.webp",
+                            "caption": "Lower mecanum chassis and its four hinged wheel pods.",
+                            "alt": "CAD render of the lower chassis showing the wheel pods and central electronics.",
+                            "width": 1600,
+                            "height": 1110
+                        }
+                    ]
                 },
                 {
                     "heading": "From Plywood to Metal",
-                    "body": "Once the key dimensions and mounting points were set, I moved the design to metal. In the final week the chassis was cut and assembled in metal, giving the nose drawer a strong base to mount above the drivetrain."
+                    "body": "Once the key dimensions and mounting points were set, I moved the design to metal. In the final week the chassis was cut and assembled in metal, giving the nose drawer a strong base to mount above the drivetrain.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -2946,23 +3336,36 @@
             "sections": [
                 {
                     "heading": "Starting with Star",
-                    "body": "Star was inspired by CREATURE's Starboy. Frames go to the screen by DMA in 32 KB chunks while the CPU sleeps, capped at 20 FPS."
+                    "body": "Star was inspired by CREATURE's Starboy. Frames go to the screen by DMA in 32 KB chunks while the CPU sleeps, capped at 20 FPS.",
+                    "figures": []
                 },
                 {
                     "heading": "Touch and Movement",
-                    "body": "A finger draws the gaze around the screen, swipes change the expression to sad, shy, or happy, and quick taps make it angry. Tilting moves the eyes, and a sustained shake brings up spiral pupils. It sleeps after a short idle, and a tap and hold toggles an always on mode that drops to 10 FPS when left alone."
+                    "body": "A finger draws the gaze around the screen, swipes change the expression to sad, shy, or happy, and quick taps make it angry. Tilting moves the eyes, and a sustained shake brings up spiral pupils. It sleeps after a short idle, and a tap and hold toggles an always on mode that drops to 10 FPS when left alone.",
+                    "figures": []
                 },
                 {
                     "heading": "Keeping the Eyes Centered",
-                    "body": "Moving around while holding it made the gaze drift. Now each wake centers the gaze, it gently recenters while held steady, and a double tap sets the current pose as straight ahead. The soak test also found an eye could reach the bezel when several effects stacked, so any overflow now moves the eye inward."
+                    "body": "Moving around while holding it made the gaze drift. Now each wake centers the gaze, it gently recenters while held steady, and a double tap sets the current pose as straight ahead. The soak test also found an eye could reach the bezel when several effects stacked, so any overflow now moves the eye inward.",
+                    "figures": []
                 },
                 {
                     "heading": "Green Eyes After Unplugging",
-                    "body": "The board can only read battery voltage on GPIO1, since neither the charger's status pin nor USB power is wired to the ESP32. Unplugging near full left the eyes green because the detector's reference followed the voltage down, and in testing unplugging only dropped it from about 4.148 V to 4.133 V. I changed the reference to the smoothed peak, let it fall only 1.8 mV a minute, and call it unplugged after a 15 mV sag held for one second."
+                    "body": "The board can only read battery voltage on GPIO1, since neither the charger's status pin nor USB power is wired to the ESP32. Unplugging near full left the eyes green because the detector's reference followed the voltage down, and in testing unplugging only dropped it from about 4.148 V to 4.133 V. I changed the reference to the smoothed peak, let it fall only 1.8 mV a minute, and call it unplugged after a 15 mV sag held for one second.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/glowlings.webp",
+                            "caption": "Two display states from the Star keychain firmware.",
+                            "alt": "Battery-state expressions. Neutral expression and Low-battery expression.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "What Voltage Can't Tell",
-                    "body": "A 10 mV threshold caught unplugging faster but falsely triggered 2.5 seconds after a normal load step in a replay, so I never flashed it. Charging is capped at 99% since voltage alone can't prove a full battery. A near full unplug can still be missed, and a cable already connected at startup gives no rise to detect, so neither is fully fixed. The docs say that needs a hardware signal the board doesn't give the ESP32."
+                    "body": "A 10 mV threshold caught unplugging faster but falsely triggered 2.5 seconds after a normal load step in a replay, so I never flashed it. Charging is capped at 99% since voltage alone can't prove a full battery. A near full unplug can still be missed, and a cable already connected at startup gives no rise to detect, so neither is fully fixed. The docs say that needs a hardware signal the board doesn't give the ESP32.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -3036,39 +3439,56 @@
             "sections": [
                 {
                     "heading": "Driving",
-                    "body": "The Driver Station runs op modes, shows telemetry, and supports two gamepads over Wi-Fi or USB with a Control Hub or Robot Controller phone. It also drives robots outside FTC, opening the web page of an ESP32, Raspberry Pi, or MotionModule robot and passing the gamepad through. A test screen shows every input and measures stick drift."
+                    "body": "The Driver Station runs op modes, shows telemetry, and supports two gamepads over Wi-Fi or USB with a Control Hub or Robot Controller phone. It also drives robots outside FTC, opening the web page of an ESP32, Raspberry Pi, or MotionModule robot and passing the gamepad through. A test screen shows every input and measures stick drift.",
+                    "figures": []
                 },
                 {
                     "heading": "Simulator",
-                    "body": "Teams set the robot's size, drivetrain, motors, sensors, and mechanisms like intakes, shooters, and turrets, or import their own CAD. Paths are clicked or drawn on the BIOBUZZ field, and Torque keeps the whole robot clear of obstacles. Runs can be scrubbed on a timeline, graphed for speed and heading, checked for pieces picked up and scored, and cut into an MP4."
+                    "body": "Teams set the robot's size, drivetrain, motors, sensors, and mechanisms like intakes, shooters, and turrets, or import their own CAD. Paths are clicked or drawn on the BIOBUZZ field, and Torque keeps the whole robot clear of obstacles. Runs can be scrubbed on a timeline, graphed for speed and heading, checked for pieces picked up and scored, and cut into an MP4.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/torque-robot-controller.webp",
+                            "caption": "Torque’s own route-planning and run-review screens.",
+                            "alt": "Planning and reviewing a run. Route planner and Run review.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Calibration",
-                    "body": "Torque reads every motor, servo, and sensor the Control Hub reports and maps them into the robot setup with one button. Each mechanism is tuned in order, direction, units, zero, range, then control, and each step must pass before the next opens so one bad reading can't spoil the rest. The tuned values export as a Java file, and it can also program Axon servos."
+                    "body": "Torque reads every motor, servo, and sensor the Control Hub reports and maps them into the robot setup with one button. Each mechanism is tuned in order, direction, units, zero, range, then control, and each step must pass before the next opens so one bad reading can't spoil the rest. The tuned values export as a Java file, and it can also program Axon servos.",
+                    "figures": []
                 },
                 {
                     "heading": "When the Code Didn't Match the Robot",
-                    "body": "The simulator is only useful if its exported code behaves the same on a real robot, and some didn't. Every export assumed the Control Hub was mounted logo up with the USB ports forward, so any other mounting would turn the robot wrong. I added two settings to Setup for which way the hub's logo and its USB ports face, and every OnBot, TeamCode, and Pedro export now writes them into the hub's mounting."
+                    "body": "The simulator is only useful if its exported code behaves the same on a real robot, and some didn't. Every export assumed the Control Hub was mounted logo up with the USB ports forward, so any other mounting would turn the robot wrong. I added two settings to Setup for which way the hub's logo and its USB ports face, and every OnBot, TeamCode, and Pedro export now writes them into the hub's mounting.",
+                    "figures": []
                 },
                 {
                     "heading": "Code That Had Never Been Compiled",
-                    "body": "The example mechanism code had never been compiled against the real FTC SDK. I added a check that downloads FTC SDK 12.0.0 and Pedro Pathing 3.0.2 and compiles every export against them, the examples' mechanism code included."
+                    "body": "The example mechanism code had never been compiled against the real FTC SDK. I added a check that downloads FTC SDK 12.0.0 and Pedro Pathing 3.0.2 and compiles every export against them, the examples' mechanism code included.",
+                    "figures": []
                 },
                 {
                     "heading": "The Turret That Never Fired",
-                    "body": "A servo turret timed itself from the last change, and pose noise kept pushing that time back, so it never fired. I changed it to track the turret's angle instead, to within 2 degrees."
+                    "body": "A servo turret timed itself from the last change, and pose noise kept pushing that time back, so it never fired. I changed it to track the turret's angle instead, to within 2 degrees.",
+                    "figures": []
                 },
                 {
                     "heading": "Choppy Playback",
-                    "body": "Runs looked choppy because new frames only reached the page 21 to 24 times a second, held back by how often Windows wakes the engine's timer. I changed when frames are sent and had the robot, its mechanisms, and the pieces glide between frames at the display's rate, which took the 3D view from 28 to 55 frames a second. Big CAD robots made it worse, so the 3D view now draws a lighter copy of a heavy CAD body, about 390 thousand triangles instead of 2.18 million."
+                    "body": "Runs looked choppy because new frames only reached the page 21 to 24 times a second, held back by how often Windows wakes the engine's timer. I changed when frames are sent and had the robot, its mechanisms, and the pieces glide between frames at the display's rate, which took the 3D view from 28 to 55 frames a second. Big CAD robots made it worse, so the 3D view now draws a lighter copy of a heavy CAD body, about 390 thousand triangles instead of 2.18 million.",
+                    "figures": []
                 },
                 {
                     "heading": "Confusing Results",
-                    "body": "The results disagreed with each other. One run said it finished in 10.53 s, the analysis box said 14.6 s because it was really counting time recorded, and the clock read 0:16, and a wall contact was counted just because the robot started against the wall. I replaced that box with one run report built from the recorded frames, which says whether the route worked, only counts contacts after the robot leaves its start, and points to the path to fix next."
+                    "body": "The results disagreed with each other. One run said it finished in 10.53 s, the analysis box said 14.6 s because it was really counting time recorded, and the clock read 0:16, and a wall contact was counted just because the robot started against the wall. I replaced that box with one run report built from the recorded frames, which says whether the route worked, only counts contacts after the robot leaves its start, and points to the path to fix next.",
+                    "figures": []
                 },
                 {
                     "heading": "Limits",
-                    "body": "Torque isn't a safety system and the Driver Station isn't certified for competition. The physics engine is licensed for noncommercial use only, so the full release is free for uses like team practice."
+                    "body": "Torque isn't a safety system and the Driver Station isn't certified for competition. The physics engine is licensed for noncommercial use only, so the full release is free for uses like team practice.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -3175,27 +3595,41 @@
             "sections": [
                 {
                     "heading": "Hardware",
-                    "body": "The full build has eight motor outputs and sixteen servo outputs. One 12 V battery powers everything, stepped down to 5 V for the Pi and to a separate servo rail. The battery box fits both REV Slim and goBILDA 12 V NiMH batteries and hides the buck converters and power distribution."
+                    "body": "The full build has eight motor outputs and sixteen servo outputs. One 12 V battery powers everything, stepped down to 5 V for the Pi and to a separate servo rail. The battery box fits both REV Slim and goBILDA 12 V NiMH batteries and hides the buck converters and power distribution.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/motionmodule.webp",
+                            "caption": "The module enclosure next to the electronics mounted inside it.",
+                            "alt": "MotionModule packaging. Section through the enclosure and Installed electronics.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Dashboard and Driver Station",
-                    "body": "The dashboard opens at motionmodule.local on the same Wi-Fi, and the robot makes its own hotspot if it can't find a saved network. It shows live motor power, servo commands, temperature, and network status, plus an offline wiring map, parts list, and motor and servo tests. The Driver Station runs the robot's own Teleop and Autonomous code from a keyboard, controller, or phone, and one command installs everything on the Pi."
+                    "body": "The dashboard opens at motionmodule.local on the same Wi-Fi, and the robot makes its own hotspot if it can't find a saved network. It shows live motor power, servo commands, temperature, and network status, plus an offline wiring map, parts list, and motor and servo tests. The Driver Station runs the robot's own Teleop and Autonomous code from a keyboard, controller, or phone, and one command installs everything on the Pi.",
+                    "figures": []
                 },
                 {
                     "heading": "Backwards Heading Correction",
-                    "body": "On the real robot, positive rotation from the mecanum mixer made the IMU heading decrease, so the heading correction pushed the wrong way. My simulation assumed they matched, which hid the mistake until the robot ran. I flipped the sign for the stock mixer, which leaves manual driving, motor inversion, and wiring as they were."
+                    "body": "On the real robot, positive rotation from the mecanum mixer made the IMU heading decrease, so the heading correction pushed the wrong way. My simulation assumed they matched, which hid the mistake until the robot ran. I flipped the sign for the stock mixer, which leaves manual driving, motor inversion, and wiring as they were.",
+                    "figures": []
                 },
                 {
                     "heading": "Overshooting the Turns",
-                    "body": "With the sign fixed, the turns still overshot and hunted around each target, and more aggressive tuning made it worse. I added PID correction and capped power over the last 25 degrees of each turn, with the turn rate dropping toward the target and a slower recovery after any overshoot. A turn only finishes once the heading holds within 3 degrees, and on October 19, 2026 it completed all four turns in 3.4 to 3.7 seconds across five runs."
+                    "body": "With the sign fixed, the turns still overshot and hunted around each target, and more aggressive tuning made it worse. I added PID correction and capped power over the last 25 degrees of each turn, with the turn rate dropping toward the target and a slower recovery after any overshoot. A turn only finishes once the heading holds within 3 degrees, and on October 19, 2026 it completed all four turns in 3.4 to 3.7 seconds across five runs.",
+                    "figures": []
                 },
                 {
                     "heading": "502 Bad Gateway",
-                    "body": "The dashboard could go down to a 502 Bad Gateway page. One cause was a power cut soon after OpenCV installed, which left its library incomplete and crashed every start, so the dashboard now tests OpenCV in a separate process first, repairs it when a camera is plugged in, and opens a recovery mode that shows the cause instead of a 502. The other was a fresh install aborting after it had stopped the dashboard, from an unset previous program variable. I fixed that variable, and a failed fresh install now starts the dashboard again."
+                    "body": "The dashboard could go down to a 502 Bad Gateway page. One cause was a power cut soon after OpenCV installed, which left its library incomplete and crashed every start, so the dashboard now tests OpenCV in a separate process first, repairs it when a camera is plugged in, and opens a recovery mode that shows the cause instead of a 502. The other was a fresh install aborting after it had stopped the dashboard, from an unset previous program variable. I fixed that variable, and a failed fresh install now starts the dashboard again.",
+                    "figures": []
                 },
                 {
                     "heading": "Docs That Disagreed With the Wiring",
-                    "body": "Some docs and code disagreed with the wiring diagram, like the servo board ground listed on pin 6 instead of pin 9 and the Mecanum sample's README swapping its left and right drivers. I corrected them and locked the reference wiring with tests that check every pin map and wiring table against it. The installer runs those tests, so a release whose wiring doesn't match the diagram won't install."
+                    "body": "Some docs and code disagreed with the wiring diagram, like the servo board ground listed on pin 6 instead of pin 9 and the Mecanum sample's README swapping its left and right drivers. I corrected them and locked the reference wiring with tests that check every pin map and wiring table against it. The installer runs those tests, so a release whose wiring doesn't match the diagram won't install.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -3288,23 +3722,36 @@
             "sections": [
                 {
                     "heading": "The Robot",
-                    "body": "A 3D printed chassis carries six wheels, three per side, and four 5 V TT gear motors drive them through printed gears, two per side, so it steers like a tank. A 7 V battery powers the motors, and the right side is inverted in software because it's mounted as a mirror of the left."
+                    "body": "A 3D printed chassis carries six wheels, three per side, and four 5 V TT gear motors drive them through printed gears, two per side, so it steers like a tank. A 7 V battery powers the motors, and the right side is inverted in software because it's mounted as a mirror of the left.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/pushbot.webp",
+                            "caption": "The six-wheel chassis and the controller-to-motor signal path.",
+                            "alt": "PushBot six-wheel drive. Printed drive chassis and Drive signal path.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Driver Station and Safety",
-                    "body": "The left stick drives forward and back and the right stick turns, and a laptop can use WASD or a game controller. Driving needs a deliberate Enable, only one person can be in control, it starts at a 40% speed limit, and the motors ramp up instead of jerking. If commands stop for 500 ms, Wi-Fi drops, the page is left or the phone is rotated, the robot disables, and the board's RGB LED shows red for faults."
+                    "body": "The left stick drives forward and back and the right stick turns, and a laptop can use WASD or a game controller. Driving needs a deliberate Enable, only one person can be in control, it starts at a 40% speed limit, and the motors ramp up instead of jerking. If commands stop for 500 ms, Wi-Fi drops, the page is left or the phone is rotated, the robot disables, and the board's RGB LED shows red for faults.",
+                    "figures": []
                 },
                 {
                     "heading": "Phones and the Hotspot",
-                    "body": "My first revival attempt was a PlatformIO version with an older pin map and power plan, which I replaced with the Arduino firmware in the repo now. Phones often dropped the robot's own Pushbot hotspot because it has no internet, so I added a Wi-Fi tab to save a home network, where PushBot shows up at pushbot.local. Away from home it falls back to its own network, and if the home network drops for 10 seconds the robot stops and the hotspot comes back."
+                    "body": "My first revival attempt was a PlatformIO version with an older pin map and power plan, which I replaced with the Arduino firmware in the repo now. Phones often dropped the robot's own Pushbot hotspot because it has no internet, so I added a Wi-Fi tab to save a home network, where PushBot shows up at pushbot.local. Away from home it falls back to its own network, and if the home network drops for 10 seconds the robot stops and the hotspot comes back.",
+                    "figures": []
                 },
                 {
                     "heading": "Restarts on Battery Power",
-                    "body": "With USB unplugged, the board restarts when Wi-Fi starts and the LED shows magenta for a brownout. The 5 V the L298N makes from the 7 V battery sags under the Wi-Fi current, and the board needs to stay above about 4.1 V during those bursts. Limiting transmit power to 8.5 dBm, slowing the CPU and restarting Wi-Fi at 2 dBm after a brownout only lower the load, so this isn't fixed yet. The real fix is a 5 V buck converter rated 2 A or more wired from the battery to the board's 5V and GND, or a USB power bank in its USB-C port, and the battery only test with a separate 5 V supply still has to confirm the cause."
+                    "body": "With USB unplugged, the board restarts when Wi-Fi starts and the LED shows magenta for a brownout. The 5 V the L298N makes from the 7 V battery sags under the Wi-Fi current, and the board needs to stay above about 4.1 V during those bursts. Limiting transmit power to 8.5 dBm, slowing the CPU and restarting Wi-Fi at 2 dBm after a brownout only lower the load, so this isn't fixed yet. The real fix is a 5 V buck converter rated 2 A or more wired from the battery to the board's 5V and GND, or a USB power bank in its USB-C port, and the battery only test with a separate 5 V supply still has to confirm the cause.",
+                    "figures": []
                 },
                 {
                     "heading": "Motors That Won't Turn",
-                    "body": "In the last test the motors didn't turn at all. A pin test over USB showed every ESP32 motor pin switching the right way for forward and reverse, so the code side works and the problem is the driver power wiring, which isn't fixed yet. The next step is running the battery to each L298N's 12V screw with real wire clamped under the screws instead of jumper pins, and checking the driver LEDs stay lit with USB unplugged. The L298N also loses about 2 V, so the motors only see around 5 V at full power, and if the 40% starting limit is too low to get them moving the speed slider goes up. After that come the raised wheel direction test, two thumb driving on a real phone, and a first floor drive at 40% or less."
+                    "body": "In the last test the motors didn't turn at all. A pin test over USB showed every ESP32 motor pin switching the right way for forward and reverse, so the code side works and the problem is the driver power wiring, which isn't fixed yet. The next step is running the battery to each L298N's 12V screw with real wire clamped under the screws instead of jumper pins, and checking the driver LEDs stay lit with USB unplugged. The L298N also loses about 2 V, so the motors only see around 5 V at full power, and if the 40% starting limit is too low to get them moving the speed slider goes up. After that come the raised wheel direction test, two thumb driving on a real phone, and a first floor drive at 40% or less.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -3363,19 +3810,31 @@
             "sections": [
                 {
                     "heading": "Cooling",
-                    "body": "In Auto the fan turns on at 60°C and off at 50°C so it doesn't flicker around one temperature. Manual On and Off are available, but at 75°C the fan comes on anyway until the Pi drops back to 60°C, and it also turns on if the temperature can't be read."
+                    "body": "In Auto the fan turns on at 60°C and off at 50°C so it doesn't flicker around one temperature. Manual On and Off are available, but at 75°C the fan comes on anyway until the Pi drops back to 60°C, and it also turns on if the temperature can't be read.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/pi-camera-dashboard.webp",
+                            "caption": "A 63 °C example rendered in the dashboard UI, alongside the documented fan thresholds.",
+                            "alt": "Automatic fan control. Fan panel · Example reading and Temperature thresholds.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Updates",
-                    "body": "The dashboard checks GitHub for a newer commit every 15 minutes without downloading anything. Updating asks for the Pi's password, which goes to sudo and isn't saved. The update runs in its own systemd unit and rolls back to the previous release if the new one fails its health check."
+                    "body": "The dashboard checks GitHub for a newer commit every 15 minutes without downloading anything. Updating asks for the Pi's password, which goes to sudo and isn't saved. The update runs in its own systemd unit and rolls back to the previous release if the new one fails its health check.",
+                    "figures": []
                 },
                 {
                     "heading": "Cameras Connected Late",
-                    "body": "libcamera only looks for cameras once at startup, so a camera plugged in or reseated after the dashboard started was never found. Now with no camera the page explains how to reseat the ribbon, the fan keeps working, and the dashboard checks for a camera from a fresh process until one appears, then lets systemd restart it."
+                    "body": "libcamera only looks for cameras once at startup, so a camera plugged in or reseated after the dashboard started was never found. Now with no camera the page explains how to reseat the ribbon, the fan keeps working, and the dashboard checks for a camera from a fresh process until one appears, then lets systemd restart it.",
+                    "figures": []
                 },
                 {
                     "heading": "The Fan Pin and the Port",
-                    "body": "GPIO14 is also the Pi's serial pin, and an existing fan setting could already be using it, so the install steps disable the serial console and other fan overlays and leave the dashboard as the only thing on GPIO14. The page also needed :8080 typed in, which is easy to forget on a phone, so it now serves on port 80 and only falls back to 8080 if 80 is taken."
+                    "body": "GPIO14 is also the Pi's serial pin, and an existing fan setting could already be using it, so the install steps disable the serial console and other fan overlays and leave the dashboard as the only thing on GPIO14. The page also needed :8080 typed in, which is easy to forget on a phone, so it now serves on port 80 and only falls back to 8080 if 80 is taken.",
+                    "figures": []
                 }
             ],
             "media": [],
@@ -3434,23 +3893,36 @@
             "sections": [
                 {
                     "heading": "The Pet",
-                    "body": "Pip is drawn on a 32 by 28 pixel grid with an animation for each state, typing while Claude works, waving under a question mark when a session needs me, hopping with a check mark when one finishes, and napping when idle. It docks to any edge or corner and scales to about 13% of the screen height. Two more pets come built in, and Pet Studio lets you draw your own frame by frame."
+                    "body": "Pip is drawn on a 32 by 28 pixel grid with an animation for each state, typing while Claude works, waving under a question mark when a session needs me, hopping with a check mark when one finishes, and napping when idle. It docks to any edge or corner and scales to about 13% of the screen height. Two more pets come built in, and Pet Studio lets you draw your own frame by frame.",
+                    "figures": []
                 },
                 {
                     "heading": "Watching the Sessions",
-                    "body": "The app polls Claude Code's status folder once a second for each session's title, folder, and busy or idle state, with no setup. The optional hooks post events to a local server that requires a random token and rejects browser requests, and they run async so they never slow Claude down."
+                    "body": "The app polls Claude Code's status folder once a second for each session's title, folder, and busy or idle state, with no setup. The optional hooks post events to a local server that requires a random token and rejects browser requests, and they run async so they never slow Claude down.",
+                    "figures": []
                 },
                 {
                     "heading": "Answering From the Pet",
-                    "body": "When a session asks for permission while I'm in another app, the pet shows Allow and Deny buttons, and multiple choice questions show their options. If I switch over or don't answer in 45 seconds, the prompt returns to Claude's window so nothing is lost. Prompts are shown but never saved, and everything stays on the computer."
+                    "body": "When a session asks for permission while I'm in another app, the pet shows Allow and Deny buttons, and multiple choice questions show their options. If I switch over or don't answer in 45 seconds, the prompt returns to Claude's window so nothing is lost. Prompts are shown but never saved, and everything stays on the computer.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/promptagotchi.webp",
+                            "caption": "The session control overlay and the project’s Pet Studio interface.",
+                            "alt": "From session to pet. Session overlay and Pet Studio.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "Status Files That Said Busy",
-                    "body": "The status files weren't reliable on their own. A desktop session waiting on a prompt could keep saying busy, so a session busy for 30 minutes with no news now stops the typing animation and is marked as possibly waiting, and a Stop from the hooks overrides a stale busy file. A turn that ended with a question also looked the same as a finished one, so the app reads the end of the session's transcript and shows ? instead of a check mark."
+                    "body": "The status files weren't reliable on their own. A desktop session waiting on a prompt could keep saying busy, so a session busy for 30 minutes with no news now stops the typing animation and is marked as possibly waiting, and a Stop from the hooks overrides a stale busy file. A turn that ended with a question also looked the same as a finished one, so the app reads the end of the session's transcript and shows ? instead of a check mark.",
+                    "figures": []
                 },
                 {
                     "heading": "Hover Without Focus",
-                    "body": "The pet's panels never take focus so they don't steal typing, but WebKit only tracks the mouse in the active window, so hovering did nothing. The Rust core now tracks the cursor itself and turns off click through only while it is over the pet or its cards."
+                    "body": "The pet's panels never take focus so they don't steal typing, but WebKit only tracks the mouse in the active window, so hovering did nothing. The Rust core now tracks the cursor itself and turns off click through only while it is over the pet or its cards.",
+                    "figures": []
                 }
             ],
             "media": [
@@ -3532,19 +4004,31 @@
             "sections": [
                 {
                     "heading": "The Machines",
-                    "body": "The mill was a Haas TM-1P, a three axis toolroom mill with 30 by 16 by 16 inches of travel, a 6,000 RPM spindle and a 10 pocket tool changer. The lathe was a Haas TL-2 toolroom lathe with a 1,800 RPM spindle and 48 inches of Z travel."
+                    "body": "The mill was a Haas TM-1P, a three axis toolroom mill with 30 by 16 by 16 inches of travel, a 6,000 RPM spindle and a 10 pocket tool changer. The lathe was a Haas TL-2 toolroom lathe with a 1,800 RPM spindle and 48 inches of Z travel.",
+                    "figures": []
                 },
                 {
                     "heading": "Setup, Operations and Machining",
-                    "body": "Every job took more than one tool, so each part was split into operations with a different tool for each. Before a part was cut I set it up on the machine, loaded the tools and work offsets, then ran each operation in order until the part was finished."
+                    "body": "Every job took more than one tool, so each part was split into operations with a different tool for each. Before a part was cut I set it up on the machine, loaded the tools and work offsets, then ran each operation in order until the part was finished.",
+                    "figures": [
+                        {
+                            "src": "assets/project-figures/protospark-advanced-cnc.webp",
+                            "caption": "The bracket produced on the mill and the pawn produced on the lathe.",
+                            "alt": "Milling and turning. Milled bracket and Turned pawn.",
+                            "width": 1280,
+                            "height": 768
+                        }
+                    ]
                 },
                 {
                     "heading": "The Milled Bracket",
-                    "body": "The bracket came off the CNC mill. It has a large bore at one end, a smaller bore at the other, a long pocket with rounded ends between them, a step cut down one side, and broken edges all the way around."
+                    "body": "The bracket came off the CNC mill. It has a large bore at one end, a smaller bore at the other, a long pocket with rounded ends between them, a step cut down one side, and broken edges all the way around.",
+                    "figures": []
                 },
                 {
                     "heading": "The Turned Pawn",
-                    "body": "The pawn came off the lathe. Its profile is a round head over a collar, a tapered stem that flares into the base, and a lip around the bottom, all cut on one axis."
+                    "body": "The pawn came off the lathe. Its profile is a round head over a collar, a tapered stem that flares into the base, and a lip around the bottom, all cut on one axis.",
+                    "figures": []
                 }
             ],
             "media": [

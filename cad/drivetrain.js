@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {floorGrid} from './floor-grid.js';
 
 const X = new T.Vector3(1,0,0), Y = new T.Vector3(0,1,0), Z = new T.Vector3(0,0,1);
 const center = box => box.getCenter(new T.Vector3());
@@ -262,10 +263,7 @@ export function createSimulation(model, batches, bounds, scene) {
         a.shaft.dot(cameraSide) > b.shaft.dot(cameraSide) ? a : b);
     const body = new T.Matrix4(), shift = new T.Vector3();
     const cell = pod ? .025 : .1;
-    const grid = new T.GridHelper(cell*80,80,0x879aa3,0xadbcc1);
-    grid.material.transparent = true;
-    grid.material.opacity = .22;
-    grid.material.depthWrite = false;
+    const grid = floorGrid(cell,Math.max(...size(bounds).toArray())*(pod ? 1.5 : 1.15));
     grid.position.y = bounds.min.y - .0001;
     scene.add(grid);
 
