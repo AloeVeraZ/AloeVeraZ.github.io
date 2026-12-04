@@ -10,19 +10,19 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
     const straight=forward.length();
     forward.normalize();
     const side=forward.clone().cross(up);
-    const half=Math.PI*radius, length=2*straight+2*half;
+    const half=Math.PI*pitchRadius, length=2*straight+2*half;
     const position=new T.Vector3(),normal=new T.Vector3(),tangent=new T.Vector3();
     function frame(distance) {
         let s=T.MathUtils.euclideanModulo(distance,length);
         if (s<straight) {
             normal.copy(side); tangent.copy(forward); position.copy(start).addScaledVector(forward,s);
         } else if ((s-=straight)<half) {
-            normal.copy(side).applyAxisAngle(up,s/radius);
+            normal.copy(side).applyAxisAngle(up,s/pitchRadius);
             tangent.crossVectors(up,normal); position.copy(end);
         } else if ((s-=half)<straight) {
             normal.copy(side).negate(); tangent.copy(forward).negate(); position.copy(end).addScaledVector(forward,-s);
         } else {
-            normal.copy(side).applyAxisAngle(up,Math.PI+(s-straight)/radius);
+            normal.copy(side).applyAxisAngle(up,Math.PI+(s-straight)/pitchRadius);
             tangent.crossVectors(up,normal); position.copy(start);
         }
         position.addScaledVector(normal,radius);
@@ -33,7 +33,7 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         const result={geometry,material,pieces:[]};batches.set(geometry.uuid,result);return result;
     }
     if (synthesize) {
-        const vertices=[], indices=[], thickness=.0014;
+        const vertices=[], indices=[], thickness=.00165;
         const distances=[0,straight];
         for (let k=1;k<=32;k++) distances.push(straight+half*k/32);
         distances.push(2*straight+half);

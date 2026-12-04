@@ -9,13 +9,12 @@ The viewer loads one model on demand. The three original A301 routes use their e
 | `?model=swerve` | A301 standalone ratchet swerve | Drive, steer and sequenced axle service |
 | `?model=omnibot` | Completed Mac display STEP | Fixed-axis forward, strafe and turn |
 | `?model=kiwi-v1` | Original electronics | Three-pod forward, strafe and turn |
-| `?model=kiwi-v2` | REV Control Hub and two odometry stations | Three-pod forward, strafe and turn |
-| `?model=kiwi-plate` | Separate 6.35 mm pocketed plate STEP | Geometry inspection |
+| `?model=kiwi-v2` | Pocketed chassis plate, REV Control Hub and two odometry stations | Three-pod forward, strafe, turn and single-pod transmission close-up |
 | `?model=a301-mac-chassis` | Mac full chassis export | Assembly inspection |
 | `?model=a301-v3` | Tested machined pod, source design v6 | Assembly inspection |
 | `?model=a301-v3-1` | CAD-only pod, source design v12 | Assembly inspection |
 
-Append a query to `/cad/index.html`. Each family's assembly menu opens its related configurations. Captions, posters, gallery entries and project links are edited in `portfolio-data.json`.
+The default viewer opens Kiwi V2. The old `?model=kiwi-plate` bookmark now opens V2 with its plate isolated. The assembly menu lists V2 first and also offers V1. Append a query to `/cad/index.html`. Each family's assembly menu opens its related configurations. Captions, posters, gallery entries and project links are edited in `portfolio-data.json`.
 
 ## Rebuild
 
@@ -35,4 +34,4 @@ OmniBot uses the three named `hub` occurrences under `Omni wheel better`. Their 
 
 Both Kiwi revisions use the three `Pod Rotation Pulley (1) v9` occurrences and the three named 24 mm stainless REX wheel shafts. The pulley local Z and shaft local X give the steering and drive axes. Projecting the shaft centerline to the pulley center gives a residual under 0.2 mm at each station. The nominal wheel radius is 26 mm. During a turn each pod takes the tangent at its own station. The preview aligns the pods with the chassis stationary before each movement. The V2 source carries multiple vendor configurations for each tracking unit. The default view shows the zero-degree pair. Select an extension or retraction configuration to inspect it.
 
-The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi GT2 drive loops are smooth display solids. The viewer adds an illustrated HTD5 steering route and moving index marks. See [project figures and CAD intake](PROJECT-FIGURES.md) for the pulley assignments and the documented standoff interference. The pocketed plate is a separate design. The three original A301 tours retain their own service sequencing. A301 V3.1 has CAD evidence only.
+The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi GT2 drive loops are smooth display solids. The viewer adds an illustrated HTD5 steering route and moving index marks. See [project figures and CAD intake](PROJECT-FIGURES.md) for the pulley assignments and the documented standoff interference. V2 reads the pocketed plate STEP tessellation at the same detail level as the odometry assembly. The plate and original deck share the same datum and 445 × 6.35 × 323 mm envelope. The viewer substitutes that solid for the stock deck, omits the three tall bumper rails, and retains both odometry mounts. The two source receipts are preserved. During the V2 tour, a generated 14T pinion and 20T spur replace the imported 10T and 24T pair on the same shaft centers. The tour ends with a close-up of wheel drive and HTD5 steering. Stopping or resetting restores the source gears. The three original A301 tours retain their own service sequencing. A301 V3.1 has CAD evidence only.

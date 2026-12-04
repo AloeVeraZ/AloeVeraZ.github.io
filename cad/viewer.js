@@ -1,7 +1,14 @@
 const revision = '2026-12-04';
 
 const byId = id => document.getElementById(id);
-const model = new URLSearchParams(location.search).get('model') || 'swechanum';
+const route = new URL(location.href);
+const requested = route.searchParams.get('model');
+const model = !requested || ['kiwi','kiwi-plate'].includes(requested) ? 'kiwi-v2' : requested;
+if (requested && requested!==model) {
+    route.searchParams.set('model',model);
+    if (requested==='kiwi-plate') route.searchParams.set('part','plate');
+    history.replaceState(null,'',route);
+}
 
 function buildNavigation(entry,words) {
     const select = byId('variants');
@@ -9,7 +16,7 @@ function buildNavigation(entry,words) {
     if (options.length>1) {
         for (const item of options) select.add(new Option(item.label,item.id,false,item.id===model));
         byId('variants-label').hidden=false;
-        select.onchange=()=>{ const url=new URL(location.href);url.searchParams.set('model',select.value);location.assign(url); };
+        select.onchange=()=>{ const url=new URL(location.href);url.searchParams.set('model',select.value);url.searchParams.delete('part');location.assign(url); };
     }
     const details = byId('references');
     details.hidden=false;

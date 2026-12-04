@@ -37,7 +37,7 @@ FORMATS = {
         'portfolio workspace hint keyboard original loading failed missing bounds run stop orient drive spin '
         'strafe steer park openArm closeArm slideOut slideIn explode assemble swerve mecanum swechanum '
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
-        'forward sideways turn alignPods returnHome variantLabel referenceViews kinematic inspectHint cots printed cnc').split()] +
+        'forward sideways turn kiwiPower kiwiSteering alignPods returnHome variantLabel referenceViews kinematic inspectHint cots printed cnc').split()] +
         [('models', ['viewerModel']), ('figures', ['viewerFigure'])],
     'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()],
     'viewerFigure': [(k,'str') for k in 'family url caption'.split()],

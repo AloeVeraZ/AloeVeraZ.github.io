@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {timingBelt} from './timing-belts.js';
+import {addPreviewGears} from './spur-preview.js';
 
 const up=new T.Vector3(0,1,0);
 const center=part=>part.box.getCenter(new T.Vector3());
@@ -30,7 +31,7 @@ export function colorDrivetrain(batches) {
     for (const [key,batch] of grouped) batches.set(key,batch);
 }
 
-export function fitKiwiTransmission(m,batches,parts) {
+export function fitKiwiTransmission(m,batches,parts,preview) {
     const named=pattern=>m.members.find(({piece})=>pattern.test(piece.part.name))?.piece.part;
     const driveMotor=named(/^5000-0002-0001 motor shaft/);
     const steeringMotor=named(/^3417-4008-0016 body/);
@@ -41,6 +42,9 @@ export function fitKiwiTransmission(m,batches,parts) {
     const spindle=joint(m.steer.origin,up,m.mount);
     const servo=joint(center(steeringMotor),up,m.mount);
     const transfer=joint(center(bevel),up,m.steer);
+    const pinion=named(/KPL32-32-10/),spur=named(/^2303-4008-0024$/);
+    m.driveParts=new Set([belt,driveMotor]);
+    m.steeringParts=new Set();
     for (const {piece,names} of m.members) {
         const name=piece.part.name;
         const pod=names.some(n=>/^v4 Pod/i.test(n));
@@ -59,6 +63,27 @@ export function fitKiwiTransmission(m,batches,parts) {
             radial.addScaledVector(m.axle.axis,-radial.dot(m.axle.axis));
             if (radial.length()<.0125) piece.joint=m.axle;
         }
+        if (piece.spinModule || name.startsWith('5000-0002-0001 body')) m.driveParts.add(piece.part);
+        if (piece.joint===servo || piece.joint===m.axle || name.startsWith('Pod Rotation Pulley') || name.startsWith('Wheel Holder')) {
+            m.steeringParts.add(piece.part);
+        }
+        if (preview && (piece.part===pinion || piece.part===spur)) piece.inspectionOnly=true;
+    }
+    if (preview) addPreviewGears(batches,pinion,spur,spindle,transfer);
+    // A single witness stripe on each flange makes the pulley rotation legible
+    // even when the camera cannot resolve individual teeth.
+    const stripe=new T.BoxGeometry(.0035,.00035,.0012);
+    stripe.computeBoundingBox();
+    const stripes={geometry:stripe,material:new T.MeshStandardMaterial({color:0xf1eed4}),pieces:[]};
+    batches.set(stripe.uuid,stripes);
+    for (const {piece} of m.members) {
+        const name=piece.part.name;
+        const drive=name.startsWith('3764N102'), carrier=name.startsWith('Pod Rotation Pulley');
+        if (!drive && !carrier && !name.startsWith('3417-4008-0016 body')) continue;
+        const j=drive ? piece.joint : carrier ? m.steer : servo;
+        const radius=drive ? .0045 : .009;
+        const matrix=new T.Matrix4().makeTranslation(j.origin.x+radius,piece.part.box.max.y+.0002,j.origin.z);
+        stripes.pieces.push({...piece,joint:j,shell:false,matrix,box:stripe.boundingBox.clone().applyMatrix4(matrix)});
     }
     const servoCenter=center(steeringMotor), driveCenter=center(driveMotor), top=center(belt).y;
     const axis=m.steer.origin;
@@ -70,11 +95,24 @@ export function fitKiwiTransmission(m,batches,parts) {
         pitchRadius:.002*14/(2*Math.PI),mount:m.mount,batches});
     const part={name:'HTD5 steering belt',parent:belt.parent,children:[],box:new T.Box3()};
     belt.parent.children.push(part); parts.push(part);
-    const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:.005*16/(2*Math.PI),
+    m.steeringParts.add(part);
+    if (preview) {
+        const pulley=joint=>m.members.find(({piece})=>piece.part.name.startsWith('3764N102') && piece.joint===joint).piece.part;
+        m.inspectParts=[
+            ['Drive motor shaft',driveMotor],['Drive motor pulley',pulley(input)],['GT2 drive belt',belt],
+            ['Driven pulley',pulley(spindle)],['Spindle',named(/^Configurable Shaft/)],['10T input pinion',pinion],
+            ['24T spur gear',spur],['18T bevel pinion',bevel],['52T wheel bevel gear',named(/^AXON-ROBOTICS_52T/)],
+            ['HTD5 servo pulley',steeringMotor.parent],['HTD5 steering belt',part],['Pod steering pulley',named(/^Pod Rotation Pulley/)]
+        ];
+    }
+    const steeringPitch=.005*16/(2*Math.PI);
+    const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:steeringPitch+.0011,pitchRadius:steeringPitch,
         width:.006,part,mount:m.mount,batches,synthesize:true,steering:true});
-    m.transmission=()=>{
-        // 52:18 bevel pair and 24:10 external spur pair, in the pod frame.
-        const output=m.spin*52/18, motor=m.angle-output*24/10;
+    m.transmission=(tour)=>{
+        // Positive carrier motion advances the spindle reference. Spur mesh
+        // reverses the sign; the bevel pair changes from vertical to axle axis.
+        const ratio=preview && tour ? 20/14 : 24/10;
+        const output=m.spin*52/18, motor=m.angle-output*ratio;
         rotate(input,motor);rotate(spindle,motor);rotate(transfer,output);rotate(servo,m.angle);
         upper(motor);lower(m.angle);
     };

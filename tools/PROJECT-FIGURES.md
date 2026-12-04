@@ -24,7 +24,7 @@ For assemblies, STEP with named components in their assembled positions is ideal
 
 ## Drive previews
 
-Kiwi uses teal for the 14-tooth GT2 wheel-drive pulleys and belt, and amber for the lower 16-tooth HTD5 steering pair. The upper smooth belt comes from the display STEP. The lower belt is reconstructed on the CAD pulley axes using the supplied two-belt reference. The reference records an overlap with a frame standoff. The displayed route illustrates steering travel and does not establish physical clearance. Wheel spin drives the 52:18 bevel pair and the 24:10 spur pair in the rotating carrier frame. V2 suppresses the three tall bumper rails while keeping the triangular plate and tracking-wheel mounts.
+Kiwi uses teal for the 14-tooth GT2 wheel-drive pulleys and belt, and amber for the lower 16-tooth HTD5 steering pair. The upper smooth belt comes from the display STEP. The lower belt is reconstructed on the CAD pulley axes using the supplied two-belt reference. The reference records an overlap with a frame standoff. The displayed route illustrates steering travel and does not establish physical clearance. The original transmission uses a 10:24 spur pair and an 18:52 bevel pair. The V2 kinematic tour substitutes a 14:20 spur pair on the same centers. The full chain is visible in the drive close-up, followed by the servo belt wrapped around both 16T steering pulleys. V2 uses the supplied pocketed plate without the three tall bumper rails and retains both tracking-wheel mounts.
 
 OmniBot uses the fixed hub axes and the centers of the two staggered roller rows. The kinematic preview applies lateral travel to the rollers passing through the estimated ground-contact region. The index marks show motion on otherwise symmetric surfaces.
 

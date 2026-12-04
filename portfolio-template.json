@@ -63,6 +63,8 @@
         "forward": "Driving forward",
         "sideways": "Strafing sideways",
         "turn": "Turning about the chassis center",
+        "kiwiPower": "Motor → drive pulley → 14:20 spur pair → bevel gears → wheel",
+        "kiwiSteering": "HTD5 belt turns the pod steering pulley",
         "alignPods": "Aligning the three pods",
         "returnHome": "Retracing the path to the starting pose",
         "variantLabel": "Assembly",

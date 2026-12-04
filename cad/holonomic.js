@@ -69,7 +69,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         } else if (group !== path[0]) piece.joint=mount(group);
     }
     for (const m of stations) {
-        if (m.steer) fitKiwiTransmission(m,batches,parts);
+        if (m.steer) fitKiwiTransmission(m,batches,parts,model==='kiwi-v2');
         else fitOmniRollers(m,batches);
     }
     if (stations.length) colorDrivetrain(batches);
@@ -79,13 +79,13 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     grid.position.y=floorY-.0001; grid.visible=false;
     scene.add(grid);
     let explosion=0;
-    function manual(value) {
+    function manual(value,tour=false) {
         explosion=value;
         for (const m of mounts) m.matrix.makeTranslation(m.delta.x*value,m.delta.y*value,m.delta.z*value);
         for (const m of stations) {
             if (m.steer) rotate(m.steer,m.angle);
             rotate(m.axle,m.spin);
-            m.transmission();
+            m.transmission(tour);
         }
     }
 
@@ -112,9 +112,34 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         });
         if (m.rollers) prepareRollerMotion(m);
     }
-    const phaseLength=4, half=phaseLength*moves.length, duration=2*half;
+    const phaseLength=4, half=phaseLength*moves.length, travelTime=2*half;
+    const detailStation=model==='kiwi-v2' ? stations[0] : null;
+    const duration=travelTime+(detailStation ? 10 : 0);
+    if (detailStation) {
+        shot.box=new T.Box3();
+        for (const parts of [detailStation.driveParts,detailStation.steeringParts]) {
+            for (const part of parts) shot.box.union(part.box);
+        }
+    }
     function sample(t) {
-        const reverse=t>half, elapsed=reverse ? duration-t : t;
+        shot.parts=null;
+        shot.detail=0;
+        if (detailStation && t>travelTime) {
+            const s=t-travelTime;
+            body.identity();grid.position.x=grid.position.z=0;grid.visible=true;
+            shot.detail=ease(s/1.1)*ease((10-s)/1.1);
+            const powering=s<4.7 || s>=8.45;
+            if (shot.detail>.45) shot.parts=powering ? detailStation.driveParts : detailStation.steeringParts;
+            const motorTurns=ease((s-.7)/4)-ease((s-8.1)/1.6);
+            const steering=ease((s-4.7)/1.8)-ease((s-6.8)/1.65);
+            for (const m of stations) {
+                m.angle=m===detailStation ? steering*Math.PI*.48 : 0;
+                m.spin=m===detailStation ? -motorTurns*4*Math.PI*(14/20)*(18/52) : 0;
+            }
+            manual(0,true);
+            return powering ? 'kiwiPower' : 'kiwiSteering';
+        }
+        const reverse=t>half, elapsed=reverse ? travelTime-t : t;
         const progress=moves.map((_,i)=>clamp(elapsed/phaseLength-i,0,1));
         const align=stations[0]?.steer ? .27 : 0;
         const drive=progress.map(p=>ease((p-align)/(1-align)));
@@ -134,14 +159,16 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
             });
             if (m.rollers) sampleRollers(m,drive);
         }
-        manual(0);
+        manual(0,true);
         const index=Math.min(moves.length-1,Math.floor(elapsed/phaseLength));
         return reverse ? 'returnHome' : progress[index]<align ? 'alignPods' : moves[index].key;
     }
     function reset() {
+        shot.detail=0;shot.parts=null;
         for (const m of stations) { m.angle=m.spin=0; for (const r of m.rollers || []) r.angle=0; }
         body.identity(); grid.visible=false; grid.position.x=grid.position.z=0; manual(0);
     }
     reset();
-    return {body,shot,duration,floorY,manual,sample,reset,stopAt:t=>t<half ? 0 : duration,get explosion(){return explosion;}};
+    return {body,shot,duration,floorY,manual,sample,reset,podParts:stations.map(m=>m.inspectParts).filter(Boolean),
+        stopAt:t=>t<half ? 0 : t>travelTime ? duration : travelTime,get explosion(){return explosion;}};
 }

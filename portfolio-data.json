@@ -88,6 +88,8 @@
         "forward": "Driving forward",
         "sideways": "Strafing sideways",
         "turn": "Turning about the chassis center",
+        "kiwiPower": "Motor → drive pulley → 14:20 spur pair → bevel gears → wheel",
+        "kiwiSteering": "HTD5 belt turns the pod steering pulley",
         "alignPods": "Aligning the three pods",
         "returnHome": "Retracing the path to the starting pose",
         "variantLabel": "Assembly",
@@ -143,6 +145,17 @@
                 "single": false
             },
             {
+                "id": "kiwi-v2",
+                "project": "kiwi-swerve-drivetrain",
+                "family": "Kiwi Swerve",
+                "label": "Kiwi V2 · Odometry",
+                "brief": "Three pods and two tracking wheels mount to the pocketed plate. Inspect the original 10:24 spur pair, or run the 14:20 gearing preview. Teal follows wheel drive and amber follows HTD5 steering.",
+                "poster": "stills/2026-12-04/kiwi-v2-pocketed.webp",
+                "imported": true,
+                "drive": true,
+                "single": false
+            },
+            {
                 "id": "kiwi-v1",
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
@@ -152,28 +165,6 @@
                 "imported": true,
                 "drive": true,
                 "single": false
-            },
-            {
-                "id": "kiwi-v2",
-                "project": "kiwi-swerve-drivetrain",
-                "family": "Kiwi Swerve",
-                "label": "Kiwi V2 · Odometry",
-                "brief": "A smaller REV Control Hub runs Angelo’s Kiwi software and leaves room for two tracking wheels. The perimeter bumper is hidden to expose the wheels. Teal follows wheel drive. Amber follows pod steering.",
-                "poster": "stills/2026-12-04/kiwi-v2-drive-preview.webp",
-                "imported": true,
-                "drive": true,
-                "single": false
-            },
-            {
-                "id": "kiwi-plate",
-                "project": "kiwi-swerve-drivetrain",
-                "family": "Kiwi Swerve",
-                "label": "Kiwi · Pocketed plate",
-                "brief": "Inspect the separate 6.35 mm pocketed plate design.",
-                "poster": "figures/2026-12-04/kiwi-plate.webp",
-                "imported": true,
-                "drive": false,
-                "single": true
             },
             {
                 "id": "a301-mac-chassis",
@@ -563,7 +554,7 @@
                     "figures": [
                         {
                             "src": "assets/project-figures/kiwi-swerve-drivetrain.webp",
-                            "caption": "The V1 electronics enclosure and the V2 chassis with its bumper hidden to show the wheel stations.",
+                            "caption": "The V1 electronics enclosure and the V2 pocketed chassis plate with its three exposed wheel stations.",
                             "alt": "Two generations of Kiwi. V1 · Original electronics and V2 · Odometry chassis.",
                             "width": 1280,
                             "height": 768

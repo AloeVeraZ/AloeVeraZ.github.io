@@ -30,7 +30,7 @@ function createRenderer() {
 
 // Preserve the named STEP hierarchy while batching repeated fasteners and other
 // shared geometry. Each draw instance still maps to its original CAD component.
-function readAssembly(gltf,entry) {
+function readAssembly(gltf,entry,plate) {
     const root = { name: '', children: [], box: new T.Box3() };
     const parts = [], batches = new Map();
     const shellCache = new Map();
@@ -39,14 +39,18 @@ function readAssembly(gltf,entry) {
     // Put their original vertical axis along the viewer's Y-up floor normal.
     gltf.scene.rotation.x = entry.imported && entry.id!=='omnibot' ? 0 : -Math.PI/2;
     gltf.scene.updateMatrixWorld(true);
-    function walk(node, parent) {
-        const index = gltf.parser.associations.get(node)?.nodes;
-        const name = gltf.parser.json.nodes[index]?.name;
+    function addPart(name,parent) {
+        const part={name,parent,children:[],box:new T.Box3()};
+        parent.children.push(part);
+        parts.push(part);
+        return part;
+    }
+    function walk(node, parent, asset) {
+        const index = asset.parser.associations.get(node)?.nodes;
+        const name = asset.parser.json.nodes[index]?.name;
         let part = parent;
         if (name) {
-            part = { name: name.trim(), parent, children: [], box: new T.Box3() };
-            parent.children.push(part);
-            parts.push(part);
+            part = addPart(asset===plate && parent===root.children[0] ? 'Pocketed chassis plate' : name.trim(),parent);
         }
         if (node.isMesh) {
             let shells = [node.geometry];
@@ -66,16 +70,23 @@ function readAssembly(gltf,entry) {
                 // Three tall perimeter rails share a CAD compound with the
                 // 6.35 mm plate and the two much smaller odometry mounts.
                 if (kiwiFrame && extent.y>.035 && extent.x>.18 && extent.z>.12) continue;
-                const piece = { part, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
-                for (let ancestor = part; ancestor; ancestor = ancestor.parent) ancestor.box.union(box);
+                // The pocketed STEP uses the same three mounting axes and Y datum.
+                if (kiwiFrame && extent.x>.4 && extent.y<.007 && extent.z>.3) continue;
+                const owner=kiwiFrame ? addPart('Odometry mount · '+(extent.x>extent.z ? 'transverse' : 'longitudinal'),part.parent) : part;
+                const piece = { part:owner, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
+                for (let ancestor = owner; ancestor; ancestor = ancestor.parent) ancestor.box.union(box);
                 const key = geometry.uuid + node.material.uuid;
                 if (!batches.has(key)) batches.set(key, { geometry, material:node.material, pieces: [] });
                 batches.get(key).pieces.push(piece);
             }
         }
-        node.children.forEach(child => walk(child, part));
+        node.children.forEach(child => walk(child, part, asset));
     }
-    walk(gltf.scene, root);
+    walk(gltf.scene, root, gltf);
+    if (plate) {
+        plate.scene.updateMatrixWorld(true);
+        walk(plate.scene,root.children[0],plate);
+    }
     return { root, parts: parts.filter(part => !part.box.isEmpty()), batches };
 }
 
@@ -103,12 +114,14 @@ export async function inspect(model, words, entry, revision) {
     const modelDirectory = software ? 'models/software/' : 'models/';
     const directory = 'models/' + revision + '/' + model + '/';
     const url = entry.imported ? directory+(software ? 'light.glb' : 'assembly.glb') : modelDirectory+model+'.glb';
-    const [gltf,joints,record] = await Promise.all([
-        new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url),
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const [gltf,joints,record,plate] = await Promise.all([
+        loader.loadAsync(url),
         entry.drive ? fetch(directory+'joints.json').then(r=>{if (!r.ok) throw Error('Missing CAD pivots');return r.json();}) : [],
-        entry.imported ? fetch(directory+'asset.json').then(r=>{if (!r.ok) throw Error('Missing CAD revision');return r.json();}) : null
+        entry.imported ? fetch(directory+'asset.json').then(r=>{if (!r.ok) throw Error('Missing CAD revision');return r.json();}) : null,
+        model==='kiwi-v2' ? loader.loadAsync('models/'+revision+'/kiwi-plate/'+(software?'light.glb':'assembly.glb')) : null
     ]);
-    const { root, parts, batches } = readAssembly(gltf,entry);
+    const { root, parts, batches } = readAssembly(gltf,entry,plate);
     if (!batches.size) throw new Error('Empty CAD assembly');
     const bounds = root.box;
     const size = bounds.getSize(vec()), center = midpoint(bounds), span = Math.max(size.x, size.y, size.z);
@@ -205,8 +218,9 @@ export async function inspect(model, words, entry, revision) {
     const transform = new T.Matrix4(), matrix = new T.Matrix4(), offset = vec();
     function pose() {
         visibleBounds.makeEmpty();
+        const focusParts=simulation.shot.parts;
         for (const batch of batches.values()) {
-            if (selected && !batch.ghost) {
+            if ((selected || focusParts) && !batch.ghost) {
                 batch.ghost = new T.InstancedMesh(batch.geometry,ghostMaterial,batch.pieces.length);
                 batch.ghost.frustumCulled = false;
                 batch.ghost.userData.pieces = [];
@@ -215,12 +229,14 @@ export async function inspect(model, words, entry, revision) {
             batch.solid.count = 0;
             if (batch.ghost) batch.ghost.count = 0;
             for (const piece of batch.pieces) {
+                if ((piece.tourOnly && !playing) || (piece.inspectionOnly && playing)) continue;
                 if (piece.alternative && !(selected && under(selected,piece.alternative))) continue;
                 transform.copy(simulation.body);
                 if (piece.joint) transform.multiply(piece.joint.matrix);
                 matrix.multiplyMatrices(transform,piece.matrix);
                 visibleBounds.union(displaced.copy(piece.box).applyMatrix4(transform));
-                const mesh = selected && !matchesSelection(piece.part) ? batch.ghost : batch.solid;
+                const ghost=(selected && !matchesSelection(piece.part)) || (focusParts && !focusParts.has(piece.part));
+                const mesh = ghost ? batch.ghost : batch.solid;
                 mesh.userData.pieces[mesh.count] = piece;
                 mesh.setMatrixAt(mesh.count++,matrix);
             }
@@ -283,7 +299,7 @@ export async function inspect(model, words, entry, revision) {
         for (const batch of batches.values()) {
             const vertices=batch.geometry.attributes.position;
             for (const piece of batch.pieces) {
-                if (piece.alternative) continue;
+                if (piece.alternative || piece.tourOnly) continue;
                 if (entry.drive) cacheDriveFootprint(vertices,piece,piece.shell ? batch.geometry.index.array : null);
                 view.multiplyMatrices(camera.matrixWorldInverse,piece.matrix);
                 if (piece.shell) {
@@ -321,6 +337,7 @@ export async function inspect(model, words, entry, revision) {
     const wheelView = model==='swerve' ? new T.Vector3(1,.48,-.95).normalize() :
         new T.Vector3(.88,.58,Math.sign(homeDirection.z)*1.35).normalize();
     const explodedView = new T.Vector3(.82,.9,Math.sign(homeDirection.z)*1.55).normalize();
+    const transmissionView = new T.Vector3(1.65,.72,.70).normalize();
     function heightFor(box) {
         projected.copy(box).applyMatrix4(camera.matrixWorldInverse).getSize(extents);
         return Math.max(extents.y,extents.x/aspect);
@@ -337,7 +354,17 @@ export async function inspect(model, words, entry, revision) {
             for (const cell of driveCells.values()) projected.union(cellBox.copy(cell).applyMatrix4(driveProjection));
             const half=Math.max(projected.max.y,-projected.min.y,projected.max.x/aspect,-projected.min.x/aspect);
             const blend=T.MathUtils.smoothstep(Math.min(tourTime,simulation.duration-tourTime),0,.65);
-            setHeight(T.MathUtils.lerp(homeHeight,half*2.24,blend));
+            const wide=T.MathUtils.lerp(homeHeight,half*2.24,blend);
+            const {detail,box}=simulation.shot;
+            if (detail) {
+                box.getCenter(focus);
+                target.lerp(focus,detail);
+                direction.copy(homeDirection).lerp(transmissionView,detail).normalize();
+                orbit.target.copy(target);
+                camera.position.copy(target).addScaledVector(direction,span*4);
+                camera.lookAt(target);camera.updateMatrixWorld(true);
+            }
+            setHeight(detail ? T.MathUtils.lerp(wide,heightFor(box)*1.2,detail) : wide);
             return;
         }
         const {detail,wheel,overview,box} = simulation.shot;
@@ -388,21 +415,39 @@ export async function inspect(model, words, entry, revision) {
     const component = el('component');
     const assembly = root.children.length===1 ? root.children[0] : root;
     const groups = assembly.children.filter(p=>!p.box.isEmpty());
+    const platePart=plate && groups.find(p=>p.name==='Pocketed chassis plate');
     if (!groups.length && assembly.name) groups.push(assembly);
     component.add(new Option(words.allParts,''));
     for (const [category] of categories) component.add(new Option(words[category],'category-'+category));
+    const podParts=new Set();
+    for (const [index,items] of (simulation.podParts || []).entries()) {
+        const list=document.createElement('optgroup');
+        list.label='Pod '+(index+1)+' · transmission';
+        for (const [label,part] of items) {
+            list.append(new Option(label,String(parts.indexOf(part))));
+            podParts.add(part);
+        }
+        component.append(list);
+    }
     groups.forEach(p=>{
+        if (podParts.has(p)) return;
         if (categoriesByName.some(([key,pattern])=>categories.has(key) && pattern.test(p.name) &&
             /^(CNC (plates|parts)|COTS parts|3D printed parts)$/i.test(p.name))) return;
         const peers=groups.filter(other=>other.name===p.name);
         const label=peers.length>1 ? p.name+' · '+(peers.indexOf(p)+1) : p.name;
-        component.add(new Option(label,String(parts.indexOf(p))));
+        const option=new Option(label,String(parts.indexOf(p)));
+        if (p===platePart) component.insertBefore(option,component.children[1] || null);
+        else component.add(option);
     });
     component.onchange = () => {
         selected = component.value.startsWith('category-') ? categories.get(component.value.slice(9)) :
             component.value ? parts[Number(component.value)] : null;
         pose(); render();
     };
+    if (platePart && new URLSearchParams(location.search).get('part')==='plate') {
+        selected=platePart;
+        component.value=String(parts.indexOf(selected));
+    }
     function updateCut() {
         const axis = el('section').value.toLowerCase();
         el('cut-control').hidden = !axis;
