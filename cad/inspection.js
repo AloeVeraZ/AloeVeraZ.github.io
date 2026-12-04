@@ -246,13 +246,37 @@ export async function inspect(model, words, entry, revision) {
         camera.right = camera.top*aspect; camera.left = -camera.right;
         camera.updateProjectionMatrix();
     }
+    // A triangular chassis leaves two corners of its rectangular envelope
+    // empty. Fit its projected CAD silhouette once, keeping the orbit center
+    // and the resting view consistent across portrait and landscape.
+    let silhouette = null;
+    if (entry.imported) {
+        camera.position.copy(center).addScaledVector(homeDirection,span*4);
+        camera.lookAt(center);
+        camera.updateMatrixWorld(true);
+        const projectedVertex=vec(), view=new T.Matrix4(), outline=new T.Box3();
+        for (const batch of batches.values()) {
+            const vertices=batch.geometry.attributes.position;
+            for (const piece of batch.pieces) {
+                if (piece.alternative) continue;
+                view.multiplyMatrices(camera.matrixWorldInverse,piece.matrix);
+                for (let i=0;i<vertices.count;i++) {
+                    outline.expandByPoint(projectedVertex.fromBufferAttribute(vertices,i).applyMatrix4(view));
+                }
+            }
+        }
+        silhouette=outline.getSize(vec());
+        const mid=outline.getCenter(vec());
+        center.addScaledVector(vec().setFromMatrixColumn(camera.matrixWorld,0),mid.x)
+              .addScaledVector(vec().setFromMatrixColumn(camera.matrixWorld,1),mid.y);
+    }
     function homeView() {
         camera.position.copy(center).addScaledVector(homeDirection,span*4);
         camera.zoom = 1;
         orbit.target.copy(center);
         orbit.update();
         camera.updateMatrixWorld(true);
-        const extent = projected.copy(bounds).applyMatrix4(camera.matrixWorldInverse).getSize(offset);
+        const extent = silhouette || projected.copy(bounds).applyMatrix4(camera.matrixWorldInverse).getSize(offset);
         homeHeight = Math.max(extent.y,extent.x/aspect)*1.16;
         setHeight(homeHeight);
     }
