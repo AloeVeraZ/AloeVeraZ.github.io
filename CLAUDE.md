@@ -15,13 +15,23 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
 - Run `python tools/check-data.py` after touching the data; `--fix` also copies the words
   into `index.html`'s first-paint copy.
 - The levels and looks never keep their own copy of the content: they show the one page.
+- The one exception is the hidden admin panel (`admin.js`): a developer's tool, not content,
+  so its words stay in that file. Typing "aloe" outside a text field, or five quick taps anywhere on
+  the footer but its links, fetches it; its top bar drags it about. It drives the page only through `window.portfolioAdmin`
+  in portfolio.js; a level picked there is held (`adminLock`) until "Return to automatic".
+
+## The eye shuts when left alone
+
+- Twenty seconds after the last press on the page a woken eye shuts again (`EYE_DOZE_MS`,
+  `dozeEye` in portfolio.js, `doze()` in iris.js and ego.js): the rouse played backwards, back
+  to the sleeping line, until the next press.
 
 ## Which switches have a transition
 
 - Changing the backdrop (Eye to Space and back, at Medium and High) is never a cut: a crack in
   the background (`.vapor-rift`, `triggerVaporEvent` in `portfolio.js`) splits open, light
   spreads from it (`.rift-light`), the backdrop changes under the light, and the light clears.
-  A click on a crack, two quick presses on the slider, or Enter on it starts one. Anything
+  A click on a crack, or the Look switch in the hidden admin panel, starts one. Anything
   added later that switches the page's look at a press gets a transition too.
 - Changing the effects level has none: the page picks levels for itself and applies them at
   once. Don't bring back `shift`/`warp` or the View Transition snapshots for it.
@@ -37,7 +47,8 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
 - Otherwise a fresh visit starts at High. The frame monitor (`monitorPerformance`) steps down a
   level after three slow one-second windows and tries the next one up after five smooth ones,
   doubling the wait after a failed trial. High's shader failing caps the tab at Medium
-  (`limitToMedium`). The slider in the footer's Display settings only sets the maximum.
+  (`limitToMedium`). There is no setting for visitors: the footer's Display settings were
+  taken out, and only the hidden admin panel picks a level by hand.
 
 ## What each level has to run on
 

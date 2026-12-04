@@ -30,14 +30,12 @@ SECTION_IDS = ['about', 'skills', 'projects', 'archive', 'contact']
 # A kind is 'str', 'int', 'bool', ['str'] (a list of strings), another format's
 # name, or a list holding one name (a list of those).
 FORMATS = {
-    'data': [('profile', 'profile'), ('graphicsHint', 'graphicsHint'), ('displaySettings', 'displaySettings'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
+    'data': [('profile', 'profile'), ('graphicsHint', 'graphicsHint'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
              ('collections', ['collection']), ('projects', ['project'])],
     'link': [('type', 'str'), ('label', 'str'), ('url', 'str')],
     'profile': [('name', 'str'), ('title', 'str'), ('badge', 'str'), ('tagline', 'str'),
                 ('actions', ['link']), ('links', ['link'])],
     'graphicsHint': [('message', 'str'), ('dismiss', 'str')],
-    'displaySettings': [(key, 'str') for key in ('title', 'current', 'maximum', 'none', 'medium', 'high',
-                                                 'instructions', 'automatic', 'pending', 'unavailable', 'noScript')],
     'sections': [(name, 'section') for name in SECTION_IDS],
     'section': [('menu', 'str'), ('label', 'str'), ('title', 'str'), ('summary', 'str')],
     'about': [('label', 'str'), ('title', 'str'), ('summary', 'str'), ('roles', ['role']),

@@ -23,9 +23,6 @@ html[data-effects="high"][data-ego] {
     --blue: #c4a8ff;
     --blue-light: #cdb6ff;
     --blue-soft: #e3b3ff;
-    --radius-card: .625rem;
-    --radius-control: 999px;
-    --radius-surface: .75rem;
     --glass-surface-dense: rgba(16, 10, 32, .96);
     --glass-edge-paint: transparent;
     --glass-sheen: none;
@@ -190,7 +187,7 @@ html[data-effects="high"][data-ego] .modal-overlay { background: rgba(4, 2, 9, .
 html[data-effects="high"][data-ego] .modal-card {
     background: var(--y2k-pane);
     border: 1px solid rgba(196, 172, 255, .36);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-sheet);
     box-shadow: 0 0 44px rgba(120, 80, 255, .3);
 }
 html[data-effects="high"][data-ego] .modal-overview {
@@ -200,7 +197,7 @@ html[data-effects="high"][data-ego] .modal-overview {
 html[data-effects="high"][data-ego] .modal-overview-item {
     background: var(--y2k-pane);
     border: 1px solid rgba(196, 172, 255, .24);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-floor);
     box-shadow: none;
 }
 html[data-effects="high"][data-ego] :is(.modal-image, .modal-image.is-certificate, .modal-image.has-motion-media, .modal-media-item, .modal-media-item.media-contain, .modal-media-item.is-motion-media) {

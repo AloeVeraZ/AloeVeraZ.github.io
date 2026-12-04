@@ -15,9 +15,6 @@ html[data-effects="medium"][data-iris] {
     --blue: #c4a8ff;
     --blue-light: #cdb6ff;
     --blue-soft: #e3b3ff;
-    --radius-card: .625rem;
-    --radius-control: 999px;
-    --radius-surface: .75rem;
     --glass-surface: var(--iris-pane);
     --glass-surface-dense: rgba(16, 10, 32, .96);
     --glass-edge-paint: transparent;
@@ -201,7 +198,7 @@ html[data-effects="medium"][data-iris] .modal-overlay { background: rgba(4, 2, 9
 html[data-effects="medium"][data-iris] .modal-card {
     background: var(--iris-pane);
     border: 1px solid rgba(196, 172, 255, .36);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-sheet);
     box-shadow: 0 0 44px rgba(120, 80, 255, .3);
 }
 html[data-effects="medium"][data-iris] .modal-overview {
@@ -211,7 +208,7 @@ html[data-effects="medium"][data-iris] .modal-overview {
 html[data-effects="medium"][data-iris] .modal-overview-item {
     background: var(--iris-pane);
     border: 1px solid rgba(196, 172, 255, .24);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-floor);
     box-shadow: none;
 }
 html[data-effects="medium"][data-iris] :is(.modal-image, .modal-image.is-certificate, .modal-image.has-motion-media, .modal-media-item, .modal-media-item.media-contain, .modal-media-item.is-motion-media) {

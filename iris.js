@@ -491,6 +491,10 @@
     let shownAt = 0, wakeAt = -1, waking = false, wakeTimers = [], kick = 0, dieAt = -1, dieMs = 1, birthStart = -Infinity, born = 1, frenzyUntil = -1, nextDart = 0;
     let yawVelocity = 0, pitchVelocity = 0;
     let asleep = false, rouseAt = -1, blank = 0, skin = 0, sleep = 0;
+    // Dozing off (doze()): the waking played backwards, the lids coming down over a plain
+    // ball and the line of light coming back where it lies; `dozed` is told when it is shut.
+    const DOZE_MS = 1600;
+    let dozeAt = -1, dozed = null;
     const turn = new Float32Array(9);
 
     const compile = (type, source) => {
@@ -756,6 +760,18 @@
             if (blank <= 0) rouseAt = -1;
             moving = true;
         }
+        if (dozeAt >= 0) {
+            const k = clamp((now - dozeAt) / DOZE_MS, 0, 1);
+            open = 1 - smooth(0, .5, k);
+            skin = smooth(.25, .6, k);
+            blank = smooth(.3, .7, k);
+            sleep = smooth(.4, 1, k);
+            wantYaw *= .9;
+            wantPitch *= .9;
+            blinkAt = -1;
+            moving = true;
+            if (k >= 1) fallAsleep();
+        }
         // Dying, on the way out: the pupil blows, it rolls up and away, and the lids come down.
         if (dieAt >= 0) {
             const k = clamp((now - dieAt) / dieMs, 0, 1);
@@ -860,6 +876,18 @@
             wakeUp();
             wake();
         }, after + BIRTH_MS + GATHER_MS));
+    };
+    // Shut again, as the page first has it, until the next rouse().
+    const fallAsleep = () => {
+        dozeAt = -1;
+        asleep = true;
+        canvas.dataset.asleep = '';
+        born = open = 0;
+        blank = skin = sleep = 1;
+        birthStart = shownAt = Infinity;
+        const done = dozed;
+        dozed = null;
+        done?.();
     };
     // Where its iris is on the screen, for what portfolio.js draws round it.
     const irisAt = () => {
@@ -975,7 +1003,8 @@
             born = 1;
             birthStart = -Infinity;
             asleep = sleeping && !reducedMotion.matches;
-            rouseAt = -1;
+            rouseAt = dozeAt = -1;
+            dozed = null;
             blank = skin = sleep = 0;
             delete canvas.dataset.asleep;
             if (asleep) {
@@ -1012,10 +1041,28 @@
             beginBirth(ROUSE_MS);
             wake();
         },
+        // Left alone a while (portfolio.js): the lids come down and it is asleep again, the
+        // line of light where it lies. False when it is busy (building, waking, dying, gone).
+        doze(done) {
+            if (!shown || asleep || dozeAt >= 0 || reducedMotion.matches) return false;
+            if (dieAt >= 0 || rouseAt >= 0 || born < 1 || performance.now() < shownAt + 1500) return false;
+            clearTimeout(lookTimer);
+            wakeTimers.forEach(id => clearTimeout(id));
+            wakeTimers = [];
+            wakeAt = frenzyUntil = -1;
+            waking = false;
+            followUntil = 0;
+            dozeAt = performance.now();
+            dozed = done;
+            wake();
+            return true;
+        },
         // On the way out (portfolio.js): it dies over `ms`, and is put away after. Asleep, it
         // is shut already and simply goes.
         die(ms) {
             if (!shown || reducedMotion.matches || asleep) return;
+            dozeAt = -1;
+            dozed = null;
             dieAt = performance.now();
             dieMs = ms;
             clearTimeout(blinkTimer);
@@ -1037,7 +1084,8 @@
             wakeTimers = [];
             followUntil = 0;
             asleep = false;
-            rouseAt = -1;
+            rouseAt = dozeAt = -1;
+            dozed = null;
             clearTimeout(blinkTimer);
             clearTimeout(lookTimer);
             clearTimeout(followTimer);

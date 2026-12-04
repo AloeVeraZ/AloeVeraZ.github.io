@@ -213,11 +213,13 @@ button { font: inherit; }
     pointer-events: none;
     transition: opacity 1.4s ease;
 }
+/* Above everything, the hidden admin panel (admin.js) included: with the system cursor
+   hidden at High, a dot under a layer left no pointer at all. */
 .cursor-dot {
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 4000;
+    z-index: 2147483647;
     display: none;
     width: .5rem;
     height: .5rem;
@@ -245,7 +247,7 @@ button { font: inherit; }
 .cursor-dot.is-pressed { width: .375rem; height: .375rem; }
 .cursor-ripple {
     position: fixed;
-    z-index: 3999;
+    z-index: 2147483646;
     width: .625rem;
     height: .625rem;
     pointer-events: none;
@@ -255,7 +257,7 @@ button { font: inherit; }
 }
 .cursor-spark {
     position: fixed;
-    z-index: 3998;
+    z-index: 2147483645;
     width: var(--spark-size, 2px);
     height: var(--spark-size, 2px);
     pointer-events: none;
@@ -2469,45 +2471,6 @@ button:focus-visible,
     .footer-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 }
 
-#display-settings {
-    width: min(23rem, 100%);
-    color: var(--muted);
-    font-size: var(--type-small);
-}
-#display-settings summary {
-    width: fit-content;
-    margin-inline: auto;
-    padding: .65rem .5rem;
-    cursor: pointer;
-}
-.fx-settings-panel {
-    margin: .4rem auto 0;
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    text-align: left;
-}
-.fx-current, .fx-scale { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-#fx-value { font-weight: 700; color: var(--ink); }
-.fx-settings-controls, .fx-availability { display: none; }
-html[data-effects-renderer="hardware"] .fx-settings-controls { display: block; margin-top: 1rem; }
-html[data-effects-renderer="software"] .fx-unavailable,
-html[data-effects]:not([data-effects-renderer]) .fx-pending { display: block; margin-top: .6rem; }
-#fx-level { display: block; width: 100%; height: 44px; accent-color: var(--blue); }
-.fx-scale { font-size: var(--type-label); }
-html[data-renderer-ceiling="medium"] .fx-scale [data-content="displaySettings.high"] { display: none; }
-#fx-slider-hint { margin-block: 1rem; }
-#fx-auto {
-    padding: .5rem .8rem;
-    min-height: 44px;
-    color: var(--ink);
-    background: transparent;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-}
-
 /* -------------------------------------------------------------- mobile nav */
 /* The links used to be hidden outright on narrow screens, which left phones with no
    navigation at all. They become a disclosure panel instead. */
@@ -3329,9 +3292,15 @@ body:has(.modal-overlay.active) { overflow: hidden; }
        back up by half the difference and keeps the centring on the name's
        capitals that the number on the other side of the row has. */
     margin-block-start: calc((var(--collection-name-size) * var(--face-display-cap) - var(--collection-arrow-size)) / 2);
-    border: 1px solid var(--line);
+    /* Solid white with a dark arrow and a black ring round it, so it stands
+       clear of any backdrop: a lilac outline vanished into the eye's lilac
+       characters, which fill the whole page behind these rows. */
+    border: 1px solid #ffffff;
+    /* A rounded square, the same in every look and at every level. */
     border-radius: var(--radius-control);
-    color: var(--blue-light);
+    background-color: #ffffff;
+    color: #0b0614;
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, .78), 0 0 18px 6px rgba(0, 0, 0, .55);
     transition:
         transform .3s var(--ease),
         background-color .25s var(--ease),

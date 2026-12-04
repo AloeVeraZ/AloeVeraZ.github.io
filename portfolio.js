@@ -95,7 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const cursorDot = document.querySelector('.cursor-dot');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const EFFECT_LEVELS = ['none', 'medium', 'high'];
-    const EFFECT_NAMES = { none: 'None', medium: 'Medium', high: 'High' };
     const levelStorageKey = 'portfolio-effects-level';
     const lagStorageKey = 'portfolio-effects-lag';
     const storeEffects = (area, key, value) => {
@@ -207,7 +206,9 @@ document.addEventListener('DOMContentLoaded', () => {
         trialTier = '';
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
     };
-    const canTune = () => root.dataset.effectsRenderer === 'hardware' && manualCeiling !== 'none';
+    // The hidden admin panel (admin.js) can hold a level: the frame monitor leaves it alone.
+    let adminLock = false;
+    const canTune = () => root.dataset.effectsRenderer === 'hardware' && manualCeiling !== 'none' && !adminLock;
     const monitoringHint = () => !graphicsHintShown && root.dataset.effectsRenderer === 'software';
     const inputActive = now => now - lastInputAt < PERFORMANCE_WATCH_AFTER_INPUT_MS;
     const canSample = now => !document.hidden && document.hasFocus() && !projectOpen
@@ -655,6 +656,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const sleeping = eyeAsleep && want === EYES[effectsMode];
             if (sleeping) root.dataset.eyeAsleep = '';
             sky.show({ settled: Object.values(EYES).includes(from), sleeping, level: effectsMode });
+            // Brought in awake (another level's eye), it still shuts when left alone.
+            if (!sleeping && want === EYES[effectsMode]) scheduleEyeDoze();
             stillSky.hide();
             cosmos.hide();
             darkensWhenIdle = false;
@@ -848,7 +851,42 @@ document.addEventListener('DOMContentLoaded', () => {
         ripple(x, y);
         shownSkyRenderer?.rouse?.();
         scheduleVaporRift(true);
+        scheduleEyeDoze();
     };
+    /* Left alone, a woken eye shuts again: twenty seconds after the last press on the page
+       its lids come down (the eyes' doze()) and it is asleep, as the page first had it, until
+       the next press. Any press puts it off; a busy eye (still building, a project open, the
+       tab away, a rift opening) is tried again a little later. */
+    const EYE_DOZE_MS = 20000, EYE_DOZE_RETRY_MS = 3000;
+    let eyeDozeTimer = 0;
+    function scheduleEyeDoze(wait = EYE_DOZE_MS) {
+        clearTimeout(eyeDozeTimer);
+        eyeDozeTimer = 0;
+        if (eyeAsleep || reducedMotion.matches) return;
+        eyeDozeTimer = window.setTimeout(dozeEye, wait);
+    }
+    function dozeEye() {
+        eyeDozeTimer = 0;
+        const eye = EYES[effectsMode];
+        if (eyeAsleep || !eye || showingSky !== eye || skyLook[effectsMode] !== 'eye') return;
+        const renderer = shownSkyRenderer;
+        const busy = document.hidden || vaporRiftOpening || document.querySelector('.modal-overlay.active');
+        if (busy || !renderer?.doze?.(() => {
+            if (shownSkyRenderer !== renderer || showingSky !== eye) return;
+            eyeAsleep = true;
+            root.dataset.eyeAsleep = '';
+        })) {
+            scheduleEyeDoze(EYE_DOZE_RETRY_MS);
+            return;
+        }
+        // No new cracks while it shuts; the press that wakes it schedules them again.
+        clearVaporRift();
+        clearTimeout(vaporRiftTimer);
+        vaporRiftTimer = 0;
+    }
+    window.addEventListener('pointerdown', () => {
+        if (eyeDozeTimer) scheduleEyeDoze();
+    }, { passive: true });
     window.addEventListener('pointermove', event => {
         if (!activeVaporRift) {
             if (root.dataset.vaporRiftHover !== undefined) delete root.dataset.vaporRiftHover;
@@ -877,21 +915,6 @@ document.addEventListener('DOMContentLoaded', () => {
             triggerVaporEvent();
         }
     });
-    // By when the press happened, not when the page got round to it: on a machine
-    // that is struggling, quick presses can be answered slowly.
-    const fxInput = document.getElementById('fx-level');
-    const autoButton = document.getElementById('fx-auto');
-    const syncSlider = () => {
-        const available = root.dataset.effectsRenderer === 'hardware';
-        const selected = available ? supportedLevel(manualCeiling || effectsMode) : 'none';
-        fxInput.max = String(EFFECT_LEVELS.indexOf(supportedLevel('high')));
-        fxInput.value = String(EFFECT_LEVELS.indexOf(selected));
-        fxInput.setAttribute('aria-valuetext', EFFECT_NAMES[selected]);
-        fxInput.disabled = !available;
-        document.getElementById('fx-value').textContent = available ? EFFECT_NAMES[effectsMode] : EFFECT_NAMES.none;
-        autoButton.disabled = !available || !manualCeiling;
-    };
-
     const applyEffectsMode = (mode, remember = false, reason = 'manual') => {
         if (root.dataset.effectsRenderer !== 'hardware' && reason !== 'compatibility') return;
         mode = supportedLevel(mode);
@@ -911,7 +934,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const belowCeiling = EFFECT_LEVELS.indexOf(mode) < EFFECT_LEVELS.indexOf(supportedLevel(manualCeiling || 'high'));
             storeEffects('sessionStorage', lagStorageKey, belowCeiling ? mode : '');
         }
-        syncSlider();
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
         if (mode === 'none') {
             stopBackdrops();
@@ -926,79 +948,115 @@ document.addEventListener('DOMContentLoaded', () => {
         startPerformanceMonitor();
     };
 
-    const chooseLevel = level => {
-        if (root.dataset.effectsRenderer !== 'hardware' || !EFFECT_LEVELS.includes(level) || level !== supportedLevel(level)) return;
-        if (manualCeiling === level && effectsMode === level) return;
-        resetPerformanceTuning();
-        if (level !== 'none' && effectsMode !== 'none') skyLook[level] = skyLook[effectsMode];
-        applyEffectsMode(level, true);
-    };
-    autoButton.addEventListener('click', () => {
+    const returnToAutomatic = () => {
         if (root.dataset.effectsRenderer !== 'hardware') return;
+        adminLock = false;
         manualCeiling = null;
         delete root.dataset.effectsCeiling;
         storeEffects('sessionStorage', levelStorageKey, '');
         resetPerformanceTuning();
         applyEffectsMode(effectsMode === 'none' ? 'medium' : effectsMode, false, 'default');
+    };
+
+    /* The hidden admin panel: type "aloe" anywhere outside a text field, or tap the footer five
+       times quickly, and admin.js is fetched and opens over the page. It
+       works the page through this, and only this. */
+    const currentLook = () => skyLook[effectsMode === 'none' ? 'high' : effectsMode];
+    window.portfolioAdmin = {
+        state: () => ({
+            level: effectsMode,
+            reason: effectsReason,
+            renderer: root.dataset.effectsRenderer || 'pending',
+            rendererCeiling: root.dataset.rendererCeiling || 'high',
+            ceiling: manualCeiling || 'automatic',
+            look: currentLook(),
+            eye: effectsMode === 'none' || currentLook() !== 'eye' ? 'hidden' : eyeAsleep ? 'asleep' : 'awake',
+            locked: adminLock,
+            switching: vaporRiftOpening,
+            crack: !!activeVaporRift,
+            reducedMotion: reducedMotion.matches
+        }),
+        levels: () => EFFECT_LEVELS.filter(level => level === supportedLevel(level)),
+        // Held there until unlocked or put back on automatic.
+        setLevel(level) {
+            if (root.dataset.effectsRenderer !== 'hardware' || !EFFECT_LEVELS.includes(level) || level !== supportedLevel(level)) return false;
+            adminLock = true;
+            resetPerformanceTuning();
+            if (level !== 'none' && effectsMode !== 'none') skyLook[level] = skyLook[effectsMode];
+            applyEffectsMode(level, false, 'manual');
+            return true;
+        },
+        // Through a crack, as every switch of look is; at None there is nothing to cross.
+        setLook(look) {
+            if (!['eye', 'stars'].includes(look) || look === currentLook()) return false;
+            if (!riftsEnabled()) {
+                skyLook.medium = skyLook.high = look;
+                eyeAsleep = look === 'eye' && !reducedMotion.matches;
+                return true;
+            }
+            triggerVaporEvent(true);
+            return true;
+        },
+        wakeEye() {
+            if (!eyeAsleep) return false;
+            rouseEye(window.innerWidth / 2, window.innerHeight / 2);
+            return true;
+        },
+        sleepEye() {
+            if (eyeAsleep) return false;
+            dozeEye();
+            return true;
+        },
+        crack() {
+            if (!riftsEnabled() || vaporRiftOpening || activeVaporRift) return false;
+            clearTimeout(vaporRiftTimer);
+            vaporRiftTimer = 0;
+            spawnVaporRift();
+            return !!activeVaporRift;
+        },
+        setLocked(on) {
+            adminLock = !!on;
+            resetPerformanceTuning();
+            startPerformanceMonitor();
+        },
+        automatic: returnToAutomatic,
+        resetSession() {
+            try { sessionStorage.clear(); } catch { /* Nothing stored to forget. */ }
+            location.reload();
+        }
+    };
+    let adminLoad = null;
+    const openAdmin = () => {
+        if (window.portfolioAdminPanel) { window.portfolioAdminPanel.toggle(); return; }
+        if (adminLoad) return;
+        adminLoad = document.createElement('script');
+        adminLoad.src = `admin.js${PORTFOLIO_SCRIPT_QUERY}`;
+        adminLoad.onload = () => window.portfolioAdminPanel?.toggle();
+        adminLoad.onerror = () => { adminLoad.remove(); adminLoad = null; };
+        document.body.append(adminLoad);
+    };
+    const ADMIN_WORD = 'aloe';
+    let adminTyped = '';
+    window.addEventListener('keydown', event => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+        if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+        adminTyped = (adminTyped + event.key.toLowerCase()).slice(-ADMIN_WORD.length);
+        if (adminTyped === ADMIN_WORD) {
+            adminTyped = '';
+            openAdmin();
+        }
+    });
+    let adminTaps = [];
+    // Anywhere on the footer but its links, which go somewhere on the first tap.
+    document.querySelector('footer')?.addEventListener('click', event => {
+        if (event.target.closest?.('a, button')) return;
+        adminTaps = [...adminTaps.filter(at => event.timeStamp - at < 2500), event.timeStamp];
+        if (adminTaps.length >= 5) {
+            adminTaps = [];
+            openAdmin();
+        }
     });
 
-    if (fxInput) {
-        // Native range input handles dragging and arrow keys. A change without a preceding
-        // input can also come from assistive technology.
-        let inputValue = null;
-        fxInput.addEventListener('input', () => {
-            inputValue = fxInput.value;
-            chooseLevel(EFFECT_LEVELS[Number(inputValue)]);
-        });
-        fxInput.addEventListener('change', () => {
-            if (fxInput.value !== inputValue) chooseLevel(EFFECT_LEVELS[Number(fxInput.value)]);
-            inputValue = null;
-        });
-
-        let press = null, lastTap = null;
-        const resetTaps = () => { press = lastTap = null; };
-        fxInput.addEventListener('pointerdown', event => {
-            if (!event.isPrimary || event.button !== 0) { resetTaps(); return; }
-            press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp };
-        });
-        fxInput.addEventListener('pointermove', event => {
-            if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) resetTaps();
-        });
-        fxInput.addEventListener('pointerup', event => {
-            if (press?.id !== event.pointerId) return;
-            const tap = press;
-            press = null;
-            if (fxInput.disabled || vaporRiftOpening || event.timeStamp - tap.at > 450
-                || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) { lastTap = null; return; }
-            if (!riftsEnabled()) {
-                lastTap = null;
-                if (!manualCeiling && effectsMode === 'none') chooseLevel('none');
-                return;
-            }
-            const previous = lastTap;
-            lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, value: fxInput.value, level: effectsMode, type: event.pointerType };
-            if (previous && previous.value === lastTap.value && previous.level === effectsMode && previous.type === event.pointerType
-                && event.timeStamp - previous.at <= 420 && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 16) {
-                lastTap = null;
-                triggerVaporEvent(true);
-            } else if (!manualCeiling) {
-                // A native range emits no change when its current stop is clicked. Give
-                // a second tap time to change the scene before pinning this maximum.
-                const single = lastTap;
-                window.setTimeout(() => {
-                    if (lastTap === single && effectsMode === single.level && !manualCeiling) chooseLevel(single.level);
-                }, 430);
-            }
-        });
-        fxInput.addEventListener('pointercancel', resetTaps);
-        fxInput.addEventListener('blur', resetTaps);
-        fxInput.addEventListener('keydown', event => {
-            resetTaps();
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            if (!event.repeat) triggerVaporEvent(true);
-        });
-    }
     document.addEventListener('visibilitychange', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
         if (document.hidden) {
@@ -1024,7 +1082,6 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
     }, { passive: true });
-    syncSlider();
 
     function mountBackdrops() {
         if (backgroundGrid?.isConnected) return;
@@ -1066,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (effectsMode === 'high') {
             skyLook.medium = skyLook.high;
             applyEffectsMode('medium', false, 'renderer');
-        } else syncSlider();
+        }
     }
     document.addEventListener('portfolio:high-shader-failed', limitToMedium);
     function useNoEffects() {
@@ -2395,7 +2452,7 @@ function setupCursorEffects(cursorDot, reducedMotion) {
     const syncInteractive = target => {
         if (target === lastTarget) return;
         lastTarget = target;
-        const interactive = target instanceof Element && target.closest('a, button, .project-card, .fx-slider');
+        const interactive = target instanceof Element && target.closest('a, button, .project-card');
         cursorDot.classList.toggle('is-interactive', Boolean(interactive));
     };
 
