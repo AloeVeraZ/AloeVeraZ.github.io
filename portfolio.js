@@ -598,6 +598,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    // A sideways trackpad swipe never leaves the page: Safari ignores overscroll-behavior for its
+    // back gesture, so an unclaimed sideways wheel is cancelled. A row that can still scroll that way keeps it.
+    window.addEventListener('wheel', event => {
+        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+        for (let node = event.target instanceof Element ? event.target : null; node; node = node.parentElement) {
+            const room = event.deltaX < 0 ? node.scrollLeft > 0 : node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
+            if (room && /(auto|scroll)/.test(getComputedStyle(node).overflowX)) return;
+        }
+        event.preventDefault();
+    }, { passive: false });
+
     // Where the cursor last was, so an eye a switch brings in looks at it straight away
     // rather than waiting for it to move (ego.js, iris.js).
     window.addEventListener('pointermove', event => {
@@ -1310,6 +1321,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // page, and a render that throws part-way must not leave a project
             // open that nothing can close.
             setupModal();
+            document.getElementById('cad-close').setAttribute('aria-label', data.cadViewer.close);
             renderContent(data);
             renderProfile(data.profile);
             renderAbout(data.about);
@@ -2643,11 +2655,6 @@ function renderContent(data) {
 }
 
 function renderProfile(profile) {
-    const tagline = document.getElementById('hero-tagline');
-    if (!profile.tagline && profile.title) {
-        tagline.textContent = profile.title;
-        tagline.hidden = false;
-    }
     // The hero's buttons are changed where they stand rather than drawn
     // again: they are on screen from the first paint, with the glass and the
     // press already on them.
@@ -3125,7 +3132,7 @@ function renderFeaturedProjects(projects) {
         .filter(project => project.featured)
         .sort((first, second) => (first.featuredOrder ?? Number.MAX_SAFE_INTEGER) - (second.featuredOrder ?? Number.MAX_SAFE_INTEGER))
         .slice(0, 3)
-        .forEach(project => container.appendChild(createProjectCard(project, { autoplayMotion: true })));
+        .forEach(project => container.appendChild(createProjectCard(project)));
     setupFeaturedCarousel(container);
 }
 
@@ -3248,6 +3255,8 @@ function createProjectCard(project, options = {}) {
     const showMotion = () => {
         if (motionImage.classList.contains('is-motion-active')) return;
         // srcset outranks src, so it has to go before the animation can show.
+        motionImage.removeAttribute('data-src');
+        motionImage.removeAttribute('data-srcset');
         motionImage.removeAttribute('srcset');
         motionImage.removeAttribute('sizes');
         motionImage.src = motionImage.dataset.motionSrc;
@@ -3265,8 +3274,8 @@ function createProjectCard(project, options = {}) {
         motionImage.alt = motionImage.dataset.stillAlt || motionImage.alt;
         motionImage.classList.remove('is-motion-active');
     };
-    if (motionImage && options.autoplayMotion) {
-        // A featured card plays its animation as its cover whenever it is near
+    if (motionImage) {
+        // A card plays its animation as its cover whenever it is near
         // the screen, and goes back to the still once it is scrolled well away,
         // so the animation only costs frames while someone could see it.
         motionImage.classList.add('is-motion-autoplay');
@@ -3278,9 +3287,6 @@ function createProjectCard(project, options = {}) {
             sync();
         }, { rootMargin: '200px 0px' }).observe(card);
         reducedMotion.addEventListener?.('change', sync);
-    } else if (motionImage && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-        card.addEventListener('pointerenter', showMotion, { passive: true });
-        card.addEventListener('pointerleave', showStill, { passive: true });
     }
     card._openProject = opener => openModal(project, opener);
     card.addEventListener('click', event => { if (!event.target.closest('a')) card._openProject(card); });
@@ -4400,11 +4406,47 @@ function openModal(project, opener = document.activeElement) {
     // shut off while it is open, and whatever opened it (usually the card)
     // gets the focus back when it closes (setupModal).
     if (!modal.classList.contains('active')) modal._returnFocusTo = opener;
+    // The card pressed, or for a key the card that has the focus: a ring's
+    // clone opens its original, which may be off screen.
+    if (!modal.classList.contains('active')) {
+        modal._origin = [modal._pressedCard, opener?.closest?.('.project-card') || opener].find(isOnScreen) || null;
+        modal._pressedCard = null;
+        aimSheetAt(modal, modal._origin);
+    }
     setPageBehindModalInert(true);
     modal.inert = false;
     modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
     document.getElementById('modal-close')?.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
+}
+
+function isOnScreen(element) {
+    const rect = element?.isConnected && element.getBoundingClientRect();
+    return Boolean(rect?.width) && rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
+}
+
+// Origin awareness: where the project sheet comes from and goes back to, as
+// how far its centre stands from the card's and how much smaller it is there
+// (portfolio.css, .modal-overlay > .modal-card). With no card on screen it
+// rises a little from below, as it always did. The style is read once after
+// writing, so a transition starts from here and not from the last card.
+function aimSheetAt(modal, card) {
+    const sheet = modal.querySelector('.modal-card');
+    // Opening: placed at the card at once. Opened again while it is still
+    // going back, it turns round from where it is (interruptible).
+    const closed = !modal.classList.contains('active');
+    if (closed && sheet.getAnimations().length) return;
+    if (closed) sheet.style.transition = 'none';
+    const rect = isOnScreen(card) ? card.getBoundingClientRect() : null;
+    const set = (name, value) => sheet.style.setProperty(name, value);
+    if (rect) {
+        set('--sheet-from-x', `${(rect.left + rect.width / 2 - sheet.offsetLeft - sheet.offsetWidth / 2).toFixed(1)}px`);
+        set('--sheet-from-y', `${(rect.top + rect.height / 2 - sheet.offsetTop - sheet.offsetHeight / 2).toFixed(1)}px`);
+        set('--sheet-from-scale', Math.min(Math.max(rect.width / sheet.offsetWidth, .3), .96).toFixed(3));
+        set('--sheet-tilt', '8deg');
+    } else ['--sheet-from-x', '--sheet-from-y', '--sheet-from-scale', '--sheet-tilt'].forEach(name => sheet.style.removeProperty(name));
+    void getComputedStyle(sheet).transform;
+    sheet.style.removeProperty('transition');
 }
 
 // Everything under the project modal, the hero included (it sits outside
@@ -4418,14 +4460,30 @@ function setPageBehindModalInert(inert) {
 function setupModal() {
     const modal = document.getElementById('project-modal');
     const modalCard = modal.querySelector('.modal-scroll');
+    const sheet = modal.querySelector('.modal-card');
+    const cadLayer = document.getElementById('cad-layer');
     const close = () => {
         if (!modal.classList.contains('active')) return;
         // Taking a player off the page ends it, sound and all. (Sending it to
         // about:blank first fired its load while the project was still open,
         // which could wake the graphics adapter for a player that never ran.)
+        // The CAD's frame goes the same way, and its WebGL context with it.
         modal.querySelectorAll('iframe').forEach(video => video.remove());
+        modal.classList.remove('showing-cad');
+        sheet.inert = false;
+        cadLayer.inert = true;
         const returnFocusTo = modal._returnFocusTo;
         modal._returnFocusTo = null;
+        // Back into the card it came from, which takes it (peak-end).
+        const landing = isOnScreen(modal._origin) ? modal._origin : null;
+        aimSheetAt(modal, landing);
+        if (landing && !reducedMotion.matches && document.documentElement.dataset.effects !== 'none') {
+            landing.classList.remove('is-landing');
+            void landing.offsetWidth;
+            landing.classList.add('is-landing');
+            landing.addEventListener('animationend', () => landing.classList.remove('is-landing'), { once: true });
+        }
+        modal.classList.add('is-familiar');
         setPageBehindModalInert(false);
         if (returnFocusTo?.isConnected && returnFocusTo !== document.body) returnFocusTo.focus({ preventScroll: true });
         modal.inert = true;
@@ -4436,6 +4494,64 @@ function setupModal() {
         document.dispatchEvent(new CustomEvent('portfolio:modal-close'));
     };
     document.getElementById('modal-close').addEventListener('click', close);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    document.addEventListener('pointerdown', event => {
+        modal._pressedCard = event.target instanceof Element ? event.target.closest('.project-card') : null;
+    }, { capture: true, passive: true });
+    // Rubber banding: at the top of the sheet a finger pulling down stretches
+    // it, giving less the further it goes; let go past a short pull and it
+    // closes, short of that it springs back.
+    let pullFrom = null;
+    let pull = 0;
+    modalCard.addEventListener('touchstart', event => {
+        pull = 0;
+        pullFrom = event.touches.length === 1 && modalCard.scrollTop <= 0 && !modal.classList.contains('showing-cad') ? event.touches[0].clientY : null;
+    }, { passive: true });
+    modalCard.addEventListener('touchmove', event => {
+        if (pullFrom === null) return;
+        const reach = event.touches[0].clientY - pullFrom;
+        if (reach <= 0 && !pull) { pullFrom = null; return; }
+        event.preventDefault();
+        pull = Math.max(reach, 0);
+        sheet.style.transition = 'none';
+        sheet.style.translate = `0 ${(120 * Math.log1p(pull / 120)).toFixed(1)}px`;
+    }, { passive: false });
+    const letGo = () => {
+        if (pullFrom === null) return;
+        pullFrom = null;
+        sheet.style.removeProperty('transition');
+        sheet.style.removeProperty('translate');
+        if (pull > 110) close();
+        pull = 0;
+    };
+    modalCard.addEventListener('touchend', letGo);
+    modalCard.addEventListener('touchcancel', letGo);
+    // View 3D CAD swaps the project sheet for the viewer, full screen, on the
+    // same dark layer; its X closes both, so the visitor lands where closing
+    // the sheet would have left them, on the card that opened it. A new-tab
+    // click (modifier or middle button) still opens the viewer page on its own.
+    document.getElementById('modal-cad-link').addEventListener('click', event => {
+        const link = event.currentTarget;
+        if (!link.href || !modal.classList.contains('active') || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        // The sheet closes out: a project video playing in it stops.
+        sheet.querySelectorAll('iframe').forEach(video => video.remove());
+        const frame = document.createElement('iframe');
+        frame.className = 'cad-frame';
+        frame.title = link.textContent.trim();
+        frame.src = link.href;
+        frame.allow = 'fullscreen';
+        // Escape pressed inside the viewer never reaches this page.
+        frame.addEventListener('load', () => frame.contentWindow?.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); close(); }
+        }));
+        cadLayer.append(frame);
+        sheet.inert = true;
+        cadLayer.inert = false;
+        modal.classList.add('showing-cad');
+        document.getElementById('cad-close').focus({ preventScroll: true });
+    });
+    document.getElementById('cad-close').addEventListener('click', close);
     // A drag that starts in the sheet and ends on the backdrop is not a click
     // outside. This also avoids closing while selecting project text.
     let startedOnBackdrop = false;

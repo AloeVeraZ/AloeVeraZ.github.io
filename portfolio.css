@@ -43,6 +43,14 @@
     --blue-soft: #b9d6f5;
     --indicator-color: #cdb6ff;
     --ease: cubic-bezier(.2,.75,.2,1);
+    /* Motion curves (Motion, at the end of the file). Slow in and slow out for a
+       move between two places on screen, ease-in for a leave, a spring that
+       overshoots and settles for a release, and a back-out that winds up first. */
+    --ease-in: cubic-bezier(.55,0,.75,.2);
+    --ease-in-out: cubic-bezier(.65,0,.35,1);
+    --ease-spring: cubic-bezier(.34,1.56,.64,1);
+    --ease-settle: cubic-bezier(.3,1.25,.55,1);
+    --ease-anticipate: cubic-bezier(.6,-.45,.3,1.45);
     --site-max-width: 1440px;
     --hero-content-max-width: 1080px;
     --project-card-height: 680px;
@@ -192,7 +200,8 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { min-width: 0; scroll-behavior: smooth; scrollbar-width: none; background-color: var(--bg); }
+/* Past either end of the page the bounce shows plain black, whatever the backdrop. */
+html { min-width: 0; scroll-behavior: smooth; scrollbar-width: none; background-color: #000; }
 html[data-effects="none"]:not(:has(#projects:target)) { scroll-behavior: auto; }
 /* Trackpad swipes belong to this page. Keep vertical scrolling native. */
 html, body { overscroll-behavior-x: none; }
@@ -238,10 +247,8 @@ button { font: inherit; }
 .cursor-dot::after {
     content: none;
 }
-.enhanced-pointer .cursor-dot { display: block; }
-.enhanced-pointer,
-.enhanced-pointer body,
-.enhanced-pointer body * { cursor: none !important; }
+/* The dot no longer stands in for the system cursor: every level keeps the
+   device's own. The sparks and ripples still follow it at High. */
 .cursor-dot.is-visible { opacity: 1; }
 .cursor-dot.is-interactive { width: .75rem; height: .75rem; background: #c6e5ff; }
 .cursor-dot.is-pressed { width: .375rem; height: .375rem; }
@@ -375,6 +382,14 @@ html.awaiting-data footer { visibility: hidden; }
 .hero-buttons { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; border: 1px solid var(--line); transition: transform .25s var(--ease), background .25s, color .25s; }
 .resume-unavailable { cursor: not-allowed; opacity: .65; }
+/* The page clips sideways at the body rather than at the window. Clipped at the
+   window (body's overflow handed up to it), a phone still laid the page out as
+   wide as its widest part and zoomed out to fit it: at High a section not yet
+   in view, tipped back in depth, made a 280px fold phone lay out at 325px. */
+@supports (overflow: clip) {
+    html { overflow-x: hidden; }
+    body { overflow-x: clip; }
+}
 main { width: min(var(--site-max-width), calc(100% - var(--page-inline-start) - var(--page-inline-end))); margin: auto; padding: 0; }
 .section { scroll-margin-top: var(--scroll-clearance); padding: var(--rhythm-section) 0; opacity: .72; transform: translateY(12px); transition: opacity .65s var(--ease), transform .65s var(--ease); content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .section.in-view { opacity: 1; transform: translateY(0); }
@@ -518,12 +533,26 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
    appearing already standing in the fade, and settles back a little faster
    on the way out. Centred: it belongs to the window, not to the card that
    opened it. */
-.modal-overlay > .modal-card { transform: translateY(.75rem) scale(.98); transition: transform .18s var(--ease); }
-.modal-overlay.active > .modal-card { transform: none; transition-duration: .32s; }
+/* It grows out of the card that opened it and goes back into it (aimSheetAt in
+   portfolio.js writes where that card is). Across and up/down run on two curves,
+   so the path is an arc, and it comes in tipped back like a solid sheet. */
+.modal-overlay > .modal-card {
+    translate: var(--sheet-from-x, 0px) 0;
+    transform: translateY(var(--sheet-from-y, .75rem)) perspective(75rem) rotateX(var(--sheet-tilt, 0deg)) scale(var(--sheet-from-scale, .98));
+    transition: translate .26s var(--ease-in-out), transform .26s var(--ease-in);
+}
+.modal-overlay.active > .modal-card {
+    translate: 0 0;
+    transform: none;
+    transition: translate var(--sheet-time, .4s) var(--ease-in-out), transform var(--sheet-time, .4s) var(--ease-settle);
+}
+/* Opened before this visit: quicker, as anything done often should be. */
+.modal-overlay.is-familiar { --sheet-time: .3s; --stagger: 20ms; }
 html[data-effects="none"] .modal-overlay,
 html[data-effects="none"] .modal-overlay > .modal-card {
     transition: none;
     transform: none;
+    translate: none;
 }
 html[data-effects="none"] main .section {
     transition: none;
@@ -671,6 +700,9 @@ footer { padding: var(--space-7) var(--page-inline-end) max(var(--space-7), var(
 footer { background: transparent; }
 #about, #contact { background: transparent; border: 0; }
 #contact .contact-desc { margin-top: var(--rhythm-heading); }
+/* The heading above is centred, so its three buttons stand under it at a
+   button's width instead of stretching to the page's edges. */
+#contact > .contact-links { max-width: 48rem; margin-inline: auto; }
 /* Class-strength, not an ID, so a lit glass button (Glass surfaces) can still
    turn it blue under the cursor. */
 .contact-links > .resume-unavailable {
@@ -1055,7 +1087,7 @@ html:is([data-effects="medium"], [data-effects="high"]) :is(.hero-buttons > .btn
     margin-bottom: calc(-1 * var(--rhythm-block));
 }
 
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce) {
     html[data-effects] {
         --glass-edge-blend: normal;
         --glass-volume: inset 0 0 0 0 transparent;
@@ -1169,6 +1201,34 @@ html[data-effects="high"] {
     --glass-blur: 1.5px;
     --glass-brightness: .97;
 }
+/* Two thicknesses of the one glass at High. The cards that carry writing and
+   pictures are cloudier, so what is on them reads over any part of the sky;
+   the bar and the buttons stay clear, so the prism bend at their rims
+   (glass.js) has something sharp behind it to split. The frost goes on before
+   the bend, and a heavy frost leaves the bend nothing to show. */
+html[data-effects="high"] :is(.about-highlight, .skill-group, .project-card) {
+    --glass-blur: 12px;
+    --glass-surface: rgba(8, 10, 14, .42);
+}
+html[data-effects="high"][data-ego] :is(.about-highlight, .skill-group, .project-card) {
+    --glass-blur: 14px;
+    --glass-surface: rgba(12, 7, 26, .68);
+    --y2k-pane: rgba(12, 7, 26, .68);
+}
+html[data-effects="high"] :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
+    .contact-links > .btn, .carousel-arrow, .icon-control) {
+    --glass-blur: 3px;
+}
+html[data-effects="high"][data-ego] :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
+    .contact-links > .btn, .carousel-arrow, .icon-control) {
+    --glass-surface: rgba(12, 7, 26, .34);
+    --y2k-pane: rgba(12, 7, 26, .34);
+}
+/* Increase Contrast keeps the glass (only Reduce Transparency makes it
+   solid) but thickens what lies under the writing. */
+@media (prefers-contrast: more) {
+    html[data-effects][data-glass][data-glass] :is(.about-highlight, .skill-group, .project-card) { --glass-surface: rgba(10, 8, 20, .86); --y2k-pane: rgba(10, 8, 20, .86); }
+}
 html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) {
     --glass-edge-lights:
         inset 1px 1px 0 rgba(255, 255, 255, .36),
@@ -1180,7 +1240,7 @@ html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="
    light on the face to catch: the bar drops its own here too (navbar.css).
    The rim stays, as the bar's does -- it is the edge of the panel now, not a
    reflection off it. */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce) {
     html[data-effects] { --glass-surface: var(--surface); --glass-sheen: none; }
     html[data-effects] .navbar .nav-content::before { --glass-sheen: none; }
 }
@@ -2619,7 +2679,7 @@ button:focus-visible,
 .icon-control,
 .social-links a,
 .resume-icon-unavailable {
-    transform: translateY(var(--control-lift, 0px)) scale(var(--control-press, 1));
+    transform: translateY(var(--control-lift, 0px)) scale(calc(var(--control-press, 1) * var(--squash-x, 1)), calc(var(--control-press, 1) * var(--squash-y, 1)));
 }
 /* With a mouse, the lift follows .is-raised (setupSteadyLift) rather than
    :hover, which let a card met from below rise off the cursor, drop back
@@ -3199,6 +3259,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .modal-scroll:focus-visible { outline-offset: -4px; border-radius: inherit; }
 .modal-card > .modal-close { position: absolute; display: grid; place-items: center; flex: none; }
 
+html:has(.modal-overlay.active),
 body:has(.modal-overlay.active) { overflow: hidden; }
 
 /* A heading in the sheet is built like one on the page: its label 12px above
@@ -3310,7 +3371,7 @@ body:has(.modal-overlay.active) { overflow: hidden; }
     color: #0b0614;
     box-shadow: 0 0 0 4px rgba(0, 0, 0, .78), 0 0 18px 6px rgba(0, 0, 0, .55);
     transition:
-        transform .3s var(--ease),
+        transform .38s var(--ease-anticipate),
         background-color .25s var(--ease),
         border-color .25s var(--ease),
         color .25s var(--ease);
@@ -3342,4 +3403,187 @@ body:has(.modal-overlay.active) { overflow: hidden; }
     font-weight: 700;
     letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
+}
+
+/* ==========================================================================
+   The 3D CAD layer
+
+   View 3D CAD takes the project sheet's place: the sheet sinks away the way
+   it closes and the viewer comes up edge to edge on the same dark, with its
+   close in the top-left corner, clear of the view cube on the right.
+   ========================================================================== */
+.cad-layer { position: fixed; inset: 0; z-index: 3; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
+.modal-overlay.showing-cad .cad-layer { opacity: 1; visibility: visible; transition: opacity .36s var(--ease) .08s; }
+.modal-overlay.showing-cad > .modal-card { opacity: 0; visibility: hidden; transform: translateY(.75rem) scale(.98); transition: opacity .18s ease, transform .18s var(--ease), visibility 0s .18s; }
+.cad-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
+.cad-layer > .cad-close { position: absolute; top: max(var(--space-4), var(--safe-area-top)); right: auto; left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
+html[data-effects="none"] .cad-layer,
+html[data-effects="none"] .modal-overlay.showing-cad > .modal-card { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+    .cad-layer,
+    .modal-overlay.showing-cad .cad-layer,
+    .modal-overlay.showing-cad > .modal-card { transition: none; transform: none; }
+}
+
+/* ==========================================================================
+   The page opens like the eye
+
+   Medium and High, once a visit: the page lies shut behind two lids of the
+   page's black, a slit of the eye's lilac light flares along the middle, and
+   the lids part from it to the whole window. Never in None or under reduced
+   motion (index.html only sets .slit-reveal for them), and nothing on it
+   takes the pointer.
+   ========================================================================== */
+.slit-lids { display: none; }
+html.slit-reveal .slit-lids { display: block; position: fixed; inset: 0; z-index: 5000; pointer-events: none; overflow: hidden; }
+.slit-lids i { position: absolute; left: 0; right: 0; height: 50.5%; background: var(--bg); animation: slit-lid 1.2s cubic-bezier(.76,0,.18,1) .42s both; }
+.slit-lids i:first-child { top: 0; --lid-to: -101%; }
+.slit-lids i:nth-child(2) { bottom: 0; --lid-to: 101%; }
+.slit-lids b { position: absolute; left: 15%; right: 15%; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: linear-gradient(90deg, transparent, #b89cff 22%, #f4eeff 50%, #b89cff 78%, transparent); box-shadow: 0 0 22px 3px rgba(184,156,255,.5); animation: slit-light 1.6s cubic-bezier(.2,.75,.2,1) both; }
+@keyframes slit-lid { to { transform: translateY(var(--lid-to)); } }
+@keyframes slit-light {
+    0% { opacity: 0; transform: scaleX(.04); }
+    26% { opacity: 1; transform: scaleX(1); }
+    40% { opacity: 1; transform: scaleX(1.06) scaleY(1.4); }
+    100% { opacity: 0; transform: scaleX(1.5) scaleY(14); }
+}
+html[data-effects="none"] .slit-lids { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .slit-lids { display: none !important; } }
+
+/* At High each section comes up out of the depth as it scrolls in, tipped
+   back and low, and settles flat into the page. Medium keeps its light rise. */
+@media (prefers-reduced-motion: no-preference) {
+    html[data-effects="high"] main > .section { transform-origin: 50% 0; transition: opacity .9s var(--ease), transform 1.15s cubic-bezier(.16,1,.3,1); }
+    html[data-effects="high"] main > .section:not(.in-view) { opacity: .3; transform: perspective(1400px) translateY(64px) rotateX(10deg) scale(.965); }
+    /* none interpolates as the identity of the list above, and leaves no 3D layer behind. */
+    html[data-effects="high"] main > .section.in-view { transform: none; }
+}
+
+/* ==========================================================================
+   Buttons take Superlocal's shape: a pill whose padding is half its type size
+   on every side, so the round ends hug the label, at 1rem semibold in
+   sentence case with tight tracking, bunched 3px apart in their row. The
+   fill and the hover stay each look's own (the glass above, or None's flat
+   dark). Touch screens keep the 44px target; the pill is only its own
+   2.3em where a mouse points.
+   ========================================================================== */
+.btn,
+.contact-links .btn,
+.link-btn,
+.modal-quick-link {
+    border: 0;
+    padding: .5em;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -.05em;
+    text-transform: none;
+}
+.hero-buttons,
+.project-action-links,
+.contact-links,
+.modal-header-actions { gap: 3px; }
+@media (hover: hover) and (pointer: fine) {
+    .btn,
+    .contact-links .btn,
+    .link-btn,
+    .modal-quick-link { min-height: 2.3em; }
+}
+
+/* ==========================================================================
+   Motion
+
+   One-shot motion on a press or an arrival, never idle, so Medium's glass is
+   not blurred again for nothing. Every answer to a press starts within the
+   frame and is done inside 400ms (the Doherty threshold); the sheet's parts
+   coming in one after another run a little past that, after the sheet itself
+   has answered. None keeps the squash and the spring (a transform on one
+   control) and drops the rest, as it drops the sections' rise; reduced
+   motion drops all of it through the rule further up.
+   ========================================================================== */
+
+/* Squash and stretch, exaggerated a little: a pressed button gives wider and
+   shorter, then springs back past its rest and settles (follow-through). The
+   press itself stays quick (.is-pressed above): fast in, slow out. */
+.btn.is-pressed,
+.link-btn.is-pressed,
+.modal-quick-link.is-pressed,
+.carousel-arrow.is-pressed,
+.icon-control.is-pressed,
+.social-links a.is-pressed { --squash-x: 1.04; --squash-y: .92; }
+:is(.btn, .link-btn, .modal-quick-link, .carousel-arrow, .icon-control, .social-links a):not(.is-pressed) {
+    transition-timing-function: var(--ease-spring);
+}
+
+/* Secondary action and anticipation: a button's icon leans the way it is
+   going under the cursor, draws back as the button is pressed, and springs
+   forward when it is let go. */
+:is(.btn, .link-btn, .modal-quick-link) > i { transition: translate .32s var(--ease-spring); }
+@media (hover: hover) {
+    :is(.btn, .link-btn, .modal-quick-link):hover > i { translate: 2px -1px; }
+}
+:is(.btn, .link-btn, .modal-quick-link).is-pressed > i { translate: -2px 1px; transition-duration: .09s; }
+
+/* The sheet's close turns a quarter under the cursor, and turns in as the sheet
+   arrives. */
+.modal-close { transition: transform .2s var(--ease-spring), background .2s, rotate .3s var(--ease-spring); }
+@media (hover: hover) {
+    .modal-close:hover { rotate: 90deg; }
+}
+
+@keyframes motion-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes motion-turn-in { from { opacity: 0; rotate: -90deg; } }
+@keyframes motion-land {
+    0% { scale: .965; }
+    55% { scale: 1.015; }
+    100% { scale: 1; }
+}
+@keyframes motion-drop-in { from { opacity: 0; translate: 10px -8px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Staggering: the cards of a section come in one after another as it
+       scrolls into view, 60ms apart, all of them in under a third of a second.
+       Opacity and translate only, so the hover lift and the tilt (transform)
+       and their transitions are left alone. Not the carousels: the ring owns
+       its cards. */
+    html:not([data-effects="none"]) .section.in-view :is(.about-highlights, .skills-categories, .contact-links, .featured-grid:not(.project-carousel)) > * {
+        animation: motion-rise .5s var(--ease) backwards;
+        animation-delay: calc(var(--i, 5) * 60ms);
+    }
+    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(1) { --i: 0; }
+    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(2) { --i: 1; }
+    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(3) { --i: 2; }
+    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(4) { --i: 3; }
+    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(5) { --i: 4; }
+
+    /* The sheet's parts follow it in, one after another. */
+    html:not([data-effects="none"]) .modal-overlay.active .modal-scroll > * {
+        animation: motion-rise .32s var(--ease) backwards;
+        animation-delay: calc(80ms + var(--part, 7) * var(--stagger, 35ms));
+    }
+    .modal-scroll > :nth-child(1) { --part: 0; }
+    .modal-scroll > :nth-child(2) { --part: 1; }
+    .modal-scroll > :nth-child(3) { --part: 2; }
+    .modal-scroll > :nth-child(4) { --part: 3; }
+    .modal-scroll > :nth-child(5) { --part: 4; }
+    .modal-scroll > :nth-child(6) { --part: 5; }
+    .modal-scroll > :nth-child(7) { --part: 6; }
+    html:not([data-effects="none"]) .modal-overlay.active > .modal-card > .modal-close {
+        animation: motion-turn-in .4s var(--ease-spring) .12s backwards;
+    }
+
+    /* Peak-end: the visit with a project ends with the sheet going back into
+       its card and the card taking it, a give and a settle (portfolio.js). */
+    html:not([data-effects="none"]) .is-landing { animation: motion-land .45s var(--ease) .16s; }
+
+    /* The phone menu's rows drop in from the toggle that opened them, one
+       after another (origin awareness). */
+    @media (max-width: 900px) {
+        html:not([data-effects="none"]) .navbar[data-nav-open] .nav-links > li {
+            animation: motion-drop-in .26s var(--ease) calc(var(--i, 0) * 35ms) backwards;
+        }
+        .navbar .nav-links > li:nth-child(2) { --i: 1; }
+        .navbar .nav-links > li:nth-child(3) { --i: 2; }
+        .navbar .nav-links > li:nth-child(4) { --i: 3; }
+    }
 }

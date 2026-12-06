@@ -98,7 +98,7 @@ html[data-effects="high"][data-ego] .about-highlight > .about-highlight-label {
     border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
 }
 html[data-effects="high"][data-ego] .skill-group-title {
-    margin: calc(var(--pad-card) * -1) calc(var(--pad-card) * -1) auto;
+    margin: calc(var(--pad-card) * -1) calc(var(--pad-card) * -1) 0;
     padding: 0 var(--pad-card);
     min-height: 1.875rem;
     display: flex;
@@ -108,7 +108,7 @@ html[data-effects="high"][data-ego] .skill-group-title {
     border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
 }
 html[data-effects="high"][data-ego] .skill-group .skill-tags {
-    margin-block: auto;
+    margin-block: 0;
     padding-top: var(--rhythm-heading);
 }
 html[data-effects="high"][data-ego] .project-category-badge {
@@ -225,7 +225,7 @@ html[data-ego] .cursor-dot {
 html[data-ego] .cursor-dot.is-interactive { background: #ffffff; box-shadow: 0 0 0 1px rgba(4, 2, 9, .9), 0 0 16px rgba(255, 150, 230, 1); }
 html[data-ego] .cursor-ripple { border-color: rgba(214, 196, 255, .85); box-shadow: 0 0 7px rgba(190, 150, 255, .7); }
 html[data-ego] .cursor-spark { background: #f0e6ff; box-shadow: 0 0 5px rgba(190, 150, 255, .95); }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce) {
     html[data-effects="high"][data-ego] { --y2k-pane: #0c071a; --glass-surface: #0c071a; }
     html[data-ego] .navbar .nav-content::before { background: #0c071a !important; }
 }

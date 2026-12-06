@@ -34,12 +34,14 @@ FORMATS = {
              ('collections', ['collection']), ('projects', ['project'])],
     'link': [('type', 'str'), ('label', 'str'), ('url', 'str')],
     'cadViewer': [(key, 'str') for key in (
-        'portfolio workspace hint keyboard original loading failed missing bounds run stop orient drive spin '
+        'portfolio workspace hint playbackHint keyboard original loading failed missing bounds run stop orient drive spin '
         'strafe steer park openArm closeArm slideOut slideIn explode assemble swerve mecanum swechanum '
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
-        'forward sideways turn kiwiPower kiwiSteering alignPods returnHome variantLabel referenceViews kinematic inspectHint cots printed cnc').split()] +
+        'forward sideways turn mecanumPower swervePower swerveSteering omniPower kiwiV1Power kiwiPower kiwiSteering '
+        'kiwiOdometry alignPods returnHome variantLabel referenceViews kinematic inspectHint productHint roomHint deskHint productWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
+        'turnLeft turnRight turnUp turnDown').split()] +
         [('models', ['viewerModel']), ('figures', ['viewerFigure'])],
-    'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()],
+    'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()] + [('display','str'), ('companions',['str'])],
     'viewerFigure': [(k,'str') for k in 'family url caption'.split()],
     'profile': [('name', 'str'), ('title', 'str'), ('badge', 'str'), ('tagline', 'str'),
                 ('actions', ['link']), ('links', ['link'])],

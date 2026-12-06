@@ -10,13 +10,52 @@ if (requested && requested!==model) {
     history.replaceState(null,'',route);
 }
 
-function buildNavigation(entry,words) {
-    const select = byId('variants');
-    const options = words.models.filter(item=>item.family===entry.family);
-    if (options.length>1) {
-        for (const item of options) select.add(new Option(item.label,item.id,false,item.id===model));
+// Every CAD on the site in one menu that drops under its button, grouped as
+// the portfolio's archive groups their projects (Internship, Personal, ...).
+function buildNavigation(entry,data) {
+    const words = data.cadViewer;
+    const projectOf = item => data.projects.find(p=>p.id===item.project);
+    const groups = data.collections.map(c=>[c.title,words.models.filter(item=>c.categories.includes(projectOf(item)?.category))])
+        .filter(([,items])=>items.length);
+    const button = byId('variants'), menu = byId('variants-menu');
+    if (words.models.length>1) {
+        byId('variants-current').textContent=entry.label;
+        for (const [title,items] of groups) {
+            const heading=document.createElement('p');
+            heading.className='picker-group'; heading.textContent=title;
+            menu.append(heading);
+            for (const item of items) {
+                const url=new URL(location.href), link=document.createElement('a'), name=document.createElement('span'), from=document.createElement('small');
+                url.searchParams.set('model',item.id); url.searchParams.delete('part');
+                link.href=url; link.className='picker-item';
+                name.textContent=item.label; from.textContent=projectOf(item)?.title || '';
+                link.append(name,from);
+                if (item.id===model) link.setAttribute('aria-current','page');
+                menu.append(link);
+            }
+        }
         byId('variants-label').hidden=false;
-        select.onchange=()=>{ const url=new URL(location.href);url.searchParams.set('model',select.value);url.searchParams.delete('part');location.assign(url); };
+        const links=[...menu.querySelectorAll('a')];
+        const toggle=open=>{
+            menu.hidden=!open; button.setAttribute('aria-expanded',open);
+            if (!open) return;
+            const box=button.getBoundingClientRect(), width=Math.max(box.width,272);
+            Object.assign(menu.style,{left:Math.max(12,Math.min(box.left,innerWidth-width-12))+'px',top:box.bottom+6+'px',width:width+'px',maxHeight:Math.max(160,innerHeight-box.bottom-18)+'px'});
+            menu.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+        };
+        button.onclick=()=>{ toggle(menu.hidden); if (!menu.hidden) (menu.querySelector('[aria-current]') || links[0]).focus(); };
+        addEventListener('pointerdown',event=>{ if (!menu.hidden && !event.target.closest('.picker')) toggle(false); });
+        addEventListener('resize',()=>toggle(false));
+        byId('variants-label').addEventListener('keydown',event=>{
+            if (menu.hidden) return;
+            const at=links.indexOf(document.activeElement);
+            // Escape shuts the menu only; the portfolio's CAD layer closes on an Escape nobody took.
+            if (event.key==='Escape') { event.preventDefault(); toggle(false); button.focus(); }
+            else if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+                event.preventDefault();
+                links[(at+(event.key==='ArrowDown' ? 1 : -1)+links.length)%links.length].focus();
+            }
+        });
     }
     const details = byId('references');
     details.hidden=false;
@@ -40,6 +79,7 @@ async function start() {
     const words = data.cadViewer;
     document.querySelectorAll('[data-word]').forEach(node => {node.textContent = words[node.dataset.word];});
     byId('owner').textContent = data.profile.name;
+    byId('exit').setAttribute('aria-label', words.portfolio);
     const entry = words.models.find(item=>item.id===model);
     const project = data.projects.find(item=>item.id===entry?.project);
     if (!project) {
@@ -52,20 +92,55 @@ async function start() {
     if (['mecanum','swechanum'].includes(model)) byId('gesture-hint').append(' '+words.pivotHint);
     if (entry.imported && !entry.drive) byId('gesture-hint').textContent=words.inspectHint;
     const poster=byId('poster');
-    poster.src=entry.poster;poster.alt=title;poster.hidden=false;
+    // The still waits as the fallback only: shown while loading it flashed a different picture before the model.
+    poster.src=entry.poster;poster.alt=title;
     const source=project.links.find(link=>link.type==='cad');
     if (source) {byId('source').href=source.url;byId('source').hidden=false;}
-    buildNavigation(entry,words);
+    buildNavigation(entry,data);
     byId('kinematic').hidden=!entry.drive;
     byId('tools').hidden=entry.imported && !entry.drive;
     byId('explode').closest('label').hidden=!!entry.single;
+    // Products are shown as products: a turntable on a plinth, without the engineering tools.
+    if (entry.display==='product') {
+        byId('tools').hidden=true;
+        byId('gesture-hint').textContent=entry.id==='trainui-xl' ? words.roomHint : entry.id==='motion-module' ? words.deskHint : words.productHint;
+        try {
+            // TrainUI XL and the MotionModules are seen on the desk in TrainUI's room; the camera and
+            // Star there too, in their own viewer; the other products float as adverts.
+            // Come from another project on the desk: the frame that viewer left on stays up until
+            // this one draws, and this one carries on from the same place.
+            let handoff=null;
+            try { handoff=JSON.parse(sessionStorage.getItem('desk-handoff')); sessionStorage.removeItem('desk-handoff'); } catch {}
+            if (handoff?.id!==entry.id) handoff=null;
+            if (handoff) { poster.src=handoff.image; poster.style.objectFit='fill'; poster.hidden=false; byId('status').hidden=true; }
+            const show=['trainui-xl','motion-module'].includes(entry.id) ? (await import('./trainui-room.js')).room3d : (await import('./showcase.js')).showcase;
+            await show(entry,revision,words,handoff);
+            byId('status').hidden=true;
+            // The room fades in over it (`fadeIn` in trainui-room.js) before the still goes.
+            setTimeout(()=>{ poster.hidden=true; poster.style.objectFit=''; },handoff ? 600 : 0);
+        } catch (error) {
+            console.error(error);byId('stage').querySelector('canvas')?.remove();
+            byId('status').textContent=words.failed;poster.hidden=false;
+        }
+        return;
+    }
     try {
         const {inspect}=await import('./inspection.js');
         await inspect(model,words,entry,revision);
         poster.hidden=byId('status').hidden=true;byId('tools').disabled=false;
     } catch (error) {
         console.error(error);byId('stage').querySelector('canvas')?.remove();
-        byId('status').textContent=words.failed;
+        byId('status').textContent=words.failed;poster.hidden=false;
     }
 }
+// A sideways trackpad swipe never leaves the page: Safari ignores overscroll-behavior for its
+// back gesture, so an unclaimed sideways wheel is cancelled. A row that can still scroll that way keeps it.
+window.addEventListener('wheel', event => {
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    for (let node = event.target instanceof Element ? event.target : null; node; node = node.parentElement) {
+        const room = event.deltaX < 0 ? node.scrollLeft > 0 : node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
+        if (room && /(auto|scroll)/.test(getComputedStyle(node).overflowX)) return;
+    }
+    event.preventDefault();
+}, { passive: false });
 start().catch(error=>{console.error(error);byId('status').textContent='Unable to load the portfolio. Please reload this page.';});

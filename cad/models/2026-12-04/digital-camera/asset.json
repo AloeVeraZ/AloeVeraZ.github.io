@@ -1,0 +1,31 @@
+{
+  "revision": "2026-12-04",
+  "source": "full case.step",
+  "member": null,
+  "sourceSHA256": "bc614bc100424dc4ab40b71a3200d6ab3c349598e74ed39e9293763ad342f287",
+  "units": "metres",
+  "names": [
+    "Digital Camera",
+    "button_left_cap",
+    "button_right_body",
+    "button_right_stem",
+    "full case",
+    "joystick_cap",
+    "joystick_collar",
+    "joystick_housing",
+    "joystick_stick",
+    "lcd_flex",
+    "lcd_glass",
+    "lcd_module",
+    "lcd_screen",
+    "lens_barrel",
+    "lens_glass",
+    "lens_holder",
+    "media_kit_board"
+  ],
+  "envelopeMm": [
+    76,
+    53,
+    50
+  ]
+}

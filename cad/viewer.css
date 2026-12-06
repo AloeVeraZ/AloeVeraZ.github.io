@@ -1,80 +1,171 @@
-/* Purple controls use the portfolio’s Iris and Ego accent colors. */
-:root { color-scheme: dark; --blue: #c4a8ff; --blue-light: #cdb6ff; }
-body { background: var(--bg); }
+/* Each look takes its light from the backdrop it was opened over, matching the
+   floor grid's tints in floor-grid.js:
+   purple, the eye's: black, lit from under the model in violet, the lilac of its iris;
+   space, the sky's: a dark world lit cold at its rim from one side, nearly colourless;
+   plain, no effects: flat black, nothing lit, the page's own None blue for the controls. */
+:root { color-scheme: dark; --blue: #c4a8ff; --blue-light: #ddcbff; --stage: radial-gradient(78% 46% at 50% 104%,#2b2040,#120f18 58%,#070609); --sheet-bg: #0c0b0f; --sheet-rim: rgba(196,168,255,.16); --sheet-light: inset 0 1px rgba(221,203,255,.07); --pill: color-mix(in srgb,var(--blue) 15%,#0c0b0f); --cube-fill: rgba(30,25,40,.96); --sheet: 1.25rem; --gutter: clamp(.75rem,1.2vw,1rem); --stack: clamp(.75rem,1.9vh,1.5rem); }
+html[data-look="space"] { --blue: #a9bacd; --blue-light: #d4dde8; --stage: radial-gradient(120% 90% at -8% -12%,#22272f,#0e1013 44%,#060708 78%); --sheet-bg: #0b0c0e; --sheet-rim: rgba(212,221,232,.1); --sheet-light: inset 1px 1px rgba(212,221,232,.3), inset 18px 14px 30px -22px rgba(212,221,232,.16); --pill: #181b20; --cube-fill: rgba(22,25,30,.96); }
+html[data-look="plain"] { --blue: #7ba8d8; --blue-light: #9dccff; --stage: #0b0b0b; --sheet-bg: #0b0b0b; --sheet-rim: var(--line); --sheet-light: none; --pill: #1f1f1f; --cube-fill: rgba(31,31,31,.96); }
 [hidden] { display: none !important; }
-.mast, main, footer { width: min(100%, 90rem); margin-inline: auto; }
-.mast { display: flex; align-items: center; gap: var(--space-4); padding: .75rem clamp(1rem,3vw,3rem); border-bottom: 1px solid var(--line); }
+
+/* One screen, like a CAD workspace: the model takes three quarters, the panel
+   the last quarter, and the page itself never scrolls. Inside the portfolio's
+   CAD layer the page's own header goes (the layer's X takes its place) and the
+   portfolio's dark shows through round the two sheets. */
+html, body { height: 100%; overflow: hidden; }
+body { min-height: 0; height: 100dvh; background-color: var(--bg); }
+html[data-embedded] body { background: transparent; }
+html[data-embedded] .mast { display: none; }
+.mast { flex: none; display: flex; align-items: center; gap: var(--space-4); padding: .5rem var(--gutter); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; gap: .6rem; align-items: center; min-height: 44px; }
 .mast-title { padding-left: var(--space-4); border-left: 1px solid var(--line); color: var(--muted); font-size: var(--type-meta); }
-main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(14rem,21vw,19rem); align-items: start; gap: var(--space-5); padding: var(--space-5) clamp(1rem,3vw,3rem); }
-main:has(#inspection[hidden]) { grid-template-columns: 1fr; }
-.drawing, #inspection { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 1.25rem; box-shadow: inset 0 1px rgba(255,255,255,.06); }
-.drawing { min-height: calc(100svh - 12.5rem); display: flex; flex-direction: column; overflow: hidden; }
-.introduction { padding: clamp(1.1rem,2.5vw,2rem); }
-h1, #inspect-title { color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; letter-spacing: var(--tracking-display); text-transform: uppercase; }
-h1 { font-size: clamp(2.5rem,5vw,4.5rem); line-height: .98; }
-.introduction p { max-width: 44rem; margin-top: .65rem; color: var(--muted); font-size: 1rem; }
-.stage { position: relative; flex: 1; min-height: clamp(16rem,45svh,34rem); isolation: isolate; background: radial-gradient(ellipse at 52% 48%,#252129,#151417 62%,#0b0b0d 100%); }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,3fr) minmax(16.5rem,1fr); gap: var(--gutter); padding: var(--gutter); }
+html[data-embedded] main { padding: max(var(--gutter), var(--safe-area-top)) max(var(--gutter), var(--safe-area-right)) max(var(--gutter), var(--safe-area-bottom)) max(var(--gutter), var(--safe-area-left)); }
+.stage, .panel { min-width: 0; min-height: 0; border: 1px solid var(--sheet-rim); border-radius: var(--sheet); box-shadow: var(--sheet-light); }
+.stage { position: relative; isolation: isolate; overflow: hidden; background: var(--stage); }
 .stage canvas,.stage img { position: absolute; width: 100%; height: 100%; inset: 0; display: block; }
 .stage canvas { touch-action: none; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }
-.stage.playing canvas { pointer-events: none; }
+.stage canvas:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: inherit; }
 .stage img { object-fit: contain; }
+/* The way back to the portfolio: the site's round glass close, fixed in the view's top-left corner
+   on every model. Inside the portfolio's CAD layer the page's own X stands there instead. */
+.exit { position: absolute; z-index: 3; top: .75rem; left: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--sheet-rim); border-radius: 50%; background: rgba(8,10,14,.42); color: rgba(247,244,237,.82); box-shadow: var(--sheet-light), 0 .4rem 1.2rem rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); transition: rotate .3s cubic-bezier(.34,1.56,.64,1), background .2s, color .2s, border-color .2s; }
+.exit svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.exit:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+@media (hover: hover) { .exit:hover { rotate: 90deg; color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 14%, rgba(8,10,14,.42)); } }
+@media (prefers-reduced-motion: reduce) { .exit { transition: none; } .exit:hover { rotate: none; } }
+html[data-embedded] .exit { display: none; }
 #status { position: absolute; bottom: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--surface-raised); padding: .45rem .9rem; border: 1px solid var(--line); border-radius: .75rem; text-align: center; color: var(--ink); font-size: var(--type-meta); }
-.drawing-foot { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--space-4); padding: .85rem clamp(1rem,2.5vw,2rem); border-top: 1px solid var(--line); }
+
+/* The panel reads top to bottom in the order a visitor uses it: what it is,
+   run it, take it apart, then the facts and the source. Only a very short
+   window makes it scroll, inside itself. */
+.panel { display: flex; flex-direction: column; gap: var(--stack); padding: clamp(1rem,1.5vw,1.5rem); overflow-y: auto; overscroll-behavior: contain; background: var(--sheet-bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+h1, #inspect-title { color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; letter-spacing: var(--tracking-display); text-transform: uppercase; text-wrap: balance; }
+h1 { font-size: clamp(1.875rem,2.4vw,2.75rem); line-height: .98; }
+.introduction p { margin-top: .6rem; color: var(--muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
+#variants-label { display: grid; gap: .4rem; font-size: var(--type-meta); font-weight: 600; color: var(--muted); margin-top: calc(var(--stack) * .7); }
+#variants { width: 100%; min-width: 0; justify-content: space-between; gap: .5rem; padding: .5em .6em .5em .85em; font: 600 var(--type-meta)/1.3 Inter, sans-serif; letter-spacing: -.02em; text-transform: none; text-align: left; }
+#variants span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#variants svg { flex: none; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
+#variants[aria-expanded="true"] { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); color: var(--ink); }
+#variants[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (hover:hover) { #variants:hover:enabled { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); color: var(--ink); } }
+/* The menu drops under its button, on top of everything, and scrolls inside
+   itself if the window is too short for every CAD. */
+.picker-menu { position: fixed; z-index: 10; display: grid; padding: .35rem; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-raised); border: 1px solid var(--line); border-radius: .85rem; box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); scrollbar-width: thin; scrollbar-color: var(--line) transparent; transform-origin: top; animation: picker-drop .18s var(--ease); }
+.picker-group { padding: .55rem .6rem .3rem; color: var(--blue-light); font: 700 .8125rem/1.2 "Barlow Condensed", sans-serif; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.picker-group:not(:first-child) { margin-top: .3rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.picker-item { display: grid; gap: .1rem; padding: .45rem .6rem; border-radius: .55rem; color: var(--ink); text-decoration: none; font-size: var(--type-meta); font-weight: 600; line-height: 1.3; }
+.picker-item small { color: var(--muted); font-size: .75rem; font-weight: 400; }
+.picker-item[aria-current] { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+.picker-item[aria-current] span::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-left: .45rem; border-radius: 50%; background: var(--blue); vertical-align: middle; }
+.picker-item:hover, .picker-item:focus-visible { background: rgba(247,244,237,.08); outline: none; }
+.picker-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
+@keyframes picker-drop { from { opacity: 0; transform: translateY(-4px) scaleY(.96); } }
+fieldset { min-width: 0; border: 0; }
+#tools { display: grid; gap: .45rem; }
+#run-drive { width: 100%; }
+#kinematic { color: var(--muted); font-size: var(--type-meta); }
+#phase { min-height: 1.45em; margin-top: .45rem; color: var(--blue-light); font-size: var(--type-meta); font-weight: 600; line-height: 1.45; }
+#phase:empty { display: none; }
+#inspection { padding-top: var(--stack); border-top: 1px solid var(--line); }
+#inspect-title { font-size: 1.375rem; line-height: 1.05; margin-bottom: calc(var(--stack) * .7); }
+.inspection-panel { display: grid; gap: calc(var(--stack) * .7); }
+.inspection-panel label { display: grid; gap: .4rem; min-width: 0; font-size: var(--type-meta); font-weight: 600; }
+.inspection-panel select { min-width: 0; width: 100%; padding: .5em .85em; border-radius: 999px; }
+.inspection-panel input { width: 100%; min-height: 1.5rem; accent-color: var(--blue); cursor: pointer; }
 .caption { display: block; color: var(--blue-light); font: 700 .9375rem/1.3 "Barlow Condensed", sans-serif; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
 #dimensions { font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
-#phase { color: var(--blue-light); text-align: center; font-size: var(--type-meta); font-weight: 600; }
-fieldset { min-width: 0; border: 0; }
-button,.source,.inspection-panel select { border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink); min-height: 44px; cursor: pointer; font: inherit; }
-button,.source { display: inline-flex; align-items: center; justify-content: center; padding: .6rem 1rem; border-radius: 100vmax; font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; text-decoration: none; }
-#run-drive { background: var(--blue); border-color: var(--blue); color: var(--bg); }
+#references summary { cursor: pointer; color: var(--blue-light); font-size: var(--type-meta); font-weight: 600; }
+#gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; margin-top: .75rem; }
+#gallery figure { min-width: 0; margin: 0; }
+#gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--bg); border: 1px solid var(--line); border-radius: .6rem; }
+#gallery figcaption { padding: .3rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
+.panel footer { margin-top: auto; display: grid; justify-items: start; gap: calc(var(--stack) * .5); color: var(--muted); font-size: var(--type-meta); line-height: 1.5; }
+
+button,.source,.inspection-panel select { border: 0; background: var(--pill); color: var(--ink); min-height: 2.3em; cursor: pointer; font: inherit; }
+/* Superlocal's pill: a solid fill a clear step off the ground, padding half
+   the type size on every side so the ends hug the word, sentence case and
+   tight tracking. A hover only swaps the fill for the look's colour. */
+button,.source { display: inline-flex; align-items: center; justify-content: center; padding: .5em; border-radius: 999px; font-size: 1rem; font-weight: 600; line-height: 1.3; letter-spacing: -.05em; white-space: nowrap; text-transform: none; text-decoration: none; transition: background-color .15s linear, color .15s linear; }
+#run-drive { background: var(--blue); color: var(--bg); }
 @media (hover:hover) {
-    button:hover:enabled,.source:hover,#run-drive:hover:enabled { background: var(--blue-light); color: var(--bg); border-color: var(--blue-light); }
+    button:hover:enabled,.source:hover,#run-drive:hover:enabled { background: var(--blue-light); color: var(--bg); }
     .brand:hover { color: var(--blue); }
-    select:hover:enabled { border-color: var(--blue); }
+    select:hover:enabled { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); }
 }
+@media (pointer:coarse) { button,.source,.inspection-panel select,#variants { min-height: 44px; } }
+button:focus-visible,.source:focus-visible,select:focus-visible,summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 button:disabled,.inspection-panel:disabled { opacity: .55; }
+/* Plain draws nothing lit: its labels go grey, not white, so only the controls stand out. */
+html[data-look="plain"] :is(.picker-group,.caption,#references summary,#phase) { color: var(--muted); }
 :disabled { cursor: default; }
-#inspection { padding: clamp(1rem,2vw,1.5rem); }
-#inspect-title { font-size: 1.875rem; line-height: 1.05; margin-bottom: var(--space-5); }
-.inspection-panel { display: grid; gap: var(--space-4); }
-.inspection-panel label { display: grid; gap: .4rem; min-width: 0; font-size: var(--type-meta); font-weight: 600; }
-.inspection-panel select { min-width: 0; width: 100%; padding: .45rem .65rem; border-radius: .7rem; }
-.inspection-panel input { width: 100%; min-height: 2rem; accent-color: var(--blue); cursor: pointer; }
-footer { padding: .6rem clamp(1rem,3vw,3rem); border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--muted); font-size: var(--type-meta); }
-footer a { flex-shrink: 0; }
-body:has(.stage.playing) footer span { visibility: hidden; }
-@media (max-width: 47rem) {
-    main { display: block; padding: .75rem; }
-    .drawing { min-height: 0; }
-    .introduction { padding-top: 1.2rem; }
-    .stage { min-height: clamp(14rem,48svh,32rem); }
-    #inspection { margin: .75rem 0 0; }
-    .inspection-panel { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); align-items: end; }
-    #reset { align-self: end; }
-}
-@media (max-width: 37rem) {
-    .mast { flex-wrap: wrap; gap: .35rem .85rem; }
+::selection { background: color-mix(in srgb, var(--blue) 45%, transparent); color: var(--ink); }
+
+/* A tall or narrow window stacks them: the model on top in three quarters of
+   the height, the panel in the last quarter. */
+@media (max-aspect-ratio: 1/1), (max-width: 48rem) {
+    main { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,3fr) minmax(0,1fr); }
+    .panel { gap: var(--space-4); padding: 1rem; }
+    h1 { font-size: 1.75rem; }
+    .introduction p { font-size: .875rem; }
     .mast-title { display: none; }
-    .drawing-foot { grid-template-columns: minmax(0,1fr) auto; gap: .25rem .5rem; }
-    #phase { grid-column: 1/-1; grid-row: 1; min-height: 1.45rem; text-align: left; }
-    #run-drive { min-width: 0; padding-inline: .9rem; }
-    footer { flex-wrap: wrap; }
 }
-@media (min-width: 47.01rem) and (max-height: 33rem) {
-    .introduction { padding-top: 1rem; }
-    h1 { font-size: clamp(2.4rem,4.5vw,4rem); }
-    .stage { min-height: 14rem; }
+/* A laptop's short screen sets each control beside its label, as a CAD
+   property panel does, and holds the brief to three lines. */
+@media (min-aspect-ratio: 1/1) and (min-width: 48.01rem) and (max-height: 52rem) {
+    .panel { padding-block: .9rem; }
+    h1 { font-size: clamp(1.625rem,2vw,2.25rem); }
+    .introduction p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    #variants-label, .inspection-panel label { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); align-items: center; gap: .6rem; }
+    
+    .readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
+}
+@media (max-height: 30rem) {
+    .panel { gap: var(--space-4); padding: .9rem; }
+    .introduction p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 }
 
-#variants-label { display: inline-flex; gap: .55rem; align-items: center; font-size: var(--type-meta); color: var(--muted); margin-top: .85rem; }
-#variants { font: inherit; max-width: 100%; color: var(--ink); background: var(--surface-raised); border: 1px solid var(--line); border-radius: .7rem; min-height: 44px; padding: .35rem .65rem; }
-#tools { display: grid; justify-items: end; gap: .25rem; }
-#kinematic { color: var(--muted); font-size: var(--type-meta); }
-#references { width: min(calc(100% - 2rem),84rem); margin: 0 auto 1.5rem; }
-#references summary { cursor: pointer; color: var(--blue-light); padding: .8rem 0; font-weight: 600; }
-#gallery { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: 1rem; }
-#gallery figure { min-width: 0; margin: 0; }
-#gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
-#gallery figcaption { padding: .45rem 0; color: var(--muted); font-size: var(--type-meta); }
+/* The view cube, after Onshape's: a labelled cube that turns with the camera,
+   every face, edge and corner a view, arrows round it, home and a triad. */
+.view-cube { --cube: 4.5rem; --cube-half: calc(var(--cube) / 2); position: absolute; top: .5rem; right: .5rem; z-index: 2; width: calc(var(--cube) + 3.75rem); height: calc(var(--cube) + 3.75rem); }
+.cube-scene { position: absolute; left: 50%; top: 50%; width: var(--cube); height: var(--cube); margin: calc(var(--cube) / -2); }
+.cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.cube-face { position: absolute; inset: 0; display: grid; grid-template: 20% 1fr 20% / 20% 1fr 20%; backface-visibility: hidden; background: var(--cube-fill); box-shadow: inset 0 0 0 1px rgba(247,244,237,.34); }
+.cube-cell { display: grid; place-items: center; min-width: 0; cursor: pointer; color: var(--ink); font: 600 .6875rem/1 Inter, sans-serif; letter-spacing: .01em; user-select: none; -webkit-user-select: none; transition: background .12s, color .12s; }
+.cube-cell.is-hot { background: color-mix(in srgb, var(--blue) 62%, transparent); color: var(--bg); }
+.cube-cell:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.view-cube button { position: absolute; width: 1.75rem; height: 1.75rem; min-height: 0; padding: .2rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted); opacity: .55; transition: opacity .2s, color .15s, background .15s; }
+.view-cube:hover button, .view-cube:focus-within button { opacity: 1; }
+@media (hover:hover) { .view-cube button:hover:enabled { background: rgba(247,244,237,.08); color: var(--blue-light); } }
+@media (hover:none) { .view-cube button { opacity: 1; } }
+.view-cube button svg { width: 100%; height: 100%; display: block; }
+.view-cube .fill { fill: currentColor; }
+.view-cube .stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cube-arrow-up { top: 0; left: calc(50% - .875rem); }
+.cube-arrow-down { bottom: 0; left: calc(50% - .875rem); }
+.cube-arrow-left { left: 0; top: calc(50% - .875rem); }
+.cube-arrow-right { right: 0; top: calc(50% - .875rem); }
+.cube-home { top: 0; left: 0; }
+.cube-triad { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cube-scene { cursor: grab; touch-action: none; }
+.view-cube.is-dragging .cube-scene, .view-cube.is-dragging .cube-cell { cursor: grabbing; }
+.cube-triad line { stroke: var(--axis); stroke-width: 2.25; stroke-linecap: round; }
+.cube-triad text { fill: var(--axis); font: 700 7px Inter, sans-serif; text-anchor: middle; dominant-baseline: central; }
+@media (max-width: 30rem), (max-height: 26rem) { .view-cube { --cube: 3.75rem; } }
+@media (prefers-reduced-motion: reduce) { .cube-cell, .view-cube button, button, .source, #variants svg { transition: none; } .picker-menu { animation: none; } }
+
+/* Product advert (showcase.js): a glow behind the piece that changes colour with the card,
+   and glass cards along the foot, each with a picture of what it shows rising out of it. */
+@property --inner { syntax: "<color>"; inherits: false; initial-value: #3b2468; }
+@property --middle { syntax: "<color>"; inherits: false; initial-value: #160f26; }
+@property --outer { syntax: "<color>"; inherits: false; initial-value: #060509; }
+.product-glow { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 48%, var(--inner), var(--middle) 48%, var(--outer) 100%); transition: --inner 1.5s var(--ease), --middle 1.5s var(--ease), --outer 1.5s var(--ease); }
+.product-cards { position: absolute; right: clamp(.6rem,2vw,1.5rem); bottom: clamp(.6rem,2vw,1.5rem); display: flex; gap: .6rem; }
+.product-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: clamp(4.8rem,9vw,7rem); min-height: 0; padding: 3.1rem .5rem .55rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1.3rem; background: rgba(255,255,255,.05); backdrop-filter: blur(10px); color: var(--ink); font-size: var(--type-meta); letter-spacing: 0; transition: border-color .3s var(--ease), background-color .3s var(--ease); }
+.product-card img { position: absolute; left: 50%; top: -1.5rem; width: 4.4rem; height: auto; aspect-ratio: 1; object-fit: contain; transform: translateX(-50%); filter: drop-shadow(0 12px 18px rgba(0,0,0,.55)); transition: transform .5s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
+.product-card[aria-pressed="true"] { border-color: var(--blue); }
+@media (hover:hover) { .product-card:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); } .product-card:hover img { transform: translateX(-50%) translateY(-.6rem) rotate(-10deg) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .product-glow, .product-card, .product-card img { transition: none; } }

@@ -2,3 +2,6 @@
 tools/.cache/
 __pycache__/
 output/
+*.blend
+*.blend1
+HANDOFF.md

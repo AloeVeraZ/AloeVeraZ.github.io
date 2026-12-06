@@ -4,15 +4,19 @@ The viewer loads one model on demand. The three original A301 routes use their e
 
 | Viewer query | Source edition | Guided motion |
 | --- | --- | --- |
-| `?model=swechanum` | A301 complete chassis | Drive, steer, pivot, service and four-pod explosion |
-| `?model=mecanum` | A301 lower chassis | Mecanum drive and hinged wheel service |
-| `?model=swerve` | A301 standalone ratchet swerve | Drive, steer and sequenced axle service |
-| `?model=omnibot` | Completed Mac display STEP | Fixed-axis forward, strafe and turn |
-| `?model=kiwi-v1` | Original electronics | Three-pod forward, strafe and turn |
-| `?model=kiwi-v2` | Pocketed chassis plate, REV Control Hub and two odometry stations | Three-pod forward, strafe, turn and single-pod transmission close-up |
-| `?model=a301-mac-chassis` | Mac full chassis export | Assembly inspection |
-| `?model=a301-v3` | Tested machined pod, source design v6 | Assembly inspection |
-| `?model=a301-v3-1` | CAD-only pod, source design v12 | Assembly inspection |
+| `?model=swechanum` | A301 complete chassis | Upper-pod drive and steering close-ups, chassis motion, service and four-pod explosion |
+| `?model=mecanum` | A301 lower chassis | Motor-to-hub close-up, mecanum drive and hinged wheel service |
+| `?model=swerve` | A301 standalone ratchet swerve | Drive and steering close-ups, rolling and sequenced axle service |
+| `?model=omnibot` | Completed Mac display STEP | Fixed-axis forward, strafe, turn and gearmotor-to-wheel close-up |
+| `?model=kiwi-v1` | Original electronics | Three-pod forward, strafe, turn and separate drive and steering close-ups |
+| `?model=kiwi-v2` | Pocketed chassis plate, REV Control Hub and two odometry stations | Forward tracking-wheel suspension, strafe, turn and separate drive and steering close-ups |
+| `?model=gobilda-swerve` | standard swerve gobilda STEP (one pod, two goBILDA 5203 motors) | Explode tour (apart and back together once) |
+| `?model=trainui-xl` | case for screen STEP, finished with the display | Explode tour |
+| `?model=motion-module` | motion moduel and motion moduel Mini STEPs | Product display (`cad/showcase.js`), both side by side |
+| `?model=glowlings` | Star STEP, finished with eyes screen and carabiner | Product display |
+| `?model=digital-camera` | full case STEP, finished with screen and controls | Product display |
+
+The last seven were tessellated with `tools/step-to-glb.py`, finished in Blender (the `build_<id>.py` scripts under `output/linkedin-cad/complete/`), and packed with `Blender -b -P tools/pack-glb-blender.py -- <in.glb> <model dir> <full tris> <light tris> [black]`. They are not meshopt-compressed (no gltfpack here), so they are about three times the size of the others. Entries with `display: "product"` load `cad/showcase.js` instead of the inspector; `companions` lists other model folders shown beside them.
 
 The default viewer opens Kiwi V2. The old `?model=kiwi-plate` bookmark now opens V2 with its plate isolated. The assembly menu lists V2 first and also offers V1. Append a query to `/cad/index.html`. Each family's assembly menu opens its related configurations. Captions, posters, gallery entries and project links are edited in `portfolio-data.json`.
 
@@ -26,12 +30,18 @@ The default viewer opens Kiwi V2. The old `?model=kiwi-plate` bookmark now opens
    ```
 
 3. For a new assembly, check the named occurrences in the unsimplified GLB, transform their local axes into viewer coordinates and record the checked joint lines in the recipe. Measure the original envelope before simplification. Recheck the hierarchy and wheel assignments at both levels of detail. The current route-to-revision mapping is in `cad/viewer.js`. Maintain the portfolio data, template and validator together.
-4. Serve the checkout over HTTP. Check each route with WebGL, software rendering and WebGL disabled. Run each drive direction and check both ends of the tour, stop, reset, pivot invariance, orbit, pinch, section cuts, isolation, explosion, the gallery and the project link in a new tab.
+4. Run `node tools/check-cad.mjs` with Node 24+ to check the guided power paths and Kiwi assemblies at both detail levels. Serve the checkout over HTTP. Check each route with WebGL, software rendering and WebGL disabled. Run each drive direction and check both ends of the tour, stop, reset, pivot invariance, orbit, pinch, section cuts, isolation, explosion, the gallery and the project link in a new tab.
+
+With Playwright available, run `node tools/check-cad-orbit.cjs http://localhost:8000` against the running site. The check drags across a playback cue, releases, and verifies the camera interpolates back at the following cue. Set `CHROMIUM_PATH` when using a system Chrome installation.
 
 ## Pivot provenance and interpretation
 
 OmniBot uses the three named `hub` occurrences under `Omni wheel better`. Their local Z axes become three horizontal axle lines spaced 120° apart after the source-to-viewer rotation. The original wheel compounds rotate with their hubs. Each station also carries its eleven added roller occurrences. That yields fourteen rollers per wheel, in two rows of seven. Wheel spin is proportional to the local chassis velocity projected onto each wheel's rolling direction. The preview uses a nominal 107 mm rolling radius.
 
-Both Kiwi revisions use the three `Pod Rotation Pulley (1) v9` occurrences and the three named 24 mm stainless REX wheel shafts. The pulley local Z and shaft local X give the steering and drive axes. Projecting the shaft centerline to the pulley center gives a residual under 0.2 mm at each station. The nominal wheel radius is 26 mm. During a turn each pod takes the tangent at its own station. The preview aligns the pods with the chassis stationary before each movement. The V2 source carries multiple vendor configurations for each tracking unit. The default view shows the zero-degree pair. Select an extension or retraction configuration to inspect it.
+Both Kiwi revisions use the three `Pod Rotation Pulley (1) v9` occurrences and the three named 24 mm stainless REX wheel shafts. The pulley local Z and shaft local X give the steering and drive axes. Projecting the shaft centerline to the pulley center gives a residual under 0.2 mm at each station. The nominal wheel radius is 26 mm. During a turn each pod takes the tangent at its own station. The preview aligns the pods with the chassis stationary before each movement. The V2 viewer drops the duplicate full-extension and full-retraction vendor assemblies. Its two 32 mm tracking wheels follow the floor on their measured 29 mm parallel links. Each wheel rolls by the chassis travel projected along its axis of motion, including turns. A 3.5 mm raised strip under the forward tracker illustrates the torsion spring loading and unloading.
 
-The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi GT2 drive loops are smooth display solids. The viewer adds an illustrated HTD5 steering route and moving index marks. See [project figures and CAD intake](PROJECT-FIGURES.md) for the pulley assignments and the documented standoff interference. V2 reads the pocketed plate STEP tessellation at the same detail level as the odometry assembly. The plate and original deck share the same datum and 445 × 6.35 × 323 mm envelope. The viewer substitutes that solid for the stock deck, omits the three tall bumper rails, and retains both odometry mounts. The two source receipts are preserved. During the V2 tour, a generated 14T pinion and 20T spur replace the imported 10T and 24T pair on the same shaft centers. The tour ends with a close-up of wheel drive and HTD5 steering. Stopping or resetting restores the source gears. The three original A301 tours retain their own service sequencing. A301 V3.1 has CAD evidence only.
+Both editions mount each pod directly in a 55 mm chassis bore. The viewer removes the coincident 6.35 mm lower shell from each pod’s two-plate compound and keeps its 3.175 mm upper support. Both detail tiers use the full-detail deck faces to preserve the circular bores. The V1 software asset `kiwi-v1-deck.glb` is the 2,882-triangle, 6.35 mm-thick deck primitive from the original V1 `COMPOUND`, extracted at its assembly transform.
+
+On Kiwi V2 each pod has an empty occurrence for the steering bearing. The viewer fills it with the 45 mm bore, 55 mm outside diameter and 6 mm width measured on the V1 annulus. The lower 3.175 mm flanged spindle bearing also carried a second hardware transform on its inner and outer races. Both races now use the V1 seating geometry on all three pods.
+
+The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi GT2 drive loops are smooth display solids. The viewer adds an illustrated HTD5 steering route and moving index marks. See [project figures and CAD intake](PROJECT-FIGURES.md) for the pulley assignments and the documented standoff interference. V2 reads the full-detail pocketed plate STEP tessellation. The plate and original deck share the same datum and 445 × 6.35 × 323 mm envelope. The viewer substitutes that solid for the stock deck, omits the three tall bumper rails, and retains both odometry mounts. The two source receipts are preserved. During the V2 tour, a generated 14T pinion and 20T spur replace the imported 10T and 24T pair on the same shaft centers. The tour ends with a close-up of wheel drive and HTD5 steering. Stopping or resetting restores the source gears. The three original A301 tours retain their own service sequencing.

@@ -28,6 +28,8 @@ Kiwi uses teal for the 14-tooth GT2 wheel-drive pulleys and belt, and amber for 
 
 OmniBot uses the fixed hub axes and the centers of the two staggered roller rows. The kinematic preview applies lateral travel to the rollers passing through the estimated ground-contact region. The index marks show motion on otherwise symmetric surfaces.
 
+The six transmission figures in the viewer galleries use the full-detail simulation geometry. The A301 figures show the powered corner at 1.45 seconds and, on swerve models, direct steering at 5.65 seconds. The OmniBot gearmotor and Kiwi wheel drives appear at about 25.5 seconds, with Kiwi steering at 30.15 seconds. The V2 tracking cutaway shows the forward wheel at the crest of the floor strip, 2.54 seconds into playback. The bearing figure uses the seated geometry with the surrounding pod sectioned. The assembled, underside and exploded V2 views use the pocketed deck and two installed tracking units.
+
 ## Figure sources
 
 Ten new mechanical illustrations use orthographic renders of the STEP assemblies below. The new A301, Kiwi and OmniBot views come from the portfolio viewer’s actual assembly geometry. Reference captures, project photographs and the software screens supply the remaining views. The Pi cooling panel uses a labeled example temperature in the actual dashboard frontend. Source files remain in the private intake. The website serves the finished WebP figures.

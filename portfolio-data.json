@@ -3,7 +3,7 @@
         "name": "Angelo Demetroulakos",
         "title": "Mechanical Engineering Major",
         "badge": "Mechanical Engineering & Robotics",
-        "tagline": "Robotics • CAD • 3D Printing • Programming",
+        "tagline": "",
         "actions": [
             {
                 "type": "projects",
@@ -12,7 +12,7 @@
             },
             {
                 "type": "contact",
-                "label": "Get in Touch",
+                "label": "Write to Me",
                 "url": "#contact"
             }
         ],
@@ -48,10 +48,11 @@
         "portfolio": "Portfolio",
         "workspace": "Assembly viewer",
         "hint": "Drag to orbit or spin a wheel. Pinch to zoom.",
+        "playbackHint": "Drag or use the arrow keys to orbit during playback. The guided view resumes at the next cue.",
         "keyboard": "Arrow keys to orbit.",
         "original": "Original CAD",
         "loading": "Loading CAD geometry…",
-        "failed": "Interactive 3D is unavailable. Explore the CAD reference views below.",
+        "failed": "Interactive 3D is unavailable. Open the CAD reference views instead.",
         "missing": "This assembly could not be found.",
         "bounds": "Source assembly envelope",
         "run": "Run simulation",
@@ -88,17 +89,41 @@
         "forward": "Driving forward",
         "sideways": "Strafing sideways",
         "turn": "Turning about the chassis center",
-        "kiwiPower": "Motor → drive pulley → 14:20 spur pair → bevel gears → wheel",
-        "kiwiSteering": "HTD5 belt turns the pod steering pulley",
+        "mecanumPower": "A301 motor → splined shaft → hub → mecanum wheel",
+        "swervePower": "Drive motor → two spur stages → bevel gears → wheel",
+        "swerveSteering": "Steering motor → center shaft → pod fork",
+        "omniPower": "Gearmotor → output shaft → hub → omni wheel",
+        "kiwiV1Power": "Drive motor → GT2 belt → 10:24 spur gears → bevel gears → wheel",
+        "kiwiPower": "Drive motor → GT2 belt → 14:20 spur gears → bevel gears → wheel",
+        "kiwiSteering": "Steering servo → HTD5 belt → pod pulley and fork",
+        "kiwiOdometry": "The spring keeps the tracking wheel against the floor as it rolls over the raised strip",
         "alignPods": "Aligning the three pods",
         "returnHome": "Retracing the path to the starting pose",
         "variantLabel": "Assembly",
         "referenceViews": "CAD reference views",
         "kinematic": "Kinematic preview",
-        "inspectHint": "Drag to orbit. Pinch to zoom. Select a part to isolate it.",
+        "inspectHint": "Drag to orbit. Pinch to zoom. Double-click a part to isolate it. Click empty space to show all parts.",
+        "productHint": "Move the pointer to tilt it and drag to spin it. Pick a card to see it another way.",
+        "roomHint": "Drag sideways or use the left and right arrow keys to turn round the boards, up to 45° either way. Click either board to look at that one. Click off them or press Escape to step back to the whole desk, where a click on any project opens it.",
+        "deskHint": "Drag sideways or use the left and right arrow keys to turn round the modules, up to 45° either way. Click either one to look at it. Click off them or press Escape to step back to the whole desk, where a click on any project opens it.",
+        "productWhole": "Whole",
+        "productCompanion": "Mini",
         "cots": "COTS parts",
         "printed": "3D printed parts",
         "cnc": "CNC parts",
+        "close": "Close the 3D CAD",
+        "viewCube": "View cube",
+        "viewFront": "Front",
+        "viewBack": "Back",
+        "viewTop": "Top",
+        "viewBottom": "Bottom",
+        "viewLeft": "Left",
+        "viewRight": "Right",
+        "viewHome": "Home view",
+        "turnLeft": "Turn the view left",
+        "turnRight": "Turn the view right",
+        "turnUp": "Tilt the view up",
+        "turnDown": "Tilt the view down",
         "models": [
             {
                 "id": "swechanum",
@@ -106,10 +131,12 @@
                 "family": "A301",
                 "label": "Swechanum chassis",
                 "brief": "",
-                "poster": "../assets/final-swechanum.webp",
+                "poster": "stills/blender/swechanum.webp",
                 "imported": false,
                 "drive": false,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
                 "id": "mecanum",
@@ -117,21 +144,25 @@
                 "family": "A301",
                 "label": "Mecanum chassis",
                 "brief": "",
-                "poster": "../assets/cad-lower-mecanum-section.webp",
+                "poster": "stills/blender/mecanum.webp",
                 "imported": false,
                 "drive": false,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
                 "id": "swerve",
                 "project": "internship-project-02",
                 "family": "A301",
-                "label": "Swerve module",
+                "label": "A301 Swerve module",
                 "brief": "",
-                "poster": "../assets/a301-ratchet-swerve-75mm-inc-v6.webp",
+                "poster": "stills/blender/swerve.webp",
                 "imported": false,
                 "drive": false,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
                 "id": "omnibot",
@@ -139,68 +170,171 @@
                 "family": "OmniBot",
                 "label": "OmniBot",
                 "brief": "Three fixed-axis omni wheels share the drive. Each wheel has two staggered rows of seven rollers. The teal rollers turn as the chassis travels across each axle.",
-                "poster": "stills/2026-12-04/omni-complete.webp",
+                "poster": "stills/blender/omnibot.webp",
                 "imported": true,
                 "drive": true,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
                 "id": "kiwi-v2",
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
                 "label": "Kiwi V2 · Odometry",
-                "brief": "Three pods and two tracking wheels mount to the pocketed plate. Inspect the original 10:24 spur pair, or run the 14:20 gearing preview. Teal follows wheel drive and amber follows HTD5 steering.",
-                "poster": "stills/2026-12-04/kiwi-v2-pocketed.webp",
+                "brief": "Each steering assembly mounts directly in a bearing bore in the pocketed chassis deck. Two spring-loaded wheels track travel. Inspect the 10:24 drive gears or run the 14:20 gearing study.",
+                "poster": "stills/blender/kiwi-v2.webp",
                 "imported": true,
                 "drive": true,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
                 "id": "kiwi-v1",
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
                 "label": "Kiwi V1",
-                "brief": "Three independently steering pods surround the original electronics enclosure. Teal follows wheel drive. Amber follows pod steering.",
-                "poster": "figures/2026-12-04/kiwi-v1.webp",
+                "brief": "Three steering assemblies mount directly in the chassis deck around the original electronics enclosure. Teal follows wheel drive. Amber follows the steering servo and belt.",
+                "poster": "stills/blender/kiwi-v1.webp",
                 "imported": true,
                 "drive": true,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
-                "id": "a301-mac-chassis",
-                "project": "internship-project-01",
-                "family": "A301",
-                "label": "A301 · Mac chassis export",
-                "brief": "The full chassis export brings the electronics, upper swerve pods and lower mecanum base into one assembly.",
-                "poster": "figures/2026-12-04/a301-01-four-pod-chassis.webp",
+                "id": "kiwi-pod",
+                "project": "kiwi-swerve-drivetrain",
+                "family": "Kiwi Swerve",
+                "label": "Coaxial swerve pod",
+                "brief": "One Kiwi V2 steering assembly on its own. It steers a full turn on the spot while the wheel runs, then the close-ups follow the drive train and the HTD5 steering belt.",
+                "poster": "stills/blender/kiwi-pod.webp",
                 "imported": true,
-                "drive": false,
-                "single": false
+                "drive": true,
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
-                "id": "a301-v3",
-                "project": "internship-project-02",
-                "family": "A301",
-                "label": "A301 · V3 pod",
-                "brief": "The machined and tested V3 pod. Inspect its drive train, steering mechanism and bearing supports.",
-                "poster": "figures/2026-12-04/a301-03-v3-drive-and-steering.webp",
+                "id": "gobilda-swerve",
+                "project": "simple-swerve-drive",
+                "family": "Simple Swerve",
+                "label": "Differential swerve pod",
+                "brief": "One differential swerve pod with its two goBILDA 5203 gearmotors. It opens into its parts and closes again. Double-click any part to isolate it.",
+                "poster": "stills/blender/gobilda-swerve.webp",
                 "imported": true,
                 "drive": false,
-                "single": false
+                "single": false,
+                "display": "engineering",
+                "companions": []
             },
             {
-                "id": "a301-v3-1",
-                "project": "internship-project-02",
-                "family": "A301",
-                "label": "A301 · V3.1 pod",
-                "brief": "The CAD-only V3.1 revision changes the bearing opening. Compare it with the machined V3 pod.",
-                "poster": "figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp",
+                "id": "trainui-xl",
+                "project": "trainui",
+                "family": "TrainUI",
+                "label": "TrainUI XL",
+                "brief": "TrainUI XL on the wall over the desk, powered through the USB-C socket in its underside from the surge protector at the back of the desk, with TrainUI Mini on a little shelf beside it, on the same strip. Both show live MTA arrivals for Roosevelt Island, as the real ones do.",
+                "poster": "stills/blender/trainui-xl.webp",
                 "imported": true,
                 "drive": false,
-                "single": false
+                "single": false,
+                "display": "product",
+                "companions": []
+            },
+            {
+                "id": "motion-module",
+                "project": "motionmodule",
+                "family": "MotionModule",
+                "label": "MotionModule · Full and Mini",
+                "brief": "The full MotionModule and the Mini on the cutting mat, each a black printed case with its labels printed in blue round a Raspberry Pi 5 and its servo drivers, each Pi powered over USB-C from the surge protector at the back of the desk.",
+                "poster": "stills/blender/motion-module.webp",
+                "imported": true,
+                "drive": false,
+                "single": false,
+                "display": "product",
+                "companions": [
+                    "motion-module-mini"
+                ]
+            },
+            {
+                "id": "glowlings",
+                "project": "glowlings",
+                "family": "Glowlings",
+                "label": "Glowlings star",
+                "brief": "The Glowlings star keychain on its carabiner, hung on a printed stand on the desk in TrainUI's room, its eyes always on, running as the firmware runs them. Its eyes follow the cursor. Drag to look round it, click it to pick it up and drag to turn it, up to 70° either side and 20° up or down; left alone for three seconds it turns back. Click off it or press Escape to hang it back up; do it again to step back to the whole desk, where a click on any project opens it. Click the USB-C cable to plug it in and charge it.",
+                "poster": "stills/blender/glowlings.webp",
+                "imported": true,
+                "drive": false,
+                "single": false,
+                "display": "product",
+                "companions": []
+            },
+            {
+                "id": "digital-camera",
+                "project": "digital-camera",
+                "family": "Digital Camera",
+                "label": "Digital Camera",
+                "brief": "The camera case round the Freenove ESP32-S3 media kit that runs it, with the kit's screen, joystick and buttons showing through. Its TPU case is printed standing, its ABS body face down on a textured sheet. It sits on the desk in TrainUI's room: drag to look round it, click it to pick it up, and drag to aim it round the room; click the joystick, scroll or use the arrow keys and Enter to work its menus as on the real one. Its LED glows purple as a shot is saved. Click off it or press Escape to let go; do it again to step back to the whole desk, where a click on any project opens it.",
+                "poster": "stills/blender/digital-camera.webp",
+                "imported": true,
+                "drive": false,
+                "single": false,
+                "display": "product",
+                "companions": []
             }
         ],
         "figures": [
+            {
+                "family": "OmniBot",
+                "url": "stills/blender/omnibot.webp",
+                "caption": "OmniBot drivetrain · Blender render"
+            },
+            {
+                "family": "OmniBot",
+                "url": "stills/blender/omnibot-wiring.webp",
+                "caption": "OmniBot motor wiring with the covers removed · Blender render"
+            },
+            {
+                "family": "A301",
+                "url": "stills/blender/swechanum.webp",
+                "caption": "A301 Swechanum chassis · Blender render"
+            },
+            {
+                "family": "A301",
+                "url": "stills/blender/mecanum.webp",
+                "caption": "A301 mecanum chassis · Blender render"
+            },
+            {
+                "family": "A301",
+                "url": "stills/blender/swerve.webp",
+                "caption": "A301 swerve module · Blender render"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/blender/kiwi-v2.webp",
+                "caption": "Kiwi V2 drivetrain · Blender render"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/blender/kiwi-pod.webp",
+                "caption": "Kiwi V2 steering pod · Blender render"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/blender/kiwi-v1.webp",
+                "caption": "Kiwi V1 drivetrain · Blender render"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/blender/kiwi-control-hub.webp",
+                "caption": "Kiwi V2 Control Hub · Blender render"
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/blender/kiwi-pinpoint.webp",
+                "caption": "Pinpoint X and Y encoder inputs and I²C link to the Control Hub · Blender render"
+            },
             {
                 "family": "A301",
                 "url": "figures/2026-12-04/a301-00-published-chassis.webp",
@@ -237,6 +371,21 @@
                 "caption": "V1 underside with the housing transparent"
             },
             {
+                "family": "A301",
+                "url": "stills/2026-12-04/swechanum-paths.webp",
+                "caption": "Swechanum upper pod. The drive motor turns the wheel through spur and bevel gears. A second motor steers the fork."
+            },
+            {
+                "family": "A301",
+                "url": "stills/2026-12-04/swerve-paths.webp",
+                "caption": "Standalone ratchet swerve module with the wheel-drive and direct-steering transmissions isolated."
+            },
+            {
+                "family": "A301",
+                "url": "stills/2026-12-04/mecanum-path.webp",
+                "caption": "Mecanum chassis and one powered corner. The splined motor shaft engages the wheel hub."
+            },
+            {
                 "family": "OmniBot",
                 "url": "stills/2026-12-04/omni-complete.webp",
                 "caption": "Three fixed-axis wheels with both roller rows filled"
@@ -253,23 +402,28 @@
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "figures/2026-12-04/kiwi-v1.webp",
-                "caption": "V1 electronics enclosure"
+                "url": "stills/2026-12-04/kiwi-v1-chassis.webp",
+                "caption": "V1 electronics enclosure and three steering assemblies mounted directly in the chassis deck."
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "stills/2026-12-04/kiwi-odometry.webp",
-                "caption": "V2 with the smaller control hub and tracking wheels"
+                "url": "stills/2026-12-04/kiwi-v2-pocketed.webp",
+                "caption": "Kiwi V2 with three steering assemblies mounted directly in the pocketed deck around the central electronics."
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "stills/2026-12-04/kiwi-underside.webp",
-                "caption": "V2 odometry layout from underneath"
+                "url": "stills/2026-12-04/kiwi-v2-underbody.webp",
+                "caption": "Underside of the pocketed deck with the transverse and longitudinal tracking wheels between the drive pods."
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "stills/2026-12-04/kiwi-belts.webp",
-                "caption": "GT2 wheel drive and HTD5 pod steering. The illustrated lower route intersects a frame standoff."
+                "url": "stills/2026-12-04/kiwi-v2-exploded.webp",
+                "caption": "Exploded Kiwi V2. The wheel assemblies lift out of the bearing openings in the chassis deck."
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-direct-mount.webp",
+                "caption": "A Kiwi steering assembly from above and below. The chassis deck locates the steering bearing directly beneath the upper motor plate."
             },
             {
                 "family": "Kiwi Swerve",
@@ -283,13 +437,23 @@
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "figures/2026-12-04/kiwi-pod.webp",
-                "caption": "Isolated V1 drive and steering pod"
+                "url": "stills/2026-12-04/kiwi-v1-paths.webp",
+                "caption": "Kiwi V1 wheel drive through the 10T pinion and 24T spur, beside the separate steering belt."
             },
             {
                 "family": "Kiwi Swerve",
-                "url": "figures/2026-12-04/kiwi-revised.webp",
-                "caption": "Revised chassis and electronics packaging"
+                "url": "stills/2026-12-04/kiwi-v2-paths.webp",
+                "caption": "Kiwi V2 gearing study with the 14T pinion and 20T spur, beside the HTD5 steering path."
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-v2-bearing-seats.webp",
+                "caption": "The steering bearing sits directly in the chassis deck. The smaller flanged bearing supports the drive spindle inside the core."
+            },
+            {
+                "family": "Kiwi Swerve",
+                "url": "stills/2026-12-04/kiwi-v2-tracking.webp",
+                "caption": "Kiwi V2 tracking suspension. A spring loads the linkage as the tracking wheel rolls against the floor."
             },
             {
                 "family": "OmniBot",
@@ -300,6 +464,11 @@
                 "family": "OmniBot",
                 "url": "figures/2026-12-04/omni-exploded.webp",
                 "caption": "Original exploded assembly reference"
+            },
+            {
+                "family": "OmniBot",
+                "url": "stills/2026-12-04/omnibot-path.webp",
+                "caption": "OmniBot wheel layout and the output shaft linking one gearmotor to its fixed-axis wheel."
             }
         ]
     },
@@ -323,8 +492,8 @@
         "projects": {
             "menu": "Projects",
             "label": "Portfolio",
-            "title": "Featured Projects",
-            "summary": "Here are a few projects I have worked on. Open one to see how I made it and find the project files."
+            "title": "Opened Up",
+            "summary": "Open a project to see how I made it, piece by piece, and get its files."
         },
         "archive": {
             "menu": "",
@@ -336,7 +505,7 @@
             "menu": "Contact",
             "label": "Connect",
             "title": "Contact & Links",
-            "summary": "If you want to talk about robotics, 3D printing, or another project, feel free to reach out or look through my code and CAD files."
+            "summary": "Write if you are building a robot or a printer, or want to argue swerve against mecanum. My code and CAD files are below."
         }
     },
     "about": [
@@ -506,7 +675,7 @@
             "cardSummary": "Dorito is a three module Kiwi swerve drivetrain I designed and built from general purpose parts, with continuous rotation steering servos, absolute encoders, and Python code on a Raspberry Pi. Three modules instead of four cut the cost and parts count of a normal swerve drive while keeping full movement in any direction. On the first robot the belts slipped and the drive shaft bearings broke under high load. It drives sideways, spins, and moves diagonally, and those two problems aren't fixed yet, which is what V2 is for.",
             "programSummary": "",
             "image": "assets/kiwi-swerve-prototype.webp",
-            "imageAlt": "A three-module Kiwi swerve drivetrain prototype with a white 3D-printed frame and battery, sitting inside a taped test field.",
+            "imageAlt": "The assembled Kiwi swerve prototype on the test field.",
             "imageSrcset": "assets/kiwi-swerve-prototype-900.webp 900w, assets/kiwi-swerve-prototype.webp 1600w",
             "imagePresentation": "photo",
             "motionImage": "assets/kiwi-swerve-drive.webp",
@@ -541,23 +710,67 @@
                 {
                     "heading": "Where Dorito Came From",
                     "body": "I had been developing my coaxial pod into a product for FTC teams, but FTC announced a move away from the brushed DC motors and standalone servos it was built around. Instead of building a product around outgoing hardware, I built Dorito as a complete chassis from general purpose parts.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "cad/stills/blender/kiwi-v2.webp",
+                            "caption": "Kiwi V2 drivetrain · Blender render",
+                            "alt": "The pocketed chassis deck carries the Control Hub between three swerve modules.",
+                            "width": 1440,
+                            "height": 900
+                        }
+                    ]
                 },
                 {
                     "heading": "First Prototype Build",
-                    "body": "I 3D printed the smaller parts and CNC cut the aluminum plates, with M4 hardware on most of the chassis and M3 on the smaller pieces. Each pod steers with a continuous rotation servo through an HTD5 belt, a lighter HTD2 belt drives the wheel, and a 12 bit encoder reads the pod's angle. Both motors stay fixed in the chassis, so the pods turn a full 360 degrees with no hard stop.",
-                    "figures": []
+                    "body": "I 3D printed the smaller parts and CNC cut the aluminum plates, with M4 hardware on most of the chassis and M3 on the smaller pieces. Each pod steers with a continuous rotation servo through an HTD5 belt, a lighter HTD2 belt drives the wheel, and a 12 bit encoder reads the pod's angle. The chassis deck locates the steering bearing at each station and serves as the lower mount. Both motors stay fixed in the chassis, so the pods turn a full 360 degrees with no hard stop.",
+                    "figures": [
+                        {
+                            "src": "cad/stills/blender/kiwi-v1.webp",
+                            "caption": "Kiwi V1 drivetrain · Blender render",
+                            "alt": "The first three-wheel drivetrain with its original electronics layout.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/kiwi-v1-paths.webp",
+                            "caption": "V1 has a dedicated belt for each motor. The drive belt powers the wheel through the spur and bevel gears. The servo belt turns the fork.",
+                            "alt": "Two views of the same pod isolate the drive motor, upper belt and wheel in one view and the servo, lower belt and fork in the other.",
+                            "width": 1600,
+                            "height": 870
+                        }
+                    ]
                 },
                 {
                     "heading": "Electronics and Code",
                     "body": "The robot runs on a Raspberry Pi 4 with three 10 amp motor drivers, a servo HAT, and a 12 bit encoder board, chosen for what the robot needed and how easy they are to replace. The code turns driver or autonomous commands into a speed and angle for each module, corrects each servo against its encoder, and limits combined motor current so the battery doesn't brown out.",
                     "figures": [
                         {
+                            "src": "cad/stills/blender/kiwi-control-hub.webp",
+                            "caption": "Kiwi V2 Control Hub · Blender render",
+                            "alt": "Motor power, encoder and battery connectors installed on the REV Control Hub.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
+                            "src": "cad/stills/blender/kiwi-pinpoint.webp",
+                            "caption": "Pinpoint X and Y encoder inputs and I²C link to the Control Hub · Blender render",
+                            "alt": "The two pod cables enter X and Y. The rightmost I²C cable leads to the REV Control Hub.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
                             "src": "assets/project-figures/kiwi-swerve-drivetrain.webp",
                             "caption": "The V1 electronics enclosure and the V2 pocketed chassis plate with its three exposed wheel stations.",
                             "alt": "Two generations of Kiwi. V1 · Original electronics and V2 · Odometry chassis.",
-                            "width": 1280,
-                            "height": 768
+                            "width": 1600,
+                            "height": 870
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/kiwi-v2-tracking.webp",
+                            "caption": "Two tracking wheels measure travel in perpendicular directions. Each spring keeps its wheel against the floor.",
+                            "alt": "A chassis underside locates the two tracking stations beside a close-up of one spring-loaded wheel on the floor.",
+                            "width": 1600,
+                            "height": 870
                         }
                     ]
                 },
@@ -566,11 +779,32 @@
                     "body": "Driving tests showed two weak spots. The belts slipped, and the drive shaft bearings broke under high load. Steering response, encoder feedback, and the triangular layout all held up, so the problems are in the drive hardware, not the concept. These two aren't fixed yet. The second robot I'm working on now keeps the mechanical design, electronics, and code from the first prototype and is built around fixing the belt slip and the bearings.",
                     "figures": [
                         {
-                            "src": "cad/stills/2026-12-04/kiwi-belts.webp",
-                            "caption": "Upper GT2 wheel drive and lower HTD5 pod steering.",
-                            "alt": "Cutaway of the Kiwi pod showing the teal drive belt and orange steering belt on separate pulley planes.",
+                            "src": "cad/stills/blender/kiwi-pod.webp",
+                            "caption": "Kiwi V2 steering pod · Blender render",
+                            "alt": "The standalone module with its steering belt, drive wheel and motor harness.",
                             "width": 1440,
-                            "height": 810
+                            "height": 900
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/kiwi-direct-mount.webp",
+                            "caption": "The steering assembly mounts directly in the chassis. The upper plate carries the drive and steering hardware.",
+                            "alt": "Two views of the front wheel station show its upper plate, the wheel fork under the deck and the steering bearing seated in the chassis.",
+                            "width": 1600,
+                            "height": 870
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/kiwi-v2-bearing-seats.webp",
+                            "caption": "The V2 display seats both bearings in the same positions as V1 on all three pods.",
+                            "alt": "A pod locator and two cutaways show the steering bearing around the core in teal and the 3.175 mm spindle bearing inside the core in amber.",
+                            "width": 1800,
+                            "height": 875
+                        },
+                        {
+                            "src": "cad/drawings/kiwi-deck.svg",
+                            "caption": "Reference drawing of the V2 pocketed chassis plate, derived from the STEP model.",
+                            "alt": "Title-block reference drawing of the Kiwi V2 pocketed chassis plate, with front, top and right views, an isometric view and a title block.",
+                            "width": 420,
+                            "height": 297
                         }
                     ]
                 }
@@ -766,6 +1000,11 @@
             "media": [],
             "links": [
                 {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=kiwi-pod"
+                },
+                {
                     "type": "link",
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/coax-swerve-FTC"
@@ -848,6 +1087,11 @@
             ],
             "media": [],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=gobilda-swerve"
+                },
                 {
                     "type": "link",
                     "label": "View",
@@ -960,8 +1204,8 @@
             "summary": "Few small FTC odometry pods were available to buy at the time, so I designed our own.",
             "cardSummary": "Tubba is a dead wheel odometry pod I designed for EggWUUUHH, FTC Team 9384's 2023 to 2024 CENTERSTAGE robot. A spring holds a two inch omni wheel on the field while a through bore encoder reads it, so drivetrain slip doesn't throw off the position estimate. The first pods pivoted on a swing arm that caught on pixels, and the pivot screw kept bending. I moved the spring inside the pod so the wheel moves straight up and down, replaced the screw with a hex shaft, and we ran three in competition.",
             "programSummary": "",
-            "image": "assets/assembly-render.webp",
-            "imageAlt": "CAD render of the Tubba dead-wheel odometry pod assembly.",
+            "image": "assets/tubba-prototype.webp",
+            "imageAlt": "The red Tubba tracking-wheel prototype held in one hand.",
             "imageSrcset": "",
             "imagePresentation": "photo",
             "motionImage": "",
@@ -1003,6 +1247,20 @@
                             "alt": "Inside the odometry pod. Wheel and housing and Opposite side.",
                             "width": 1280,
                             "height": 768
+                        },
+                        {
+                            "src": "cad/drawings/tubba-outer-plate.svg",
+                            "caption": "Reference drawing of the outer plate, derived from the STEP model.",
+                            "alt": "Title-block reference drawing of the Tubba pod outer plate, with front, top and right views, an isometric view and a title block.",
+                            "width": 420,
+                            "height": 297
+                        },
+                        {
+                            "src": "cad/drawings/tubba-sensor-plate.svg",
+                            "caption": "Reference drawing of the sensor plate, derived from the STEP model.",
+                            "alt": "Title-block reference drawing of the Tubba pod sensor plate, with front, top and right views, an isometric view and a title block.",
+                            "width": 420,
+                            "height": 297
                         }
                     ]
                 },
@@ -1014,7 +1272,15 @@
                 {
                     "heading": "Catching on Pixels",
                     "body": "The swing arm layout on the sides and back of the chassis caught on pixels when the robot drove over them, which wasn't going to work for the game. For the final pod I kept the same wheel and encoder but moved the suspension inside the pod, so the spring moves the wheel straight up and down. That stopped it catching on pixels and made it compact enough to fit between the robot's parallel plates. Two pods sit inside the chassis and one at the back, and the code turns their ticks into an x and y position for autonomous paths.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "assets/assembly-render.webp",
+                            "caption": "CAD render of the Tubba dead-wheel odometry pod assembly.",
+                            "alt": "CAD render of the Tubba dead-wheel odometry pod assembly.",
+                            "width": 640,
+                            "height": 480
+                        }
+                    ]
                 }
             ],
             "media": [],
@@ -1122,11 +1388,11 @@
             "cardSummary": "OmniBot is a three omni wheel teaching robot we built for the City Tech AI & Automation Club, with parts under $100 and a mostly printed structure. I programmed its drive code, its Wi-Fi dashboard and a one command installer, and it drives from that dashboard or a Bluetooth controller. The hardest part was getting the installer to run cleanly on a fresh Raspberry Pi, which took several rounds of fixes for package and certificate errors. Now one command sets up the whole robot, and local image recognition is still being developed.",
             "programSummary": "",
             "image": "assets/omnibot-assembled.webp",
-            "imageAlt": "The assembled OmniBot, a black triangular robot with three omni wheels, on a wooden floor.",
+            "imageAlt": "The assembled OmniBot with its blue and black enclosure and omni wheels.",
             "imageSrcset": "assets/omnibot-assembled-900.webp 900w, assets/omnibot-assembled.webp 1255w",
             "imagePresentation": "photo",
-            "motionImage": "",
-            "motionImageAlt": "",
+            "motionImage": "assets/omnibot-drive.webp",
+            "motionImageAlt": "OmniBot driving across the floor.",
             "tags": [
                 "Raspberry Pi",
                 "Omni Drive",
@@ -1159,6 +1425,20 @@
                     "body": "Almost every structural part is printed, including the chassis, mounts, wheel bodies and rollers. The chassis prints in three sections joined underneath, so it fits a normal desktop printer and one section can be replaced on its own. The rigid wheel bodies carry TPU rollers that grip enough to drive but slip a little on rubber field tiles, which keeps rubber on rubber friction from loading the small motors. Heat set inserts let it be assembled and taken apart over and over.",
                     "figures": [
                         {
+                            "src": "cad/stills/blender/omnibot.webp",
+                            "caption": "OmniBot drivetrain · Blender render",
+                            "alt": "Three geared drive motors sit behind the omni wheels on the printed chassis.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
+                            "src": "cad/stills/blender/omnibot-wiring.webp",
+                            "caption": "OmniBot motor wiring with the covers removed · Blender render",
+                            "alt": "The three geared motors, motor controllers and wiring under the OmniBot deck.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
                             "src": "assets/project-figures/omnibot.webp",
                             "caption": "Three fixed-axis omni wheels shown assembled and separated from the frame.",
                             "alt": "OmniBot wheel stations. Assembled and Frame and wheel separation.",
@@ -1177,6 +1457,13 @@
                             "alt": "Underside of OmniBot showing the orientation of its three omni wheels.",
                             "width": 1440,
                             "height": 1080
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/omnibot-path.webp",
+                            "caption": "One gearmotor drives each hub. The passive rollers let the chassis travel sideways across the wheel axis.",
+                            "alt": "The assembled robot beside a cutaway showing the motor, output shaft, hub and two rows of rollers.",
+                            "width": 1600,
+                            "height": 870
                         }
                     ]
                 },
@@ -1370,6 +1657,11 @@
             ],
             "links": [
                 {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=digital-camera"
+                },
+                {
                     "type": "github",
                     "label": "Camera Code",
                     "url": "https://github.com/AloeVeraZ/Digital-Camera/tree/main/mainCamera"
@@ -1477,6 +1769,11 @@
             ],
             "media": [],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=trainui-xl"
+                },
                 {
                     "type": "link",
                     "label": "GitHub Project",
@@ -1982,6 +2279,13 @@
                             "alt": "From profile to solid. Helical solid and Dimensioned 3D part.",
                             "width": 1280,
                             "height": 768
+                        },
+                        {
+                            "src": "assets/class-autocad-ii.webp",
+                            "caption": "A shaded 3D AutoCAD model of a coil spring on a dark background.",
+                            "alt": "A shaded 3D AutoCAD model of a coil spring on a dark background.",
+                            "width": 375,
+                            "height": 551
                         }
                     ]
                 }
@@ -2007,9 +2311,9 @@
             "summary": "I took Mastercam because drawing a part wasn't enough, and I wanted to know how to actually get a CNC machine to make it.",
             "cardSummary": "In this class I programmed a three axis CNC mill through seven Mastercam tutorials and posted usable NC code. I already knew how to draw a part, but Mastercam made me decide how a mill would actually cut it. The new part was everything a CAD model doesn't say, like which cutter to use, where the stock begins and what order to cut the features in. I set up every job the same way, from stock and coordinate system to tools, feeds and simulation, and didn't post the NC file until the backplot made sense.",
             "programSummary": "",
-            "image": "assets/class-mastercam-toolpath.webp",
-            "imageAlt": "A Mastercam simulation of a blue end mill cutting a pocket into a yellow and red block.",
-            "imageSrcset": "assets/class-mastercam-toolpath-900.webp 900w, assets/class-mastercam-toolpath.webp 1600w",
+            "image": "assets/mastercam-nc-program.webp",
+            "imageAlt": "Posted NC program for the inner-pocket operation in Mastercam Tutorial 6.",
+            "imageSrcset": "",
             "imagePresentation": "photo",
             "motionImage": "assets/class-mastercam.webp",
             "motionImageAlt": "Animated Mastercam toolpath simulation of an end mill machining a red block.",
@@ -2071,7 +2375,15 @@
                 {
                     "heading": "On a Real Machine",
                     "body": "The tutorials were simulated, but during my internship on Roosevelt Island I used the same process for real, preparing workholding, setting up tooling, posting code and running three axis CNC mills to make robot parts.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "assets/class-mastercam-toolpath.webp",
+                            "caption": "A Mastercam simulation of a blue end mill cutting a pocket into a yellow and red block.",
+                            "alt": "A Mastercam simulation of a blue end mill cutting a pocket into a yellow and red block.",
+                            "width": 1600,
+                            "height": 719
+                        }
+                    ]
                 }
             ],
             "media": [
@@ -2735,12 +3047,12 @@
             "summary": "We needed one complete robot to test the new A301 motors on.",
             "cardSummary": "Swechanum is a test robot I designed and built during my internship that combines a mecanum chassis and four A301 swerve modules on one frame. It gave the team a complete robot for testing the new A301 motors, and students can learn mecanum and then move up to swerve on the same robot. We only had eight A301 motors, and the gearbox cartridges were 500 RPM instead of the 2,000 RPM the drivetrain was designed for. All eight motors went into the swerve modules, so the mecanum wheels roll free for now, and the robot drives and steers on all four pods at a lower speed than planned.",
             "programSummary": "I built Swechanum during my six week internship at the NYC FIRST STEM Center at Cornell Tech. I handled the mechanical design, manufacturing, and assembly while another intern worked on the software.",
-            "image": "assets/updated-chassis-front.webp",
-            "imageAlt": "CAD render of the A301 Swechanum chassis seen from the front.",
-            "imageSrcset": "assets/updated-chassis-front-900.webp 900w, assets/updated-chassis-front.webp 1204w",
+            "image": "assets/a301-swechanum-field-test.webp",
+            "imageAlt": "The assembled A301 Swechanum chassis on the taped test field during a drive test.",
+            "imageSrcset": "",
             "imagePresentation": "photo",
-            "motionImage": "",
-            "motionImageAlt": "",
+            "motionImage": "assets/a301-driving.webp",
+            "motionImageAlt": "Swechanum driving across the taped test field.",
             "tags": [
                 "NYC FIRST",
                 "Swerve Drive",
@@ -2774,6 +3086,13 @@
                     "body": "Students start with fixed mecanum wheels to learn individual motor control and omnidirectional movement, then move to modules where each wheel also controls its own steering angle. I left the mechanisms exposed so students can watch the gears, motors, and steering while connecting them to the encoders, IMUs, and code.",
                     "figures": [
                         {
+                            "src": "cad/stills/blender/swechanum.webp",
+                            "caption": "A301 Swechanum chassis · Blender render",
+                            "alt": "Four upper swerve modules surround the electronics on the mecanum chassis.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
                             "src": "assets/project-figures/internship-project-01.webp",
                             "caption": "The full chassis and its four upper swerve pods in the exploded view.",
                             "alt": "Swechanum assembly. Assembled chassis and Four pods separated.",
@@ -2803,7 +3122,15 @@
                 {
                     "heading": "Only Eight Motors",
                     "body": "Powering both drivetrains takes twelve A301 motors, and we had eight. Each swerve pod needs a drive and a steering motor, so all eight went into the swerve modules and the mecanum wheels became passive supports. That isn't fixed yet, and the mecanum side will be powered once we get more motors.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "cad/stills/2026-12-04/swechanum-paths.webp",
+                            "caption": "Each upper pod uses one motor for wheel drive and another to turn the fork.",
+                            "alt": "Two isolated views of an upper Swechanum pod expose the drive gears and the separate steering shaft.",
+                            "width": 1600,
+                            "height": 870
+                        }
+                    ]
                 },
                 {
                     "heading": "The Slower Cartridges",
@@ -2872,12 +3199,12 @@
             "summary": "I designed this from scratch during my internship as the Swechanum robot's swerve drive.",
             "cardSummary": "This is a two motor A301 swerve module I designed for the Swechanum robot, where one motor drives the wheel and the other steers the whole pod. The robot needed a compact module that could drive and steer on its own and stay open enough for students to see how it works. In four weeks it went from printed prototypes with belt steering to four machined pods with the steering motor on the rotation axis and a 3.1:1 drive. The first machined version had a bearing bore too tight to turn smoothly, so I corrected the tolerance in V3.1 without changing anything else in the layout.",
             "programSummary": "I developed the module during my six week internship at the NYC FIRST STEM Center at Cornell Tech as the main drivetrain for the Swechanum robot.",
-            "image": "assets/a301-swerve-pods-installed.webp",
-            "imageAlt": "CAD render of four A301 swerve pods installed on a test chassis.",
-            "imageSrcset": "assets/a301-swerve-pods-installed-900.webp 900w, assets/a301-swerve-pods-installed.webp 1600w",
+            "image": "assets/a301-swerve-wheel-assembly.webp",
+            "imageAlt": "The machined A301 swerve wheel assembly held in front of a FIRST banner.",
+            "imageSrcset": "",
             "imagePresentation": "photo",
-            "motionImage": "",
-            "motionImageAlt": "",
+            "motionImage": "assets/a301-pod-test.webp",
+            "motionImageAlt": "The A301 steering module moving on the test rig.",
             "tags": [
                 "A301",
                 "Swerve Module",
@@ -2909,7 +3236,15 @@
                 {
                     "heading": "Prototyping Before CNC",
                     "body": "Printing the early versions let me check clearances, assembly order, gear placement, and overall size while parts were cheap and fast to replace.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "cad/stills/blender/swerve.webp",
+                            "caption": "A301 swerve module · Blender render",
+                            "alt": "The assembled steering pod with its A301 motor, wheel and bevel gears.",
+                            "width": 1440,
+                            "height": 900
+                        }
+                    ]
                 },
                 {
                     "heading": "Drive Layout",
@@ -2932,7 +3267,15 @@
                 {
                     "heading": "Simplifying the Steering",
                     "body": "V1 steered through a belt and pulleys, and the extra belt, pulleys, and tensioning hardware added complexity without enough benefit. V2 switched to a direct bolted center shaft, and by V3 the steering motor sits directly over the center of rotation and turns the lower assembly one to one.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "cad/stills/2026-12-04/swerve-paths.webp",
+                            "caption": "The steering motor turns the fork directly, alongside the geared wheel drive.",
+                            "alt": "Separate close-ups trace the drive motor to the wheel and the steering motor to the fork.",
+                            "width": 1600,
+                            "height": 870
+                        }
+                    ]
                 },
                 {
                     "heading": "The V3 Bearing Problem",
@@ -2944,6 +3287,20 @@
                             "alt": "Side-by-side CAD details of the original and revised bearing openings.",
                             "width": 1440,
                             "height": 716
+                        },
+                        {
+                            "src": "cad/drawings/a301-holder-gear.svg",
+                            "caption": "Reference drawing of the gear side wheel holder, derived from the STEP model.",
+                            "alt": "Title-block reference drawing of the gear side wheel holder, with front, top and right views, an isometric view and a title block.",
+                            "width": 420,
+                            "height": 297
+                        },
+                        {
+                            "src": "cad/drawings/a301-holder-opposite.svg",
+                            "caption": "Reference drawing of the non-gear side wheel holder, derived from the STEP model.",
+                            "alt": "Title-block reference drawing of the non-gear side wheel holder, with front, top and right views, an isometric view and a title block.",
+                            "width": 420,
+                            "height": 297
                         }
                     ]
                 }
@@ -3140,11 +3497,11 @@
             "cardSummary": "This plywood mecanum chassis was the first robot of my internship, which I built in one day so the team could test the new A301 motors and Systemcore hardware before the swerve modules were ready. It later stayed on as the simpler drivetrain students learn on before swerve. The layout kept changing as we learned how much room the electronics and wiring really needed. I reworked the layout, designed each motor and wheel assembly to pivot out for service, and in the final week rebuilt the structure in metal to carry the nose drawer.",
             "programSummary": "I built the chassis during my six week internship at the NYC FIRST STEM Center at Cornell Tech as the first development platform for the larger Swechanum project.",
             "image": "assets/mecanum-chassis-prototype.webp",
-            "imageAlt": "The first plywood A301 mecanum chassis prototype with its wheels fitted.",
+            "imageAlt": "The plywood A301 mecanum chassis prototype with its wheels fitted.",
             "imageSrcset": "assets/mecanum-chassis-prototype-900.webp 900w, assets/mecanum-chassis-prototype.webp 1200w",
             "imagePresentation": "photo",
-            "motionImage": "",
-            "motionImageAlt": "",
+            "motionImage": "assets/a301-pivot-test.webp",
+            "motionImageAlt": "The mecanum chassis wheel mount pivoting during a service demonstration.",
             "tags": [
                 "Mecanum",
                 "A301",
@@ -3176,7 +3533,22 @@
                 {
                     "heading": "A One Day Prototype",
                     "body": "Plywood let me build a complete chassis on the first day, so the team could start testing motors, electronics, software, and component placement immediately.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "cad/stills/blender/mecanum.webp",
+                            "caption": "A301 mecanum chassis · Blender render",
+                            "alt": "The assembled four-wheel chassis with its pivot mounts and controller wiring.",
+                            "width": 1440,
+                            "height": 900
+                        },
+                        {
+                            "src": "cad/stills/2026-12-04/mecanum-path.webp",
+                            "caption": "The motor drives each hinged wheel through its splined shaft.",
+                            "alt": "The full chassis beside an inboard view of a motor, splined output shaft and mecanum hub.",
+                            "width": 1600,
+                            "height": 870
+                        }
+                    ]
                 },
                 {
                     "heading": "Finding Room for Everything",
@@ -3377,6 +3749,11 @@
             ],
             "links": [
                 {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=glowlings"
+                },
+                {
                     "type": "link",
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/Glowlings"
@@ -3395,8 +3772,8 @@
             "summary": "I made Torque so a team could do all of their robot work in one free app, even before the robot exists.",
             "cardSummary": "Torque is a free app I built so an FTC team can drive, set up, and test their robot in one place. It has its own Driver Station, a simulator for planning autonomous before the robot exists, and step by step tuning from real Control Hub readings. The hard part was making simulated runs match the real robot, since early exports assumed every Control Hub was mounted the same way and the example code had never been compiled against the real FTC SDK. Now setup records how the hub is mounted and every export is compiled against FTC SDK 12.0.0 and Pedro Pathing 3.0.2.",
             "programSummary": "",
-            "image": "assets/torque-nox-cover.webp",
-            "imageAlt": "Nox, a competition robot, driving its autonomous on the BIOBUZZ field in Torque's simulator.",
+            "image": "assets/torque-driver-station.webp",
+            "imageAlt": "The Torque Driver Station interface with gamepad inputs and telemetry.",
             "imageSrcset": "",
             "imagePresentation": "photo",
             "motionImage": "assets/torque-nox-auto.webp",
@@ -3479,7 +3856,15 @@
                 {
                     "heading": "Limits",
                     "body": "Torque isn't a safety system and the Driver Station isn't certified for competition. The physics engine is licensed for noncommercial use only, so the full release is free for uses like team practice.",
-                    "figures": []
+                    "figures": [
+                        {
+                            "src": "assets/torque-nox-cover.webp",
+                            "caption": "Nox, a competition robot, driving its autonomous on the BIOBUZZ field in Torque's simulator.",
+                            "alt": "Nox, a competition robot, driving its autonomous on the BIOBUZZ field in Torque's simulator.",
+                            "width": 1280,
+                            "height": 720
+                        }
+                    ]
                 }
             ],
             "media": [
@@ -3523,6 +3908,13 @@
                     "src": "assets/torque-controller-test.webp",
                     "label": "Controller test",
                     "alt": "The controller test screen showing every stick and button on a gamepad.",
+                    "fit": "contain"
+                },
+                {
+                    "type": "gif",
+                    "src": "assets/torque-nox-auto.webp",
+                    "label": "Autonomous simulator run",
+                    "alt": "Nox driving the first cycle of its autonomous on the BIOBUZZ field in Torque's simulator, firing a volley of game pieces into the goal for its first 20 points.",
                     "fit": "contain"
                 }
             ],
@@ -3654,6 +4046,11 @@
                 }
             ],
             "links": [
+                {
+                    "type": "viewer",
+                    "label": "View 3D CAD",
+                    "url": "cad/index.html?model=motion-module"
+                },
                 {
                     "type": "cad",
                     "label": "CAD Files",

@@ -48,7 +48,7 @@
     // The stylesheets make the glass solid for these; nothing behind it needs
     // bending.
     const plainGlass = window.matchMedia
-        ? window.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)')
+        ? window.matchMedia('(prefers-reduced-transparency: reduce)')
         : null;
 
     // Every card and button made of the thinner glass, and the places they
@@ -211,6 +211,19 @@
         return canvas.toDataURL('image/png');
     };
 
+    // Prism warp: red, green and blue each bend by their own amount, as light
+    // splits through a prism, and are added back together, so every rim
+    // fringes into a thin spectrum where the backdrop has an edge.
+    const PRISM = [['R', 1.18, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'],
+        ['G', 1, '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'],
+        ['B', .82, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']];
+    const prismBend = (region, map, scale, result) => PRISM.map(([channel, gain, matrix]) => `
+                <feDisplacementMap ${region} in="SourceGraphic" in2="${map}" scale="${(scale * gain).toFixed(2)}"
+                    xChannelSelector="R" yChannelSelector="G" result="${result}-${channel}-bent"/>
+                <feColorMatrix ${region} in="${result}-${channel}-bent" values="${matrix}" result="${result}-${channel}"/>`).join('') + `
+                <feComposite ${region} in="${result}-R" in2="${result}-G" operator="arithmetic" k2="1" k3="1" result="${result}-RG"/>
+                <feComposite ${region} in="${result}-RG" in2="${result}-B" operator="arithmetic" k2="1" k3="1" result="${result}"/>`;
+
     const buildFilter = (id, kind, width, height, radius, density) => {
         const bevel = rimBevel(kind, width, height);
         // feDisplacementMap moves a pixel by scale * (channel - 0.5); the map
@@ -239,9 +252,7 @@
             const strip = (name, x, y, w, h) => `
                 <feImage x="${x * sx}" y="${y * sy}" width="${w * sx}" height="${h * sy}" preserveAspectRatio="none"
                     href="${cropMap(map, x, y, w, h)}" result="map-${name}"/>
-                <feDisplacementMap x="${x * sx}" y="${y * sy}" width="${w * sx}" height="${h * sy}"
-                    in="SourceGraphic" in2="map-${name}" scale="${scale.toFixed(2)}"
-                    xChannelSelector="R" yChannelSelector="G" result="rim-${name}"/>`;
+                ${prismBend(`x="${x * sx}" y="${y * sy}" width="${w * sx}" height="${h * sy}"`, `map-${name}`, scale, `rim-${name}`)}`;
             holder.innerHTML = `
             <filter id="${id}" x="0" y="0" width="${width}" height="${height}" filterUnits="userSpaceOnUse"
                 primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
@@ -262,7 +273,7 @@
                 primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
                 <feImage x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none"
                     href="${map.canvas.toDataURL('image/png')}" result="map"/>
-                <feDisplacementMap in="SourceGraphic" in2="map" scale="${scale.toFixed(2)}" xChannelSelector="R" yChannelSelector="G"/>
+                ${prismBend('', 'map', scale, 'prism')}
             </filter>`;
         return holder.firstElementChild;
     };

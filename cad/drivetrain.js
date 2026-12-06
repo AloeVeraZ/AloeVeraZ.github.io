@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {colorDrivetrain,glide} from './transmissions.js';
 import {floorGrid} from './floor-grid.js';
 
 const X = new T.Vector3(1,0,0), Y = new T.Vector3(0,1,0), Z = new T.Vector3(0,0,1);
@@ -128,11 +129,15 @@ function swerveModule(part, pieces, chassisCenter) {
         } else if (ancestor(p.part,/^core parts/i)) {
             joint = steer;
         } else if (ancestor(p.part,/^Hardware(?:\b|\()/i) && !/Hardware and drives/.test(name)) {
-            if (r<.025 && h<.046) {
+            // .06: the pulley's upper bolt (2802-0004-0008, 55 mm up) turns with the pod as its lower twin does.
+            // the button heads in both ends of the bevel shaft turn with it, and leave the steering close-up with it
+            if (/^2802-/.test(name) && planarDistance(c,pinion)<.002) joint = bevel;
+            else if (r<.025 && h<.06) {
                 joint = Math.abs(h)<.014 && Math.abs(c.z-shaft.z)<.012 ? wheel : steer;
             } else if (r<.022 && h>.06 && h<.077) joint = spur;
         }
         p.joint = joint || mount;
+        p.swervePod=part;
         if (joint===wheel || wheelBody) p.spinModule = module;
         if (joint===steer || ancestor(p.part,/^Pod Rotation/i)) p.steerModule = module;
         if (joint===input || joint===spur || joint===bevel || ancestor(p.part,/^Motor to 2 gear/i)) {
@@ -213,6 +218,10 @@ export function createSimulation(model, batches, bounds, scene) {
     }
     const modules = Array.from(groups, ([part,pieces]) => /^A301/.test(part.name)
         ? swerveModule(part,pieces,model==='swechanum' ? middle : null) : mecanumModule(part,pieces,middle));
+    if(model==='swechanum' || model==='mecanum') for(const m of modules) {
+        if(m.steer) m.steer.extraction=new T.Vector3(0,Math.sign(m.shaft.y-m.steer.origin.y)*m.radius*1.6,0);
+        else m.wheel.extraction=new T.Vector3(Math.sign(m.shaft.x-middle.x)*m.radius*1.45,0,0);
+    }
     const arms = modules.filter(m => m.hinge);
     const wheels = new Set(arms.map(m => m.wheel));
     for (const batch of batches.values()) for (const piece of batch.pieces) {
@@ -259,8 +268,19 @@ export function createSimulation(model, batches, bounds, scene) {
 
     const pod = model === 'swerve', full = model === 'swechanum';
     const cameraSide = new T.Vector3(1,0,model === 'mecanum' ? -1 : 1);
-    const service = pod ? modules[0] : arms.reduce((a,b) =>
-        a.shaft.dot(cameraSide) > b.shaft.dot(cameraSide) ? a : b);
+    const nearer = (a,b) => a.shaft.dot(cameraSide) > b.shaft.dot(cameraSide) ? a : b;
+    const service = pod ? modules[0] : arms.reduce(nearer);
+    // The eight motors on the assembled chassis power the four upper swerve pods.
+    const powered = full ? modules.filter(m=>m.steer).reduce(nearer) : service;
+    const driveParts = new Set(), steeringParts = new Set(), powerBox = new T.Box3();
+    for (const piece of groups.get(powered.part)) {
+        // The wheel shaft's bearings turn with it but carry no drive: they ghost with the other pod bearings.
+        if ((piece.spinModule===powered || ancestor(piece.part,/^Wheel Shaft/i) ||
+            (powered.hinge && ancestor(piece.part,/^\[ALPHA\]/i))) && !/^1611-/.test(piece.part.name)) driveParts.add(piece);
+        if (powered.steer && (piece.steerModule===powered || piece.joint===powered.wheel ||
+            piece.joint===powered.drop)) steeringParts.add(piece);
+        if (driveParts.has(piece) || steeringParts.has(piece)) powerBox.union(piece.box);
+    }
     const body = new T.Matrix4(), shift = new T.Vector3();
     const cell = pod ? .025 : .1;
     // The standalone camera stays on the pod. Integrate its rolling direction
@@ -285,11 +305,17 @@ export function createSimulation(model, batches, bounds, scene) {
         cues.push({key, start:duration, duration:seconds});
         duration += seconds;
     }
-    if (full) cue('orient',1.6);
-    cue(pod ? 'spin' : 'drive',3.2);
-    cue(pod ? 'steer' : 'strafe',3.4);
-    if (full) cue('park',1.6);
-    if (arms.length) { cue('openArm',1.8); cue('closeArm',1.6); }
+    const driveKey=powered.hinge ? 'mecanumPower' : 'swervePower';
+    // The power study plays at its own speed (lead): 7.5 s for the wheel drive and 7.5 s for the steering.
+    cue(driveKey,7.5);
+    if (powered.steer) cue('swerveSteering',7.5);
+    const powerEnd=duration;
+    // The convertible chassis drives on its mecanum wheels first, then rolls onto the swerve pods.
+    if (full) { cue('forward',3.4); cue('sideways',4.2); cue('orient',3.4); }
+    cue(pod ? 'spin' : 'drive',pod ? 2.5 : 3.4);
+    cue(pod ? 'steer' : 'strafe',pod ? 2.6 : 4.2);
+    if (full) cue('park',3.1);
+    if (arms.length) { cue('openArm',1.6); cue('closeArm',1.4); }
     if (pod) {
         cue('unscrew',1.8);
         cue('withdrawScrews',1.1);
@@ -299,18 +325,20 @@ export function createSimulation(model, batches, bounds, scene) {
         cue('insertScrews',1.1);
         cue('tighten',1.8);
     } else {
-        cue('slideOut',2.3);
-        cue('slideIn',2.2);
-        cue('explode',2.7);
-        cue('assemble',2.0);
+        cue('slideOut',2.0);
+        cue('slideIn',1.9);
+        cue('explode',2.0);
+        cue('assemble',1.5);
     }
 
     const cueStart = Object.fromEntries(cues.map(c=>[c.key,c.start]));
     const shot = {detail:0, wheel:0, overview:0, box:new T.Box3()};
+    const undersideView=new T.Vector3(1,-.65,-1.15).normalize();
     const shaftPosition = new T.Vector3(), movingCenter = new T.Vector3();
     const hub = new T.Box3();
     let explosion = 0;
-    const ramp = T.MathUtils.smoothstep;
+    // Quintic ramps have no acceleration step where a movement starts or stops.
+    const ramp = T.MathUtils.smootherstep;
     function servicePose(m, remove, release, access, spread, separation = 0) {
         if (m.hinge) {
             // The two screws travel along their axes before the channel can
@@ -354,37 +382,48 @@ export function createSimulation(model, batches, bounds, scene) {
         } else servicePose(m,ramp(fraction,.26,1),ramp(fraction,0,.26),access,0);
     }
     function manual(fraction) {
+        shot.parts=null; shot.steeringPod=null;
         explosion=fraction;
         for (const m of modules) explodedService(m,fraction,m.hinge ? m.angle/rad(65) : 0);
-        body.makeTranslation(0,pod ? .065*ramp(fraction,0,.5) : 0,0);
+        body.makeTranslation(0,pod ? .065*ramp(fraction,0,.9) : 0,0);
     }
     function sample(time) {
         const phase = cues.find(c => time < c.start+c.duration) || cues[cues.length-1];
-        const progress = {};
+        const progress = {}, eased = {}, linear = {};
         for (const c of cues) {
             const t = T.MathUtils.clamp((time-c.start)/c.duration,0,1);
             // Brief dwell at the end of a mechanical movement.
             const u = Math.min(1,t*1.16);
-            progress[c.key] = u*u*(3-2*u);
+            progress[c.key] = glide(u); eased[c.key] = u; linear[c.key] = t;
         }
         const drive = progress.drive || 0, strafe = progress.strafe || 0;
+        const powerStudy = time<powerEnd;
         const steer = progress.steer || 0;
-        const sideways = ramp(strafe,.25,1);
+        // The first third of the strafe steers the wheels back; the chassis then glides on its own ramps.
+        const sideways = glide(((eased.strafe || 0)-.33)/.67);
         const sidewalk = full ? sideways : Math.sin(sideways*Math.PI)**2;
         // Complete whole wheel turns before service begins. Ten swerve wheel
         // turns also index the 3.1:1 bevel train back to its starting phase.
         const driven = full ? modules.find(m=>m.steer) : modules[0];
         const circumference = 2*Math.PI*driven.radius;
-        const forward = circumference*(full ? 5 : 2)*drive;
-        const lateral = circumference*(full ? 5 : 1)*sidewalk;
+        let forward = circumference*(full ? 5 : 2)*drive;
+        let lateral = circumference*(full ? 5 : 1)*sidewalk;
+        // Out and back on the rollers, so wheel and roller phases end where they began.
+        const mecanumDrive = full ? progress.forward : drive, mecanumSide = full ? Math.sin(progress.sideways*Math.PI)**2 : sidewalk;
+        if (full) {
+            const rim = 2*Math.PI*arms[0].radius;
+            forward += rim*2*mecanumDrive; lateral += rim*mecanumSide;
+        }
         const fold = full ? progress.orient-progress.park : 0;
         const flipAngle = Math.PI*fold;
         body.makeRotationX(flipAngle);
         shift.copy(middle).applyMatrix4(body).negate().add(middle);
         // Keep the changing vertical envelope above the floor as the full
         // chassis rolls over onto its driven wheels.
+        // The lowest corner changes at 90 degrees; rounding |cos| there keeps the roll from jerking.
+        const c=Math.abs(Math.cos(flipAngle)), softCos=c>=.6 ? c : c*c/1.2+.3;
         shift.y += (bounds.max.z-middle.z)*Math.abs(Math.sin(flipAngle))
-            + (bounds.max.y-middle.y)*(Math.abs(Math.cos(flipAngle))-1);
+            + (bounds.max.y-middle.y)*(softCos-1);
         body.setPosition(shift);
         grid.visible = true;
         grid.position.x = -(lateral % cell);
@@ -405,35 +444,57 @@ export function createSimulation(model, batches, bounds, scene) {
         explosion = pod ? .25*(progress.unscrew-progress.tighten) +
             .25*(progress.withdrawScrews-progress.insertScrews) +
             .5*(progress.dropWheel-progress.seatWheel) : progress.explode-progress.assemble;
-        if (pod) body.elements[13] += .065*ramp(explosion,0,.5);
+        if (pod) body.elements[13] += .065*ramp(explosion,0,.9);
         for (const m of modules) {
             if (m.hinge) {
-                if (!full) {
-                    m.spin = 2*Math.PI*(2*drive+m.hand*sidewalk);
-                    for (const roller of m.rollers) {
-                        const path=roller.travelProfile, i=sidewalk*(path.length-1);
-                        roller.angle=T.MathUtils.lerp(path[Math.floor(i)],path[Math.ceil(i)],i%1);
-                    }
+                m.spin = 2*Math.PI*(2*mecanumDrive+m.hand*mecanumSide);
+                for (const roller of m.rollers) {
+                    const path=roller.travelProfile, i=mecanumSide*(path.length-1);
+                    roller.angle=T.MathUtils.lerp(path[Math.floor(i)],path[Math.ceil(i)],i%1);
                 }
             } else {
                 m.angle = pod ? steerSweep*Math.sin(Math.PI*steer) :
-                    Math.PI/2*progress.orient*(1-T.MathUtils.smoothstep(strafe,0,.25));
+                    Math.PI/2*progress.orient*(1-glide((eased.strafe || 0)/.33));
                 m.spin = pod ? Math.PI*10*(progress.spin + steer) : Math.PI*10*(drive+sidewalk);
+            }
+            if (powerStudy && m===powered) {
+                // Reverse to the exact starting pose before the chassis drive begins.
+                m.spin=2*Math.PI*Math.sin(Math.PI*eased[driveKey])**2;
+                if (m.steer) m.angle=rad(80)*Math.sin(Math.PI*eased.swerveSteering)**2;
+                if (full) {
+                    // Ten quick turns (the 3.1:1 bevel train back in phase), and no dwell: steering starts as the drive stops.
+                    m.spin=20*Math.PI*glide(linear[driveKey],.15);
+                    m.angle=rad(80)*Math.sin(Math.PI*linear.swerveSteering)**2;
+                }
             }
             if (explosion>0) explodedService(m,explosion);
             else if (m===service) servicePose(m,ramp(travel,.28,1),ramp(travel,0,.28),access,0);
             else servicePose(m,0,0,0,0);
+        }
+        shot.parts=null; shot.steeringPod=null;
+        shot.underside=pod ? ramp(time,cueStart.withdrawScrews-.45,cueStart.dropWheel)*
+            (1-ramp(time,cueStart.insertScrews,cueStart.tighten)) : 0;
+        shot.direction=shot.underside ? undersideView : null;
+        if (powerStudy) {
+            shot.detail=ramp(time,0,1.3)*(1-ramp(time,powerEnd-1.3,powerEnd));
+            shot.box.copy(powerBox);
+            shot.wheel=1; shot.overview=0;
+            if (shot.detail>.45) {
+                shot.parts=phase.key===driveKey ? driveParts : steeringParts;
+                if (full || shot.parts===steeringParts) shot.steeringPod=powered.part;
+            }
+            return phase.key;
         }
         // Move from the hinge to the hub, keeping both the installed and
         // withdrawn positions inside the close-up. Return to the full envelope
         // as all four corners separate in the exploded view.
         const firstDetail = pod ? cueStart.unscrew : cueStart.openArm;
         const extraction = pod ? cueStart.unscrew : cueStart.slideOut;
-        shot.detail = ramp(time,firstDetail-.55,firstDetail+.55) *
-            (pod ? 1-ramp(time,cueStart.tighten+.7,duration) : 1-ramp(time,cueStart.explode-.2,cueStart.explode+1.15));
-        shot.wheel = pod ? 1 : ramp(time,extraction-.45,extraction+.55);
-        shot.overview = pod ? 0 : ramp(time,cueStart.explode-.25,cueStart.explode+1) *
-            (1-ramp(time,cueStart.assemble+.35,duration));
+        shot.detail = ramp(time,firstDetail-1,firstDetail+1) *
+            (pod ? 1-ramp(time,cueStart.tighten+.7,duration) : 1-ramp(time,cueStart.explode-.4,cueStart.explode+1.5));
+        shot.wheel = pod ? 1 : ramp(time,extraction-.8,extraction+.8);
+        shot.overview = pod ? 0 : ramp(time,cueStart.explode-.5,cueStart.explode+1.2) *
+            (1-ramp(time,cueStart.assemble+.2,duration));
         shaftPosition.copy(service.shaft).applyMatrix4(service.hinge?.matrix || service.steer.matrix);
         movingCenter.copy(service.shaft).applyMatrix4(pod ? service.drop.matrix : service.wheel.matrix);
         hub.set(shaftPosition,shaftPosition).expandByPoint(movingCenter).expandByScalar(service.radius*1.25);
@@ -446,18 +507,6 @@ export function createSimulation(model, batches, bounds, scene) {
         shot.box.applyMatrix4(body);
         return phase.key;
     }
-    // Finish only the operation in progress. Previously seated assemblies
-    // stay seated when the visitor stops a later operation.
-    function stopAt(time) {
-        const i = cues.findIndex(c=>time<c.start+c.duration);
-        if (i<0) return duration;
-        const c=cues[i];
-        if (pod && time>=cueStart.unscrew) return time<cueStart.explode ? cueStart.unscrew : duration;
-        if (['openArm','slideOut','explode','orient'].includes(c.key)) return c.start;
-        if (['closeArm','slideIn','assemble','park'].includes(c.key)) return c.start+c.duration;
-        // Advance through the remaining drive maneuver to its indexed stop.
-        return (cues.find(c=>c.key==='openArm' || c.key==='unscrew') || cues[0]).start;
-    }
     function reset() {
         for (const m of modules) {
             m.spin = m.angle = 0;
@@ -467,5 +516,7 @@ export function createSimulation(model, batches, bounds, scene) {
         grid.visible = false;
     }
     reset();
-    return {body, shot, duration, sample, reset, stopAt, manual, get explosion() { return explosion; }};
+    colorDrivetrain(batches);
+    // After the lead the tour keeps the pace it always had (it used to squeeze a whole run into 19.5 s).
+    return {body, shot, duration, lead:powerEnd, pace:full ? 1.83 : 1.22, sample, reset, manual, get explosion() { return explosion; }};
 }

@@ -10,6 +10,7 @@ export function joint(origin,axis,parent) {
 }
 const offset=new T.Vector3();
 export function rotate(j,angle) {
+    j.reach=Math.max(j.reach||0,Math.abs(angle)); // how far it has turned, for tools/check-cad-wires.mjs
     offset.copy(j.origin).applyAxisAngle(j.axis,angle).negate().add(j.origin);
     j.matrix.makeRotationAxis(j.axis,angle).setPosition(offset);
     if (j.parent) j.matrix.premultiply(j.parent.matrix);
@@ -19,6 +20,9 @@ export function colorDrivetrain(batches) {
     const grouped=new Map(), colors=new Map();
     for (const batch of batches.values()) for (const piece of batch.pieces) {
         let material=batch.material;
+        const name=piece.part.name;
+        if (/^(Tread(?: |$)|RollerTire$)/i.test(name)) piece.tone=0x303841;
+        if (/^(Wheel(?: \(\d+\))?|RollerCore)$/i.test(name)) piece.tone=0x9daabc;
         if (piece.tone) {
             if (!colors.has(piece.tone)) colors.set(piece.tone,new T.MeshStandardMaterial({color:piece.tone,side:T.DoubleSide}));
             material=colors.get(piece.tone);
@@ -43,6 +47,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     const servo=joint(center(steeringMotor),up,m.mount);
     const transfer=joint(center(bevel),up,m.steer);
     const pinion=named(/KPL32-32-10/),spur=named(/^2303-4008-0024$/);
+    const sourceRatio=-(10/24)*(18/52);
+    m.tourDriveRatio=preview ? -(14/20)*(18/52) : sourceRatio;
     m.driveParts=new Set([belt,driveMotor]);
     m.steeringParts=new Set();
     for (const {piece,names} of m.members) {
@@ -51,10 +57,12 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
         if (/^Drive belt/.test(name)) piece.tone=0x20bcb7;
         if (/^(3764N102|5000-0002-0001 motor shaft|Configurable Shaft)|KPL32-32-10/.test(name)) {
             piece.joint=pod?spindle:input; piece.tone=0x63c8c1;
-            piece.spinModule=m;piece.dragJoint=piece.joint;piece.driveRatio=-(18/52)*(10/24);
+            piece.spinModule=m;piece.dragJoint=piece.joint;piece.driveRatio=sourceRatio;
         } else if (names.some(n=>/^3417-4008-0016 assembly/.test(n)) || /^1922-0025-0036|^1611-0514-4008/.test(name)) {
             piece.joint=servo;piece.steerModule=m;piece.dragJoint=servo;piece.tone=0xd18b4c;
-        } else if (names.some(n=>/^(2303-4008-0024|2106-4008-0320) assembly/.test(n)) || name.startsWith('AXON-ROBOTICS_18T')) {
+        } else if (names.some(n=>/^(2303-4008-0024|2106-4008-0320) assembly/.test(n)) || name.startsWith('AXON-ROBOTICS_18T') ||
+            // the button heads in both ends of the bevel shaft turn with it, and leave the steering close-up with it
+            (/2802-0004-0006/.test(name) && center(piece.part).sub(transfer.origin).setY(0).length()<.002)) {
             piece.joint=transfer;piece.spinModule=m;piece.dragJoint=transfer;piece.driveRatio=18/52;piece.tone=0x98d8ce;
         } else if (name.startsWith('Pod Rotation Pulley')) piece.tone=0xe29c57;
         else if (piece.spinModule) piece.tone=/Tread|^Wheel$/.test(name)?0x776798:0xa89dcc;
@@ -64,7 +72,9 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
             if (radial.length()<.0125) piece.joint=m.axle;
         }
         if (piece.spinModule || name.startsWith('5000-0002-0001 body')) m.driveParts.add(piece.part);
-        if (piece.joint===servo || piece.joint===m.axle || name.startsWith('Pod Rotation Pulley') || name.startsWith('Wheel Holder')) {
+        // Everything that turns with the pod (its bolts, bearings and e-clips too) stays in the steering close-up.
+        if (piece.joint===servo || piece.joint===m.axle || piece.joint===m.steer || names.some(n=>/^axon </i.test(n)) ||
+            name.startsWith('Pod Rotation Pulley') || name.startsWith('Wheel Holder')) {
             m.steeringParts.add(piece.part);
         }
         if (preview && (piece.part===pinion || piece.part===spur)) piece.inspectionOnly=true;
@@ -102,7 +112,9 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
             ['Drive motor shaft',driveMotor],['Drive motor pulley',pulley(input)],['GT2 drive belt',belt],
             ['Driven pulley',pulley(spindle)],['Spindle',named(/^Configurable Shaft/)],['10T input pinion',pinion],
             ['24T spur gear',spur],['18T bevel pinion',bevel],['52T wheel bevel gear',named(/^AXON-ROBOTICS_52T/)],
-            ['HTD5 servo pulley',steeringMotor.parent],['HTD5 steering belt',part],['Pod steering pulley',named(/^Pod Rotation Pulley/)]
+            ['HTD5 servo pulley',steeringMotor.parent],['HTD5 steering belt',part],['Pod steering pulley',named(/^Pod Rotation Pulley/)],
+            ['3.175 mm spindle bearing',m.members.find(({piece})=>piece.part.parent.name==='3.175 mm spindle bearing').piece.part.parent],
+            ['Pod steering bearing',named(/^Pod steering bearing$/)]
         ];
     }
     const steeringPitch=.005*16/(2*Math.PI);
@@ -111,8 +123,7 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
         // reverses the sign; the bevel pair changes from vertical to axle axis.
-        const ratio=preview && tour ? 20/14 : 24/10;
-        const output=m.spin*52/18, motor=m.angle-output*ratio;
+        const output=m.spin*52/18, motor=m.angle+m.spin/(tour ? m.tourDriveRatio : sourceRatio);
         rotate(input,motor);rotate(spindle,motor);rotate(transfer,output);rotate(servo,m.angle);
         upper(motor);lower(m.angle);
     };
@@ -123,7 +134,7 @@ export function fitOmniRollers(m,batches) {
     for (const {piece} of m.members) {
         const dims=piece.box.getSize(new T.Vector3());
         const roller=piece.part.name==='Roller' || (piece.part.name==='COMPOUND' && Math.max(dims.x,dims.y,dims.z)<.065);
-        if (!roller) {piece.tone=0xa191bc;continue;}
+        if (!roller) {if (!/ (pins|screws|bolts) /.test(piece.part.name+' ')) piece.tone=piece.part.name==='hub' ? 0x85cfc5 : 0xa191bc;continue;} // bought hardware keeps its steel
         const origin=center(piece);
         let r=m.rollers.find(item=>item.origin.distanceTo(origin)<.002);
         if (!r) {
@@ -132,7 +143,7 @@ export function fitOmniRollers(m,batches) {
             r=joint(origin,m.axle.axis.clone().cross(radial).normalize(),m.axle);
             r.radial=radial; r.angle=0; m.rollers.push(r);
         }
-        piece.joint=r;piece.tone=0x428e93;
+        piece.joint=r;piece.tone=0x303841;
     }
     // Small surface index marks make passive rotation readable on a symmetric roller.
     const geometry=new T.BoxGeometry(.011,.0014,.0023),material=new T.MeshStandardMaterial({color:0xdbf7ed});
@@ -173,4 +184,13 @@ export function sampleRollers(m,progress) {
             r.angle+=T.MathUtils.lerp(profile[low],profile[Math.ceil(index)],index-low);
         });
     }
+}
+
+// Position along a 0..1 movement whose speed rises and falls on smooth ramps (30% each end) with a
+// steady middle: no speed or acceleration step at either end, and a lower peak speed than a plain
+// smoothstep or quintic ease of the same length.
+export function glide(t,edge=.3) {
+    t=T.MathUtils.clamp(t,0,1);
+    const rise=u=>edge*(u*u*u-u*u*u*u/2), area=1-edge;
+    return (t<edge ? rise(t/edge) : t>1-edge ? area-rise((1-t)/edge) : edge/2+t-edge)/area;
 }
