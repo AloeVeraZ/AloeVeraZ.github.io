@@ -1086,6 +1086,7 @@ export async function showcase(entry, revision, words, handoff) {
         const next = trip && desk.carryOn(trip, gl.domElement, camera);
         if (next === 'land') { desk.land(trip, gl, scene, camera, lookAt); trip = null; return; }
         if (next === 'end') trip = null;
+        if (next === 'idle') return;
         // The sidebar follows the view: this project, the one looked at, or the desk alone.
         const about = !place || !outwardTarget ? entry.id : peek?.id ?? null;
         if (about !== told) { told = about; window.cadProject?.(about); }

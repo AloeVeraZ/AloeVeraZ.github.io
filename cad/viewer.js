@@ -158,8 +158,11 @@ async function start() {
     // The swerves lie on the desk too (SWERVES in trainui-room.js): their X goes to it, not the site.
     // Over the room it opened from, the X (or Escape) sets the pod back down there.
     const inRoom=document.documentElement.hasAttribute('data-in-room');
-    const tell=said=>window.parent.postMessage({cad:said},location.origin);
+    // Ready, it says where its camera starts (`cadPose`), and starts its simulation when told.
+    const tell=said=>window.parent.postMessage({cad:said,pose:window.cadPose},location.origin);
     if (inRoom) {
+        byId('desk-title').textContent=title; byId('desk-title').hidden=false;
+        addEventListener('message',event=>{ if (event.source===window.parent && event.data?.cad==='start') window.cadStart?.(); });
         window.cadBack=()=>{ tell('close'); return true; };
         addEventListener('keydown',event=>{ if (event.key==='Escape' && !event.defaultPrevented) tell('close'); });
     } else if (['swerve','kiwi-pod','gobilda-swerve'].includes(model)) window.cadBack=()=>{

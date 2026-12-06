@@ -96,7 +96,7 @@ function swerveModule(part, pieces, chassisCenter) {
     for (const p of pieces) {
         const c = center(p.box), extent = size(p.box), name = p.part.name;
         const h = (c.y-shaft.y)*up, r = planarDistance(c,kingpin);
-        const wheelBody = /^(Tread|Wheel)$/.test(name) ||
+        const wheelBody = /^(Tread|Wheel|Tire)$/.test(name) ||
             (/^COMPOUND/i.test(name) && Math.abs(h)<.005 && extent.y>.035);
         let joint = null;
         const axleEnd = /^2800-0004-0005/.test(name) && Math.hypot(c.x-shaft.x,c.y-shaft.y)<.001 &&

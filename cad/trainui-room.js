@@ -942,13 +942,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         // The coax pod is the one on the Kiwi V2, as the viewer shows it: its front pod and drive
         // belt out of the robot's export, its steering bearing seated (inspection.js does the same).
         if (id === 'kiwi-pod') {
-            seatKiwiBearings(model);
-            model.updateMatrixWorld(true);
-            const assembly = model.children[0];
-            for (const child of [...assembly.children]) {
-                const front = new T.Box3().setFromObject(child).getCenter(new T.Vector3()).z > .05;
-                if (!(front && /^(New Moduel v1|Drive belt)/.test(child.name.replace(/_/g, ' ')))) assembly.remove(child);
-            }
+            trimKiwiPod(model);
             // Its steering belt, which the CAD leaves out, where the viewer's simulation draws it
             // (transmissions.js): an HTD5 at the height of the servo's 16-tooth pulley, round it and a
             // pulley of the same size on the pod's steering axis (12.2 mm to the teeth's tips).
@@ -959,21 +953,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
                 model.add(htd5Belt(at(podMesh), .0122, servo, .0122, servo.y, .006));
             }
         }
-        const loose = [];
-        // (The loader writes the parts' spaces as underscores.)
-        model.traverse(node => { if (/^(zip[ _]tie|motor[ _]lead)/i.test(node.name)) loose.push(node); });
-        loose.forEach(node => node.removeFromParent());
-        // The geared A301's file leaves its plates and wheel unnamed (COMPOUND_1 is both plates,
-        // COMPOUND_2 the tyre); the coax pod's plates are its COMPOUND. Of the two 1/4" plates the
-        // bottom one, carrying the pod's bearing, is aluminium; the top is clear acrylic.
-        if (id === 'swerve') model.traverse(node => { if (node.name === 'COMPOUND_2') node.name = 'Tire'; });
-        const plates = [];
-        model.traverse(node => { if (node.isMesh && (id === 'swerve' ? node.name === 'COMPOUND_1' : id === 'kiwi-pod' && named(node, /^COMPOUND$/))) plates.push(node); });
-        let tyre = null;
-        model.updateMatrixWorld(true);
-        model.traverse(node => { if (!tyre && node.isMesh && named(node, /^(Tire|Tread)/)) tyre = new T.Box3().setFromObject(node).getCenter(new T.Vector3()); });
-        if (tyre) for (const mesh of plates) splitPlates(mesh, mesh.worldToLocal(tyre.clone()), reflection);
-        await dressPod(model, id, reflection);
+        await dressSwerve(model, id, reflection);
         realistic(model, {envMap: reflection});
         const [, , , [x, z, turn]] = SWERVES.find(s => s[0] === id);
         model.rotation.set(zUp ? -Math.PI / 2 : 0, 0, 0);
@@ -1113,6 +1093,41 @@ function splitPlates(mesh, wheel, envMap) {
 // A pod's goBILDA 5203s are the motors lying by the Motion Module Mini, with the same finishes; the
 // differential pod also gets its acrylic, printed parts and M3 hardware. The desk and the pod's own
 // viewer (inspection.js) both dress it so.
+// The coax pod out of the Kiwi V2's export: its front pod and drive belt, its steering bearing
+// seated. Done once (`trimmed`), whoever asks first, the desk or the viewer (readAssembly).
+export function trimKiwiPod(model) {
+    if (model.userData.trimmed) return;
+    seatKiwiBearings(model);
+    model.updateMatrixWorld(true);
+    const assembly = model.children[0];
+    for (const child of [...assembly.children]) {
+        const front = new T.Box3().setFromObject(child).getCenter(new T.Vector3()).z > .05;
+        if (!(front && /^(New Moduel v1|Drive belt)/.test(child.name.replace(/_/g, ' ')))) assembly.remove(child);
+    }
+    model.userData.trimmed = true;
+}
+// A swerve module dressed as it is on the desk, the same for the desk and for its viewer's
+// simulation (inspection.js): its loose leads and zip ties off, its plates split into the aluminium
+// one under the wheel and the clear acrylic one, and its hardware and finishes (`dressPod`).
+export async function dressSwerve(model, id, reflection = null) {
+    const named = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
+    if (id === 'kiwi-pod') trimKiwiPod(model);
+    const loose = [];
+    // (The loader writes the parts' spaces as underscores.)
+    model.traverse(node => { if (/^(zip[ _]tie|motor[ _]lead)/i.test(node.name)) loose.push(node); });
+    loose.forEach(node => node.removeFromParent());
+    // The geared A301's file leaves its plates and wheel unnamed (COMPOUND_1 is both plates,
+    // COMPOUND_2 the tyre); the coax pod's plates are its COMPOUND. Of the two 1/4" plates the
+    // bottom one, carrying the pod's bearing, is aluminium; the top is clear acrylic.
+    if (id === 'swerve') model.traverse(node => { if (node.name === 'COMPOUND_2') node.name = 'Tire'; });
+    const plates = [];
+    model.traverse(node => { if (node.isMesh && (id === 'swerve' ? node.name === 'COMPOUND_1' : id === 'kiwi-pod' && named(node, /^COMPOUND$/))) plates.push(node); });
+    let tyre = null;
+    model.updateMatrixWorld(true);
+    model.traverse(node => { if (!tyre && node.isMesh && named(node, /^(Tire|Tread)/)) tyre = new T.Box3().setFromObject(node).getCenter(new T.Vector3()); });
+    if (tyre) for (const mesh of plates) splitPlates(mesh, mesh.worldToLocal(tyre.clone()), reflection);
+    await dressPod(model, id, reflection);
+}
 export async function dressPod(model, id, reflection = null) {
     if (id === 'gobilda-swerve') await buttonHead();
     const named = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
@@ -1567,9 +1582,16 @@ export function flight(item, camera, lift = false) {
         eye.sub(target).setLength(Math.max(.25, size * 2)).add(target).add(rise); target.add(rise);
         trip.holder = holder;
         trip.carry = t => { holder.position.copy(from).addScaledVector(rise, t * t * (3 - 2 * t)); holder.updateMatrixWorld(true); };
+        // The coax and A301 modules run their viewer's simulation (`simulate`): the view holds still
+        // while the module flies up into the simulation's opening pose in front of it.
+        if (SIMULATED.includes(item.id)) {
+            trip.sim = true; trip.rest = {p: from, q: holder.quaternion.clone()};
+            trip.eye = camera.position.clone(); trip.target = new T.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+        }
     }
     return trip;
 }
+const SIMULATED = ['swerve', 'kiwi-pod'];
 // Each frame of a trip: a pod being lifted rises, and once up its own viewer opens over the room
 // (`openHere`) rather than the page leaving for it; closed, it is set back down. Says 'land' when
 // the page should go on to the trip's viewer after all, 'end' when the trip is over, 'idle' while
@@ -1577,6 +1599,7 @@ export function flight(item, camera, lift = false) {
 export function carryOn(trip, canvas, camera, still = false) {
     const now = performance.now(), t = still ? 1 : Math.min(1, (now - trip.start) / FLIGHT_MS);
     if (!trip.carry) return t >= 1 ? 'land' : null;
+    if (trip.sim) return simulate(trip, canvas, camera, still);
     if (trip.back) {
         const left = Math.max(0, still ? 0 : 1 - (now - trip.back) / FLIGHT_MS);
         trip.carry(left);
@@ -1592,6 +1615,82 @@ export function carryOn(trip, canvas, camera, still = false) {
     if (wheel) { const dt = Math.min(.05, (now - (trip.ran || now)) / 1000); trip.ran = now; wheel.pivot.rotateOnAxis(wheel.axle, dt * 9); }
     if (steer && trip.held) { trip.steer = Math.sin((now - trip.heldAt) / 1000 * .9) * 1.3; steer.pivot.quaternion.setFromAxisAngle(steer.axis, trip.steer); }
     return null;
+}
+// A module with a simulation of its own (the old viewer's, inspection.js, on the desk's models)
+// is handed over to it. Its viewer opens over the room, unseen (`overlay`), and says where its
+// camera starts (`cadPose`); the module flies from the mat to stand before this view exactly as it
+// stands in that first frame, the viewer shows over it and its simulation starts. Closed, the module
+// is seen again where the viewer left it and flies back to the mat. Should the viewer fail, the
+// module is held here instead (`openHere`), never left for another page.
+const HANDOFF_MS = 1100;
+function simulate(trip, canvas, camera, still) {
+    const now = performance.now(), holder = trip.holder;
+    if (!trip.frame) overlay(trip, canvas);
+    if (trip.failed) { trip.sim = false; trip.start = now; return null; }
+    const ease = k => k * k * (3 - 2 * k);
+    if (trip.back) {
+        const k = still ? 1 : Math.min(1, (now - trip.back) / HANDOFF_MS);
+        holder.position.lerpVectors(trip.goal.p, trip.rest.p, ease(k)); holder.quaternion.slerpQuaternions(trip.goal.q, trip.rest.q, ease(k));
+        holder.updateMatrixWorld(true);
+        return k >= 1 ? 'end' : null;
+    }
+    if (!trip.pose) return null;
+    if (!trip.goal) { trip.goal = poseBefore(holder, camera, trip.pose); trip.from = {p: holder.position.clone(), q: holder.quaternion.clone()}; trip.goalAt = now; }
+    const k = still ? 1 : Math.min(1, (now - trip.goalAt) / HANDOFF_MS);
+    holder.position.lerpVectors(trip.from.p, trip.goal.p, ease(k)); holder.quaternion.slerpQuaternions(trip.from.q, trip.goal.q, ease(k));
+    holder.updateMatrixWorld(true);
+    if (k >= 1 && !trip.shownAt) {
+        trip.shownAt = now;
+        trip.frame.style.opacity = '1'; trip.frame.style.pointerEvents = 'auto'; canvas.style.filter = 'brightness(.42) blur(3px)'; holder.visible = false;
+        trip.frame.contentWindow.postMessage({cad: 'start'}, location.origin); trip.frame.focus();
+    }
+    // Once the viewer is up the room behind it needs no frames.
+    return trip.shownAt && now - trip.shownAt > 600 ? 'idle' : null;
+}
+// Where the module's holder stands so that, seen from this camera, the module is turned and placed
+// as the viewer's orthographic camera first shows it (`pose`: its camera's turn, the point it looks
+// at and the height it takes in, in the viewer's world, which is the model's own frame turned by
+// `rotX` about x): at the middle of the view, as far off as makes that height fill it.
+function poseBefore(holder, camera, pose) {
+    const tip = holder.children[0], model = tip.children[0];
+    const turned = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pose.rotX);
+    const seen = camera.quaternion.clone().multiply(new T.Quaternion().fromArray(pose.quat).invert()).multiply(turned);
+    const q = seen.multiply(tip.quaternion.clone().multiply(model.quaternion).invert());
+    const away = pose.height / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
+    const middle = new T.Vector3(0, 0, -away).applyQuaternion(camera.quaternion).add(camera.position);
+    const local = new T.Vector3().fromArray(pose.center).applyQuaternion(turned.clone().invert())
+        .applyMatrix4(new T.Matrix4().multiplyMatrices(tip.matrix, model.matrix)).applyQuaternion(q);
+    return {p: middle.sub(local), q};
+}
+// The module's viewer (index.html in its room mode, `inRoom`), laid unseen over this page's own view,
+// its 3D view clear so the room shows behind, dimmed. Its X sets the module back down.
+function overlay(trip, canvas) {
+    const stage = document.getElementById('stage') || document.body;
+    const url = new URL(location.href), from = url.searchParams.get('model');
+    url.searchParams.set('model', trip.id); url.searchParams.delete('part'); url.searchParams.delete('at');
+    if (from) url.searchParams.set('from', from);
+    url.searchParams.set('inRoom', '');
+    const frame = trip.frame = document.createElement('iframe');
+    frame.title = trip.id; frame.src = url;
+    frame.style.cssText = 'position:fixed;z-index:20;border:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .4s ease';
+    const main = document.querySelector('main') || document.body;
+    const place = () => { const r = main.getBoundingClientRect(); Object.assign(frame.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'}); };
+    place(); addEventListener('resize', place);
+    document.body.append(frame);
+    canvas.style.transition = 'filter .5s ease';
+    const heard = event => {
+        if (event.source !== frame.contentWindow) return;
+        const said = event.data?.cad;
+        if (said === 'ready') trip.pose = event.data.pose;
+        else if (said === 'close' || said === 'failed') {
+            removeEventListener('message', heard); removeEventListener('resize', place);
+            frame.style.opacity = '0'; frame.style.pointerEvents = 'none'; canvas.style.filter = ''; trip.holder.visible = true;
+            setTimeout(() => frame.remove(), 450);
+            if (said === 'failed' || !trip.goal) trip.failed = true; else trip.back = performance.now();
+            canvas.focus();
+        }
+    };
+    addEventListener('message', heard);
 }
 // A held pod turned by so much about the upright through its own middle, not its holder's origin.
 function turnHeld(trip, by) {
@@ -1851,6 +1950,7 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         const next = trip && carryOn(trip, canvas, camera, still);
         if (next === 'land') { land(trip, gl, scene, camera, middle); trip = null; return; }
         if (next === 'end') trip = null;
+        if (next === 'idle') return;
         gl.render(scene, camera);
         shown();
     }

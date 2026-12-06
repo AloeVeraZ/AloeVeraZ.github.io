@@ -47,8 +47,9 @@ export function readAssembly(gltf,entry,plate,wiring) {
     // Put their original vertical axis along the viewer's Y-up floor normal.
     // The goBILDA pod's STEP is Z-up too: its bottom plate faces -Z, so its wheel lands on the floor.
     gltf.scene.rotation.x = entry.imported && entry.id!=='omnibot' && entry.id!=='gobilda-swerve' ? 0 : -Math.PI/2;
-    if (entry.id==='kiwi-v2' || entry.id==='kiwi-pod') seatKiwiBearings(gltf.scene);
-    if (entry.id==='kiwi-pod') {
+    // (The coax pod may come trimmed and seated already, dressed as on the desk: `trimKiwiPod`.)
+    if ((entry.id==='kiwi-v2' || entry.id==='kiwi-pod') && !gltf.scene.userData.trimmed) seatKiwiBearings(gltf.scene);
+    if (entry.id==='kiwi-pod' && !gltf.scene.userData.trimmed) {
         gltf.scene.updateMatrixWorld(true);
         const assembly=gltf.scene.children[0];
         for (const child of [...assembly.children]) {
@@ -255,7 +256,9 @@ export async function inspect(model, words, entry, revision) {
     const modelDirectory = software ? 'models/software/' : 'models/';
     // The pod simulation reads the Kiwi V2 export.
     const directory = 'models/' + revision + '/' + (model==='kiwi-pod' ? 'kiwi-v2' : model) + '/';
-    const url = entry.imported ? directory+(software ? 'light.glb' : 'assembly.glb') : modelDirectory+model+'.glb';
+    // The A301 runs on the module's own export, the one on the desk, not the old stand-in.
+    const url = model==='swerve' ? 'models/'+revision+'/a301-swerve/'+(software ? 'light.glb' : 'assembly.glb') :
+        entry.imported ? directory+(software ? 'light.glb' : 'assembly.glb') : modelDirectory+model+'.glb';
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const [gltf,joints,record,plate] = await Promise.all([
         loader.loadAsync(url),
@@ -264,8 +267,8 @@ export async function inspect(model, words, entry, revision) {
         model==='kiwi-v2' ? loader.loadAsync('models/'+revision+'/kiwi-plate/assembly.glb') :
             model==='kiwi-v1' && software ? loader.loadAsync('models/'+revision+'/kiwi-v1-deck.glb') : null
     ]);
-    // The differential pod as it lies on the desk: its motors, acrylic, printed parts and M3 hardware.
-    if (model==='gobilda-swerve') await (await import('./trainui-room.js')).dressPod(gltf.scene,model);
+    // A swerve module dressed as it lies on the desk (`dressSwerve`): its plates, hardware and finishes.
+    if (['swerve','kiwi-pod','gobilda-swerve'].includes(model)) await (await import('./trainui-room.js')).dressSwerve(gltf.scene,model);
     realistic(gltf.scene);
     if (plate) realistic(plate.scene);
     const { root, parts, batches, followers } = readAssembly(gltf,entry,plate);
@@ -1123,7 +1126,16 @@ export async function inspect(model, words, entry, revision) {
     new ResizeObserver(resize).observe(stage);
     // Three seconds after View 3D CAD was pressed the simulation starts by
     // itself, whatever the visitor is doing with the model.
-    if (!el('tools').hidden && !reducedMotion.matches && !calm) {
+    // Over the desk (`inRoom`) it waits for the desk, which first brings the module into this
+    // opening view (`cadPose`: the camera's turn, the point it looks at and the height it takes in).
+    if (document.documentElement.hasAttribute('data-in-room')) {
+        // The run's first frame: the resting view swung round and drawn back (`openingSwing` at 0).
+        const first = new T.PerspectiveCamera();
+        first.position.subVectors(camera.position,orbit.target).applyAxisAngle(UP,1.15).add(orbit.target);
+        first.lookAt(orbit.target);
+        window.cadPose = {quat: first.quaternion.toArray(), center: orbit.target.toArray(), height: 2*camera.top/.74, rotX: gltf.scene.rotation.x};
+        window.cadStart = () => { if (!playing && !reducedMotion.matches) el('run-drive').onclick(); };
+    } else if (!el('tools').hidden && !reducedMotion.matches && !calm) {
         autoRun = setTimeout(() => {
             if (!playing) el('run-drive').onclick();
         }, Math.max(0,3000-performance.now()));
