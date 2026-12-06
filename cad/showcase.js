@@ -763,7 +763,7 @@ export async function showcase(entry, revision, words, handoff) {
         if (place && outwardTarget) {
             const other = !found && furniture && desk.picked(ray, furniture.pick);
             if (found) { outwardTarget = 0; peek = null; desk.outline(null); }
-            else if (other && !trip) { if (desk.visitFirst(other.id) && peek?.id !== other.id) { peek = peekAt = desk.flight(other, camera); desk.outline(null); } else trip = desk.flight(other, camera, true); }
+            else if (other && !trip) { if (desk.visitFirst(other.id) && peek?.about !== (other.about || other.id)) { peek = peekAt = desk.flight(other, camera); desk.outline(null); } else trip = desk.flight(other, camera, true); }
             else peek = null;
             return;
         }
@@ -1053,7 +1053,7 @@ export async function showcase(entry, revision, words, handoff) {
         if (next === 'end') trip = null;
         if (next === 'idle') return;
         // The sidebar follows the view: this project, the one looked at, or the desk alone.
-        const about = !place || !outwardTarget ? entry.id : peek?.id ?? null;
+        const about = !place || !outwardTarget ? entry.id : peek?.about ?? null;
         if (about !== told) { told = about; window.cadProject?.(about); }
         gl.render(scene, camera);
         reveal();

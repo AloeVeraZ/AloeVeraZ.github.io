@@ -42,7 +42,7 @@ export function addPreviewGears(batches,pinion,spur,input,output) {
             geometry.computeBoundingBox();
             const matrix=new T.Matrix4().makeRotationY(phase).setPosition(j.origin.x,height,j.origin.z);
             const piece={part:source,joint:j,matrix,box:geometry.boundingBox.clone().applyMatrix4(matrix),tourOnly:true};
-            const material=new T.MeshStandardMaterial({color:teeth===20 ? 0x91d5c9 : 0x4abdb4});
+            const material=new T.MeshStandardMaterial({color:new T.Color(.78,.79,.8),metalness:1,roughness:.42}); // silver, as every gear is (finish.js)
             batches.set(geometry.uuid,{geometry,material,pieces:[piece]});
         }
     }

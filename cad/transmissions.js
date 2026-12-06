@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {timingBelt} from './timing-belts.js';
 import {addPreviewGears} from './spur-preview.js';
+import {GEAR} from './finish.js';
 
 const up=new T.Vector3(0,1,0);
 const center=part=>part.box.getCenter(new T.Vector3());
@@ -25,7 +26,7 @@ export function colorDrivetrain(batches, asBuilt = false) {
         const name=piece.part.name;
         if (/^(Tread(?: |$)|RollerTire$)/i.test(name)) piece.tone=0x303841;
         if (/^(Wheel(?: \(\d+\))?|RollerCore)$/i.test(name)) piece.tone=0x9daabc;
-        if (piece.tone) {
+        if (piece.tone && !GEAR.test(name)) {
             if (!colors.has(piece.tone)) colors.set(piece.tone,new T.MeshStandardMaterial({color:piece.tone,side:T.DoubleSide}));
             material=colors.get(piece.tone);
         }
@@ -74,8 +75,10 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
             if (radial.length()<.0125) piece.joint=m.axle;
         }
         if (piece.spinModule || name.startsWith('5000-0002-0001 body')) m.driveParts.add(piece.part);
-        // Everything that turns with the pod (its bolts, bearings and e-clips too) stays in the steering close-up.
-        if (piece.joint===servo || piece.joint===m.axle || piece.joint===m.steer || names.some(n=>/^axon </i.test(n)) ||
+        // Everything that turns with the pod (its bolts, bearings and e-clips too) stays in the steering close-up,
+        // and so do the gears and the spindle down its middle; of the drive only its belt and pulleys go.
+        if (piece.joint===servo || piece.joint===m.axle || piece.joint===m.steer || piece.joint===transfer ||
+            (piece.joint===spindle && !name.startsWith('3764N102')) || names.some(n=>/^axon </i.test(n)) ||
             name.startsWith('Pod Rotation Pulley') || name.startsWith('Wheel Holder')) {
             m.steeringParts.add(piece.part);
         }

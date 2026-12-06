@@ -1001,8 +1001,9 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     // What a click in the whole desk's view picks, and which viewer it opens.
     // TrainUI is the XL and the Mini together: a pointer on either outlines both.
     const trainui = [board, mini];
-    const pick = [{id: 'trainui-xl', box: caseBox, object: trainui}, {id: 'trainui-xl', box: new T.Box3().setFromObject(caseMesh), object: trainui}];
-    for (const [id, model] of Object.entries(props)) pick.push({id: id === 'motion-module-mini' ? 'motion-module' : id, box: ownBox(model), object: model});
+    // `about` is what the sidebar names while it is looked at: the Minis are their own.
+    const pick = [{id: 'trainui-xl', box: caseBox, object: trainui}, {id: 'trainui-xl', about: 'trainui-mini', box: new T.Box3().setFromObject(caseMesh), object: trainui}];
+    for (const [id, model] of Object.entries(props)) pick.push({id: id === 'motion-module-mini' ? 'motion-module' : id, about: id === 'motion-module' ? 'motionmodule' : id, box: ownBox(model), object: model});
     return {board, box, mini, trainui, display, epaper, caseMesh, caseBox, props, pick, update};
 }
 // The swerve modules on the desk: viewer id, file ($ the revision), z-up, and where (x, z, turn).
@@ -1565,12 +1566,15 @@ export function fadeIn(canvas) {
 export function flight(item, camera, lift = false) {
     const target = item.box.getCenter(new T.Vector3()), size = item.box.getSize(new T.Vector3()).length();
     const eye = camera.position.clone().sub(target).setLength(Math.max(.2, size * 1.8)).add(target);
-    const trip = {id: item.id, target, eye, start: performance.now()};
+    const trip = {id: item.id, about: item.about || item.id, target, eye, start: performance.now()};
     if (lift && isPod(item.id) && item.object?.isObject3D) {
         const holder = item.object, from = holder.position.clone();
         const rise = camera.position.clone().sub(target).multiplyScalar(.35).add(new T.Vector3(0, size * .5, 0));
         eye.sub(target).setLength(Math.max(.25, size * 2)).add(target).add(rise); target.add(rise);
         trip.holder = holder;
+        // Steered or its wheel turned by hand, it comes back straight as it rises (`unwind`), not at once.
+        const rig = holder.userData.rig;
+        trip.turned = [rig?.steer, rig?.wheel].filter(Boolean).map(part => [part.pivot, part.pivot.quaternion.clone()]);
         trip.carry = t => { holder.position.copy(from).addScaledVector(rise, t * t * (3 - 2 * t)); holder.updateMatrixWorld(true); };
         // The coax and A301 modules run their viewer's simulation (`simulate`): the view holds still
         // while the module flies up into the simulation's opening pose in front of it.
@@ -1582,6 +1586,12 @@ export function flight(item, camera, lift = false) {
     return trip;
 }
 const SIMULATED = ['swerve', 'kiwi-pod'];
+const STRAIGHT = new T.Quaternion();
+function unwind(trip, k) {
+    if (trip.unwound) return;
+    for (const [pivot, from] of trip.turned || []) pivot.quaternion.slerpQuaternions(from, STRAIGHT, k * k * (3 - 2 * k));
+    trip.unwound = k >= 1;
+}
 // Each frame of a trip: a pod being lifted rises, and once up its own viewer opens over the room
 // (`openHere`) rather than the page leaving for it; closed, it is set back down. Says 'land' when
 // the page should go on to the trip's viewer after all, 'end' when the trip is over, 'idle' while
@@ -1597,7 +1607,7 @@ export function carryOn(trip, canvas, camera, still = false) {
         if (trip.rig?.steer) trip.rig.steer.pivot.quaternion.setFromAxisAngle(trip.rig.steer.axis, trip.steer * left);
         return left <= 0 ? 'end' : null;
     }
-    trip.carry(t);
+    trip.carry(t); unwind(trip, t);
     if (t >= 1) openHere(trip, canvas, camera);
     if (trip.held) turnHeld(trip, trip.turn);
     // Held, it steers to and fro through most of a turn each way while its wheel runs.
@@ -1642,9 +1652,7 @@ export function handleModule(canvas, camera, pick, peekId, open) {
     canvas.addEventListener('dblclick', event => {
         const item = peeked(event);
         if (!item) return;
-        // It sets off straight, as its simulation starts.
-        const rig = rigPod(item.object, item.id);
-        for (const part of [rig.steer, rig.wheel]) part?.pivot.quaternion.identity();
+        rigPod(item.object, item.id);
         open(item);
     });
 }
@@ -1670,6 +1678,7 @@ function simulate(trip, canvas, camera, still) {
     if (!trip.goal) { trip.goal = poseBefore(holder, camera, trip.pose); trip.from = {p: holder.position.clone(), q: holder.quaternion.clone()}; trip.goalAt = now; }
     const k = still ? 1 : Math.min(1, (now - trip.goalAt) / HANDOFF_MS);
     holder.position.lerpVectors(trip.from.p, trip.goal.p, ease(k)); holder.quaternion.slerpQuaternions(trip.from.q, trip.goal.q, ease(k));
+    unwind(trip, k);
     holder.updateMatrixWorld(true);
     if (k >= 1 && !trip.shownAt) {
         trip.shownAt = now;
@@ -1861,11 +1870,11 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
     let pieces, pair;
     if (entry.id === 'trainui-xl') {
         pieces = [{spot: {middle: new T.Box3().setFromObject(desk.display).getCenter(new T.Vector3()), close: CLOSE, pitch: 0}, box: desk.caseBox, object: desk.trainui},
-            {spot: {middle: desk.epaper.getWorldPosition(new T.Vector3()), close: MINI_CLOSE, pitch: .1}, box: new T.Box3().setFromObject(desk.caseMesh), object: desk.trainui}];
+            {spot: {middle: desk.epaper.getWorldPosition(new T.Vector3()), close: MINI_CLOSE, pitch: .1, about: 'trainui-mini'}, box: new T.Box3().setFromObject(desk.caseMesh), object: desk.trainui}];
         pair = sized(desk.caseBox.clone().union(pieces[1].box), .05);
         document.getElementById('dimensions').textContent = desk.box.getSize(new T.Vector3()).toArray().map(n => Math.round(n * 1000)).join(' × ') + ' mm';
     } else {
-        pieces = ids.map(id => { const box = ownBox(desk.props[id]); return {spot: sized(box, .55, 1.6), box, object: desk.props[id]}; });
+        pieces = ids.map(id => { const box = ownBox(desk.props[id]); return {spot: {...sized(box, .55, 1.6), about: id === 'motion-module' ? 'motionmodule' : id}, box, object: desk.props[id]}; });
         pair = sized(pieces.reduce((all, p) => all.union(p.box), new T.Box3()), .5, 1.25);
         document.getElementById('dimensions').textContent = desk.props[entry.id].userData.size.toArray().map(n => Math.round(n * 1000)).join(' × ') + ' mm';
     }
@@ -1897,7 +1906,7 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
     let spot = !handoff && new URL(location.href).searchParams.get('at') === 'desk' ? whole : pair;
     // Opened for a swerve, it closes in on that pod where it lies, as a first click on it would.
     const peeked = peekAt && spot !== whole && desk.pick.find(p => p.id === peekAt);
-    if (peeked) { camera.position.copy(whole.eye); const f = flight(peeked, camera); spot = {middle: f.target, eye: f.eye, peek: peekAt}; }
+    if (peeked) { camera.position.copy(whole.eye); const f = flight(peeked, camera); spot = {middle: f.target, eye: f.eye, peek: peekAt, about: f.about}; }
     // The X: from a piece back to the whole desk; anywhere else it leaves for the site.
     window.cadBack = () => { if (spot === whole || spot === pair || spot.peek) return false; spot = whole; yawTarget = 0; return true; };
     // Turned round the boards, the view goes no further than the bamboo: it never passes into its leaves.
@@ -1937,7 +1946,7 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         const other = (spot === whole || spot.peek) && picked(ray, desk.pick);
         if (other) {
             if (trip) return;
-            if (visitFirst(other.id) && spot.peek !== other.id) { const f = flight(other, camera); spot = {middle: f.target, eye: f.eye, peek: other.id}; outline(null); }
+            if (visitFirst(other.id) && spot.about !== (other.about || other.id)) { const f = flight(other, camera); spot = {middle: f.target, eye: f.eye, peek: other.id, about: f.about}; outline(null); }
             else trip = flight(other, camera, true);
             return;
         }
@@ -1977,7 +1986,7 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         camera.lookAt(middle);
         desk.update(time);
         // The sidebar follows the view: the desk's own project, the one looked at, or the desk alone.
-        const about = spot === whole ? null : spot.peek ?? entry.id;
+        const about = spot === whole ? null : spot.about ?? entry.id;
         if (about !== told) { told = about; window.cadProject?.(about); }
         if (Math.floor(time / 2000) !== shadowsAt) { shadowsAt = Math.floor(time / 2000); gl.shadowMap.needsUpdate = true; }
         const next = trip && carryOn(trip, canvas, camera, still);

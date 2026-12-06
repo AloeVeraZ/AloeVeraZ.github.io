@@ -106,11 +106,13 @@ async function start() {
     let own=null;
     window.cadProject=id=>{
         own??={hint:byId('gesture-hint').textContent,brief:byId('brief').textContent,title};
-        const item=id && words.models.find(m=>m.id===id), about=item && data.projects.find(p=>p.id===item.project);
-        const name=id===model ? own.title : item ? (item.imported ? item.label : about.title) : words.deskTitle;
+        // A Mini is a project of its own (TrainUI Mini) or, with none, its model's project and "Mini".
+        const item=id && words.models.find(m=>m.id===id), twin=id && !item && words.models.find(m=>m.id===id.replace(/-mini$/,''));
+        const about=data.projects.find(p=>p.id===(item || twin)?.project) || (id && data.projects.find(p=>p.id===id));
+        const name=id===model ? own.title : item ? (item.imported ? item.label : about.title) : twin ? about.title+' '+words.productCompanion : about ? about.title : words.deskTitle;
         byId('title').textContent=name; document.title=name+' · '+words.workspace;
         byId('desk-title').textContent=name; byId('desk-title').hidden=!id;
-        byId('brief').textContent=id===model ? own.brief : item ? item.brief || words[id] || '' : words.deskBrief;
+        byId('brief').textContent=id===model ? own.brief : item ? item.brief || words[id] || '' : twin ? twin.brief : about ? about.cardSummary : words.deskBrief;
         byId('gesture-hint').textContent=id===model ? own.hint : words.deskWhole;
         byId('variants-current').textContent=item ? item.label : words.deskTitle;
         for (const link of byId('variants-menu').querySelectorAll('a')) {

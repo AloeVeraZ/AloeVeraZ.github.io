@@ -16,6 +16,8 @@ const ELECTRONIC = /pcb|board|sticker|jst|usb|(^|[^a-z])led([^a-z]|$)|button|bat
 const GOBILDA_STEEL = /(^| )(28|16|21)\d\d-\d{4}/;
 const GOBILDA_ALUMINIUM = /(^| )(1[0-5]|23)\d\d-\d{4}/;
 const VENDOR = /(^| )(rev-\d|am-\d|axon)/;
+// Every gear is silver: a colour on one is a highlight, never its finish.
+export const GEAR = /gear(?!box)|bevel|pinion|sprocket|kpl32|2303-4008-0024/i;
 const MACHINED = /frame|plate|bracket|channel|tube|rail|chassis|cnc|gusset|extrusion|mount|motor|gearbox|housing/;
 
 // What each finish is, in linear colour where it replaces the CAD's own.
@@ -66,6 +68,7 @@ function finishOf(names, material) {
     const { s, l } = material.color.getHSL(hsl, T.SRGBColorSpace);
     // A pulley's name says belt; it is metal (steel, as built), unless it is a printed one.
     if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'steel';
+    if (GEAR.test(own)) return 'aluminium';
     if (RUBBER.test(own)) return /belt|roller|tire|tyre/.test(own) || l < .45 ? 'rubber' : 'tpu';
     // A Colson's hub is grey moulded plastic, its tread black rubber.
     if (/colson/.test(own)) return l < .3 ? 'rubber' : 'plastic';
