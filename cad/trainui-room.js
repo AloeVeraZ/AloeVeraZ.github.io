@@ -1581,12 +1581,16 @@ export function carryOn(trip, canvas, camera, still = false) {
         const left = Math.max(0, still ? 0 : 1 - (now - trip.back) / FLIGHT_MS);
         trip.carry(left);
         turnHeld(trip, trip.turn * left * left * (3 - 2 * left));
+        if (trip.rig?.steer) trip.rig.steer.pivot.quaternion.setFromAxisAngle(trip.rig.steer.axis, trip.steer * left);
         return left <= 0 ? 'end' : null;
     }
     trip.carry(t);
     if (t >= 1) openHere(trip, canvas, camera);
     if (trip.held) turnHeld(trip, trip.turn);
-    if (trip.wheel) { const dt = Math.min(.05, (now - (trip.ran || now)) / 1000); trip.ran = now; trip.wheel.pivot.rotateOnAxis(trip.wheel.axle, dt * 9); }
+    // Held, it steers to and fro through most of a turn each way while its wheel runs.
+    const {steer, wheel} = trip.rig || {};
+    if (wheel) { const dt = Math.min(.05, (now - (trip.ran || now)) / 1000); trip.ran = now; wheel.pivot.rotateOnAxis(wheel.axle, dt * 9); }
+    if (steer && trip.held) { trip.steer = Math.sin((now - trip.heldAt) / 1000 * .9) * 1.3; steer.pivot.quaternion.setFromAxisAngle(steer.axis, trip.steer); }
     return null;
 }
 // A held pod turned by so much about the upright through its own middle, not its holder's origin.
@@ -1597,37 +1601,57 @@ function turnHeld(trip, by) {
     holder.updateMatrixWorld(true);
 }
 const UPRIGHT = new T.Vector3(0, 1, 0);
-// What of a pod turns with its wheel, gathered on one pivot at the wheel's middle, turning about its
-// axle (the wheel's thinnest way). Its parts by name, any level up: the A301's tyre, the Kiwi pod's
-// wheel and tread, goBILDA's Colson.
-// (The loader writes the parts' spaces as underscores.)
+// What of a pod moves when it is held: its steering module turning about the steering axis, and inside
+// it the wheel turning about its axle (the wheel's thinnest way), each gathered on a pivot of its own.
+// Parts are found by name, any level up (the loader writes the parts' spaces as underscores):
+// the wheel is the A301's tyre, the Kiwi pod's wheel and tread, goBILDA's Colson. The steering axis
+// runs through the part named by `axis`, normal to it: the A301's 36T pod pulley, the Kiwi pod's
+// rotation pulley, the differential's upper ring gear. The A301's screws carried by its wheel holders
+// are found by where they stand (`hardware`), the CAD keeping them apart from the holders.
 const WHEEL_PART = /^(tire|tread|wheel(?![ _]?(holder|shaft|spacer))|v4[ _]wheel)|colson[ _]wheel/i;
-function wheelOf(holder) {
-    if (holder.userData.wheel !== undefined) return holder.userData.wheel;
+const POD_PARTS = {
+    swerve: {steer: /^(pulley[ _]tech|wheel[ _]holder|motor[ _]to[ _]wheel|tire$)/i, axis: /^pod[ _]pulley/i, hardware: true},
+    'kiwi-pod': {steer: /^(v4[ _]pod|pod[ _]rotation[ _]pulley)/i, axis: /^pod[ _]rotation[ _]pulley/i},
+    'gobilda-swerve': {steer: /^stupid[ _]2\.?5[ _]module|colson[ _]wheel|^shaft[ _]\(3\)|^involute[ _]bevel[ _]1|^hex[ _]collar|^wheel[ _]spacer/i, axis: /^involute[ _]bevel[ _]2[ _]v18/i}
+};
+function rigPod(holder, id) {
+    if (holder.userData.rig) return holder.userData.rig;
     holder.updateMatrixWorld(true);
-    const parts = [], box = new T.Box3(), inverse = holder.matrixWorld.clone().invert(), local = new T.Matrix4();
-    holder.traverse(node => {
-        if (!node.isMesh) return;
-        for (let n = node; n && n !== holder; n = n.parent) if (WHEEL_PART.test(n.name)) { parts.push(node); break; }
-    });
-    for (const mesh of parts) {
+    const inverse = holder.matrixWorld.clone().invert(), local = new T.Matrix4();
+    const boxOf = parts => parts.reduce((box, mesh) => {
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        box.union(mesh.geometry.boundingBox.clone().applyMatrix4(local.multiplyMatrices(inverse, mesh.matrixWorld)));
+        return box.union(mesh.geometry.boundingBox.clone().applyMatrix4(local.multiplyMatrices(inverse, mesh.matrixWorld)));
+    }, new T.Box3());
+    const under = re => { const out = []; holder.traverse(node => { if (node.isMesh) for (let n = node; n && n !== holder; n = n.parent) if (re.test(n.name)) { out.push(node); break; } }); return out; };
+    const thinWay = box => { const size = box.getSize(new T.Vector3()).toArray(); return new T.Vector3().setComponent(size.indexOf(Math.min(...size)), 1); };
+    // A pivot at a point of the holder's space, its parts moved onto it where they stand.
+    const pivotAt = (point, parts, parent) => {
+        const pivot = new T.Group(); parent.add(pivot);
+        pivot.position.copy(parent.worldToLocal(holder.localToWorld(point.clone()))); pivot.updateMatrixWorld(true);
+        for (const mesh of parts) pivot.attach(mesh);
+        return pivot;
+    };
+    const rig = {}, want = POD_PARTS[id], wheels = under(WHEEL_PART), wheelBox = boxOf(wheels);
+    const ring = want ? under(want.axis) : [];
+    if (ring.length) {
+        const parts = new Set([...under(want.steer), ...wheels]);
+        if (want.hardware) {
+            const reach = boxOf([...parts]);
+            for (const mesh of under(/^hardware$/i)) if (reach.containsPoint(boxOf([mesh]).getCenter(new T.Vector3()))) parts.add(mesh);
+        }
+        const ringBox = boxOf(ring);
+        rig.steer = {pivot: pivotAt(ringBox.getCenter(new T.Vector3()), [...parts], holder), axis: thinWay(ringBox)};
     }
-    if (!parts.length) return holder.userData.wheel = null;
-    const size = box.getSize(new T.Vector3()).toArray(), axle = new T.Vector3().setComponent(size.indexOf(Math.min(...size)), 1);
-    const pivot = new T.Group();
-    box.getCenter(pivot.position); holder.add(pivot); pivot.updateMatrixWorld(true);
-    for (const mesh of parts) pivot.attach(mesh);
-    return holder.userData.wheel = {pivot, axle};
+    if (wheels.length) rig.wheel = {pivot: pivotAt(wheelBox.getCenter(new T.Vector3()), wheels, rig.steer?.pivot || holder), axle: thinWay(wheelBox)};
+    return holder.userData.rig = rig;
 }
 // Lifted, a pod is held there in the desk's own view, as the camera and Star are picked up: a drag
-// turns it, its wheel runs, and a click off it, Escape or the X sets it back down. While it is held
+// turns it, it steers and its wheel runs, and a click off it, Escape or the X sets it back down. While it is held
 // the viewer under it hears none of the presses.
 function openHere(trip, canvas, camera) {
     if (trip.held) return;
     const holder = trip.holder, ray = new T.Raycaster(), at = new T.Vector2();
-    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.wheel = wheelOf(holder);
+    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = rigPod(holder, trip.id);
     trip.offset = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).sub(holder.position);
     const over = event => {
         const r = canvas.getBoundingClientRect();

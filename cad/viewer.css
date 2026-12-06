@@ -106,6 +106,12 @@ html[data-look="plain"] :is(.picker-group,.caption,#references summary,#phase) {
 :disabled { cursor: default; }
 ::selection { background: color-mix(in srgb, var(--blue) 45%, transparent); color: var(--ink); }
 
+/* On the desk there is no panel: the view takes the whole window, and the project looked at is
+   named at the top of it, in the middle (nothing when the whole desk is in view). */
+html[data-desk] main { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+html[data-desk] .panel { display: none; }
+.desk-title { position: absolute; z-index: 3; top: .9rem; left: 50%; transform: translateX(-50%); max-width: calc(100% - 8rem); margin: 0; padding: .35rem 1rem; border: 1px solid var(--sheet-rim); border-radius: .75rem; background: rgba(8,10,14,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(1.25rem,2.2vw,2.25rem); line-height: 1.05; letter-spacing: var(--tracking-display); text-transform: uppercase; text-align: center; text-wrap: balance; pointer-events: none; }
+.desk-title[hidden] { display: none; }
 /* A tall or narrow window stacks them: the model on top in three quarters of
    the height, the panel in the last quarter. */
 @media (max-aspect-ratio: 1/1), (max-width: 48rem) {

@@ -109,6 +109,7 @@ async function start() {
         const item=id && words.models.find(m=>m.id===id), about=item && data.projects.find(p=>p.id===item.project);
         const name=id===model ? own.title : item ? (item.imported ? item.label : about.title) : words.deskTitle;
         byId('title').textContent=name; document.title=name+' · '+words.workspace;
+        byId('desk-title').textContent=name; byId('desk-title').hidden=!id;
         byId('brief').textContent=id===model ? own.brief : item ? item.brief || words[id] || '' : words.deskBrief;
         byId('gesture-hint').textContent=id===model ? own.hint : words.deskWhole;
         byId('variants-current').textContent=item ? item.label : words.deskTitle;
@@ -130,6 +131,8 @@ async function start() {
     const onDesk=['swerve','kiwi-pod','gobilda-swerve'].includes(model) && !route.searchParams.has('from') && !document.documentElement.hasAttribute('data-in-room');
     // Products are shown as products: a turntable on a plinth, without the engineering tools.
     if (entry.display==='product' || onDesk) {
+        // Everything on the desk is seen in its room, the whole window to it (no panel).
+        document.documentElement.setAttribute('data-desk','');
         byId('tools').hidden=true;
         byId('gesture-hint').textContent=entry.id==='trainui-xl' ? words.roomHint : entry.id==='motion-module' ? words.deskHint : onDesk ? words.deskWhole : words.productHint;
         try {
