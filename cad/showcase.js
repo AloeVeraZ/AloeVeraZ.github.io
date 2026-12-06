@@ -30,8 +30,8 @@ export const DESK_TOP = .75, MAT = .003;
 // The layer of what only the digital camera's lens sees: the room's walls left off the cutaway.
 export const LENS_ONLY = 1;
 export const ON_DESK = {
-    glowlings: {spot: [-.19, DESK_TOP + MAT, .34], from: [.1, .3, .48], hang: true},
-    'digital-camera': {spot: [-.3, DESK_TOP + MAT, .38], from: [.16, .27, .44], held: [-.3, 1.3, 0], lead: true, fit: [.135, .075]}
+    glowlings: {spot: [-.44, DESK_TOP + MAT, .36], from: [.1, .3, .48], hang: true},
+    'digital-camera': {spot: [-.57, DESK_TOP + MAT, .42], from: [.16, .27, .44], held: [-.57, 1.3, 0], lead: true, fit: [.135, .075]}
 };
 const DEVICES = {
     // Star's USB-C socket opens at the bottom of its board, 4 mm up inside the case.
@@ -558,12 +558,15 @@ export async function showcase(entry, revision, words, handoff) {
         // It lands pointing the way it came out; Star's, straight down out of it, toward the front.
         const way = into.clone().setY(0);
         if (way.lengthSq() < .1) way.set(0, 0, 1).applyQuaternion(mount.quaternion); else way.normalize();
-        const up = new T.Vector3(0, 1, 0), at = from.clone().addScaledVector(way, .012).setY((mount ? mount.position.y + .008 : DESK_TOP + MAT) + mm(3.2));
+        // The camera's falls clear of its end (out of the socket), not back under the camera.
+        const up = new T.Vector3(0, 1, 0), at = from.clone().addScaledVector(way, mount ? .012 : -.014).setY((mount ? mount.position.y + .008 : DESK_TOP + MAT) + mm(3.2));
         const lie = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(way, up), way, up));
         const hung = leadPath(), beyond = hung.findIndex(p => Math.hypot(p.x - from.x, p.z - from.z) > .07);
         const tail = at.clone().addScaledVector(way, -mm(24)), flat = tail.clone().addScaledVector(way, -.035);
         const sample = points => new T.CatmullRomCurve3(points, false, 'centripetal').getSpacedPoints(240);
-        return {from, at, lie, hung: sample(hung), lying: sample(desk.relax([tail, flat, ...hung.slice(Math.max(1, beyond))]))};
+        // Star's lead stays snapped in its stand's clip: the plug lies on the base, its cable straight back into the clip.
+        const clipped = mount && hung.findIndex(p => mount.worldToLocal(p.clone()).z < desk.CLIP.z + desk.CLIP.long / 2);
+        return {from, at, lie, hung: sample(hung), lying: sample(mount ? [tail, ...hung.slice(Math.max(1, clipped))] : desk.relax([tail, flat, ...hung.slice(Math.max(1, beyond))]))};
     };
     const poseFall = f => {
         const {plug} = lead.userData;
@@ -697,6 +700,8 @@ export async function showcase(entry, revision, words, handoff) {
     let orbit = 0, orbitTarget = 0;
     // Stepped back to the whole desk (1), where a click on another project opens its own viewer.
     let outward = 0, outwardTarget = 0;
+    // Looking at a project on the desk that is opened on a second click (`peek`), and how far in (`peekAmt`).
+    let peek = null, peekAt = null, peekAmt = 0;
     const orbitBy = by => { orbitTarget = T.MathUtils.clamp(orbitTarget + by, -Math.PI / 4, Math.PI / 4); lastInput = performance.now(); };
     let near = false, spin = 0, spinSpeed = 0, dragY = 0, dragging = null, lastInput = performance.now(), switching = null;
     // What of the piece lies under a point of the page.
@@ -765,7 +770,7 @@ export async function showcase(entry, revision, words, handoff) {
         const own = !focusTarget && hit(event), other = !own && !focusTarget && outwardTarget && furniture && desk.picked(ray, furniture.pick);
         canvas.style.cursor = own || other ? 'pointer' : '';
         // On the whole desk only, what the pointer is over is outlined as well; zoomed in, nothing is.
-        desk?.outline(outwardTarget ? (own ? models[cards[shown].model].holder : other?.object) : null);
+        desk?.outline(outwardTarget && !peek ? (own ?models[cards[shown].model].holder : other?.object) : null);
     });
     canvas.addEventListener('pointerleave', () => desk?.outline(null));
     stage.addEventListener('pointerleave', () => { near = false; screen?.look?.(null); });
@@ -789,9 +794,12 @@ export async function showcase(entry, revision, words, handoff) {
         if (!device || !downAt || Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 5) return;
         const found = hit(event);
         // On the whole desk: a click on this project closes back in on it, on another opens its viewer.
+        // A project with no room of its own (the swerves) is first looked at where it lies, and opened on a second click.
         if (place && outwardTarget) {
             const other = !found && furniture && desk.picked(ray, furniture.pick);
-            if (found) { outwardTarget = 0; desk.outline(null); } else if (other && !trip) trip = desk.flight(other, camera);
+            if (found) { outwardTarget = 0; peek = null; desk.outline(null); }
+            else if (other && !trip) { if (desk.visitFirst(other.id) && peek?.id !== other.id) { peek = peekAt = desk.flight(other, camera); desk.outline(null); } else trip = desk.flight(other, camera, true); }
+            else peek = null;
             return;
         }
         // A click on the lead pushes it home or pulls it out.
@@ -883,11 +891,19 @@ export async function showcase(entry, revision, words, handoff) {
     // The view comes in from the whole desk, as the room's own viewer does.
     const ARRIVE_MS = 2200, viewAt = new T.Vector3(), lookAt = new T.Vector3(), heldAt = new T.Vector3();
     let last = 0, arrived = 0, shadowsAt = -1;
+    if (place) {
+        // Sent to the desk (`at=desk`) it opens on the whole of it; otherwise (from its card, or from
+        // the desk) it closes in on the project where it stands on the desk, and a click picks it up.
+        if (new URL(location.href).searchParams.get('at') === 'desk') outward = outwardTarget = 1;
+        // The X: from its environment back to the whole desk; anywhere else it leaves for the site.
+        window.cadBack = () => { if (!focusTarget) return false; focusTarget = 0; outwardTarget = 1; lastInput = performance.now(); return true; };
+    }
+    let told;
     function frame(time) {
         requestAnimationFrame(frame);
         // In the room: thirty frames a second at rest; while the view moves, every frame up to sixty.
         const moving = trip || switching || dragging !== null || aiming || arrived < ARRIVE_MS
-            || Math.abs(focusTarget - focus) > 1e-3 || Math.abs(orbitTarget - orbit) > 1e-4 || Math.abs(outwardTarget - outward) > 1e-3;
+            || Math.abs(focusTarget - focus) > 1e-3 || Math.abs(orbitTarget - orbit) > 1e-4 || Math.abs(outwardTarget - outward) > 1e-3 || Math.abs(+!!peek - peekAmt) > 1e-3;
         if (document.hidden || time - last < (software ? 40 : place && !moving ? 30 : 15)) return;
         const dt = Math.min(.1, (time - last) / 1000); last = time;
         // The view's easing goes by the clock, as tuned (thirty frames in the room, sixty out of it).
@@ -937,6 +953,8 @@ export async function showcase(entry, revision, words, handoff) {
             if (place.fit) { const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2)); viewAt.setLength(Math.max(place.fit[0] / 2 / (half * camera.aspect), place.fit[1] / 2 / half) + .03); }
             camera.position.lerpVectors(viewAt.applyAxisAngle(SIDEWAYS, orbit).add(spotAt), over.eye, outward).lerp(from.eye, 1 - arrive);
             lookAt.copy(spotAt); lookAt.y += place.fit ? place.fit[1] / 2 - .01 : .05; lookAt.lerp(over.target, outward).lerp(from.target, 1 - arrive);
+            peekAmt += (+!!peek - peekAmt) * step(.07);
+            if (peekAt) { camera.position.lerp(peekAt.eye, ease(peekAmt)); lookAt.lerp(peekAt.target, ease(peekAmt)); if (!peek && peekAmt < 1e-3) peekAt = null; }
             // Off to another project: the view flies in toward it, then that project's viewer carries on.
             if (trip) {
                 const t = ease(Math.min(1, (performance.now() - trip.start) / desk.FLIGHT_MS));
@@ -1032,7 +1050,9 @@ export async function showcase(entry, revision, words, handoff) {
         }
         // The lead slides home or out; Star sees the charge the moment it is seated, as the
         // board does, and its loss the moment it starts out.
-        if (lead && place && (plugTarget ? fallen > 0 : plugged === 0 && fallen < 1)) {
+        if (lead && place && (plugTarget ? fallen > 0 : fallen < 1)) {
+            // Pulled out, it drops from the socket at once: no slide out first.
+            if (!plugTarget && plugged) { plugged = 0; screen.setCharging?.(false); }
             fallen = still ? 1 - plugTarget : T.MathUtils.clamp(fallen + (plugTarget ? -dt / .5 : dt / .4), 0, 1);
             poseFall(fallen);
         }
@@ -1063,7 +1083,12 @@ export async function showcase(entry, revision, words, handoff) {
         // the clock's hands once a second.
         if (place && (focusTarget || Math.abs(focus - focusTarget) > .001 || Math.abs(plugTarget - plugged) > .0005 || (fallen > 0 && fallen < 1)
             || carabiner?.vel.lengthSq() > 1e-6 || Math.floor(time / 1000) !== shadowsAt)) { shadowsAt = Math.floor(time / 1000); gl.shadowMap.needsUpdate = true; }
-        if (trip && performance.now() - trip.start > desk.FLIGHT_MS) { desk.land(trip, gl, scene, camera, lookAt); trip = null; return; }
+        const next = trip && desk.carryOn(trip, gl.domElement, camera);
+        if (next === 'land') { desk.land(trip, gl, scene, camera, lookAt); trip = null; return; }
+        if (next === 'end') trip = null;
+        // The sidebar follows the view: this project, the one looked at, or the desk alone.
+        const about = !place || !outwardTarget ? entry.id : peek?.id ?? null;
+        if (about !== told) { told = about; window.cadProject?.(about); }
         gl.render(scene, camera);
         reveal();
     }

@@ -18,7 +18,7 @@ from OCP.TDocStd import TDocStd_Document
 from OCP.XCAFDoc import XCAFDoc_DocumentTool
 
 
-def convert(source, target):
+def convert(source, target, deflection=0.18, angle=0.42):
     document = TDocStd_Document(TCollection_ExtendedString("XCAF"))
     reader = STEPCAFControl_Reader()
     reader.SetColorMode(True)
@@ -31,7 +31,7 @@ def convert(source, target):
     shapes.GetFreeShapes(roots)
     for i in range(1, roots.Length() + 1):
         shape = shapes.GetShape_s(roots.Value(i))
-        BRepMesh_IncrementalMesh(shape, 0.18, False, 0.42, True)
+        BRepMesh_IncrementalMesh(shape, deflection, False, angle, True)
 
     writer = RWGltf_CafWriter(TCollection_AsciiString(target), True)
     writer.SetMergeFaces(True)
@@ -45,5 +45,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source")
     parser.add_argument("target")
+    # Chord error in the STEP's millimetres and the largest angle a curve's facet may turn through
+    # (radians). The defaults are the first import's; 0.02 and 0.1 keep curved metal round up close.
+    parser.add_argument("--deflection", type=float, default=0.18)
+    parser.add_argument("--angle", type=float, default=0.42)
     args = parser.parse_args()
-    convert(args.source, args.target)
+    convert(args.source, args.target, args.deflection, args.angle)

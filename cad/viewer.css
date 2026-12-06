@@ -16,6 +16,7 @@ html, body { height: 100%; overflow: hidden; }
 body { min-height: 0; height: 100dvh; background-color: var(--bg); }
 html[data-embedded] body { background: transparent; }
 html[data-embedded] .mast { display: none; }
+html[data-in-room], html[data-in-room] .stage { background: transparent; }
 .mast { flex: none; display: flex; align-items: center; gap: var(--space-4); padding: .5rem var(--gutter); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; gap: .6rem; align-items: center; min-height: 44px; }
 .mast-title { padding-left: var(--space-4); border-left: 1px solid var(--line); color: var(--muted); font-size: var(--type-meta); }
@@ -36,6 +37,7 @@ html[data-embedded] main { padding: max(var(--gutter), var(--safe-area-top)) max
 @media (hover: hover) { .exit:hover { rotate: 90deg; color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 14%, rgba(8,10,14,.42)); } }
 @media (prefers-reduced-motion: reduce) { .exit { transition: none; } .exit:hover { rotate: none; } }
 html[data-embedded] .exit { display: none; }
+html[data-in-room] .exit { display: grid; }
 #status { position: absolute; bottom: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--surface-raised); padding: .45rem .9rem; border: 1px solid var(--line); border-radius: .75rem; text-align: center; color: var(--ink); font-size: var(--type-meta); }
 
 /* The panel reads top to bottom in the order a visitor uses it: what it is,

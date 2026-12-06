@@ -16,6 +16,8 @@
     if (window.parent !== window) {
         const root = document.documentElement;
         root.dataset.embedded = '';
+        // Opened over the desk's room for a swerve lifted off it (`openHere` in trainui-room.js): its 3D view clear.
+        if (new URLSearchParams(location.search).has('inRoom')) root.dataset.inRoom = '';
         try {
             const page = window.parent.document.documentElement, state = window.parent.portfolioAdmin?.state();
             root.dataset.look = page.hasAttribute('data-no-fx') || state?.level === 'none' ? 'plain' : state?.look === 'stars' ? 'space' : 'purple';

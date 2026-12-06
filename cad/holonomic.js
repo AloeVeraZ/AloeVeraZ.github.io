@@ -2,7 +2,7 @@ import * as T from 'three';
 
 import {fitOdometry} from './odometry.js';
 import {floorGrid} from './floor-grid.js';
-import {joint,rotate,colorDrivetrain,fitKiwiTransmission,fitOmniRollers,prepareRollerMotion,sampleRollers,glide} from './transmissions.js';
+import {joint,rotate,colorDrivetrain,fitKiwiTransmission,fitDifferentialPod,fitOmniRollers,prepareRollerMotion,sampleRollers,glide} from './transmissions.js';
 
 const up = new T.Vector3(0,1,0);
 const center = part => part.box.getCenter(new T.Vector3());
@@ -72,6 +72,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1');
         else fitOmniRollers(m,batches);
     }
+    // The differential pod has no drive to run: a drag on its wheel or round its steering works its gears.
+    const differential=model==='gobilda-swerve' ? fitDifferentialPod(batches) : null;
     const cell=.05;
     const grid=floorGrid(cell,span*.79);
     const floorY=stations.length ? Math.min(...stations.map(m=>m.origin.y-m.radius)) : bounds.min.y;
@@ -93,6 +95,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
             rotate(m.axle,m.spin);
             m.transmission(tour);
         }
+        differential?.transmission();
         if (odometry) odometry.pose(dx,dz,angle,tour);
     }
 
@@ -209,6 +212,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     function reset() {
         shot.detail=0;shot.parts=null;shot.steeringPod=null;
         for (const m of stations) { m.angle=m.spin=0; for (const r of m.rollers || []) r.angle=0; }
+        if (differential) differential.angle=differential.spin=0;
         body.identity(); grid.visible=false; grid.position.x=grid.position.z=0; manual(0);
     }
     reset();

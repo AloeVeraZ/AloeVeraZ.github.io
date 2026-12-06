@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from './vendor/controls/OrbitControls.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { createSimulation, solidGeometries } from './drivetrain.js';
 
@@ -14,6 +13,7 @@ import { wireRobot } from './wiring/index.js';
 import { look } from './floor-grid.js';
 import { omnibotDashboard, kiwiDashboard } from './pi-dashboards.js';
 import { createViewCube } from './view-cube.js';
+import { realistic, studio } from './finish.js';
 
 const el = id => document.getElementById(id);
 const vec = () => new T.Vector3();
@@ -264,6 +264,10 @@ export async function inspect(model, words, entry, revision) {
         model==='kiwi-v2' ? loader.loadAsync('models/'+revision+'/kiwi-plate/assembly.glb') :
             model==='kiwi-v1' && software ? loader.loadAsync('models/'+revision+'/kiwi-v1-deck.glb') : null
     ]);
+    // The differential pod as it lies on the desk: its motors, acrylic, printed parts and M3 hardware.
+    if (model==='gobilda-swerve') await (await import('./trainui-room.js')).dressPod(gltf.scene,model);
+    realistic(gltf.scene);
+    if (plate) realistic(plate.scene);
     const { root, parts, batches, followers } = readAssembly(gltf,entry,plate);
     if (model==='kiwi-pod') joints.splice(1);
     if (!batches.size) throw new Error('Empty CAD assembly');
@@ -275,18 +279,14 @@ export async function inspect(model, words, entry, revision) {
         if(!piece.wiring && !piece.tourOnly) bodyBounds.union(piece.box);
     const size = bounds.getSize(vec()), center = midpoint(bodyBounds), span = Math.max(size.x, size.y, size.z);
     if (!software) {
-        const room = new RoomEnvironment();
-        const generator = new T.PMREMGenerator(renderer);
-        scene.environment = generator.fromScene(room, .04).texture;
-        room.dispose();
-        generator.dispose();
+        scene.environment = studio(renderer);
     }
     scene.environmentIntensity = .85;
     const key = new T.DirectionalLight(0xfff8eb, 1.65);
     key.position.copy(center).addScaledVector(new T.Vector3(-.85, 3.2, 1.2), span);
     key.target.position.copy(center);
     key.castShadow = !software;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -span*2, right: span*2, top: span*2, bottom: -span*2, near: span*.01, far: span*8 });
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias = span * .001;
@@ -342,9 +342,6 @@ export async function inspect(model, words, entry, revision) {
         if(batch.pieces[0].cableRadius) {
             batch.material.emissive.copy(batch.material.color);
             batch.material.emissiveIntensity=.20;
-        } else if(!batch.pieces[0].wiring) {
-            batch.material.roughness=.4;
-            batch.material.metalness=.55;
         }
     }
 

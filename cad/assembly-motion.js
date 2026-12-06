@@ -25,7 +25,8 @@ export function assemblyMotion(model,batches,followers,bounds,{physics:usePhysic
         if(model==='swerve') for(let j=piece.joint;j;j=j.parent)
             if(j===(piece.steerModule || piece.spinModule)?.steer) group=j;
         const station=piece.spinModule || piece.steerModule;
-        if(station && !chassis && model!=='swerve') {
+        // (The differential pod comes apart as before: its gears' joints only turn them.)
+        if(station && !chassis && model!=='swerve' && model!=='gobilda-swerve') {
             // A wired motor can stay on its mount while its complete wheel or steering carrier lifts off.
             const carrier=station.steer || station.wheel || station.axle;
             for(let j=piece.joint;j;j=j.parent) if(j===carrier) group=carrier;

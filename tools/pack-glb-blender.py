@@ -1,8 +1,13 @@
-# Blender -b -P pack.py -- SRC OUTDIR FULL_TRIS LIGHT_TRIS [recolor]
+# Blender -b -P pack.py -- SRC OUTDIR FULL_TRIS LIGHT_TRIS [recolor] [--thin RULES]
 # Writes assembly.glb (<= FULL_TRIS) and light.glb (<= LIGHT_TRIS), keeping node names.
-import bpy, sys, json
+# --thin '[["screw|bearing", .1], ...]' thins only the parts whose names match, to that ratio, in
+# assembly.glb, and leaves everything else as tessellated: collapsing the whole assembly to a budget
+# tore holes in flat CAD faces. FULL_TRIS is then ignored.
+import bpy, sys, json, re
 from mathutils import Vector
 a=sys.argv[sys.argv.index('--')+1:]
+thin=None
+if '--thin' in a: i=a.index('--thin'); thin=json.loads(a[i+1]); a=a[:i]+a[i+2:]
 src,out,full,light=a[0],a[1],int(a[2]),int(a[3]); recolor=len(a)>4
 def load():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -20,6 +25,15 @@ def decimate(ms,target):
         bpy.context.view_layer.objects.active=o
         m=o.modifiers.new('d','DECIMATE'); m.ratio=r; m.use_collapse_triangulate=True
     return r
+def thin_parts(ms,rules):
+    for o in ms:
+        names,n=[],o
+        while n: names.append(n.name); n=n.parent
+        names=' '.join(names).lower()
+        r=next((r for pattern,r in rules if re.search(pattern,names)),None)
+        if r is None or len(o.data.polygons)<200: continue
+        m=o.modifiers.new('d','DECIMATE'); m.ratio=r; m.use_collapse_triangulate=True
+    return 'rules'
 def black():
     # Flat light-grey STEP colours read as black PLA, as printed.
     for m in bpy.data.materials:
@@ -30,7 +44,7 @@ def black():
 for name,target in (('assembly',full),('light',light)):
     ms=load()
     if recolor: black()
-    r=decimate(ms,target)
+    r=thin_parts(ms,thin) if thin and name=='assembly' else decimate(ms,target)
     bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb',export_format='GLB',export_apply=True,export_yup=True,export_extras=False)
     print('PACKED',name,'ratio',r)
 cs=[o.matrix_world@Vector(c) for o in bpy.context.scene.objects if o.type=='MESH' for c in o.bound_box]

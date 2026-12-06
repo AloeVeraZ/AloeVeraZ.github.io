@@ -4551,7 +4551,11 @@ function setupModal() {
         modal.classList.add('showing-cad');
         document.getElementById('cad-close').focus({ preventScroll: true });
     });
-    document.getElementById('cad-close').addEventListener('click', close);
+    // The viewer takes the X first when it has somewhere to go back to (`cadBack` in cad/viewer.js).
+    document.getElementById('cad-close').addEventListener('click', () => {
+        try { if (cadLayer.querySelector('iframe')?.contentWindow?.cadBack?.()) return; } catch {}
+        close();
+    });
     // A drag that starts in the sheet and ends on the backdrop is not a click
     // outside. This also avoids closing while selecting project text.
     let startedOnBackdrop = false;

@@ -194,3 +194,56 @@ export function glide(t,edge=.3) {
     const rise=u=>edge*(u*u*u-u*u*u*u/2), area=1-edge;
     return (t<edge ? rise(t/edge) : t>1-edge ? area-rise((1-t)/edge) : edge/2+t-edge)/area;
 }
+
+// The differential swerve pod (goBILDA): each 5203 motor turns a bevel, a vertical gear on it turns
+// one of the two ring gears by its outside teeth, and the bevel pinion on the wheel's axle meshes
+// both rings' faces. Rings turning together steer the pod; turning against each other they spin
+// the wheel. So a pose (steering angle, wheel angle) gives every gear's angle:
+//   top ring = steer + k * wheel, bottom ring = steer - k * wheel, k = pinion / ring mesh radius.
+// shortcut: radii (mm) measured off the CAD's teeth, not tooth counts; count them if the pod is redesigned.
+const DIFF = {ringOuter: 43.3, ringMesh: 38.2, pinion: 15.55, topDriver: 13.5, bottomDriver: 11.8};
+export function fitDifferentialPod(batches) {
+    const pieces=[...batches.values()].flatMap(b=>b.pieces);
+    const under=(piece,re)=>{for (let p=piece.part;p;p=p.parent) if (re.test(p.name)) return true; return false;};
+    const of=re=>pieces.filter(p=>under(p,re));
+    const boxOf=list=>list.reduce((b,p)=>b.union(p.box),new T.Box3());
+    const thinAxis=box=>{const s=box.getSize(new T.Vector3()).toArray(), i=s.indexOf(Math.min(...s)); return new T.Vector3().setComponent(i,1);};
+    const top=of(/^Involute Bevel 2 v18/), bottom=of(/^Involute Bevel 2 v40/), pinion=of(/^Involute Bevel 1/);
+    const module=of(/^stupid 2\.5 Module/), axleParts=of(/Colson Wheel|^Shaft \(3\)|^Involute Bevel 1|^Hex Collar|^Wheel Spacer/);
+    const topDriver=of(/^Gearbox Spur 2|^Gear \(2\)/), bottomDriver=of(/^Motor Bevel 2/), bevels=of(/^Motor Bevel 1/);
+    if (![top,bottom,pinion,topDriver,bottomDriver,bevels].every(list=>list.length)) return null;
+    const ringBox=boxOf(top), axis=thinAxis(ringBox), centre=ringBox.getCenter(new T.Vector3());
+    const wheelCentre=boxOf(of(/Colson Wheel/)).getCenter(new T.Vector3());
+    const out=boxOf(pinion).getCenter(new T.Vector3()).sub(wheelCentre);
+    const axleAxis=out.addScaledVector(axis,-out.dot(axis)).normalize();
+    const m={angle:0,spin:0};
+    m.steer=joint(centre,axis,null);
+    m.axle=joint(wheelCentre,axleAxis,m.steer);
+    const spinner=(list,re)=>{const c=boxOf(list).getCenter(new T.Vector3());return joint(c,re||axis.clone(),null);};
+    const ringTop=joint(centre,axis,null), ringBottom=joint(centre,axis,null);
+    const driveTop=spinner(topDriver), driveBottom=spinner(bottomDriver);
+    // Each motor's bevel goes with the vertical gear standing nearest its side.
+    const x=list=>boxOf(list).getCenter(new T.Vector3());
+    const bevelParts=[...new Set(bevels.map(p=>p.part.parent))];
+    const groups=bevelParts.map(part=>bevels.filter(p=>p.part.parent===part));
+    const dist=(list,gear)=>x(list).distanceTo(x(gear));
+    const bottomBevel=groups.reduce((a,b)=>dist(a,bottomDriver)<dist(b,bottomDriver)?a:b), topBevel=groups.find(g=>g!==bottomBevel) || [];
+    const motorTop=spinner(topBevel,thinAxis(boxOf(topBevel))), motorBottom=spinner(bottomBevel,thinAxis(boxOf(bottomBevel)));
+    const k=DIFF.pinion/DIFF.ringMesh;
+    const set=(list,j,extra={})=>{for (const p of list) Object.assign(p,{joint:j},extra);};
+    set(module,m.steer,{steerModule:m});
+    set(top,ringTop,{steerModule:m}); set(bottom,ringBottom,{steerModule:m});
+    set(axleParts,m.axle,{spinModule:m,steerModule:undefined});
+    set(topDriver,driveTop); set(bottomDriver,driveBottom);
+    set(topBevel,motorTop); set(bottomBevel,motorBottom);
+    m.transmission=()=>{
+        const a=m.angle+k*m.spin, b=m.angle-k*m.spin;
+        rotate(m.steer,m.angle); rotate(m.axle,m.spin);
+        rotate(ringTop,a); rotate(ringBottom,b);
+        const top=-a*DIFF.ringOuter/DIFF.topDriver, low=-b*DIFF.ringOuter/DIFF.bottomDriver;
+        rotate(driveTop,top); rotate(driveBottom,low);
+        rotate(motorTop,top); rotate(motorBottom,low);
+    };
+    m.transmission();
+    return m;
+}
