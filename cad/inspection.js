@@ -106,7 +106,7 @@ export function readAssembly(gltf,entry,plate,wiring) {
                 // The pocketed STEP uses the same three mounting axes and Y datum.
                 if ((kiwiFrame || v1Deck) && extent.x>.4 && extent.y<.007 && extent.z>.3) continue;
                 const owner=kiwiFrame ? addPart('Odometry mount · '+(extent.x>extent.z ? 'transverse' : 'longitudinal'),part.parent) : part;
-                const piece = { part:owner, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
+                const piece = { part:owner, node, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
                 if(node.userData.wire) { piece.cableRadius=node.userData.wire.radius/1000; piece.wireSupports=node.userData.wire.supports; piece.wireSlack=node.userData.wire.slack; piece.wireCinch=node.userData.wire.cinch; }
                 for (let n=node; n; n=n.parent) if (n.userData.followMotor) {
                     followers.push({piece,geometry,motor:n.userData.followMotor,flex:!!node.userData.wire,station:n.userData.cableStation});
@@ -432,7 +432,7 @@ export async function inspect(model, words, entry, revision) {
                 batch.ghost.material=!selected && steeringPod && model==='swechanum' ? chassisContext : ghostMaterial;
             }
             for (const piece of batch.pieces) {
-                if ((piece.tourOnly && !playing) || (piece.inspectionOnly && playing)) continue;
+                if (piece.hidden || (piece.tourOnly && !playing) || (piece.inspectionOnly && playing)) continue;
                 assemblies.transform(piece,transform).premultiply(simulation.body);
                 matrix.multiplyMatrices(transform,piece.matrix);
                 visibleBounds.union(displaced.copy(piece.box).applyMatrix4(transform));

@@ -807,7 +807,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const props = Object.fromEntries(others.map((id, i) => [id, loaded[i]]));
     // The three swerve modules, loading while the rest is built: their files, and whether they stand z-up.
     const swerves = Promise.all(SWERVES.map(([id, file, zUp]) => loader.loadAsync(file.replace('$', revision))
-        .then(g => ({id, model: g.scene, zUp}), () => null)));
+        .then(g => ({id, model: g.scene, zUp, parser: g.parser}), () => null)));
     strip(scene);
 
     board.updateMatrixWorld(true);
@@ -927,24 +927,11 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const reflection = roomReflection();
     for (const item of await swerves) {
         if (!item) continue;
-        const {id, model, zUp} = item;
+        const {id, model, zUp, parser} = item;
         const named = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
-        // The coax pod is the one on the Kiwi V2, as the viewer shows it: its front pod and drive
-        // belt out of the robot's export, its steering bearing seated (inspection.js does the same).
-        if (id === 'kiwi-pod') {
-            trimKiwiPod(model);
-            // Its steering belt, which the CAD leaves out, where the viewer's simulation draws it
-            // (transmissions.js): an HTD5 at the height of the servo's 16-tooth pulley, round it and a
-            // pulley of the same size on the pod's steering axis (12.2 mm to the teeth's tips).
-            const mesh = re => { let hit = null; model.traverse(n => { if (!hit && n.isMesh && named(n, re)) hit = n; }); return hit; };
-            const podMesh = mesh(/^Pod_Rotation_Pulley/), servoMesh = mesh(/^3417-4008-0016_body/);
-            if (podMesh && servoMesh) {
-                const at = mesh => new T.Box3().setFromObject(mesh).getCenter(new T.Vector3()), servo = at(servoMesh);
-                model.add(htd5Belt(at(podMesh), .0122, servo, .0122, servo.y, .006));
-            }
-        }
         await dressSwerve(model, id, reflection);
         realistic(model, {envMap: reflection});
+        if (SIMULATED.includes(id)) await simulatedParts(model, id, parser, revision).catch(error => console.warn('Desk pod stays still', error));
         const [, , , [x, z, turn]] = SWERVES.find(s => s[0] === id);
         model.rotation.set(zUp ? -Math.PI / 2 : 0, 0, 0);
         const tip = new T.Group(), holder = new T.Group(); tip.add(model); holder.add(tip);
@@ -1011,45 +998,6 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
 // swerve pods, which have no room of their own, are picked up there and then (`openHere`).
 export const visitFirst = () => true;
 const isPod = id => SWERVES.some(s => s[0] === id);
-// An HTD5 timing belt (5 mm pitch, round 2.06 mm teeth on the inside, 9 mm wide) wrapped round two
-// pulleys lying in the xz plane at height y: neoprene, black, its teeth faced with nylon.
-function htd5Belt(c1, R1, c2, R2, y, width = .009) {
-    const PITCH = .005, TOOTH = .00206, BACK = .0015;
-    const L = Math.hypot(c2.x - c1.x, c2.z - c1.z), phi = Math.atan2(c2.z - c1.z, c2.x - c1.x), beta = Math.acos((R1 - R2) / L);
-    const run = Math.sqrt(L * L - (R1 - R2) ** 2), dir = a => [Math.cos(a), Math.sin(a)];
-    // Round the first pulley's far side, along a tangent, round the second's far side and back.
-    const arc = (c, R, from, sweep) => [R * sweep, t => { const a = from + t / R, [nx, nz] = dir(a); return [c.x + R * nx, c.z + R * nz, nx, nz]; }];
-    const line = (c, R, a, length) => { const [nx, nz] = dir(a), [tx, tz] = [-nz, nx]; return [length, t => [c.x + R * nx + tx * t, c.z + R * nz + tz * t, nx, nz]]; };
-    const pieces = [arc(c1, R1, phi + beta, 2 * Math.PI - 2 * beta), line(c1, R1, phi - beta, run), arc(c2, R2, phi - beta, 2 * beta), line(c2, R2, phi + beta, run)];
-    const total = pieces.reduce((sum, [length]) => sum + length, 0), teeth = Math.round(total / PITCH), pitch = total / teeth;
-    const n = teeth * 16, rings = [[], [], [], []]; // inner face, outer face, top, bottom
-    for (let i = 0; i < n; i++) {
-        let s = i / n * total, k = 0;
-        while (s > pieces[k][0] && k < 3) s -= pieces[k++][0];
-        const [x, z, nx, nz] = pieces[k][1](s), u = (i % 16) / 16;
-        const depth = TOOTH * Math.sqrt(Math.max(0, 1 - ((u - .5) / .3) ** 2));
-        const inX = x - nx * depth, inZ = z - nz * depth, outX = x + nx * BACK, outZ = z + nz * BACK, y0 = y - width / 2, y1 = y + width / 2;
-        rings[0].push([inX, y0, inZ], [inX, y1, inZ]);
-        rings[1].push([outX, y1, outZ], [outX, y0, outZ]);
-        rings[2].push([inX, y1, inZ], [outX, y1, outZ]);
-        rings[3].push([outX, y0, outZ], [inX, y0, inZ]);
-    }
-    const position = [], index = [];
-    for (const ring of rings) {
-        const base = position.length / 3;
-        for (const p of ring) position.push(...p);
-        for (let i = 0; i < n; i++) {
-            const a = base + 2 * i, b = base + 2 * ((i + 1) % n);
-            index.push(a, b, a + 1, a + 1, b, b + 1);
-        }
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-    geometry.setIndex(index); geometry.computeVertexNormals();
-    const belt = new T.Mesh(geometry, new T.MeshStandardMaterial({color: 0x141416, roughness: .74, metalness: 0, side: T.DoubleSide}));
-    belt.material.userData.finish = 'belt'; belt.name = 'HTD5 steering belt';
-    return belt;
-}
 // A mesh holding a pod's two flat plates (and whatever else came in its body) split into its
 // solids: the plate nearer the wheel keeps its own colour, finished as aluminium; the one farther
 // from it (wheel, in the mesh's own frame) is clear acrylic.
@@ -1616,13 +1564,57 @@ export function carryOn(trip, canvas, camera, still = false) {
     if (steer && trip.held) { trip.steer = Math.sin((now - trip.heldAt) / 1000 * .9) * 1.3; steer.pivot.quaternion.setFromAxisAngle(steer.axis, trip.steer); }
     return null;
 }
-// While a swerve module is looked at (`peekId`), it is worked by hand where it lies: a drag on its
-// wheel spins the wheel, anywhere else in its box turns it round its steering. A double click in its
-// box opens it (`open`): its simulation or, with none, held up in the view. Presses in its box are
-// the module's, never the view's (no click off it, no turning the view).
+// A module with a simulation (`SIMULATED`) is drawn on the desk by that simulation's own parts, read
+// as its viewer reads them (inspection.js `readAssembly`) and moved by its joints, so a turn of its
+// wheel turns its whole drive as the viewer's does: bevels, shafts, spur, belts. The model's own
+// meshes stay, unseen, for its boxes and picking. Its viewer's leads (`wireRobot`) are left off.
+async function simulatedParts(model, id, parser, revision) {
+    const [{readAssembly}, {createSimulation}, {createImportedSimulation}, joints] = await Promise.all([
+        import('./inspection.js'), import('./drivetrain.js'), import('./holonomic.js'),
+        id === 'kiwi-pod' ? fetch(`models/${revision}/kiwi-v2/joints.json`).then(r => r.json()) : null]);
+    const own = new Set();
+    model.traverse(node => own.add(node));
+    const {root, parts, batches} = readAssembly({scene: model, parser}, {id, imported: id === 'kiwi-pod'});
+    // The model's frame as it was read (turned upright about x), which the parts are placed in.
+    const read = model.matrix.clone();
+    const added = [];
+    model.traverse(node => { if (!own.has(node)) added.push(node); });
+    added.forEach(node => node.removeFromParent());
+    // (As the viewer: the coax pod's simulation takes the Kiwi V2's first pod.)
+    const sim = joints ? createImportedSimulation(id, joints.slice(0, 1), batches, root.box, new T.Scene(), parts) : createSimulation(id, batches, root.box, new T.Scene());
+    const rig = new T.Group();
+    rig.matrixAutoUpdate = false; rig.matrix.copy(read).invert();
+    model.add(rig);
+    const meshes = [];
+    for (const batch of batches.values()) for (const piece of batch.pieces) {
+        if (piece.hidden || piece.tourOnly || (piece.node && !own.has(piece.node))) continue;
+        const mesh = new T.Mesh(batch.geometry, batch.material);
+        mesh.matrixAutoUpdate = false; mesh.userData.piece = piece; mesh.userData.clear = piece.node?.userData.clear;
+        if (piece.node) piece.node.visible = false;
+        rig.add(mesh); meshes.push(mesh);
+    }
+    const all = meshes.map(mesh => mesh.userData.piece), module = all.find(p => p.spinModule)?.spinModule;
+    const pose = () => {
+        sim.manual(0);
+        for (const mesh of meshes) {
+            const piece = mesh.userData.piece;
+            mesh.matrix.multiplyMatrices(piece.joint?.matrix || mesh.matrix.identity(), piece.matrix).premultiply(sim.body);
+        }
+        rig.updateMatrixWorld(true);
+    };
+    const rest = () => { module.spin = module.angle = 0; pose(); };
+    pose();
+    model.userData.sim = {sim, rig, module, pose, rest};
+}
+const simOf = holder => holder.children[0]?.children[0]?.userData.sim;
+// While a swerve module is looked at (`peekId`), it is worked by hand where it lies. A drag turns
+// the part grabbed about its own pivot, following the pointer round it as the viewer's drag does:
+// the wheel or anything in its drive spins the drive, anything else steers the module. A click (a
+// press that moves under 6 px) opens it (`open`): its simulation or, with none, held up in the view.
+// Presses in its box are the module's, never the view's.
 export function handleModule(canvas, camera, pick, peekId, open) {
     const ray = new T.Raycaster(), at = new T.Vector2();
-    let drag = null;
+    let press = null;
     const peeked = event => {
         const id = peekId(), item = isPod(id) && pick()?.find(p => p.id === id && p.object?.isObject3D);
         if (!item) return null;
@@ -1630,31 +1622,70 @@ export function handleModule(canvas, camera, pick, peekId, open) {
         ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
         return ray.ray.intersectsBox(item.box) ? item : null;
     };
+    // How a drag of `piece`, grabbed at `point`, turns it: the viewer's gain (inspection.js), an
+    // angle per pixel along the way the grabbed point moves on the screen as the part turns.
+    const grab = (sim, piece, point) => {
+        const m = piece.spinModule || piece.steerModule || sim.module, spin = !!piece.spinModule;
+        const joint = piece.dragJoint || (spin ? (m.axle || m.wheel) : m.steer);
+        const parent = joint.parent?.matrix || sim.sim.body, world = sim.rig.matrixWorld;
+        const origin = joint.origin.clone().applyMatrix4(parent).applyMatrix4(world);
+        const axis = joint.axis.clone().transformDirection(parent).transformDirection(world);
+        const tangent = axis.cross(point.clone().sub(origin));
+        const a = point.clone().project(camera), b = point.clone().add(tangent).project(camera);
+        const gain = new T.Vector2((b.x - a.x) * canvas.clientWidth / 2, (a.y - b.y) * canvas.clientHeight / 2);
+        if (gain.length() < 16) gain.set(60, 0);
+        gain.multiplyScalar((spin ? piece.driveRatio ?? 1 : 1) / gain.lengthSq());
+        const from = spin ? m.spin : m.angle;
+        return (dx, dy) => { m[spin ? 'spin' : 'angle'] = from + dx * gain.x + dy * gain.y; sim.pose(); };
+    };
+    // A module with no simulation (the differential, for now) turns its wheel or its steering.
+    const turnRig = (item, hit) => {
+        const rig = rigPod(item.object, item.id);
+        let wheel = false;
+        for (let n = hit?.object; n; n = n.parent) if (n === rig.wheel?.pivot) wheel = true;
+        const part = wheel ? rig.wheel : rig.steer;
+        let x = 0, y = 0;
+        return (dx, dy) => {
+            if (part?.axle) part.pivot.rotateOnAxis(part.axle, (dx - x - dy + y) * .02);
+            else part?.pivot.rotateOnAxis(part.axis, (dx - x) * .012);
+            x = dx; y = dy;
+        };
+    };
     canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !event.isPrimary) return;
         const item = peeked(event);
         if (!item) return;
         event.stopImmediatePropagation();
-        const rig = rigPod(item.object, item.id), hit = ray.intersectObject(item.object, true)[0];
-        let wheel = false;
-        for (let n = hit?.object; n; n = n.parent) if (n === rig.wheel?.pivot) wheel = true;
-        drag = {x: event.clientX, y: event.clientY, part: wheel ? rig.wheel : rig.steer};
+        press = {id: event.pointerId, x: event.clientX, y: event.clientY, item, hits: ray.intersectObject(item.object, true)};
         try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
     }, true);
     canvas.addEventListener('pointermove', event => {
-        if (!drag) { if (peeked(event)) { event.stopImmediatePropagation(); canvas.style.cursor = 'grab'; outline(null); } return; }
-        event.stopImmediatePropagation(); canvas.style.cursor = 'grabbing';
-        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-        drag.x = event.clientX; drag.y = event.clientY;
-        if (drag.part?.axle) drag.part.pivot.rotateOnAxis(drag.part.axle, (dx - dy) * .02);
-        else if (drag.part) drag.part.pivot.rotateOnAxis(drag.part.axis, dx * .012);
+        if (!press) { if (peeked(event)) { event.stopImmediatePropagation(); canvas.style.cursor = 'grab'; outline(null); } return; }
+        if (event.pointerId !== press.id) return;
+        event.stopImmediatePropagation();
+        const dx = event.clientX - press.x, dy = event.clientY - press.y;
+        if (!press.turn) {
+            if (Math.hypot(dx, dy) < 6) return;
+            const sim = simOf(press.item.object), hit = sim ? press.hits.find(h => h.object.userData.piece) : press.hits[0];
+            press.turn = sim ? hit ? grab(sim, hit.object.userData.piece, hit.point) : grab(sim, {}, press.item.box.getCenter(new T.Vector3())) : turnRig(press.item, hit);
+        }
+        canvas.style.cursor = 'grabbing';
+        press.turn(dx, dy);
     }, true);
-    canvas.addEventListener('pointerup', event => { if (drag) { drag = null; event.stopImmediatePropagation(); } }, true);
-    canvas.addEventListener('dblclick', event => {
-        const item = peeked(event);
-        if (!item) return;
-        rigPod(item.object, item.id);
+    const end = event => {
+        if (!press || event.pointerId !== press.id) return;
+        event.stopImmediatePropagation();
+        const {item, turn} = press;
+        press = null; canvas.style.cursor = 'grab';
+        if (turn || event.type !== 'pointerup') return;
+        // It sets off straight, as its simulation starts.
+        const sim = simOf(item.object);
+        if (sim) sim.rest();
+        else for (const part of Object.values(rigPod(item.object, item.id))) part?.pivot.quaternion.identity();
         open(item);
-    });
+    };
+    canvas.addEventListener('pointerup', end, true);
+    canvas.addEventListener('pointercancel', end, true);
 }
 // A module with a simulation of its own (the old viewer's, inspection.js, on the desk's models)
 // is handed over to it. Its viewer opens over the room, unseen (`overlay`), and says where its
@@ -1791,7 +1822,7 @@ function rigPod(holder, id) {
 function openHere(trip, canvas, camera) {
     if (trip.held) return;
     const holder = trip.holder, ray = new T.Raycaster(), at = new T.Vector2();
-    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = rigPod(holder, trip.id);
+    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) ? {} : rigPod(holder, trip.id);
     trip.offset = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).sub(holder.position);
     const over = event => {
         const r = canvas.getBoundingClientRect();

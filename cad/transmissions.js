@@ -57,7 +57,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     for (const {piece,names} of m.members) {
         const name=piece.part.name;
         const pod=names.some(n=>/^v4 Pod/i.test(n));
-        if (/^Drive belt/.test(name)) piece.tone=0x20bcb7;
+        // (Drawn below as a toothed GT2 in its place.)
+        if (/^Drive belt/.test(name)) { piece.tone=0x20bcb7; piece.hidden=true; }
         if (/^(3764N102|5000-0002-0001 motor shaft|Configurable Shaft)|KPL32-32-10/.test(name)) {
             piece.joint=pod?spindle:input; piece.tone=0x63c8c1;
             piece.spinModule=m;piece.dragJoint=piece.joint;piece.driveRatio=sourceRatio;
@@ -107,7 +108,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     // transverse direction (all three motor-center lines are cardinal in CAD).
     const size=belt.box.getSize(new T.Vector3());
     const upper=timingBelt({start,end,radius:Math.min(size.x,size.z)/2,width:size.y,part:belt,
-        pitchRadius:.002*14/(2*Math.PI),mount:m.mount,batches});
+        pitchRadius:.002*14/(2*Math.PI),mount:m.mount,batches,
+        synthesize:true,color:0x161618,thickness:.00063,tooth:{pitch:.002,height:.00075,base:.00114}});
     const part={name:'HTD5 steering belt',parent:belt.parent,children:[],box:new T.Box3()};
     belt.parent.children.push(part); parts.push(part);
     m.steeringParts.add(part);
@@ -124,7 +126,7 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     }
     const steeringPitch=.005*16/(2*Math.PI);
     const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:steeringPitch+.0011,pitchRadius:steeringPitch,
-        width:.006,part,mount:m.mount,batches,synthesize:true,steering:true});
+        width:.006,part,mount:m.mount,batches,synthesize:true,steering:true,tooth:{pitch:.005,height:.00206,base:.00305}});
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
         // reverses the sign; the bevel pair changes from vertical to axle axis.
