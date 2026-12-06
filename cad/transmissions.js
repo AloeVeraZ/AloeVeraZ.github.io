@@ -16,7 +16,9 @@ export function rotate(j,angle) {
     if (j.parent) j.matrix.premultiply(j.parent.matrix);
 }
 
-export function colorDrivetrain(batches) {
+// `asBuilt`: a module seen as it is on the desk (the A301 and the coax module) keeps its own colours.
+export function colorDrivetrain(batches, asBuilt = false) {
+    if (asBuilt) return;
     const grouped=new Map(), colors=new Map();
     for (const batch of batches.values()) for (const piece of batch.pieces) {
         let material=batch.material;

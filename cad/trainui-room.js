@@ -795,16 +795,6 @@ function printedCase(model) {
     mesh.geometry = geometry;
     mesh.material = [pei({color: new T.Color(0x141416)}, base, {roughness: .6}), pei({color: new T.Color(LETTERING)}, base, {roughness: .5})];
 }
-// A prop's own printed parts (the camera's case, Star's glitter PLA) with their layers showing,
-// printed standing: the layers stack up the model's own y.
-function printedParts(model, pattern, colour) {
-    model.updateMatrixWorld(true);
-    model.traverse(node => {
-        if (!node.isMesh || ![node.name, node.material?.name].some(n => pattern.test(n || ''))) return;
-        const up = new T.Vector3(0, 1, 0).applyMatrix3(new T.Matrix3().setFromMatrix4(node.matrixWorld).invert()).normalize();
-        node.material = pei(colour ? {color: new T.Color(colour)} : node.material, up, {bed: false, roughness: .55});
-    });
-}
 const named = (root, pattern) => { let found = null; root.traverse(node => { if (!found && node.isMesh && pattern.test(node.name || node.parent?.name)) found = node; }); return found; };
 
 // Everything on and over the desk, live. `except` is the project its own viewer builds itself; the
@@ -885,8 +875,8 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     // The camera and Star where their own viewers put them; Star on its printed stand, its face live
     // and its lead plugged in.
     const ticks = [];
-    if (props['digital-camera']) printedParts(props['digital-camera'], /^full.case$/, 0x1b1b1e);
-    if (props.glowlings) props.glowlings.traverse(node => { if (node.isMesh && node.material.name === 'Case black PLA') node.material = nylon(); });
+    // Star's body and the camera's case both in the same black nylon.
+    for (const prop of [props.glowlings, props['digital-camera']]) prop?.traverse(node => { if (node.isMesh && (node.material.name === 'Case black PLA' || /^full.case$/.test(node.name))) node.material = nylon(); });
     if (props['digital-camera']) { stand(props['digital-camera'], 'digital-camera'); scene.add(props['digital-camera']); cameraLead(scene, props['digital-camera']); }
     if (props.glowlings) {
         const star = props.glowlings;
@@ -1616,6 +1606,48 @@ export function carryOn(trip, canvas, camera, still = false) {
     if (steer && trip.held) { trip.steer = Math.sin((now - trip.heldAt) / 1000 * .9) * 1.3; steer.pivot.quaternion.setFromAxisAngle(steer.axis, trip.steer); }
     return null;
 }
+// While a swerve module is looked at (`peekId`), it is worked by hand where it lies: a drag on its
+// wheel spins the wheel, anywhere else in its box turns it round its steering. A double click in its
+// box opens it (`open`): its simulation or, with none, held up in the view. Presses in its box are
+// the module's, never the view's (no click off it, no turning the view).
+export function handleModule(canvas, camera, pick, peekId, open) {
+    const ray = new T.Raycaster(), at = new T.Vector2();
+    let drag = null;
+    const peeked = event => {
+        const id = peekId(), item = isPod(id) && pick()?.find(p => p.id === id && p.object?.isObject3D);
+        if (!item) return null;
+        const r = canvas.getBoundingClientRect();
+        ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
+        return ray.ray.intersectsBox(item.box) ? item : null;
+    };
+    canvas.addEventListener('pointerdown', event => {
+        const item = peeked(event);
+        if (!item) return;
+        event.stopImmediatePropagation();
+        const rig = rigPod(item.object, item.id), hit = ray.intersectObject(item.object, true)[0];
+        let wheel = false;
+        for (let n = hit?.object; n; n = n.parent) if (n === rig.wheel?.pivot) wheel = true;
+        drag = {x: event.clientX, y: event.clientY, part: wheel ? rig.wheel : rig.steer};
+        try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
+    }, true);
+    canvas.addEventListener('pointermove', event => {
+        if (!drag) { if (peeked(event)) { event.stopImmediatePropagation(); canvas.style.cursor = 'grab'; outline(null); } return; }
+        event.stopImmediatePropagation(); canvas.style.cursor = 'grabbing';
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        drag.x = event.clientX; drag.y = event.clientY;
+        if (drag.part?.axle) drag.part.pivot.rotateOnAxis(drag.part.axle, (dx - dy) * .02);
+        else if (drag.part) drag.part.pivot.rotateOnAxis(drag.part.axis, dx * .012);
+    }, true);
+    canvas.addEventListener('pointerup', event => { if (drag) { drag = null; event.stopImmediatePropagation(); } }, true);
+    canvas.addEventListener('dblclick', event => {
+        const item = peeked(event);
+        if (!item) return;
+        // It sets off straight, as its simulation starts.
+        const rig = rigPod(item.object, item.id);
+        for (const part of [rig.steer, rig.wheel]) part?.pivot.quaternion.identity();
+        open(item);
+    });
+}
 // A module with a simulation of its own (the old viewer's, inspection.js, on the desk's models)
 // is handed over to it. Its viewer opens over the room, unseen (`overlay`), and says where its
 // camera starts (`cadPose`); the module flies from the mat to stand before this view exactly as it
@@ -1893,6 +1925,7 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         outline(spot === whole ? over?.object : null);
     });
     canvas.addEventListener('pointerleave', () => outline(null));
+    handleModule(canvas, camera, () => desk.pick, () => trip ? null : spot.peek, item => { if (!trip) trip = flight(item, camera, true); });
     const back = () => { spot = spot === pair || spot.peek ? whole : pair; yawTarget = 0; };
     canvas.addEventListener('pointerup', event => {
         drag = null;

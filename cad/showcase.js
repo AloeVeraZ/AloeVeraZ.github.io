@@ -197,29 +197,6 @@ function lens(world, body) {
         c.drawImage(gl.domElement, 0, 0, w, h); return true;
     };
 }
-// A mesh's separate shells (pieces sharing no corner), found by welding its corners, as
-// triangle lists; the camera's one case mesh holds its TPU case and ABS body together.
-function shells(geometry) {
-    const at = geometry.attributes.position, index = geometry.index ? geometry.index.array : Array.from({length: at.count}, (_, i) => i);
-    const weld = new Map(), id = new Int32Array(at.count);
-    for (let i = 0; i < at.count; i++) {
-        const key = `${at.getX(i).toFixed(6)},${at.getY(i).toFixed(6)},${at.getZ(i).toFixed(6)}`;
-        if (!weld.has(key)) weld.set(key, weld.size);
-        id[i] = weld.get(key);
-    }
-    const parent = Int32Array.from({length: weld.size}, (_, i) => i);
-    const find = x => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
-    for (let t = 0; t < index.length; t += 3) { const a = find(id[index[t]]); parent[find(id[index[t + 1]])] = a; parent[find(id[index[t + 2]])] = a; }
-    const pieces = new Map();
-    for (let t = 0; t < index.length; t += 3) {
-        const r = find(id[index[t]]);
-        if (!pieces.has(r)) pieces.set(r, {tris: [], box: new T.Box3()});
-        const piece = pieces.get(r);
-        piece.tris.push(index[t], index[t + 1], index[t + 2]);
-        for (let k = 0; k < 3; k++) piece.box.expandByPoint(new T.Vector3().fromBufferAttribute(at, index[t + k]));
-    }
-    return [...pieces.values()];
-}
 const LED_PURPLE = new T.Color(0x7a1cff), BLACK = new T.Color(0);
 const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'press', ' ': 'press'};
 export const mm = n => n / 1000;
@@ -505,22 +482,8 @@ export async function showcase(entry, revision, words, handoff) {
             root.add(stick); stick.updateMatrixWorld(true);
             for (const node of moving) stick.attach(node);
             powerHome = power.position.clone();
-            // The case: an ABS body printed screen-face down on a textured PEI sheet, in a TPU case
-            // printed standing, its layers showing all round. The outermost shell is the TPU.
-            root.updateMatrixWorld(true);
-            root.traverse(node => {
-                if (!node.isMesh || !/^full.case$/.test(node.name)) return;
-                const local = v => v.applyMatrix3(new T.Matrix3().setFromMatrix4(node.matrixWorld).invert()).normalize();
-                const pieces = shells(node.geometry);
-                const size = p => p.box.getSize(new T.Vector3()).toArray().reduce((a, b) => a * b);
-                const tpu = pieces.reduce((a, b) => size(b) > size(a) ? b : a), abs = pieces.filter(p => p !== tpu).flatMap(p => p.tris);
-                node.geometry = node.geometry.clone();
-                node.geometry.setIndex([...abs, ...tpu.tris]);
-                node.geometry.clearGroups();
-                node.geometry.addGroup(0, abs.length, 0); node.geometry.addGroup(abs.length, tpu.tris.length, 1);
-                node.material = [pei({color: new T.Color(0x1b1b1e)}, local(new T.Vector3(0, 0, 1))),
-                    pei({color: new T.Color(0x0f0f11)}, local(new T.Vector3(0, 1, 0)), {bed: false, roughness: .5})];
-            });
+            // The case in Star's black nylon, so it is the same black on the desk and close up.
+            root.traverse(node => { if (node.isMesh && /^full.case$/.test(node.name)) node.material = nylon(); });
             // The status LED shines through the small window beside the power button.
             root.traverse(node => { if (node.isMesh && /^button_left_cap/.test(node.name)) { led = node; led.material = led.material.clone(); led.material.toneMapped = false; led.userData.off = led.material.color.clone(); } });
         }
@@ -610,7 +573,6 @@ export async function showcase(entry, revision, words, handoff) {
         hero.traverse(node => {
             if (!node.isMesh) return;
             node.castShadow = node.receiveShadow = true;
-            for (const material of [node.material].flat()) if (material.isMeshStandardMaterial && !material.userData.deepBlack) material.envMap = env;
         });
         if (place.hang && carabiner) {
             // Star's printed stand (`starStand` in trainui-room.js), its hook where the carabiner hangs.
@@ -773,6 +735,9 @@ export async function showcase(entry, revision, words, handoff) {
         desk?.outline(outwardTarget && !peek ? (own ?models[cards[shown].model].holder : other?.object) : null);
     });
     canvas.addEventListener('pointerleave', () => desk?.outline(null));
+    // A swerve module looked at on the desk is worked by hand there, and opened with a double click.
+    if (place) furnished.then(() => desk.handleModule(canvas, camera, () => furniture?.pick, () => trip || !outwardTarget ? null : peek?.id,
+        item => { if (!trip) trip = desk.flight(item, camera, true); }));
     stage.addEventListener('pointerleave', () => { near = false; screen?.look?.(null); });
     canvas.addEventListener('pointerdown', event => {
         lastInput = performance.now(); downAt = [event.clientX, event.clientY];

@@ -1083,6 +1083,19 @@ export async function inspect(model, words, entry, revision) {
         component.onchange();
     });
     canvas.addEventListener('pointercancel',()=>{drag=tap=completedTap=firstPart=null;},true);
+    // Over the desk, a click outside the module's box (where it stands now) sets it back on the desk.
+    if (document.documentElement.hasAttribute('data-in-room')) {
+        let pressed=null;
+        canvas.addEventListener('pointerdown',event=>{ pressed=[event.clientX,event.clientY]; },true);
+        canvas.addEventListener('pointerup',event=>{
+            const click=pressed && Math.hypot(event.clientX-pressed[0],event.clientY-pressed[1])<=5;
+            pressed=null;
+            if (!click) return;
+            const r=canvas.getBoundingClientRect();
+            ray.setFromCamera(new T.Vector2((event.clientX-r.left)/r.width*2-1,-((event.clientY-r.top)/r.height*2-1)),camera);
+            if (!ray.ray.intersectsBox(visibleBounds)) window.cadBack?.();
+        },true);
+    }
     canvas.addEventListener('wheel',()=>{tap=completedTap=firstPart=null;},{capture:true,passive:true});
     inspectTools.addEventListener('input',cancelReturn);
     inspectTools.addEventListener('change',cancelReturn);

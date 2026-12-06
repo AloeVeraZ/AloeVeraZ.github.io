@@ -80,7 +80,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     // Short, slow moves: at the viewer's pace a longer one crossed the screen too fast to follow.
     const distance=span*.22, yaw=Math.PI*.3;
     const odometry=model==='kiwi-v2' && fitOdometry(parts,batches,floorY,scene,pivot,distance);
-    if (stations.length) colorDrivetrain(batches);
+    if (stations.length) colorDrivetrain(batches,model==='kiwi-pod');
     grid.position.y=floorY-.0001; grid.visible=false;
     scene.add(grid);
     let explosion=0;

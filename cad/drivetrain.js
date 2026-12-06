@@ -297,7 +297,8 @@ export function createSimulation(model, batches, bounds, scene) {
     }
     const grid = floorGrid(cell,Math.max(...size(bounds).toArray())*(pod ? 1.5 : 1.15));
     grid.position.y = bounds.min.y - .0001;
-    scene.add(grid);
+    // The A301 on its own runs without a floor under it: it is seen over the desk.
+    if (!pod) scene.add(grid);
 
     const cues = [];
     let duration = 0;
@@ -516,7 +517,7 @@ export function createSimulation(model, batches, bounds, scene) {
         grid.visible = false;
     }
     reset();
-    colorDrivetrain(batches);
+    colorDrivetrain(batches,pod);
     // After the lead the tour keeps the pace it always had (it used to squeeze a whole run into 19.5 s).
     return {body, shot, duration, lead:powerEnd, pace:full ? 1.83 : 1.22, sample, reset, manual, get explosion() { return explosion; }};
 }
