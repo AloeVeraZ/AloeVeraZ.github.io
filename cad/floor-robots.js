@@ -18,6 +18,9 @@ export const FLOOR = [
 ];
 // How far in from the desk's ends the row starts (past its 4 cm sides), and how deep under the desk its middle
 // stands: the turned A301 just clear of the panel across the desk's back (z .03-.05, from 0.2 m up).
+// What `readAssembly` (inspection.js) reads of a GLTF parser, its node names: kept whole, each held its file's
+// decoded copy for as long as the room was open (tens of megabytes a robot).
+const slim = parser => ({associations: parser.associations, json: parser.json});
 const END = .045, UNDER = .335;
 const breath = () => new Promise(done => setTimeout(done));
 
@@ -114,7 +117,7 @@ export async function standRobot(entry, gltf, plate, reflection) {
     const turned = new T.Box3().setFromObject(holder, true);
     // Wires and all (`settle`) a robot is a little wider than its CAD alone: 2 cm, kept clear.
     const width = turned.max.x - turned.min.x + .02, middle = (turned.min.x + turned.max.x) / 2;
-    return {id: entry.id, about: entry.about, object: holder, floor: {entry, model, parser: gltf.parser, plate, tip, shown, width, middle}};
+    return {id: entry.id, about: entry.about, object: holder, floor: {entry, model, parser: slim(gltf.parser), plate, tip, shown, width, middle}};
 }
 
 // A robot's simulation, built the first time it is looked at: its CAD read as its viewer reads it

@@ -3436,8 +3436,9 @@ html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
 .site-3d.is-ready .site-3d-bar > span { animation: none; transform: scaleX(1); }
 @keyframes site-3d-fill { to { transform: scaleX(.95); } }
 .site-3d > .site-3d-close { position: absolute; z-index: 1; top: max(var(--space-4), var(--safe-area-top)); left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
-/* No 3D without the graphics for it: at None the offer is gone (setupSite3d). */
-html[data-effects="none"] .view-3d-link { display: none; }
+/* No 3D without the graphics for it (no WebGL 2, a software renderer) or where it would not fit (`site3dFit`):
+   the offer is gone, the hero's and a project's alike. */
+html:is([data-effects-renderer="software"], [data-no3d]) :is(.view-3d-link, #modal-cad-link) { display: none; }
 html[data-effects="none"] .cad-layer,
 html[data-effects="none"] .modal-overlay.showing-cad > .modal-card { transition: none; }
 @media (prefers-reduced-motion: reduce) {

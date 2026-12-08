@@ -34,7 +34,8 @@ function prefetchRoom() {
     }).catch(() => {});
 }
 async function start() {
-    if (!document.documentElement.hasAttribute('data-in-room')) prefetchRoom();
+    // A phone's light room (`lite`) fetches as it goes: everything asked for at once peaked past what iOS allows a tab.
+    if (!document.documentElement.hasAttribute('data-in-room') && !route.searchParams.has('lite')) prefetchRoom();
     const response = await fetch('../portfolio-data.json');
     if (!response.ok) throw new Error('Portfolio data unavailable');
     const data = await response.json();

@@ -900,7 +900,7 @@ function deskLamp(scene, base, aim) {
     const light = new T.SpotLight(0xffe4c8, 7, 3.2, .72, .6, 1.4);
     light.position.copy(lamp.localToWorld(neck.clone().addScaledVector(down, .1)));
     light.target.position.copy(aim);
-    light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .002;
+    light.castShadow = true; light.shadow.mapSize.setScalar(LITE ? 1024 : 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .002;
     // The shadow camera's default 0.5 m near plane would leave out the desk under the lamp, and its light would fall through to the floor.
     light.shadow.camera.near = .02; light.shadow.camera.far = 3.2;
     scene.add(light, light.target);
@@ -963,6 +963,9 @@ const named = (root, pattern) => { let found = null; root.traverse(node => { if 
 // camera's inside its glass, the Mini's 0.1 mm off its bezel, and from across the room those fought
 // in the depth buffer and flickered. Pulled forward in depth only, so nothing moves.
 const onTop = material => Object.assign(material, {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4});
+// What `readAssembly` (inspection.js) reads of a GLTF parser, its node names: kept whole, each held its file's
+// decoded copy for as long as the room was open (tens of megabytes a robot).
+const slim = parser => ({associations: parser.associations, json: parser.json});
 export async function furnish(scene, revision, {except = null, detail = []} = {}) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const load = id => loader.loadAsync(`models/${revision}/${id}/${detail.includes(id) ? 'assembly' : 'light'}.glb`).then(g => g.scene);
@@ -971,7 +974,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const props = Object.fromEntries(others.map((id, i) => [id, loaded[i]]));
     // The three swerve modules, loading while the rest is built: their files, and whether they stand z-up.
     const swerves = Promise.all(SWERVES.map(([id, file, zUp]) => loader.loadAsync(file.replace('$', revision))
-        .then(g => ({id, model: g.scene, zUp, parser: g.parser}), () => null)));
+        .then(g => ({id, model: g.scene, zUp, parser: slim(g.parser)}), () => null)));
     // The robots on the floor under the desk, building while the desk is dressed (the room adds them).
     const reflection = roomReflection();
     const floor = import('./floor-robots.js').then(m => m.floorRobots(loader, revision, DESK, reflection));
@@ -2318,13 +2321,16 @@ function openHere(trip, canvas, camera) {
     // The room's X and Escape (`cadBack` in room3d) set it down through this.
     trip.put = put;
 }
+// The light room, for phones and in-app browsers (`site3dFit` in portfolio.js): the whole room held at once
+// took over a gigabyte, more than iOS lets a tab keep before it kills and reloads it.
+const LITE = new URLSearchParams(location.search).has('lite');
 export const FLIGHT_MS = 650;
 // TrainUI's viewer and the MotionModules': the desk, the view closing in from the whole of it on the
 // project's own pieces. A click on one looks at it alone, a click off it at the pieces together, then
 // at the whole desk, where a click on any project opens its own viewer.
 export async function room3d(entry, revision, words, peekAt = null) {
     const stage = document.getElementById('stage');
-    const gl = new T.WebGLRenderer({antialias: true, stencil: true});
+    const gl = new T.WebGLRenderer({antialias: !LITE, stencil: true});
     gl.toneMapping = T.ACESFilmicToneMapping;
     // The garage printer's print is cut off above the layer being printed (hydra-print.js).
     gl.localClippingEnabled = true;
@@ -2342,7 +2348,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const {door, laptop, pics} = room(scene), slides = laptop.userData.slides;
     // Every viewer this room serves loads its projects in full, so a trip from one to another
     // switches here (`switchTo`) without the page loading again.
-    const desk = await furnish(scene, revision, {detail: words.models.filter(m => ROOMS.includes(m.id)).flatMap(m => [m.id, ...m.companions])});
+    const desk = await furnish(scene, revision, {detail: LITE ? ['motion-module', 'motion-module-mini'] /* no light.glb of their own */ : words.models.filter(m => ROOMS.includes(m.id)).flatMap(m => [m.id, ...m.companions])});
     const camera = new T.PerspectiveCamera(50, 1, .02, 30);
     // The robots on the floor under the desk (floor-robots.js), in once loaded and compiled: picked from
     // the whole desk as the desk's projects are. Looked at, one stands still where it is and a drag on a
@@ -2393,6 +2399,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     addEventListener('blur', () => held.clear());
     // Waited for before the view starts (below), so every project is in the first frame.
     const robotsIn = desk.floor.then(async items => {
+        if (!items.length) return;
         const group = new T.Group(); group.add(...items.map(item => item.object));
         await gl.compileAsync(group, camera, scene);
         for (const item of items) scene.add(item.object);
@@ -2461,7 +2468,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         const {width, height} = stage.getBoundingClientRect();
         // Drawn at the screen's own pixels, at most about a 2880 x 1800 screen's worth, however far the browser is
         // zoomed: zoomed in the view is not blurred, zoomed out it is not drawn at many times the pixels.
-        gl.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(2880 * 1800 / Math.max(1, width * height))));
+        // A phone's light room (`LITE`) at most 1.5x and about a 1600 x 1000 screen's worth: a phone's full 3x ran it out of memory.
+        gl.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : Infinity, Math.sqrt((LITE ? 1600 * 1000 : 2880 * 1800) / Math.max(1, width * height))));
         gl.setSize(width, height, false);
         // Framed in what a card beside it leaves free (debrief.js), the view going on under the card.
         const free = cards.free(width, height);
@@ -2982,7 +2990,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
     await warm(gl, scene, camera);
     let last = 0, shadowsAt = -1, told;
     // The garage built out of sight a moment after the room first shows, so the door opens on it at once.
-    setTimeout(() => garageIn().catch(error => console.warn('No garage', error)), 1500);
+    // A phone's light room (`LITE`) builds the garage only when the door is used: held at once with the room it ran out of memory.
+    if (!LITE) setTimeout(() => garageIn().catch(error => console.warn('No garage', error)), 1500);
     // The site's own 3D view (`#3d` in portfolio.js) shows the room only once everything in it is ready:
     // every robot in its working parts, the garage and the field built, and every scene's shaders,
     // shadows and pictures already on the graphics card (`warm`), so nothing stalls once it is up.
@@ -2990,6 +2999,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
     // they held the page up for seconds just as the room came up.
     if (new URLSearchParams(location.search).has('preload')) {
         const first = Promise.all(floor.map(item => robots.settle(item, revision))).then(() => warm(gl, scene, camera)).then(async () => {
+            // Not in a phone's light room (`LITE`): there the garage is built when its door is first used.
+            if (LITE) return;
             const g = await garageIn();
             g.arena.visible = true; await warm(gl, g.scene, camera);
         });

@@ -4311,7 +4311,8 @@ function openModal(project, opener = document.activeElement) {
     const cadLink = document.getElementById('modal-cad-link');
     const viewer = project.links?.find(link => link.type === 'viewer' && link.url);
     if (cadLink) {
-        cadLink.hidden = !viewer;
+        // Not where the 3D can't run (`site3dFit`, and no hardware graphics: portfolio.css).
+        cadLink.hidden = !viewer || site3dFit.fit() === 'none';
         if (viewer) {
             cadLink.href = viewer.url;
             cadLink.querySelector('span').textContent = viewer.label;
@@ -4463,21 +4464,54 @@ function aimSheetAt(modal, card) {
 // Everything under the project modal, the hero included (it sits outside
 // <main>). index.html starts the modal itself inert, so its invisible close
 // button and links are out of the tab order until a project opens.
+// How much 3D this browser can hold, for the hero's link, #3d and a project's View 3D CAD alike: 'full',
+// 'lite' (the light room, `lite` in cad/trainui-room.js) or 'none'. Every browser on an iPhone or iPad is
+// Safari underneath (Chrome there, Instagram's, Facebook's), and an Android app's in-app browser is a WebView:
+// none lets a tab keep what the whole room holds (over a gigabyte), so phones and in-app browsers get the light
+// room. A tab killed while a 3D view was open (as iOS does, then reloads it, again and again) left `site3dOpen`
+// set: the next load steps it down for good, full to light, light to none, and does not open the 3D again.
+const site3dFit = (() => {
+    const ua = navigator.userAgent;
+    const apple = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const inApp = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|Snapchat|LinkedInApp|Line\/|; wv\)/i.test(ua);
+    const small = navigator.userAgentData?.mobile === true || /Android|Mobile/i.test(ua) || navigator.deviceMemory <= 4;
+    const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+    const write = (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch {} };
+    const died = read('site3dOpen');
+    let fell = read('site3dFell');
+    if (died) { fell = died === 'lite' || fell === 'lite' ? 'lite' : 'full'; write('site3dFell', fell); write('site3dOpen', null); }
+    const fit = () => fell === 'lite' ? 'none' : (apple || inApp || small || fell === 'full' || window.__site3dForce === 'lite') ? 'lite' : 'full';
+    // How many 3D views are open (the site's and a project's can be at once), and which room they are.
+    let open = null, count = 0;
+    // Left on purpose (a link, the tab closed) is no crash; back from the back/forward cache it is open again.
+    addEventListener('pagehide', () => write('site3dOpen', null));
+    addEventListener('pageshow', event => { if (event.persisted && count) write('site3dOpen', open); });
+    if (fit() === 'none') document.documentElement.dataset.no3d = '';
+    return {
+        crashed: !!died, fit,
+        opened: () => { count++; write('site3dOpen', open = fit()); },
+        closed: () => { count = Math.max(0, count - 1); if (!count) write('site3dOpen', null); },
+        src: url => fit() === 'lite' ? `${url}${url.includes('?') ? '&' : '?'}lite` : url
+    };
+})();
+
 // The site in 3D (#3d): TrainUI's room, the garage and the field, in a frame of its own over the
 // page. Nothing of it loads until it is asked for, and the frame goes, WebGL context and all, when it
-// is left. Offered only where the page runs effects at all: at None (no hardware graphics, a lost
-// context, or too slow for any) the button is gone (portfolio.css) and #3d stays on the 2D page.
+// is left. Offered only where it can run: hardware graphics (no software renderer, no lost context) and a
+// browser that can hold it (`site3dFit`); elsewhere the button is gone (portfolio.css) and #3d stays on the 2D page.
 function setupSite3d(words, projects) {
     const root = document.documentElement, stage = document.getElementById('site-3d');
     const closeButton = document.getElementById('site-3d-close');
     closeButton.setAttribute('aria-label', words.close);
-    const able = () => root.dataset.effects !== 'none';
+    // Hardware graphics (WebGL 2, not a software renderer, `answerAboutGraphics`) and a browser that can hold it (`site3dFit`).
+    const able = () => root.dataset.effectsRenderer === 'hardware' && site3dFit.fit() !== 'none';
     const behind = () => document.querySelectorAll('body > :not(#site-3d, script)');
     let frame = null, returnTo = null, cameIn = false;
     const leave = () => {
         if (!frame) return;
         frame.remove();
         frame = null;
+        site3dFit.closed();
         stage.hidden = true;
         stage.classList.remove('is-ready');
         behind().forEach(element => { element.inert = false; });
@@ -4509,8 +4543,11 @@ function setupSite3d(words, projects) {
         // As a project sheet does: the backdrop rests and the frame monitor stops counting.
         document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
         const shown = frame = Object.assign(document.createElement('iframe'), {
-            className: 'cad-frame', title: words.open, src: 'cad/?model=trainui-xl&at=desk&preload=all', allow: 'fullscreen'
+            className: 'cad-frame', title: words.open, src: site3dFit.src('cad/?model=trainui-xl&at=desk&preload=all'), allow: 'fullscreen'
         });
+        site3dFit.opened();
+        // The 2D page's backdrops down at once, not once the room is up: on a phone both together ran it out of memory.
+        document.dispatchEvent(new CustomEvent('portfolio:site-3d', { detail: true }));
         shown.addEventListener('load', () => shown.contentWindow?.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); back(); }
         }));
@@ -4531,6 +4568,8 @@ function setupSite3d(words, projects) {
     };
     const route = async () => {
         if (location.hash.toLowerCase() !== '#3d') return leave();
+        // Come back to after the 3D killed the tab (`site3dFit`): the 2D page, not the 3D again.
+        if (site3dFit.crashed && !cameIn) return plain();
         // A first visit straight to #3d waits for the page to know its graphics (`answerAboutGraphics`).
         for (let tries = 0; !root.dataset.effectsRenderer && tries < 40; tries++) await new Promise(done => setTimeout(done, 100));
         if (location.hash.toLowerCase() !== '#3d') return;
@@ -4561,6 +4600,7 @@ function setupModal() {
         // which could wake the graphics adapter for a player that never ran.)
         // The CAD's frame goes the same way, and its WebGL context with it.
         modal.querySelectorAll('iframe').forEach(video => video.remove());
+        if (modal.classList.contains('showing-cad')) site3dFit.closed();
         modal.classList.remove('showing-cad');
         sheet.inert = false;
         cadLayer.inert = true;
@@ -4628,7 +4668,8 @@ function setupModal() {
         event.preventDefault();
         // The sheet closes out: a project video playing in it stops.
         sheet.querySelectorAll('iframe').forEach(video => video.remove());
-        const frame = Object.assign(document.createElement('iframe'), { className: 'cad-frame', title: link.textContent.trim(), src: link.href, allow: 'fullscreen' });
+        const frame = Object.assign(document.createElement('iframe'), { className: 'cad-frame', title: link.textContent.trim(), src: site3dFit.src(link.href), allow: 'fullscreen' });
+        site3dFit.opened();
         // Escape pressed inside the viewer never reaches this page.
         frame.addEventListener('load', () => frame.contentWindow?.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); close(); }
