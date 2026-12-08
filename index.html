@@ -94,7 +94,7 @@
     </script>
     <link rel="stylesheet" href="fonts.css?v=20261103a">
     <link rel="stylesheet" href="icons.css?v=20261103a">
-    <link rel="stylesheet" href="portfolio.css?v=20261204-motion">
+    <link rel="stylesheet" href="portfolio.css?v=20261206-swap">
     <link rel="stylesheet" href="navbar.css?v=20261204-motion">
     <!-- Set before the first paint, cleared once portfolio-data.json has been
          rendered: the sections below About wait for it (portfolio.css), so
@@ -161,6 +161,7 @@
     <nav class="navbar" aria-label="Main navigation">
         <div class="nav-content">
             <a href="#" class="logo" id="nav-name" data-content="profile.name">Angelo Demetroulakos</a>
+            <a href="#3d" class="view-3d-link" id="view-3d-link" data-content="view3d.open">View site in 3D</a>
             <button class="nav-toggle icon-control" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open navigation menu">
                 <span class="nav-toggle-icon" aria-hidden="true"></span>
             </button>
@@ -286,6 +287,17 @@
         </div>
     </div>
 
+    <!-- The site in 3D (#3d, setupSite3d in portfolio.js): TrainUI's room in a frame of its own,
+         loaded only when asked for, under a bar that fills over as long as it took last time until it is built. -->
+    <div class="site-3d" id="site-3d" hidden>
+        <div class="site-3d-loading" role="status">
+            <span class="site-3d-bar" aria-hidden="true"><span></span></span>
+            <p data-content="view3d.loading">Loading the 3D room…</p>
+            <p class="site-3d-slow" aria-live="polite"></p>
+        </div>
+        <button class="modal-close icon-control site-3d-close" id="site-3d-close" type="button" aria-label="Back to the 2D site"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+
     <footer>
         <div class="footer-content">
             <p>&copy; <span id="current-year"></span> <span id="footer-name" data-content="profile.name">Angelo Demetroulakos</span>. Mechanical Engineering Portfolio.</p>
@@ -331,7 +343,7 @@
     </template>
     <span class="cursor-dot" aria-hidden="true"></span>
 
-    <script src="portfolio.js?v=20261206-desk"></script>
+    <script src="portfolio.js?v=20261206-swap"></script>
     <script src="glass.js?v=20261204-motion"></script>
 </body>
 </html>

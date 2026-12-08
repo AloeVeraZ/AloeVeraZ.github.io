@@ -74,17 +74,16 @@
         "kiwiOdometry": "The spring keeps the tracking wheel against the floor as it rolls over the raised strip",
         "alignPods": "Aligning the three pods",
         "returnHome": "Retracing the path to the starting pose",
-        "variantLabel": "Assembly",
-        "referenceViews": "CAD reference views",
+        "diffDrive": "Two motors → ring gears turning against each other → bevel pinion → wheel",
+        "diffSteer": "Two motors → ring gears turning together → the pod steers, the wheel holds still",
+        "diffBoth": "One ring turning, the other held → the pod steers and the wheel drives at once",
         "kinematic": "Kinematic preview",
         "inspectHint": "Drag to orbit. Pinch to zoom. Double-click a part to isolate it. Click empty space to show all parts.",
-        "productHint": "Move the pointer to tilt it and drag to spin it. Pick a card to see it another way.",
         "roomHint": "Drag sideways or use the left and right arrow keys to turn round the board, up to 45° either way.",
         "deskHint": "Drag sideways or use the left and right arrow keys to turn round the modules, up to 45° either way.",
         "deskTitle": "The desk",
         "deskBrief": "What the CAD viewer's sidebar says on the whole desk, with no project picked.",
         "deskWhole": "How to use the whole desk, with no project picked.",
-        "productWhole": "Whole",
         "productCompanion": "Mini",
         "cots": "COTS parts",
         "printed": "3D printed parts",
@@ -102,6 +101,23 @@
         "turnRight": "Turn the view right",
         "turnUp": "Tilt the view up",
         "turnDown": "Tilt the view down",
+        "garageDoor": "More models",
+        "garageBack": "Back to the desk",
+        "hoverLook": "Click for a closer look",
+        "hoverRun": "Click again to see it work",
+        "hoverPlug": "Click to plug it in",
+        "hoverUnplug": "Click to unplug it",
+        "garageTitle": "The garage",
+        "apartmentTitle": "The apartment",
+        "garageBrief": "Every other robot rendered for this portfolio: the ZeroG Hydra printer on the tool chest, and on the shelf beside it the Mecanum chassis, the differential swerve robot, the Kiwi V1, the coaxial swerve module and two A301 swerve module variants.",
+        "garageHint": "Click a robot to look at it; click it again to open its own viewer where it has one. Press Escape or the X to go back to the desk.",
+        "previousSlide": "Previous slide",
+        "nextSlide": "Next slide",
+        "driveHint": "Drive it: W A S D or the left stick to move, Q and E, the arrow keys or the right stick to turn. Click off it to leave the field.",
+        "flipHint": "Click the robot to roll it over between mecanum and swerve.",
+        "modeMecanum": "Mecanum mode",
+        "modeSwerve": "Swerve mode",
+        "scrollHint": "Line under the card while a run waits on the scroll",
         "models": [
             {
                 "id": "swechanum",
@@ -117,17 +133,23 @@
                 "companions": []
             }
         ],
-        "figures": [
+        "debriefs": [
             {
-                "family": "A301",
-                "url": "figures/2026-12-04/a301-00-published-chassis.webp",
-                "caption": "Assembled A301 chassis"
+                "model": "swerve",
+                "phase": "spin",
+                "quote": "Words copied exactly from the card of the model's project"
             }
         ]
     },
     "graphicsHint": {
         "message": "The page is responding slowly. If your browser offers graphics or hardware acceleration, turning it on in Settings and relaunching may help.",
         "dismiss": "Dismiss"
+    },
+    "view3d": {
+        "open": "Button at the right of the top bar that opens the site in 3D",
+        "loading": "Words under the loading bar while the 3D room loads",
+        "slow": ["Line shown under it once loading passes 20 seconds", "The next, 10 seconds later; the last stays up"],
+        "close": "Label of the button that leaves the 3D room"
     },
     "sections": {
         "about": {

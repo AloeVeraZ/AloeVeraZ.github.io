@@ -3,78 +3,38 @@ const revision = '2026-12-04';
 const byId = id => document.getElementById(id);
 const route = new URL(location.href);
 const requested = route.searchParams.get('model');
-const model = !requested || ['kiwi','kiwi-plate'].includes(requested) ? 'kiwi-v2' : requested;
+let model = !requested || ['kiwi','kiwi-plate'].includes(requested) ? 'kiwi-v2' : requested;
 if (requested && requested!==model) {
     route.searchParams.set('model',model);
     if (requested==='kiwi-plate') route.searchParams.set('part','plate');
     history.replaceState(null,'',route);
 }
-
-// Every CAD on the site in one menu that drops under its button, grouped as
-// the portfolio's archive groups their projects (Internship, Personal, ...).
-let family=null;
-function buildNavigation(entry,data) {
-    family=entry.family;
-    const words = data.cadViewer;
-    const projectOf = item => data.projects.find(p=>p.id===item.project);
-    const groups = data.collections.map(c=>[c.title,words.models.filter(item=>c.categories.includes(projectOf(item)?.category))])
-        .filter(([,items])=>items.length);
-    const button = byId('variants'), menu = byId('variants-menu');
-    if (words.models.length>1) {
-        byId('variants-current').textContent=entry.label;
-        for (const [title,items] of groups) {
-            const heading=document.createElement('p');
-            heading.className='picker-group'; heading.textContent=title;
-            menu.append(heading);
-            for (const item of items) {
-                const url=new URL(location.href), link=document.createElement('a'), name=document.createElement('span'), from=document.createElement('small');
-                url.searchParams.set('model',item.id); url.searchParams.delete('part');
-                link.href=url; link.className='picker-item';
-                name.textContent=item.label; from.textContent=projectOf(item)?.title || '';
-                link.append(name,from);
-                if (item.id===model) link.setAttribute('aria-current','page');
-                menu.append(link);
-            }
-        }
-        byId('variants-label').hidden=false;
-        const links=[...menu.querySelectorAll('a')];
-        const toggle=open=>{
-            menu.hidden=!open; button.setAttribute('aria-expanded',open);
-            if (!open) return;
-            const box=button.getBoundingClientRect(), width=Math.max(box.width,272);
-            Object.assign(menu.style,{left:Math.max(12,Math.min(box.left,innerWidth-width-12))+'px',top:box.bottom+6+'px',width:width+'px',maxHeight:Math.max(160,innerHeight-box.bottom-18)+'px'});
-            menu.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
-        };
-        button.onclick=()=>{ toggle(menu.hidden); if (!menu.hidden) (menu.querySelector('[aria-current]') || links[0]).focus(); };
-        addEventListener('pointerdown',event=>{ if (!menu.hidden && !event.target.closest('.picker')) toggle(false); });
-        addEventListener('resize',()=>toggle(false));
-        byId('variants-label').addEventListener('keydown',event=>{
-            if (menu.hidden) return;
-            const at=links.indexOf(document.activeElement);
-            // Escape shuts the menu only; the portfolio's CAD layer closes on an Escape nobody took.
-            if (event.key==='Escape') { event.preventDefault(); toggle(false); button.focus(); }
-            else if (event.key==='ArrowDown' || event.key==='ArrowUp') {
-                event.preventDefault();
-                links[(at+(event.key==='ArrowDown' ? 1 : -1)+links.length)%links.length].focus();
-            }
-        });
+// Every CAD is seen in the room now (the desk, the garage, the field): no model has a page of its own.
+// A link to one opens the desk (at it, where it stands under the desk); a swerve opens on the desk where
+// it lies. Only a pod lifted over the room (`inRoom`) is drawn by itself, in front of the room.
+if (!route.searchParams.has('inRoom') && !['trainui-xl','motion-module'].includes(model)) {
+    if (!['swerve','kiwi-pod','gobilda-swerve'].includes(model)) {
+        route.searchParams.set('floor',model); model='trainui-xl';
+        route.searchParams.set('model',model); route.searchParams.set('at','desk');
     }
-    const details = byId('references');
-    details.hidden=false;
-    details.addEventListener('toggle',()=>{
-        const gallery=byId('gallery');
-        if (!details.open || gallery.childElementCount) return;
-        for (const {url,caption} of words.figures.filter(item=>item.family===family)) {
-            const figure=document.createElement('figure'), link=document.createElement('a');
-            const img=new Image(), label=document.createElement('figcaption');
-            img.loading='lazy'; img.src=url; img.alt=caption;
-            link.href=url; link.target='_blank'; link.rel='noopener';
-            label.textContent=caption;
-            link.append(img);figure.append(link,label);gallery.append(figure);
-        }
-    });
+    route.searchParams.delete('from'); route.searchParams.delete('part');
+    history.replaceState(null,'',route);
+}
+
+// The room's code, Jolt (its robots' cables settle in it before the room shows) and the floor robots' files
+// asked for at once, not each only once the one before is in (the garage's are left to the room, which
+// builds it behind its first view). Only fetched (and Jolt started): the room takes them up when it asks.
+function prefetchRoom() {
+    import('./trainui-room.js').catch(() => {});
+    import('./wire-physics.js').then(m => m.loadJolt()).catch(() => {});
+    const low = file => new Promise(done => document.head.append(Object.assign(document.createElement('link'),
+        {rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low', href: file.replace('$', revision), onload: done, onerror: done})));
+    import('./floor-robots.js').then(async ({FLOOR}) => {
+        await Promise.all(FLOOR.flatMap(entry => [entry.file, entry.plate].filter(Boolean)).map(low));
+    }).catch(() => {});
 }
 async function start() {
+    if (!document.documentElement.hasAttribute('data-in-room')) prefetchRoom();
     const response = await fetch('../portfolio-data.json');
     if (!response.ok) throw new Error('Portfolio data unavailable');
     const data = await response.json();
@@ -97,89 +57,86 @@ async function start() {
     if (entry.imported && !entry.drive) byId('gesture-hint').textContent=words.inspectHint;
     const poster=byId('poster');
     // The still waits as the fallback only: shown while loading it flashed a different picture before the model.
-    poster.src=entry.poster;poster.alt=title;
+    poster.src=entry.poster;
+    poster.alt=title;
     const source=project.links.find(link=>link.type==='cad');
     if (source) {byId('source').href=source.url;byId('source').hidden=false;}
-    buildNavigation(entry,data);
     // What the sidebar is about: a project on the desk (its id) or the desk itself (null). The desk's
     // viewers call it as the view closes in on a project or steps back out, so nothing stays picked once left.
-    let own=null;
-    window.cadProject=id=>{
-        own??={hint:byId('gesture-hint').textContent,brief:byId('brief').textContent,title};
-        // A Mini is a project of its own (TrainUI Mini) or, with none, its model's project and "Mini".
+    let own=null, lastAbout=null, fadeTimer=0;
+    // The room became another of its viewers in place (`switchTo` in trainui-room.js): its own words.
+    window.cadEntry=next=>{
+        const mine=data.projects.find(p=>p.id===next.project);
+        model=next.id;
+        own={title:next.imported ? next.label : mine.title,brief:next.brief || words[next.id],hint:next.id==='trainui-xl' ? words.roomHint : words.deskHint};
+        poster.src=next.poster;
+    };
+    // A Mini is a project of its own (TrainUI Mini) or, with none, its model's project and "Mini".
+    const named=id=>{
         const item=id && words.models.find(m=>m.id===id), twin=id && !item && words.models.find(m=>m.id===id.replace(/-mini$/,''));
         const about=data.projects.find(p=>p.id===(item || twin)?.project) || (id && data.projects.find(p=>p.id===id));
-        const name=id===model ? own.title : item ? (item.imported ? item.label : about.title) : twin ? about.title+' '+words.productCompanion : about ? about.title : words.deskTitle;
+        const name=id==='garage' ? words.garageTitle : id===model ? (own?.title ?? title) : item ? (item.imported ? item.label : about.title) : twin ? about.title+' '+words.productCompanion : about ? about.title : words.deskTitle;
+        return {item,twin,about,name};
+    };
+    // What the room's pointer label calls a project it is over (trainui-room.js `showTip`).
+    window.cadName=id=>named(id).name;
+    window.cadProject=id=>{
+        own??={hint:byId('gesture-hint').textContent,brief:byId('brief').textContent,title};
+        const {item,twin,about,name}=named(id);
         byId('title').textContent=name; document.title=name+' · '+words.workspace;
-        byId('desk-title').textContent=name; byId('desk-title').hidden=!id;
-        byId('brief').textContent=id===model ? own.brief : item ? item.brief || words[id] || '' : twin ? twin.brief : about ? about.cardSummary : words.deskBrief;
-        byId('gesture-hint').textContent=id===model ? own.hint : words.deskWhole;
-        byId('variants-current').textContent=item ? item.label : words.deskTitle;
-        for (const link of byId('variants-menu').querySelectorAll('a')) {
-            if (new URL(link.href).searchParams.get('model')===id) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
-        }
+        // Gone into the garage or back out to the apartment, its name stands for 2 s and fades.
+        const home=!id && lastAbout==='garage', passing=id==='garage' || home, label=byId('desk-title');
+        lastAbout=id;
+        label.textContent=home ? words.apartmentTitle : name;
+        // (While a card is up, debrief.js, the name is on the card and this one stands aside: `.stage[data-card]`.)
+        label.hidden=!id && !home;
+        clearTimeout(fadeTimer); label.classList.remove('is-gone');
+        // (Counted from when the white the door is gone through has cleared, about 0.8 s after the name is set.)
+        if (passing) fadeTimer=setTimeout(()=>label.classList.add('is-gone'),2800);
+        byId('brief').textContent=id==='garage' ? words.garageBrief : id===model ? own.brief : item ? item.brief || words[id] || '' : twin ? twin.brief : about ? about.cardSummary : words.deskBrief;
+        byId('gesture-hint').textContent=id===model ? own.hint : id==='garage' ? words.garageHint : words.deskWhole;
         const cad=about?.links.find(link=>link.type==='cad');
         byId('source').hidden=!cad; if (cad) byId('source').href=cad.url;
         // The envelope is measured by this page's own project only.
         byId('dimensions').closest('.readout').hidden=id!==model || onDesk;
-        const details=byId('references');
-        details.hidden=!item; details.open=false; byId('gallery').replaceChildren(); family=item?.family;
     };
     byId('kinematic').hidden=!entry.drive;
     byId('tools').hidden=entry.imported && !entry.drive;
     byId('explode').closest('label').hidden=!!entry.single;
-    // A swerve opened from the site (no `from`) opens on the desk where it lies, the view closed in
-    // on it (`peekAt` in trainui-room.js); a second click on it lifts it into its own viewer.
-    const onDesk=['swerve','kiwi-pod','gobilda-swerve'].includes(model) && !route.searchParams.has('from') && !document.documentElement.hasAttribute('data-in-room');
-    // Products are shown as products: a turntable on a plinth, without the engineering tools.
-    if (entry.display==='product' || onDesk) {
-        // Everything on the desk is seen in its room, the whole window to it (no panel).
+    // Everything is seen in TrainUI's room (the desk, the garage, the field), the whole window to it (no
+    // panel). A swerve sent here opens on the desk where it lies, the view closed in on it (`peekAt` in
+    // trainui-room.js); a second click lifts it over the room into this page again (`inRoom`).
+    const inRoom=document.documentElement.hasAttribute('data-in-room');
+    const onDesk=!inRoom && ['swerve','kiwi-pod','gobilda-swerve'].includes(model);
+    if (!inRoom) {
         document.documentElement.setAttribute('data-desk','');
         byId('tools').hidden=true;
-        byId('gesture-hint').textContent=entry.id==='trainui-xl' ? words.roomHint : entry.id==='motion-module' ? words.deskHint : onDesk ? words.deskWhole : words.productHint;
+        byId('gesture-hint').textContent=entry.id==='motion-module' ? words.deskHint : onDesk ? words.deskWhole : words.roomHint;
         try {
-            // TrainUI XL and the MotionModules are seen on the desk in TrainUI's room; the camera and
-            // Star there too, in their own viewer; the other products float as adverts.
-            // Come from another project on the desk: the frame that viewer left on stays up until
-            // this one draws, and this one carries on from the same place.
-            let handoff=null;
-            try { handoff=JSON.parse(sessionStorage.getItem('desk-handoff')); sessionStorage.removeItem('desk-handoff'); } catch {}
-            if (handoff?.id!==entry.id) handoff=null;
-            if (handoff) { poster.src=handoff.image; poster.style.objectFit='fill'; poster.hidden=false; byId('status').hidden=true; }
-            const show=onDesk || ['trainui-xl','motion-module'].includes(entry.id) ? (await import('./trainui-room.js')).room3d : (await import('./showcase.js')).showcase;
-            await show(onDesk ? words.models.find(item=>item.id==='trainui-xl') : entry,revision,words,onDesk ? null : handoff,onDesk && model);
-            byId('status').hidden=true;
-            // The room fades in over it (`fadeIn` in trainui-room.js) before the still goes.
-            setTimeout(()=>{ poster.hidden=true; poster.style.objectFit=''; },handoff ? 600 : 0);
+            const {room3d}=await import('./trainui-room.js');
+            await room3d(onDesk ? words.models.find(item=>item.id==='trainui-xl') : entry,revision,words,onDesk && model);
+            byId('status').hidden=poster.hidden=true;
         } catch (error) {
             console.error(error);byId('stage').querySelector('canvas')?.remove();
             byId('status').textContent=words.failed;poster.hidden=false;
         }
         return;
     }
-    // The swerves lie on the desk too (SWERVES in trainui-room.js): their X goes to it, not the site.
-    // Over the room it opened from, the X (or Escape) sets the pod back down there.
-    const inRoom=document.documentElement.hasAttribute('data-in-room');
-    // Ready, it says where its camera starts (`cadPose`), and starts its simulation when told.
+    // Lifted over the room it opened from: the X (or Escape) sets it back down there. Ready, it says
+    // where its camera starts (`cadPose`), and starts its simulation when told.
     const tell=said=>window.parent.postMessage({cad:said,pose:window.cadPose},location.origin);
-    if (inRoom) {
-        byId('desk-title').textContent=title; byId('desk-title').hidden=false;
-        addEventListener('message',event=>{ if (event.source===window.parent && event.data?.cad==='start') window.cadStart?.(); });
-        window.cadBack=()=>{ tell('close'); return true; };
-        addEventListener('keydown',event=>{ if (event.key==='Escape' && !event.defaultPrevented) tell('close'); });
-    } else if (['swerve','kiwi-pod','gobilda-swerve'].includes(model)) window.cadBack=()=>{
-        const url=new URL(location.href);
-        url.searchParams.set('model',url.searchParams.get('from') || 'trainui-xl'); url.searchParams.set('at','desk');
-        url.searchParams.delete('from'); url.searchParams.delete('part');
-        location.href=url; return true;
-    };
+    byId('desk-title').textContent=title; byId('desk-title').hidden=false;
+    addEventListener('message',event=>{ if (event.source===window.parent && event.data?.cad==='start') window.cadStart?.(); });
+    window.cadBack=()=>{ tell('close'); return true; };
+    // Escape steps the room back as its X does (out to its first view), or just sets it down.
+    addEventListener('keydown',event=>{ if (event.key==='Escape' && !event.defaultPrevented) { try { if (window.parent.cadBack?.()) return; } catch {} tell('close'); } });
     try {
         const {inspect}=await import('./inspection.js');
         await inspect(model,words,entry,revision);
         poster.hidden=byId('status').hidden=true;byId('tools').disabled=false;
-        if (inRoom) tell('ready');
+        tell('ready');
     } catch (error) {
-        if (inRoom) tell('failed');
+        tell('failed');
         console.error(error);byId('stage').querySelector('canvas')?.remove();
         byId('status').textContent=words.failed;poster.hidden=false;
     }

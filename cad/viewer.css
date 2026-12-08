@@ -37,7 +37,7 @@ html[data-embedded] main { padding: max(var(--gutter), var(--safe-area-top)) max
 @media (hover: hover) { .exit:hover { rotate: 90deg; color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 14%, rgba(8,10,14,.42)); } }
 @media (prefers-reduced-motion: reduce) { .exit { transition: none; } .exit:hover { rotate: none; } }
 html[data-embedded] .exit { display: none; }
-html[data-in-room] .exit { display: grid; }
+html[data-in-room][data-room-alone] .exit { display: grid; }
 #status { position: absolute; bottom: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--surface-raised); padding: .45rem .9rem; border: 1px solid var(--line); border-radius: .75rem; text-align: center; color: var(--ink); font-size: var(--type-meta); }
 
 /* The panel reads top to bottom in the order a visitor uses it: what it is,
@@ -47,25 +47,6 @@ html[data-in-room] .exit { display: grid; }
 h1, #inspect-title { color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; letter-spacing: var(--tracking-display); text-transform: uppercase; text-wrap: balance; }
 h1 { font-size: clamp(1.875rem,2.4vw,2.75rem); line-height: .98; }
 .introduction p { margin-top: .6rem; color: var(--muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
-#variants-label { display: grid; gap: .4rem; font-size: var(--type-meta); font-weight: 600; color: var(--muted); margin-top: calc(var(--stack) * .7); }
-#variants { width: 100%; min-width: 0; justify-content: space-between; gap: .5rem; padding: .5em .6em .5em .85em; font: 600 var(--type-meta)/1.3 Inter, sans-serif; letter-spacing: -.02em; text-transform: none; text-align: left; }
-#variants span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#variants svg { flex: none; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
-#variants[aria-expanded="true"] { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); color: var(--ink); }
-#variants[aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (hover:hover) { #variants:hover:enabled { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); color: var(--ink); } }
-/* The menu drops under its button, on top of everything, and scrolls inside
-   itself if the window is too short for every CAD. */
-.picker-menu { position: fixed; z-index: 10; display: grid; padding: .35rem; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-raised); border: 1px solid var(--line); border-radius: .85rem; box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); scrollbar-width: thin; scrollbar-color: var(--line) transparent; transform-origin: top; animation: picker-drop .18s var(--ease); }
-.picker-group { padding: .55rem .6rem .3rem; color: var(--blue-light); font: 700 .8125rem/1.2 "Barlow Condensed", sans-serif; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.picker-group:not(:first-child) { margin-top: .3rem; border-top: 1px solid var(--line); padding-top: .7rem; }
-.picker-item { display: grid; gap: .1rem; padding: .45rem .6rem; border-radius: .55rem; color: var(--ink); text-decoration: none; font-size: var(--type-meta); font-weight: 600; line-height: 1.3; }
-.picker-item small { color: var(--muted); font-size: .75rem; font-weight: 400; }
-.picker-item[aria-current] { background: color-mix(in srgb, var(--blue) 18%, transparent); }
-.picker-item[aria-current] span::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-left: .45rem; border-radius: 50%; background: var(--blue); vertical-align: middle; }
-.picker-item:hover, .picker-item:focus-visible { background: rgba(247,244,237,.08); outline: none; }
-.picker-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
-@keyframes picker-drop { from { opacity: 0; transform: translateY(-4px) scaleY(.96); } }
 fieldset { min-width: 0; border: 0; }
 #tools { display: grid; gap: .45rem; }
 #run-drive { width: 100%; }
@@ -80,11 +61,6 @@ fieldset { min-width: 0; border: 0; }
 .inspection-panel input { width: 100%; min-height: 1.5rem; accent-color: var(--blue); cursor: pointer; }
 .caption { display: block; color: var(--blue-light); font: 700 .9375rem/1.3 "Barlow Condensed", sans-serif; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
 #dimensions { font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
-#references summary { cursor: pointer; color: var(--blue-light); font-size: var(--type-meta); font-weight: 600; }
-#gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; margin-top: .75rem; }
-#gallery figure { min-width: 0; margin: 0; }
-#gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--bg); border: 1px solid var(--line); border-radius: .6rem; }
-#gallery figcaption { padding: .3rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
 .panel footer { margin-top: auto; display: grid; justify-items: start; gap: calc(var(--stack) * .5); color: var(--muted); font-size: var(--type-meta); line-height: 1.5; }
 
 button,.source,.inspection-panel select { border: 0; background: var(--pill); color: var(--ink); min-height: 2.3em; cursor: pointer; font: inherit; }
@@ -98,11 +74,11 @@ button,.source { display: inline-flex; align-items: center; justify-content: cen
     .brand:hover { color: var(--blue); }
     select:hover:enabled { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); }
 }
-@media (pointer:coarse) { button,.source,.inspection-panel select,#variants { min-height: 44px; } }
+@media (pointer:coarse) { button,.source,.inspection-panel select { min-height: 44px; } }
 button:focus-visible,.source:focus-visible,select:focus-visible,summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 button:disabled,.inspection-panel:disabled { opacity: .55; }
 /* Plain draws nothing lit: its labels go grey, not white, so only the controls stand out. */
-html[data-look="plain"] :is(.picker-group,.caption,#references summary,#phase) { color: var(--muted); }
+html[data-look="plain"] :is(.caption,#phase) { color: var(--muted); }
 :disabled { cursor: default; }
 ::selection { background: color-mix(in srgb, var(--blue) 45%, transparent); color: var(--ink); }
 
@@ -110,8 +86,16 @@ html[data-look="plain"] :is(.picker-group,.caption,#references summary,#phase) {
    named at the top of it, in the middle (nothing when the whole desk is in view). */
 html[data-desk] main { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
 html[data-desk] .panel { display: none; }
+/* The desk, the garage and the field take the whole window edge to edge, the header gone (the view's X goes
+   back to the portfolio): no frame round it, its corners square. */
+html[data-desk] .mast { display: none; }
+html[data-desk] main { padding: 0; }
+html[data-desk] .stage { border: 0; border-radius: 0; box-shadow: none; }
 .desk-title { position: absolute; z-index: 3; top: .9rem; left: 50%; transform: translateX(-50%); max-width: calc(100% - 8rem); margin: 0; padding: .35rem 1rem; border: 1px solid var(--sheet-rim); border-radius: .75rem; background: rgba(8,10,14,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(1.25rem,2.2vw,2.25rem); line-height: 1.05; letter-spacing: var(--tracking-display); text-transform: uppercase; text-align: center; text-wrap: balance; pointer-events: none; }
 .desk-title[hidden] { display: none; }
+/* The garage's and the apartment's names stand a moment as they are gone into, then fade (viewer.js). */
+.desk-title { transition: opacity .8s ease; }
+.desk-title.is-gone { opacity: 0; }
 /* A tall or narrow window stacks them: the model on top in three quarters of
    the height, the panel in the last quarter. */
 @media (max-aspect-ratio: 1/1), (max-width: 48rem) {
@@ -127,7 +111,6 @@ html[data-desk] .panel { display: none; }
     .panel { padding-block: .9rem; }
     h1 { font-size: clamp(1.625rem,2vw,2.25rem); }
     .introduction p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-    #variants-label, .inspection-panel label { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); align-items: center; gap: .6rem; }
     
     .readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
 }
@@ -163,7 +146,7 @@ html[data-desk] .panel { display: none; }
 .cube-triad line { stroke: var(--axis); stroke-width: 2.25; stroke-linecap: round; }
 .cube-triad text { fill: var(--axis); font: 700 7px Inter, sans-serif; text-anchor: middle; dominant-baseline: central; }
 @media (max-width: 30rem), (max-height: 26rem) { .view-cube { --cube: 3.75rem; } }
-@media (prefers-reduced-motion: reduce) { .cube-cell, .view-cube button, button, .source, #variants svg { transition: none; } .picker-menu { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cube-cell, .view-cube button, button, .source { transition: none; } }
 
 /* Product advert (showcase.js): a glow behind the piece that changes colour with the card,
    and glass cards along the foot, each with a picture of what it shows rising out of it. */
@@ -177,3 +160,53 @@ html[data-desk] .panel { display: none; }
 .product-card[aria-pressed="true"] { border-color: var(--blue); }
 @media (hover:hover) { .product-card:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); } .product-card:hover img { transform: translateX(-50%) translateY(-.6rem) rotate(-10deg) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .product-glow, .product-card, .product-card img { transition: none; } }
+/* The room's door to the garage and its laptop (trainui-room.js): a label by the pointer over the door, the
+   white the view passes through on its way, and arrows beside the laptop's screen while it is looked at. */
+.door-tip { position: absolute; z-index: 4; transform: translate(14px,-130%); padding: .3rem .7rem; border: 1px solid var(--sheet-rim); border-radius: .6rem; background: rgba(8,10,14,.62); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: var(--tracking-display); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.door-tip[hidden] { display: none; }
+.door-tip small { display: block; margin-top: .1rem; font-family: inherit; font-weight: 600; font-size: .72rem; letter-spacing: .04em; opacity: .7; }
+.white-out { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+.slide-arrow { position: absolute; z-index: 4; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--sheet-rim); border-radius: 50%; background: rgba(8,10,14,.55); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); color: var(--ink); cursor: pointer; transition: background .2s ease, opacity .25s ease; }
+.slide-arrow:hover { background: color-mix(in srgb,var(--blue) 28%,rgba(8,10,14,.7)); }
+.slide-arrow:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.slide-arrow.prev { left: 1.25rem; } .slide-arrow.next { right: 1.25rem; }
+.slide-arrow svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.slide-arrow[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .slide-arrow { transition: none; } }
+/* The project's own card from the 2D site beside a robot as its run plays and after (debrief.js): down
+   the right from the height of the X to as far from the foot, the words a phase shows marked. */
+.stage { --card-width: min(clamp(18rem, 27vw, 26rem), 45vw); --edge: max(.75rem, var(--safe-area-top, 0px)); }
+html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
+/* The view cube steps in beside the card (the model is framed beside it, debrief.js). */
+.stage[data-card="right"] .view-cube { right: calc(var(--strip) + .5rem); }
+/* A run's scroll bar, just left of the card (debrief.js `scrub`): its thumb is how far the run has got,
+   dragged or pressed anywhere along it to go there; the wheel or a finger anywhere over the view moves it. */
+.run-bar { position: absolute; z-index: 5; top: var(--edge); bottom: var(--edge); right: calc(var(--strip, 0px) + .2rem); width: .7rem; border-radius: .35rem; background: rgba(247,244,237,.08); box-shadow: inset 0 0 0 1px rgba(247,244,237,.1); cursor: pointer; touch-action: none; }
+.run-bar[hidden] { display: none; }
+.stage[data-card="bottom"] .run-bar { right: var(--edge); bottom: calc(var(--strip, 0px) + .2rem); }
+.run-thumb { height: max(2.5rem, 12%); border-radius: inherit; background: color-mix(in srgb, var(--blue-light) 75%, transparent); box-shadow: 0 0 .8rem color-mix(in srgb, var(--blue) 50%, transparent); will-change: transform; }
+@media (hover: hover) { .run-bar:hover .run-thumb { background: var(--blue-light); } }
+.stage[data-scrub][data-card="right"] .view-cube { right: calc(var(--strip) + 1.5rem); }
+.debrief[data-scrub] { overflow: hidden; }
+/* The card says what it is: the name over the view goes while it stands. */
+.stage[data-card] .desk-title { display: none; }
+.debrief { position: absolute; z-index: 4; top: var(--edge); bottom: var(--edge); right: var(--edge); width: var(--card-width); overflow: auto; overscroll-behavior: contain; margin: 0; border: 1px solid var(--sheet-rim); border-radius: 1rem; background: rgba(8,10,14,.66); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); color: var(--ink); font-size: 1rem; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--line) transparent; animation: debrief-in .35s ease; }
+.debrief[hidden] { display: none; }
+.stage[data-card="bottom"] .debrief { top: auto; left: var(--edge); width: auto; max-height: 45%; }
+.debrief .project-image-wrapper { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #050506; }
+.debrief .project-image { width: 100%; height: 100%; object-fit: cover; }
+.debrief .project-category-badge { position: absolute; left: 0; bottom: 0; padding: .25rem .6rem; background: var(--blue); color: #080808; font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 800; font-size: .875rem; letter-spacing: .08em; text-transform: uppercase; }
+.debrief .project-info { display: grid; gap: .85rem; padding: 1rem 1.25rem 1.2rem; }
+.debrief .project-title { margin: 0; font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
+.debrief .project-period { margin-top: .35rem; color: var(--blue-light); font-size: .85rem; font-weight: 600; }
+.debrief .project-summary { margin: 0; color: color-mix(in srgb, var(--ink) 88%, transparent); }
+.debrief .project-tags, .debrief .project-action-links { display: flex; flex-wrap: wrap; gap: .4rem; }
+.debrief .tag { padding: .2rem .55rem; border: 1px solid var(--sheet-rim); border-radius: .5rem; background: var(--pill); color: var(--blue-light); font-size: .85rem; font-weight: 600; }
+.debrief .link-btn { padding: .35rem .75rem; border: 1px solid var(--sheet-rim); border-radius: 999px; color: var(--ink); font-size: .85rem; font-weight: 600; text-decoration: none; }
+@media (hover: hover) { .debrief .link-btn:hover { color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); } }
+/* The words the phase on screen shows. */
+.debrief mark { padding: 0 .1em; border-radius: .2em; background: color-mix(in srgb, var(--blue) 38%, transparent); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .3s; }
+.debrief-hint { margin: 0 1.25rem 1.2rem; padding-top: .75rem; border-top: 1px solid var(--sheet-rim); color: var(--blue-light); font-size: .92rem; }
+.debrief-hint[hidden] { display: none; }
+@keyframes debrief-in { from { opacity: 0; transform: translateY(.4rem); } }
+@media (prefers-reduced-motion: reduce) { .debrief { animation: none; } }

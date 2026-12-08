@@ -207,7 +207,8 @@ function mecanumModule(part, pieces, frameCenter) {
 
 // Each cue has an absolute position in the tour. Slow frames can skip ahead
 // without accumulating errors in gear ratios, wheel travel or the final pose.
-export function createSimulation(model, batches, bounds, scene) {
+// `ride`: the chassis itself travels the distance its wheels roll (on the field), not the floor under it.
+export function createSimulation(model, batches, bounds, scene, {ride = false} = {}) {
     const middle = center(bounds);
     const groups = new Map();
     for (const batch of batches.values()) for (const piece of batch.pieces) {
@@ -272,15 +273,22 @@ export function createSimulation(model, batches, bounds, scene) {
     const service = pod ? modules[0] : arms.reduce(nearer);
     // The eight motors on the assembled chassis power the four upper swerve pods.
     const powered = full ? modules.filter(m=>m.steer).reduce(nearer) : service;
-    const driveParts = new Set(), steeringParts = new Set(), powerBox = new T.Box3();
-    for (const piece of groups.get(powered.part)) {
-        // The wheel shaft's bearings turn with it but carry no drive: they ghost with the other pod bearings.
-        if ((piece.spinModule===powered || ancestor(piece.part,/^Wheel Shaft/i) ||
-            (powered.hinge && ancestor(piece.part,/^\[ALPHA\]/i))) && !/^1611-/.test(piece.part.name)) driveParts.add(piece);
-        if (powered.steer && (piece.steerModule===powered || piece.joint===powered.wheel ||
-            piece.joint===powered.drop)) steeringParts.add(piece);
-        if (driveParts.has(piece) || steeringParts.has(piece)) powerBox.union(piece.box);
+    // What a power study shows of a module: the parts its drive turns, those its steering turns, round both a box.
+    function studied(powered) {
+        const driveParts = new Set(), steeringParts = new Set(), powerBox = new T.Box3();
+        for (const piece of groups.get(powered.part)) {
+            // The wheel shaft's bearings turn with it but carry no drive: they ghost with the other pod bearings.
+            if ((piece.spinModule===powered || ancestor(piece.part,/^Wheel Shaft/i) ||
+                (powered.hinge && ancestor(piece.part,/^\[ALPHA\]/i))) && !/^1611-/.test(piece.part.name)) driveParts.add(piece);
+            if (powered.steer && (piece.steerModule===powered || piece.joint===powered.wheel ||
+                piece.joint===powered.drop)) steeringParts.add(piece);
+            if (driveParts.has(piece) || steeringParts.has(piece)) powerBox.union(piece.box);
+        }
+        return {driveParts, steeringParts, powerBox};
     }
+    const {driveParts, steeringParts, powerBox} = studied(powered);
+    // The Swechanum's mecanum corner too (the one nearest the view), studied after its pods.
+    const corner = full ? studied(service) : null;
     const body = new T.Matrix4(), shift = new T.Vector3();
     const cell = pod ? .025 : .1;
     // The standalone camera stays on the pod. Integrate its rolling direction
@@ -307,34 +315,55 @@ export function createSimulation(model, batches, bounds, scene) {
         duration += seconds;
     }
     const driveKey=powered.hinge ? 'mecanumPower' : 'swervePower';
-    // The power study plays at its own speed (lead): 7.5 s for the wheel drive and 7.5 s for the steering.
-    cue(driveKey,7.5);
-    if (powered.steer) cue('swerveSteering',7.5);
-    const powerEnd=duration;
-    // The convertible chassis drives on its mecanum wheels first, then rolls onto the swerve pods.
-    if (full) { cue('forward',3.4); cue('sideways',4.2); cue('orient',3.4); }
-    cue(pod ? 'spin' : 'drive',pod ? 2.5 : 3.4);
-    cue(pod ? 'steer' : 'strafe',pod ? 2.6 : 4.2);
-    if (full) cue('park',3.1);
-    if (arms.length) { cue('openArm',1.6); cue('closeArm',1.4); }
+    // The run follows its project's card (`cadViewer.debriefs`), each beat what a stretch of its words is about.
+    // The power study (the drive's close-up, then the steering's) plays at its own speed wherever it falls:
+    // 7.5 s for the wheel drive and 7.5 s for the steering, the A301 on its own pivoting in 3.4 s, out and back,
+    // at a servo's pace (the Swechanum's pod spins its wheel in 3/5 of that and pivots 1.75 times as fast).
+    // Only the A301 on its own opens on it (the lead, played in real time); elsewhere the rest of the run's
+    // pace (`PACE`) is taken off it, so it still plays in real time.
+    const PACE = full ? 1.83 : 1.22, real = pod ? 1 : PACE;
+    let powerStart=0, powerEnd=0, cornerStart=0, cornerEnd=0;
+    const study = () => {
+        powerStart=duration;
+        cue(driveKey,(full ? 7.5*3/5 : 7.5)*real);
+        if (powered.steer) cue('swerveSteering',(pod ? 3.4 : full ? 7.5/1.75 : 7.5)*real);
+        powerEnd=duration;
+    };
     if (pod) {
-        cue('unscrew',1.8);
-        cue('withdrawScrews',1.1);
-        cue('dropWheel',1.6);
-        cue('explode',1.2);
-        cue('seatWheel',1.6);
-        cue('insertScrews',1.1);
-        cue('tighten',1.8);
+        // The module: its drive and steering, then working on its own, then opened and taken apart, and back.
+        study();
+        cue('spin',2.5); cue('steer',2.6);
+        cue('unscrew',1.8); cue('withdrawScrews',1.1); cue('dropWheel',1.6); cue('explode',1.2);
+        cue('seatWheel',1.6); cue('insertScrews',1.1); cue('tighten',1.8);
+    } else if (full) {
+        // The Swechanum: on its mecanum wheels, its swerve pods up top (drive and steering), strafing on the
+        // mecanum wheels, rolled over onto the pods, driven and strafed on them, rolled back, taken apart.
+        // Its card's order: the chassis as it stands, taken apart and put back (its pods and mecanum
+        // corners on one frame), driven, a pod's drive and steering and a mecanum corner's drive close up,
+        // strafed on the mecanum wheels, rolled over onto the pods, driven and strafed on them, rolled back.
+        cue('intro',2.6); cue('explode',2.0); cue('assemble',1.5);
+        cue('forward',3.4); study();
+        cornerStart=duration; cue('mecanumPower',6*real); cornerEnd=duration;
+        cue('sideways',4.2); cue('orient',3.4);
+        cue('drive',3.4); cue('strafe',4.2); cue('park',3.1);
     } else {
-        cue('slideOut',2.0);
-        cue('slideIn',1.9);
-        cue('explode',2.0);
-        cue('assemble',1.5);
+        // The mecanum chassis: driven, its motor's drive, strafed, its layout taken apart, then a corner
+        // swung out for service and its wheel slid off and on.
+        cue('drive',3.4); study(); cue('strafe',4.2);
+        cue('explode',2.0); cue('assemble',1.5);
+        cue('openArm',1.6); cue('closeArm',1.4); cue('slideOut',2.0); cue('slideIn',1.9);
     }
+    // On the field (`ride`) it ends by driving back on its mecanum wheels to where it started.
+    if (ride) cue('homeward',2.6);
 
-    const cueStart = Object.fromEntries(cues.map(c=>[c.key,c.start]));
+    const cueStart = Object.fromEntries(cues.map(c=>[c.key,c.start])), cueEnd = Object.fromEntries(cues.map(c=>[c.key,c.start+c.duration]));
     const shot = {detail:0, wheel:0, overview:0, box:new T.Box3()};
     const undersideView=new T.Vector3(1,-.65,-1.15).normalize();
+    // As a corner's arm swings out the view turns to look down from outside into the gap it leaves
+    // in the chassis (`opening`), then back as it closes.
+    // The Swechanum's mecanum corner seen from outside it and above.
+    const cornerView=full ? new T.Vector3(service.shaft.x-middle.x,0,service.shaft.z-middle.z).normalize().add(new T.Vector3(0,.7,0)).normalize() : null;
+    const openingView=pod ? null : new T.Vector3(service.shaft.x-middle.x,0,service.shaft.z-middle.z).normalize().multiplyScalar(.8).add(new T.Vector3(0,1.5,0)).normalize();
     const shaftPosition = new T.Vector3(), movingCenter = new T.Vector3();
     const hub = new T.Box3();
     let explosion = 0;
@@ -388,6 +417,47 @@ export function createSimulation(model, batches, bounds, scene) {
         for (const m of modules) explodedService(m,fraction,m.hinge ? m.angle/rad(65) : 0);
         body.makeTranslation(0,pod ? .065*ramp(fraction,0,.9) : 0,0);
     }
+    // The convertible rolled `fold` of the way over (0 on its mecanum wheels, 1 on its swerve pods), and
+    // moved (x, z) over the floor.
+    function roll(fold, x = 0, z = 0) {
+        const flipAngle = Math.PI*fold;
+        body.makeRotationX(flipAngle);
+        shift.copy(middle).applyMatrix4(body).negate().add(middle);
+        // Keep the changing vertical envelope above the floor as the full
+        // chassis rolls over onto its driven wheels.
+        // The lowest corner changes at 90 degrees; rounding |cos| there keeps the roll from jerking.
+        const c=Math.abs(Math.cos(flipAngle)), softCos=c>=.6 ? c : c*c/1.2+.3;
+        shift.y += (bounds.max.z-middle.z)*Math.abs(Math.sin(flipAngle))
+            + (bounds.max.y-middle.y)*(softCos-1);
+        shift.x += x; shift.z += z;
+        body.setPosition(shift);
+    }
+    // Driven by hand (the field, floor-robots.js `drive`): the chassis moving (vx, vz) m/s and turning w
+    // rad/s about +y in the frame it is read in, for dt s, rolled `fold` over. Each wheel on the floor takes
+    // the speed of the ground under it, as the run's own moves do (forward is +z for every wheel's spin, a
+    // mecanum wheel's sideways share its `hand`, a swerve pod at 0 rolls along +x and at 90° along +z);
+    // a pod steers the shorter way, at most 12 rad/s, its wheel slowed by how far it is off.
+    function drive(vx, vz, w, dt, fold = 0) {
+        explosion=0; shot.parts=null; shot.steeringPod=null; shot.detail=shot.wheel=shot.overview=shot.underside=shot.opening=0;
+        roll(fold);
+        const swerving=fold>.5, ground=modules.filter(m=>swerving ? m.steer : m.hinge);
+        const at=m=>m.shaft.clone().applyMatrix4(body);
+        const pivot=ground.reduce((sum,m)=>sum.add(at(m)),new T.Vector3()).divideScalar(Math.max(1,ground.length));
+        for (const m of ground) {
+            const r=at(m).sub(pivot), gx=vx+w*r.z, gz=vz-w*r.x;
+            if (m.hinge) m.spin+=(gz+m.hand*gx)/m.radius*dt;
+            else {
+                let speed=Math.hypot(gx,gz), turn=0;
+                if (speed>1e-3) {
+                    turn=Math.atan2(Math.sin(Math.atan2(gz,gx)-m.angle),Math.cos(Math.atan2(gz,gx)-m.angle));
+                    if (Math.abs(turn)>Math.PI/2) { turn-=Math.sign(turn)*Math.PI; speed=-speed; }
+                    m.angle+=T.MathUtils.clamp(turn,-12*dt,12*dt);
+                }
+                m.spin+=speed*Math.max(0,Math.cos(turn))/m.radius*dt;
+            }
+        }
+        for (const m of modules) servicePose(m,0,0,0,0);
+    }
     function sample(time) {
         const phase = cues.find(c => time < c.start+c.duration) || cues[cues.length-1];
         const progress = {}, eased = {}, linear = {};
@@ -397,8 +467,9 @@ export function createSimulation(model, batches, bounds, scene) {
             const u = Math.min(1,t*1.16);
             progress[c.key] = glide(u); eased[c.key] = u; linear[c.key] = t;
         }
-        const drive = progress.drive || 0, strafe = progress.strafe || 0;
-        const powerStudy = time<powerEnd;
+        const home = progress.homeward || 0;
+        const drive = (progress.drive || 0)*(full ? 1 : 1-home), strafe = progress.strafe || 0;
+        const powerStudy = time>=powerStart && time<powerEnd, cornerStudy = full && time>=cornerStart && time<cornerEnd;
         const steer = progress.steer || 0;
         // The first third of the strafe steers the wheels back; the chassis then glides on its own ramps.
         const sideways = glide(((eased.strafe || 0)-.33)/.67);
@@ -415,18 +486,11 @@ export function createSimulation(model, batches, bounds, scene) {
             const rim = 2*Math.PI*arms[0].radius;
             forward += rim*2*mecanumDrive; lateral += rim*mecanumSide;
         }
-        const fold = full ? progress.orient-progress.park : 0;
-        const flipAngle = Math.PI*fold;
-        body.makeRotationX(flipAngle);
-        shift.copy(middle).applyMatrix4(body).negate().add(middle);
-        // Keep the changing vertical envelope above the floor as the full
-        // chassis rolls over onto its driven wheels.
-        // The lowest corner changes at 90 degrees; rounding |cos| there keeps the roll from jerking.
-        const c=Math.abs(Math.cos(flipAngle)), softCos=c>=.6 ? c : c*c/1.2+.3;
-        shift.y += (bounds.max.z-middle.z)*Math.abs(Math.sin(flipAngle))
-            + (bounds.max.y-middle.y)*(softCos-1);
-        body.setPosition(shift);
-        grid.visible = true;
+        // The convertible's way home: back over the swerve run's ground on its mecanum wheels, diagonally.
+        let homeTurns = [0,0];
+        if (full && home) { homeTurns = [forward*home/(2*Math.PI*arms[0].radius), lateral*home/(2*Math.PI*arms[0].radius)]; forward *= 1-home; lateral *= 1-home; }
+        roll(full ? progress.orient-progress.park : 0, ride ? lateral : 0, ride ? forward : 0);
+        grid.visible = !ride;
         grid.position.x = -(lateral % cell);
         grid.position.z = -(forward % cell);
         if (pod) {
@@ -448,7 +512,7 @@ export function createSimulation(model, batches, bounds, scene) {
         if (pod) body.elements[13] += .065*ramp(explosion,0,.9);
         for (const m of modules) {
             if (m.hinge) {
-                m.spin = 2*Math.PI*(2*mecanumDrive+m.hand*mecanumSide);
+                m.spin = 2*Math.PI*(2*mecanumDrive+m.hand*mecanumSide-homeTurns[0]-m.hand*homeTurns[1]);
                 for (const roller of m.rollers) {
                     const path=roller.travelProfile, i=mecanumSide*(path.length-1);
                     roller.angle=T.MathUtils.lerp(path[Math.floor(i)],path[Math.ceil(i)],i%1);
@@ -468,6 +532,8 @@ export function createSimulation(model, batches, bounds, scene) {
                     m.angle=rad(80)*Math.sin(Math.PI*linear.swerveSteering)**2;
                 }
             }
+            // The mecanum corner's wheel one turn out and back as it is studied.
+            if (cornerStudy && m===service) m.spin=2*Math.PI*Math.sin(Math.PI*eased.mecanumPower)**2;
             if (explosion>0) explodedService(m,explosion);
             else if (m===service) servicePose(m,ramp(travel,.28,1),ramp(travel,0,.28),access,0);
             else servicePose(m,0,0,0,0);
@@ -476,9 +542,11 @@ export function createSimulation(model, batches, bounds, scene) {
         shot.underside=pod ? ramp(time,cueStart.withdrawScrews-.45,cueStart.dropWheel)*
             (1-ramp(time,cueStart.insertScrews,cueStart.tighten)) : 0;
         shot.direction=shot.underside ? undersideView : null;
+        shot.opening=pod || cueStart.openArm===undefined ? 0 : ramp(time,cueStart.openArm-.2,cueStart.openArm+1.1)*(1-ramp(time,cueStart.closeArm+.1,cueStart.closeArm+1.3));
+        shot.openingView=openingView;
         if (powerStudy) {
-            shot.detail=ramp(time,0,1.3)*(1-ramp(time,powerEnd-1.3,powerEnd));
-            shot.box.copy(powerBox);
+            shot.detail=ramp(time,powerStart,powerStart+1.3)*(1-ramp(time,powerEnd-1.3,powerEnd));
+            shot.box.copy(powerBox).applyMatrix4(body);
             shot.wheel=1; shot.overview=0;
             if (shot.detail>.45) {
                 shot.parts=phase.key===driveKey ? driveParts : steeringParts;
@@ -486,22 +554,32 @@ export function createSimulation(model, batches, bounds, scene) {
             }
             return phase.key;
         }
+        if (cornerStudy) {
+            shot.detail=ramp(time,cornerStart,cornerStart+1.3)*(1-ramp(time,cornerEnd-1.3,cornerEnd));
+            shot.box.copy(corner.powerBox).applyMatrix4(body);
+            shot.wheel=1; shot.overview=0;
+            shot.direction=cornerView;
+            if (shot.detail>.45) shot.parts=corner.driveParts;
+            return phase.key;
+        }
         // Move from the hinge to the hub, keeping both the installed and
         // withdrawn positions inside the close-up. Return to the full envelope
         // as all four corners separate in the exploded view.
+        // (The Swechanum has no service beat: its card says nothing of it.)
+        const serviced = pod || cueStart.openArm!==undefined;
         const firstDetail = pod ? cueStart.unscrew : cueStart.openArm;
         const extraction = pod ? cueStart.unscrew : cueStart.slideOut;
-        shot.detail = ramp(time,firstDetail-1,firstDetail+1) *
-            (pod ? 1-ramp(time,cueStart.tighten+.7,duration) : 1-ramp(time,cueStart.explode-.4,cueStart.explode+1.5));
-        shot.wheel = pod ? 1 : ramp(time,extraction-.8,extraction+.8);
+        shot.detail = !serviced ? 0 : ramp(time,firstDetail-1,firstDetail+1) *
+            (pod ? 1-ramp(time,cueStart.tighten+.7,duration) : 1-ramp(time,cueEnd.slideIn-.3,cueEnd.slideIn+1));
+        shot.wheel = pod ? 1 : serviced ? ramp(time,extraction-.8,extraction+.8) : 0;
         shot.overview = pod ? 0 : ramp(time,cueStart.explode-.5,cueStart.explode+1.2) *
-            (1-ramp(time,cueStart.assemble+.2,duration));
+            (1-ramp(time,cueEnd.assemble-.4,cueEnd.assemble+.8));
         shaftPosition.copy(service.shaft).applyMatrix4(service.hinge?.matrix || service.steer.matrix);
         movingCenter.copy(service.shaft).applyMatrix4(pod ? service.drop.matrix : service.wheel.matrix);
         hub.set(shaftPosition,shaftPosition).expandByPoint(movingCenter).expandByScalar(service.radius*1.25);
         shot.box.copy(hub);
         if (!pod) {
-            shot.box.expandByPoint(service.hinge.origin);
+            shot.box.expandByPoint(service.hinge.origin).expandByPoint(service.shaft);
             shot.box.min.lerp(hub.min,shot.wheel);
             shot.box.max.lerp(hub.max,shot.wheel);
         }
@@ -519,5 +597,5 @@ export function createSimulation(model, batches, bounds, scene) {
     reset();
     colorDrivetrain(batches,pod);
     // After the lead the tour keeps the pace it always had (it used to squeeze a whole run into 19.5 s).
-    return {body, shot, duration, lead:powerEnd, pace:full ? 1.83 : 1.22, sample, reset, manual, get explosion() { return explosion; }};
+    return {body, shot, duration, lead:pod ? powerEnd : 0, pace:PACE, sample, reset, manual, drive, modules, get explosion() { return explosion; }};
 }

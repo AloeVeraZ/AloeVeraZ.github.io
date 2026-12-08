@@ -77,7 +77,7 @@ function screen() {
 
 export function omnibotDashboard(simulation) {
     const {canvas, g} = screen();
-    const read = reader(simulation, -1), {peak} = simulation;
+    const read = reader(simulation, -1), {peak, stations, pivot} = simulation;
     // Motor 0 is the wheel at the front (least z); 1 and 2 the left (−x) and right rear ones.
     const order = simulation.stations.map((m, i) => i).sort((a, b) => simulation.stations[a].origin.z - simulation.stations[b].origin.z);
     if (simulation.stations[order[1]].origin.x > simulation.stations[order[2]].origin.x) order.push(order.splice(1, 1)[0]);
@@ -117,13 +117,45 @@ export function omnibotDashboard(simulation) {
         g.textBaseline = 'top';
         g.fillStyle = 'rgb(245,246,248)'; g.fillRect(0, BAR, W, H - BAR);
         g.save(); g.translate(0, BAR);
-        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(140, 220, 110, 0, 7); g.fill();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(72, 146, 58, 0, 7); g.fill();
         g.strokeStyle = 'rgb(200,205,210)'; g.lineWidth = 3; g.stroke();
-        g.fillStyle = 'rgb(220,224,229)'; g.beginPath(); g.arc(140 + stick[0] * 88, 220 + stick[1] * 88, 12, 0, 7); g.fill();
+        g.fillStyle = 'rgb(220,224,229)'; g.beginPath(); g.arc(72 + stick[0] * 46, 146 + stick[1] * 46, 9, 0, 7); g.fill();
         const text = (s, x, y, font = 'bold 16px Arial, sans-serif', color = 'rgb(25,25,28)') => { g.font = font; g.fillStyle = color; g.fillText(s, x, y); };
         const small = 'bold 12px Arial, sans-serif', dim = 'rgb(70,76,85)';
         text(`Status: ${enabled ? 'ENABLED' : 'DISABLED (Press A)'} - Deadzone: 15%`, 14, 16, 'bold 19px Arial, sans-serif');
         text(`Controller Profile: ${enabled ? 'Laptop browser over OmniBot Wi-Fi' : 'No local controller - Wi-Fi ready'}`, 14, 42, small, 'rgb(90,96,105)');
+        // The chassis from above, front up (the robot drives forward along -z, its right is +x), as Kiwi V1's
+        // screen draws its pods: each fixed-axis wheel across its axle, its arrow the way its rim is rolling.
+        const wheel = stations.map(m => rate ? rate.spin[stations.indexOf(m)] : 0);
+        const cx = 196, cy = 150, scale = 200, at = m => [cx + (m.origin.x - pivot.x) * scale, cy + (m.origin.z - pivot.z) * scale];
+        g.fillStyle = '#ffffff'; g.strokeStyle = 'rgb(200,205,210)'; g.lineWidth = 3; g.lineJoin = 'round';
+        g.beginPath(); stations.forEach((m, i) => { const [x, y] = at(m); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fill(); g.stroke();
+        text('FRONT', cx - 20, cy - 80, small, dim);
+        stations.forEach((m, i) => {
+            const [x, y] = at(m), power = clamp(wheel[i] / peak.spin, -1, 1), dx = m.roll.x * Math.sign(power || 1), dy = m.roll.z * Math.sign(power || 1);
+            g.save(); g.translate(x, y); g.rotate(Math.atan2(m.roll.z, m.roll.x));
+            g.fillStyle = 'rgb(106,79,184)'; g.beginPath(); g.roundRect(-14, -5, 28, 10, 3); g.fill();
+            g.restore();
+            const length = 12 + 22 * Math.abs(power), live = Math.abs(power) > .02;
+            g.strokeStyle = g.fillStyle = live ? 'rgb(47,127,216)' : 'rgb(150,156,165)'; g.lineWidth = 3;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx * length, y + dy * length); g.stroke();
+            g.beginPath(); g.moveTo(x + dx * (length + 8), y + dy * (length + 8));
+            g.lineTo(x + dx * length - dy * 6, y + dy * length + dx * 6); g.lineTo(x + dx * length + dy * 6, y + dy * length - dx * 6); g.fill();
+            text(String(order.indexOf(i)), x + (x < cx ? -16 : x > cx ? 10 : 12), y + 8, small, dim);
+        });
+        // What the omni kinematics give: the body's twist, heading and position from where it started, and each wheel's rate.
+        const v = rate || {forward: 0, right: 0, yaw: 0};
+        let ky = 224;
+        text('Omni kinematics', 14, ky, 'bold 15px Arial, sans-serif'); ky += 24;
+        text(`vx ${fixed(v.forward, 5, 2, true)} m/s   vy ${fixed(-v.right, 5, 2, true)} m/s`, 14, ky, 'bold 13px Arial, sans-serif'); ky += 20;
+        text(`ω ${fixed(v.yaw, 5, 2, true)} rad/s   Heading ${fixed(simulation.motion.angle * 180 / Math.PI, 6, 1, true)}°`, 14, ky, 'bold 13px Arial, sans-serif'); ky += 20;
+        text(`Odometry x ${fixed(-simulation.motion.dz, 5, 2, true)} m   y ${fixed(-simulation.motion.dx, 5, 2, true)} m`, 14, ky, 'bold 13px Arial, sans-serif'); ky += 28;
+        order.forEach((station, i) => {
+            const m = stations[station];
+            text(`${MOTOR_NAMES[i].replace(/ \(.*/, '')} ${['Front', 'L-Rear', 'R-Rear'][i].padEnd(6)} ${fixed(wheel[station], 6, 1, true)} rad/s ${fixed(wheel[station] * m.radius, 5, 2, true)} m/s`, 14, ky, small, dim);
+            ky += 19;
+        });
+        text(`Wheels Ø${Math.round(stations[0].radius * 2000)} mm, axles 120° apart`, 14, ky + 6, small, dim);
         card(g, 280, 12, 504, 416);
         let y = 20;
         text('Omni Drivetrain Telemetry', 292, y, 'bold 19px Arial, sans-serif');
@@ -238,6 +270,33 @@ export function kiwiDashboard(simulation) {
         draw(enabled, enabled ? read(seconds) : (read(-1), null), seconds);
         return true;
     }};
+}
+
+// OmniBot's and Kiwi V1's 5" Pi touchscreens (the `Touchscreen` batch bought-parts.js adds) show their
+// driver dashboards, drawn from the drive simulation, in the viewer and on the floor under the desk alike.
+// The canvas covers the panel's top face (BoxGeometry's own UVs: left at -x, top at -z) with the 800 x 480
+// picture centred in a black bezel the size of the display's lit area. Returns the dashboard (its
+// `update(seconds, enabled)` redraws it), or null for a robot without one.
+export function fitDashboard(model, batches, simulation, anisotropy = 8) {
+    const panel = ['omnibot', 'kiwi-v1'].includes(model) && [...batches.values()].find(b => b.pieces[0].part.name === 'Touchscreen');
+    if (!panel) return null;
+    const dashboard = (model === 'omnibot' ? omnibotDashboard : kiwiDashboard)(simulation);
+    const {width, depth} = panel.geometry.parameters, lit = Math.min(width - .01, (depth - .01) * 5 / 3), scale = W / lit;
+    const face = Object.assign(document.createElement('canvas'), {width: Math.round(width * scale), height: Math.round(depth * scale)});
+    const g = face.getContext('2d'), texture = new T.CanvasTexture(face);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    panel.material = new T.MeshBasicMaterial({map: texture, toneMapped: false});
+    if (panel.solid) panel.solid.material = panel.material;
+    const update = dashboard.update;
+    dashboard.update = (seconds, enabled) => {
+        if (!update(seconds, enabled)) return;
+        g.fillStyle = '#050607'; g.fillRect(0, 0, face.width, face.height);
+        g.drawImage(dashboard.canvas, (face.width - W) / 2, (face.height - H) / 2);
+        texture.needsUpdate = true;
+    };
+    dashboard.update(0, false);
+    return dashboard;
 }
 
 // Self-check of the port against omni_kinematics.py.

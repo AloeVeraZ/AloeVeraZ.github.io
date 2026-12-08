@@ -317,3 +317,26 @@ html[data-primary-input="touch"] .navbar .logo {
 @media (max-width: 359px) {
     .navbar .logo { font-size: .8125rem; }
 }
+
+/* "View site in 3D" at the right end of the bar, where the effects slider stood (#3d in portfolio.js). */
+.navbar .view-3d-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.3em;
+    margin-left: auto;
+    padding: .5em .9em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 9%, var(--bg));
+    color: var(--nav-muted);
+    font-family: var(--font-text);
+    font-size: var(--type-meta);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color .15s linear, color .15s linear;
+}
+.navbar .view-3d-link:hover,
+.navbar .view-3d-link:focus-visible { background: var(--blue-light); color: var(--bg); }
+html[data-primary-input="touch"] .navbar .view-3d-link { min-height: 44px; }
+@media (max-width: 900px) {
+    .navbar .view-3d-link { margin-right: .5rem; }
+}

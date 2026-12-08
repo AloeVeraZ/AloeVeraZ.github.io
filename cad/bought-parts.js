@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {terminal} from './wires.js';
+import {C920} from './c920-mesh.js';
 
 // The Omnibot and Kiwi V1 STEPs leave out the bought parts the real robots carry. These are
 // placed where the photos show them, measured from the parts they sit on (mm, viewer axes:
@@ -7,6 +8,26 @@ import {terminal} from './wires.js';
 const mm = v => v/1000;
 const material = (color,options={}) => new T.MeshStandardMaterial({color,...options});
 
+// The C920 from its packed mesh, in metres; each finish one mesh.
+function c920() {
+    const bytes=b64 => Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer;
+    const finishes={
+        shell: material(0x161616,{roughness:.45}),
+        trim: material(0x8c8f95,{roughness:.3,metalness:.8}),
+        lens: material(0x9a9a9a,{roughness:.2,metalness:.5}),
+        glass: material(0x050608,{roughness:.05,metalness:.2,transparent:true,opacity:.7,depthWrite:false}),
+        logo: material(0xb4b4b4,{roughness:.4}),
+    };
+    const group=new T.Group();
+    for (const [name,part] of Object.entries(C920)) {
+        const geometry=new T.BufferGeometry();
+        geometry.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(bytes(part.position)),v=>v/1e5),3));
+        geometry.setAttribute('normal',new T.BufferAttribute(Float32Array.from(new Int8Array(bytes(part.normal)),v=>v/127),3));
+        geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes(part.index)),1));
+        group.add(new T.Mesh(geometry,finishes[name]));
+    }
+    return group;
+}
 function box(w,h,d,color,options={}) {
     return new T.Mesh(new T.BoxGeometry(mm(w),mm(h),mm(d)),material(color,options));
 }
@@ -256,6 +277,15 @@ export const OMNIBOT_BOLTS={
 // (13 at the two by the turret), over bores that open into a Ø6 recess from 8 mm down to the panel's floor at 5 mm (3.7 at the turret).
 export const OMNIBOT_LID_HOLES=[[-63.55,-64.87,'battery_side'],[-21.04,-41.87,'battery_side'],[-63.53,-41.85,'battery_side'],[70.3,39.26,'bearing_side'],
     [60.06,57.03,'bearing_side'],[21.97,43.81,'bearing_side'],[-20.49,43.81,'screen_side'],[21.96,66.81,'bearing_side']];
+// The bottom plate is bolted up into each panel's floor from below, two bolts a panel: at r 50 a Ø7.7 counterbore
+// (from the underside at -5 up to about -2.25) over a Ø5 bore through plate and floor into a pocket over the floor
+// (top 5), an M4 button head and its nut; at r 35 a Ø5.4 counterbore over a Ø3.2 bore up through a boss (top 10), an M3 and its nut.
+export const OMNIBOT_PLATE_BOLTS={
+    m4:[[0,-50,'battery_side'],[43.3,25,'bearing_side'],[-43.3,25,'screen_side']],
+    m3:[[0,-35,'battery_side'],[30.31,17.5,'bearing_side'],[-30.31,17.5,'screen_side']]};
+// The turret's drive pinion (top 130.4) sits on the servo's horn (top 120.4): four Ø3.1 holes straight through it onto
+// the horn, and a Ø7.3 well over the horn's centre screw.
+export const OMNIBOT_PINION={screws:[[53.51,.3],[56.07,-9.31],[63.03,2.83],[65.66,-6.73]],centre:[59.58,-3.21]};
 // The Ø6 lid hole (lid 103 down to 90 mm) where the single red lead ran; the lead uses the large opening, so the hole is filled.
 export const OMNIBOT_RED_LEAD_HOLE=[27.5,-118.7];
 // The three wheels (cad/models/2026-12-04/omnibot/joints.json, in mm), each with the panel its motor wall belongs to.
@@ -340,19 +370,13 @@ function fitOmnibot(scene) {
     screen.rotation.y=Math.atan2(65,112.6);
     attach('screen_placement','Touchscreen',screen);
 
-    // Camera: a bracket on the turret gear (its hub top is 135.5 mm out to r 27, centre 92, 53) facing out from the robot.
+    // Camera: a Logitech C920 (its own model, cad/c920-mesh.js) standing on the turret gear (hub top 135.5 mm out to
+    // r 27, centre 92, 53) on its clip's foot, looking out from the robot. The foot runs 35 mm under the body's centre
+    // and 3 to 66 mm behind its front; the foot's middle sits over the hub.
     const centre=new T.Vector3(mm(92),0,mm(53)), out=new T.Vector3(.866,0,.5);
-    const heading=Math.atan2(out.x,out.z);
-    const at=(r,y)=>centre.clone().addScaledVector(out,mm(r)).setY(mm(y));
-    const camera=new T.Group();
-    const bracket=box(28,16,4,0x1c1c1c);
-    bracket.position.copy(at(24,135.5+8));
-    const body=box(34,26,22,0x202020,{roughness:.4});
-    body.position.copy(at(26,135.5+16+13));
-    const lens=new T.Mesh(new T.CylinderGeometry(mm(7),mm(7),mm(6),32).rotateX(Math.PI/2),
-        material(0x0a0a0a,{roughness:.15,metalness:.4}));
-    lens.position.copy(at(40,135.5+16+13));
-    for (const m of [bracket,body,lens]) { m.rotation.y=heading; camera.add(m); }
+    const camera=c920();
+    camera.position.copy(centre).addScaledVector(out,mm(34)).setY(mm(135.5+35.3+.7));
+    camera.rotation.y=Math.atan2(out.x,out.z)+Math.PI;   // its front (-z) along out
     attach('bearing_side','USB camera',camera);
 
     // Bolts in the top body's holes, sized from the holes as raycast from the STEP body (mm, viewer axes; see
@@ -401,6 +425,39 @@ function fitOmnibot(scene) {
         const floor=22-ray.intersectObjects(plate,false)[0].distance*1000, len=[12,10,8,6].find(l=>rest-l>=floor+1) ?? 6;
         attach(part,'M2.5 x '+len+' plate screw '+(i+1),pose(capScrew(2.5,len,4.5,2.5,null,fit),[x,rest,z],[1,0,0],[0,1,0],[0,0,1]));
     });
+
+    // The first surface a ring of eight vertical rays meets (mm): the lowest going up, the highest going down.
+    const ringHit=(x,y,z,r,dir,far,list)=>{ let best=null;
+        for (let k=0;k<8;k++) { ray.set(new T.Vector3(mm(x+r*Math.cos(k*Math.PI/4)),mm(y),mm(z+r*Math.sin(k*Math.PI/4))),new T.Vector3(0,dir,0)); ray.far=mm(far);
+            const hit=ray.intersectObjects(list,false)[0]; if (hit) best=best===null ? hit.point.y*1000 : (dir>0 ? Math.min : Math.max)(best,hit.point.y*1000); }
+        return best; };
+    // Plate bolts (OMNIBOT_PLATE_BOLTS), head up in the counterbore from below, the nut on the floor or boss over it.
+    if (triangles>2000) for (const [list,d,len,head,ring,above] of [[OMNIBOT_PLATE_BOLTS.m4,4,12,[7.6,2.2],3.2,9],[OMNIBOT_PLATE_BOLTS.m3,3,16,[5.5,2.2],2.4,12]]) {
+        const group={};
+        for (const [x,z,part] of list) {
+            const seat=ringHit(x,-10,z,ring,1,8,plate), floor=ringHit(x,above,z,ring,-1,6,plate);
+            if (seat===null || floor===null) continue;
+            const fit={head:room(x,seat-1,z,8,plate)-.1,shank:Math.min(...[seat+1,floor-1].map(y=>room(x,y,z,8,plate)))-.1};
+            const bolt=pose(capScrew(d,len,...head,{top:floor-seat,h:d===4 ? 3.2 : 2.4,r:Math.min(d*.97,room(x,floor+1.5,z,8,plate)-.1)},fit),[x,seat,z],[1,0,0],[0,-1,0],[0,0,-1]);
+            (group[part] ??= new T.Group()).add(bolt);
+        }
+        for (const [part,bolts] of Object.entries(group)) attach(part,'Plate bolts M'+d+' x '+len,bolts);
+    }
+    // The servo pinion's four M3 x 12 screws into the horn, and the horn's own M3 x 6 in the well over the spline.
+    const servo=[]; scene.getObjectByName('servo_w_horn')?.traverse(o => { if (o.isMesh) servo.push(o); });
+    if (triangles>2000 && servo.length) {
+        const screws=new T.Group(), list=[...panels,...servo];
+        for (const [x,z] of OMNIBOT_PINION.screws) {
+            const top=ringHit(x,134,z,2.15,-1,6,panels);
+            if (top===null) continue;
+            const fit={head:room(x,top+1,z,8)-.1,shank:Math.min(...[1.5,5,9].map(down=>room(x,top-down,z,8)))-.1};
+            screws.add(pose(capScrew(3,12,5.5,3,null,fit),[x,top,z],[1,0,0],[0,1,0],[0,0,1]));
+        }
+        if (screws.children.length) attach('bearing_side','Servo gear screws M3 x 12',screws);
+        const [x,z]=OMNIBOT_PINION.centre, top=ringHit(x,129,z,2.2,-1,12,list);
+        if (top!==null) attach('bearing_side','Servo horn screw M3 x 6',pose(capScrew(3,6,5.5,3,null,
+            {head:room(x,top+1.5,z,8,list)-.1,shank:Math.min(...[1,3,5].map(down=>room(x,top-down,z,8,list)))-.1}),[x,top,z],[1,0,0],[0,1,0],[0,0,1]));
+    }
 
     // Wheels and motor mounts (full mesh only, for the same reason as the bolts above). Each wheel has, in its own frame
     // (u across, v up, a along the axle toward the motor): Ø5.3 roller bores on two rings of seven (a -7.2 and -21.5, 89.4 and

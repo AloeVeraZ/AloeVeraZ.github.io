@@ -19,6 +19,8 @@
         // Opened over the desk's room for a swerve lifted off it (`openHere` in trainui-room.js): its 3D view clear.
         // There it is part of the desk: no panel, its name at the top (`data-desk`).
         if (new URLSearchParams(location.search).has('inRoom')) root.dataset.inRoom = root.dataset.desk = '';
+        // Its X is the portfolio's when the room is in the portfolio's CAD layer; on the room's own page it keeps one.
+        if (window.parent.parent === window.parent) root.dataset.roomAlone = '';
         try {
             const page = window.parent.document.documentElement, state = window.parent.portfolioAdmin?.state();
             root.dataset.look = page.hasAttribute('data-no-fx') || state?.level === 'none' ? 'plain' : state?.look === 'stars' ? 'space' : 'purple';
@@ -42,11 +44,6 @@
             <div class="introduction">
                 <h1 id="title"></h1>
                 <p id="brief"></p>
-                <div id="variants-label" class="picker" hidden>
-                    <span id="variants-caption" data-word="variantLabel"></span>
-                    <button type="button" id="variants" aria-expanded="false" aria-controls="variants-menu" aria-labelledby="variants-caption variants-current"><span id="variants-current"></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"/></svg></button>
-                    <nav id="variants-menu" class="picker-menu" aria-labelledby="variants-caption" hidden></nav>
-                </div>
             </div>
             <div class="run">
                 <fieldset id="tools" disabled>
@@ -66,10 +63,6 @@
                 </fieldset>
             </section>
             <div class="readout"><span class="caption" data-word="bounds"></span><output id="dimensions">—</output></div>
-            <details id="references" hidden>
-                <summary data-word="referenceViews"></summary>
-                <div id="gallery"></div>
-            </details>
             <footer>
                 <span id="gesture-hint" data-word="hint"></span>
                 <a id="source" class="source" target="_blank" rel="noopener" hidden data-word="original"></a>

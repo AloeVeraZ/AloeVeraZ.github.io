@@ -30,7 +30,7 @@ SECTION_IDS = ['about', 'skills', 'projects', 'archive', 'contact']
 # A kind is 'str', 'int', 'bool', ['str'] (a list of strings), another format's
 # name, or a list holding one name (a list of those).
 FORMATS = {
-    'data': [('profile', 'profile'), ('cadViewer', 'cadViewer'), ('graphicsHint', 'graphicsHint'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
+    'data': [('profile', 'profile'), ('cadViewer', 'cadViewer'), ('graphicsHint', 'graphicsHint'), ('view3d', 'view3d'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
              ('collections', ['collection']), ('projects', ['project'])],
     'link': [('type', 'str'), ('label', 'str'), ('url', 'str')],
     'cadViewer': [(key, 'str') for key in (
@@ -38,14 +38,16 @@ FORMATS = {
         'strafe steer park openArm closeArm slideOut slideIn explode assemble swerve mecanum swechanum '
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
         'forward sideways turn mecanumPower swervePower swerveSteering omniPower kiwiV1Power kiwiPower kiwiSteering '
-        'kiwiOdometry alignPods returnHome variantLabel referenceViews kinematic inspectHint productHint roomHint deskHint deskTitle deskBrief deskWhole productWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
-        'turnLeft turnRight turnUp turnDown').split()] +
-        [('models', ['viewerModel']), ('figures', ['viewerFigure'])],
+        'kiwiOdometry alignPods returnHome diffDrive diffSteer diffBoth kinematic inspectHint roomHint deskHint deskTitle deskBrief deskWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
+        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint').split()] +
+        [('models', ['viewerModel']), ('debriefs', ['debrief'])],
+    # A card shown while a robot's run plays a phase: `model` is a viewer model's id, or "" for any.
+    'debrief': [('model', 'str'), ('phase', 'str'), ('quote', 'str')],
     'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()] + [('display','str'), ('companions',['str'])],
-    'viewerFigure': [(k,'str') for k in 'family url caption'.split()],
     'profile': [('name', 'str'), ('title', 'str'), ('badge', 'str'), ('tagline', 'str'),
                 ('actions', ['link']), ('links', ['link'])],
     'graphicsHint': [('message', 'str'), ('dismiss', 'str')],
+    'view3d': [('open', 'str'), ('loading', 'str'), ('slow', ['str']), ('close', 'str')],
     'sections': [(name, 'section') for name in SECTION_IDS],
     'section': [('menu', 'str'), ('label', 'str'), ('title', 'str'), ('summary', 'str')],
     'about': [('label', 'str'), ('title', 'str'), ('summary', 'str'), ('roles', ['role']),

@@ -6,7 +6,11 @@ import { usbLead, poseLead, screenTexture, mm, pei, nylon, DESK_TOP, MAT, ON_DES
 import { createTrainScreen, TRAIN_SCREEN } from './trainui-screen.js';
 import { createMiniScreen } from './trainui-mini-screen.js';
 import { nycWindow } from './nyc-window.js';
+import { deskLaptop } from './desk-laptop.js';
+import { driverStation, FEED_LAYER } from './driver-station.js';
+import { door } from './door.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
+import { ConvexHull } from './vendor/math/ConvexHull.js';
 import { realistic } from './finish.js';
 import { seatKiwiBearings } from './kiwi-bearings.js';
 import { solidGeometries } from './drivetrain.js';
@@ -15,25 +19,40 @@ import { solidGeometries } from './drivetrain.js';
 // XL hung above the right end, the Mini, Star on its stand, the camera and both MotionModules on
 // the desk, every one that takes power on a lead to the surge protector at the back.
 const CLOSE = .3, MINI_CLOSE = .14, TURN = Math.PI / 4;
-// The part of the wall in view 2 m wide, the board's wall at z = 0; the desk 1.5 m of it, 0.6 m
-// deep, a real desk for projects at their real sizes.
-const WALL = 2, DESK = {width: 1.5, depth: .6};
+// The part of the wall in view 2 m wide, the board's wall at z = 0; the desk 1.76 m of it (as wide as
+// the radiator leaves room for, so the three robots under it fit between its sides), 0.6 m deep, a
+// real desk for projects at their real sizes.
+const WALL = 2, DESK = {width: 1.76, depth: .6};
 // The window's opening in the back wall: x from and to, y from and to.
-const OPENING = [-.63, .03, 1.1, 2.1];
-// The bamboo in the corner past the desk's right end, and how far round it the view keeps clear of its
-// pot and leaves (metres, and how high they reach).
-const PLANT = {x: .87, z: .28, clear: .32, top: 1.3};
-const BOARD_X = .5, BOARD_Y = 1.22;
+// How far the wall and all on it (the window, the boards, the shelves) come down from where they'd stand
+// over an ordinary 0.75 m desk: as far as they did over the .65 m desk, and then by a third (32%) of the
+// board's height again, the whole of it moved together so nothing on it changes size.
+const DROP = .1 + .32 * 1.12;
+const OPENING = [-.63, .03, 1.1 - DROP, 2.1 - DROP];
+// The bamboo past the desk's right end, well out in front of it (the desk reaches into the corner; nearer,
+// it stood in the view of the A301 under the desk), and
+// how far round it the view keeps clear of its pot and leaves (metres, and how high they reach).
+const PLANT = {x: -.87, z: 1.62, clear: .32, top: 1.3};
+// The door to the garage (garage.js) is in the right wall by the desk's right end, a little back past the
+// desk's front so it stands in the view looking square at the desk (the desk clears the wall by 0.12 m):
+// the right wall's inside at x RIGHT, the door's opening z from and to, and its height.
+const RIGHT = WALL / 2, DOOR = {z0: .56, z1: 1.28, high: 1.72};
+// The room's front edge, where its floor ends and the view opens.
+const ROOM_FRONT = 1.6;
+// How far the room runs on past its open front while the view goes through the door (`LENS_ONLY`): far
+// enough that in the widest view the wall by the door runs on white to the view's edge.
+const RUN = 2.5;
+const BOARD_X = .36, BOARD_Y = 1.22 - DROP;
 // The USB-C inlet in the XL case's underside, in the model's millimetres: 5 mm up in its pocket.
 const INLET = [31.3, 5, -7.9];
 // Every lead a black braided USB-C, its plugs plain matte black (usbLead in showcase.js).
 const CABLE = 0x1b1b1f;
 // TrainUI Mini on a little wall shelf right of the board: its case 72 × 40 × 18 mm.
-const MINI = [.072, .04, .018], SHELF = {x: .8, y: 1.3, width: .36, depth: .1}, MINI_X = .67;
+const MINI = [.072, .04, .018], SHELF = {x: .66, y: 1.3 - DROP, width: .36, depth: .1}, MINI_X = SHELF.x - .13;
 // The surge protector lying along the back of the desk, its USB-C ports in a row on top.
 const STRIP = {x: -.04, z: .075, length: .4, width: .06, height: .04};
 // Its plug in the wall outlet below the window.
-const OUTLET = {x: -.2, y: .86};
+const OUTLET = {x: -.2, y: .86 - DROP};
 // Each lead's port on the strip, left to right, and its lane along the back of the desk. A lead
 // further from the strip runs nearer the wall, so none crosses another on the way.
 const PORTS = {'digital-camera': 0, glowlings: 1, mini: 4, 'trainui-xl': 5};
@@ -43,12 +62,19 @@ export const portAt = id => new T.Vector3(.04 + PORTS[id] * .02, DESK_TOP + STRI
 // The desk stands 2 cm off the wall; the leads hang in that gap, each at its own depth.
 const DESK_BACK = .02, laneZ = id => .006 + LANES[id] * .007;
 
-// The whole desk from in front of it, fitted to the view: where the outer view stands and looks.
+// The whole desk from in front of it, fitted to the view: where the outer view stands and looks. Its
+// whole length and from the floor (the robots under it, floor-robots.js) to the photos over it.
 export function overview(camera) {
-    const target = new T.Vector3(.02, 1.05, .25), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const away = Math.max(.86 / (reach * camera.aspect), .5 / reach);
-    // The desk's projects as from the chair in front of it: a little above them, looking on.
-    return {target, eye: target.clone().add(new T.Vector3(.08, .26, 1).normalize().multiplyScalar(away))};
+    // Nearly square on to the desk, it and the robots under it filling the view, the garage door in the
+    // right wall beside it.
+    const target = new T.Vector3(.07, .66, .35), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const away = Math.max(1.16 / (reach * camera.aspect), .88 / reach);
+    // From above the desk, looking down on it: the desk's feet at the bottom of the view, the TrainUI
+    // on the wall about the top and the window cut across its middle, the floor lamp out of view.
+    const eye = target.clone().add(new T.Vector3(-.26, .32, 1).normalize().multiplyScalar(away));
+    // The desk stands a quarter lower than it did when this was framed: the view comes down with it.
+    target.y *= .75; eye.y *= .75;
+    return {target, eye};
 }
 
 // A lead's route from a device on to its port: `points` from the boot down to the desk at the
@@ -95,7 +121,9 @@ const tube = (points, radius = R, colour = CABLE, braid = true) => {
     mesh.castShadow = true;
     return mesh;
 };
-// A lead's plug pushed home in a port at `at` (world), going in along `into`; where its boot ends.
+// Where a plugged-in lead's boot ends, in the room.
+const tailOf = lead => lead.localToWorld(new T.Vector3(0, mm(-24.5), 0));
+// A lead's plug pushed home in a port at `at` (world), going in along `into`; the lead.
 function plugIn(scene, at, into, colour = CABLE) {
     const lead = usbLead([0, 0, 0], colour);
     poseLead(lead, 0);
@@ -105,7 +133,7 @@ function plugIn(scene, at, into, colour = CABLE) {
     lead.traverse(node => { node.castShadow = !!node.isMesh; });
     scene.add(lead);
     lead.updateMatrixWorld(true);
-    return lead.localToWorld(new T.Vector3(0, mm(-24.5), 0));
+    return lead;
 }
 
 // The window as the Blender render builds it (cad/blender/nyc-window.py, the source of its sizes):
@@ -194,7 +222,8 @@ function windowJoinery(scene) {
             const drift = .5 * Math.sin(t * 2.2 + phase[0]) + .3 * Math.sin(t * 5.1 + phase[1]);
             for (let i = 0; i <= NU; i++, v++) {
                 const u = i / NU, fold = Math.sin(u * 2 * Math.PI * 7 + drift) + .35 * Math.sin(u * 2 * Math.PI * 13 + phase[2] + t * 3);
-                let d = ROD_D + .004 + amp * fold + .006 * Math.sin(u * 3.1 + phase[3]) - .004 * t;
+                // ...and falling forward toward the hem, out over the stool (to 0.095 m) rather than through it
+                let d = ROD_D + .004 + amp * fold + .006 * Math.sin(u * 3.1 + phase[3]) - .004 * t - .03 * t * t;
                 if (t < .03) d += .006 * Math.sin(u * 2 * Math.PI * 14);   // ruffled where the rings gather it
                 at.setXYZ(v, xc + (u - .5) * width + side * .015 * t * t, z, -d);
             }
@@ -224,25 +253,28 @@ export function room(scene) {
     const cut = new T.MeshStandardMaterial({color: 0xe9dcc8, roughness: .8});
     // The skirting boards are warm medium oak.
     const skirting = new T.MeshStandardMaterial({color: 0x9a6b3f, roughness: .6});
-    const HIGH = 2.4, THICK = .08, LEFT = -WALL / 2, FLOOR = 1.6;
+    const HIGH = 2.4 - DROP, THICK = .08, LEFT = -WALL / 2, FLOOR = ROOM_FRONT;
     const slab = (w, h, d, x, y, z) => add(new T.BoxGeometry(w, h, d), [cut, cut, cut, cut, cut, cut], x, y, z);
     // The back wall is the same plain white plaster as the side walls, in four pieces round the
     // window's opening (OPENING: x, y from and to).
     const [X0, X1, Y0, Y1] = OPENING;
-    for (const [x0, x1, y0, y1] of [[LEFT - THICK, X0, 0, HIGH], [X1, -LEFT, 0, HIGH], [X0, X1, 0, Y0], [X0, X1, Y1, HIGH]]) {
+    for (const [x0, x1, y0, y1] of [[LEFT - THICK, X0, 0, HIGH], [X1, RIGHT + THICK, 0, HIGH], [X0, X1, 0, Y0], [X0, X1, Y1, HIGH]]) {
         const back = slab(x1 - x0, y1 - y0, THICK, (x0 + x1) / 2, (y0 + y1) / 2, -THICK / 2);
         back.material = [cut, cut, cut, cut, wall, cut]; back.castShadow = false;
     }
     const side = slab(THICK, HIGH, FLOOR + THICK, LEFT - THICK / 2, HIGH / 2, FLOOR / 2 - THICK / 2);
     side.material = [wall, cut, cut, cut, cut, cut]; side.castShadow = false;
-    // The right wall matches the left, so turned either way the room is a square room.
-    const right = slab(THICK, HIGH, FLOOR + THICK, -LEFT + THICK / 2, HIGH / 2, FLOOR / 2 - THICK / 2);
-    right.material = [cut, wall, cut, cut, cut, cut]; right.castShadow = false;
+    // The right wall matches the left, so turned either way the room is a square room, but for the door
+    // in it by the desk's end: in three pieces round the opening.
+    for (const [z0, z1, y0, y1] of [[-THICK, DOOR.z0, 0, HIGH], [DOOR.z1, FLOOR, 0, HIGH], [DOOR.z0, DOOR.z1, DOOR.high, HIGH]]) {
+        const right = slab(THICK, y1 - y0, z1 - z0, RIGHT + THICK / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        right.material = [cut, wall, cut, cut, cut, cut]; right.castShadow = false;
+    }
     // The front wall and the ceiling, on a layer only the digital camera's lens draws: the view
     // stays open to the front, but a photo taken in the room never sees out of it.
     const plaster = wall, ceiling = new T.MeshStandardMaterial({color: 0xe9e2d6, roughness: .9});
-    for (const [w, h, d, x, y, z] of [[WALL + THICK * 2, HIGH, THICK, 0, HIGH / 2, FLOOR + THICK / 2],
-        [WALL + THICK * 2, THICK, FLOOR + THICK * 2, 0, HIGH + THICK / 2, FLOOR / 2]]) {
+    for (const [w, h, d, x, y, z] of [[RIGHT - LEFT + THICK * 2, HIGH, THICK, (LEFT + RIGHT) / 2, HIGH / 2, FLOOR + RUN + THICK / 2],
+        [RIGHT - LEFT + THICK * 2, THICK, FLOOR + RUN + THICK * 2, (LEFT + RIGHT) / 2, HIGH + THICK / 2, (FLOOR + RUN) / 2]]) {
         const closed = add(new T.BoxGeometry(w, h, d), h === THICK ? ceiling : plaster, x, y, z);
         closed.castShadow = false; closed.layers.set(LENS_ONLY);
     }
@@ -259,16 +291,24 @@ export function room(scene) {
         f.fillStyle = 'rgba(60,30,15,.12)';
         for (let line = 1; line < 4; line++) upright ? f.fillRect(x + line * PW / 4, y + 1, .7, h - 2) : f.fillRect(x + 1, y + line * PW / 4, w - 2, .7);
     }
-    const oak = new T.CanvasTexture(boards); oak.colorSpace = T.SRGBColorSpace; oak.anisotropy = 8; oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(1.32, 1.06);
-    const floor = slab(WALL + THICK, THICK, FLOOR + THICK, -THICK / 2, -THICK / 2, FLOOR / 2 - THICK / 2);
+    const oak = new T.CanvasTexture(boards); oak.colorSpace = T.SRGBColorSpace; oak.anisotropy = 8; oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(1.32 * (RIGHT - LEFT + THICK) / (WALL + THICK), 1.06);
+    const floor = slab(RIGHT - LEFT + THICK, THICK, FLOOR + THICK, (LEFT - THICK + RIGHT) / 2, -THICK / 2, FLOOR / 2 - THICK / 2);
     floor.material = [cut, cut, new T.MeshStandardMaterial({map: oak, roughness: .55}), cut, cut, cut]; floor.castShadow = false;
+    // The walls, floor and skirting run on past the open front (RUN) on the lens's layer, as the front wall and ceiling are.
+    const lens = mesh => { mesh.castShadow = false; mesh.layers.set(LENS_ONLY); return mesh; };
+    lens(slab(THICK, HIGH, RUN, LEFT - THICK / 2, HIGH / 2, FLOOR + RUN / 2)).material = [wall, cut, cut, cut, cut, cut];
+    lens(slab(THICK, HIGH, RUN, RIGHT + THICK / 2, HIGH / 2, FLOOR + RUN / 2)).material = [cut, wall, cut, cut, cut, cut];
+    const runOak = oak.clone(); runOak.repeat.set(oak.repeat.x, oak.repeat.y * RUN / (FLOOR + THICK)); runOak.needsUpdate = true;
+    lens(slab(RIGHT - LEFT + THICK, THICK, RUN, (LEFT - THICK + RIGHT) / 2, -THICK / 2, FLOOR + RUN / 2)).material = [cut, cut, new T.MeshStandardMaterial({map: runOak, roughness: .55}), cut, cut, cut];
+    for (const x of [LEFT + .007, RIGHT - .007]) lens(add(new T.BoxGeometry(.014, .13, RUN), skirting, x, .065, FLOOR + RUN / 2));
     // Tall oak skirting along both walls, a cap on it, and crown moulding stepped out under the
     // ceiling line, painted white like the walls.
     for (const [high, y, deep] of [[.13, .065, .014], [.012, .136, .022], [.05, HIGH - .025, .05], [.03, HIGH - .065, .032], [.014, HIGH - .087, .018]]) {
         const trim = y < 1 ? skirting : wall;
-        add(new T.BoxGeometry(WALL, high, deep), trim, 0, y, deep / 2).castShadow = false;
+        add(new T.BoxGeometry(RIGHT - LEFT, high, deep), trim, (LEFT + RIGHT) / 2, y, deep / 2).castShadow = false;
         add(new T.BoxGeometry(deep, high, FLOOR), trim, LEFT + deep / 2, y, FLOOR / 2).castShadow = false;
-        add(new T.BoxGeometry(deep, high, FLOOR), trim, -LEFT - deep / 2, y, FLOOR / 2).castShadow = false;
+        // Along the right wall, the skirting stopping at the door's casing.
+        for (const [z0, z1] of y < 1 ? [[0, DOOR.z0 - .09], [DOOR.z1 + .09, FLOOR]] : [[0, FLOOR]]) add(new T.BoxGeometry(deep, high, z1 - z0), trim, RIGHT - deep / 2, y, (z0 + z1) / 2).castShadow = false;
     }
 
     // The desk: a dark walnut top on two end panels and a back panel.
@@ -285,7 +325,8 @@ export function room(scene) {
     const wood = new T.MeshStandardMaterial({map: woodMap, roughness: .42});
     add(new T.BoxGeometry(DESK.width, .04, DESK.depth - DESK_BACK), wood, 0, DESK_TOP - .02, (DESK.depth + DESK_BACK) / 2);
     for (const x of [-DESK.width / 2 + .02, DESK.width / 2 - .02]) add(new T.BoxGeometry(.04, DESK_TOP - .04, DESK.depth - .04), wood, x, (DESK_TOP - .04) / 2, DESK.depth / 2);
-    add(new T.BoxGeometry(DESK.width - .08, .4, .02), wood, 0, DESK_TOP - .25, .04);
+    // The modesty panel keeps clear of the floor (0.2 m) for the robots' backs under it.
+    add(new T.BoxGeometry(DESK.width - .08, DESK_TOP - .25, .02), wood, 0, (DESK_TOP + .15) / 2, .04);
     // A green cutting mat under the small projects, its grid in fine lines.
     const grid = Object.assign(document.createElement('canvas'), {width: 512, height: 256});
     const m = grid.getContext('2d');
@@ -305,37 +346,142 @@ export function room(scene) {
 
     // The desk lamp at the right end, its foot against the desk's edge, leaning over and shining
     // down on all the projects (deskLamp).
-    deskLamp(scene, new T.Vector3(.655, DESK_TOP, .17), new T.Vector3(-.02, DESK_TOP, .36));
+    // The lamp at the desk's back left (on the right it stood in front of the TrainUI), its foot (0.088 m
+    // round) to the desk's left edge and forward of the sheers, so it stands clear in front of them; it
+    // lights the cutting mat down its middle.
+    deskLamp(scene, new T.Vector3(-DESK.width / 2 + .088, DESK_TOP, .2), new T.Vector3(-.04, DESK_TOP + MAT, .35));
+    // The laptop at the desk's right end, off the mat and clear of the Mini's motors, square to the desk.
+    const laptop = deskLaptop(scene, new T.Vector3(.724, DESK_TOP, .3), 0);
     // A soft warm fill so the walls and the desk's far end never fall to black, low enough that the
     // lamps' own falloff shows, as in the Blender render (cad/blender/renders/nyc-window-room.png).
     // Its colours are paler than the render's lights, which it balanced to 4300 K as a camera would.
     const fill = new T.PointLight(0xffe6d6, 1.5, 7, 1.2);
-    fill.position.set(.3, 2.2, 1.8);
+    fill.position.set(.3, 2.2 - DROP, 1.8);
     scene.add(fill, new T.HemisphereLight(0xfff0e6, 0x2e1c12, .15));
     furnishRoom(scene, add);
+    const door = garageDoor(scene, THICK);
+    // The projects' photos pinned up on a cane pin board beside the window, the certificates framed on
+    // the right wall. Each below PIC_HIGH can be looked at (`pics`).
+    const pics = [];
+    rightWall(scene, add, pics);
 
-    // Photos and certificates of the projects pinned up beside the window, a little askew.
-    // All on the wall right of the curtains, clear of the board and its shelf.
-    const SPOTS = [[.4, 2.02], [.54, 2.05], [.68, 2.01], [.82, 2.04], [.93, 2.02], [.41, 1.83], [.55, 1.86], [.69, 1.82], [.83, 1.85], [.93, 1.81],
-        [.4, 1.64], [.54, 1.62], [.68, 1.65], [.82, 1.62], [.93, 1.64]];
-    const pin = new T.MeshStandardMaterial({color: 0xb0413e, roughness: .4});
+    pinBoard(scene, pics);
+    return Object.assign(() => {}, {door, laptop, pics});
+}
+
+// Pictures on the walls below this height (m) can be looked at: a click on one closes in on it square on. Those higher up are only to be seen.
+const PIC_HIGH = 1.5;
+// (`normal`: the way the wall it hangs on faces, in the room.)
+function hang(pics, object, about, normal) {
+    object.updateWorldMatrix(true, true);
+    const box = new T.Box3().setFromObject(object), middle = box.getCenter(new T.Vector3());
+    if (middle.y > PIC_HIGH) return;
+    pics.push({object, about, box, middle, normal});
+}
+// A rounded rectangle, centred.
+const roundedRect = (w, h, r, shape = new T.Shape()) => {
+    shape.moveTo(-w / 2 + r, -h / 2); shape.lineTo(w / 2 - r, -h / 2); shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    shape.lineTo(w / 2, h / 2 - r); shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); shape.lineTo(-w / 2 + r, h / 2);
+    shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); shape.lineTo(-w / 2, -h / 2 + r); shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    return shape;
+};
+// The pin board over the Mini's shelf: a deep, round-cornered frame of pale oak round a field of woven
+// cane, the projects' photos pinned to it with wooden push pins, each a little askew, in loose rows.
+function pinBoard(scene, pics) {
+    const B = {x0: .22, x1: .9, y0: 1.08, y1: 1.66}, w = B.x1 - B.x0, h = B.y1 - B.y0, rim = .032;
+    const board = new T.Group(); board.position.set((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, 0); scene.add(board);
+    const oak = new T.MeshStandardMaterial({color: 0xbd8a57, roughness: .5});
+    const ring = roundedRect(w, h, .07); ring.holes.push(roundedRect(w - 2 * rim, h - 2 * rim, .045, new T.Path()));
+    const frame = new T.Mesh(new T.ExtrudeGeometry(ring, {depth: .016, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelSegments: 4, curveSegments: 14}), oak);
+    frame.position.z = .008; frame.castShadow = frame.receiveShadow = true; board.add(frame);
+    // The cane: strands over and under in a fine grid, pale light showing through the gaps.
+    const S = 64, c = Object.assign(document.createElement('canvas'), {width: S, height: S}), g = c.getContext('2d');
+    g.fillStyle = '#efe2c8'; g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) {
+        const x = k * 16, y = j * 16, over = (k + j) % 2;
+        g.fillStyle = over ? '#a8743f' : '#8f5e31'; g.fillRect(x + 1, y + 4, 14, 8);
+        g.fillStyle = over ? '#8f5e31' : '#b07c45'; g.fillRect(x + 4, y + 1, 8, 14);
+    }
+    const weave = new T.CanvasTexture(c); weave.colorSpace = T.SRGBColorSpace; weave.wrapS = weave.wrapT = T.RepeatWrapping; weave.repeat.set(1 / .016, 1 / .016); weave.anisotropy = 8;
+    const field = new T.Mesh(new T.ShapeGeometry(roundedRect(w - 2 * rim + .01, h - 2 * rim + .01, .05), 12), new T.MeshStandardMaterial({map: weave, roughness: .85}));
+    field.position.z = .006; field.receiveShadow = true; board.add(field);
+    const back = new T.Mesh(new T.ShapeGeometry(roundedRect(w, h, .07), 12), new T.MeshStandardMaterial({color: 0x6b4a2c, roughness: .9}));
+    back.position.z = .001; board.add(back);
+    // Loose rows of photos: five, four and four, nudged off the grid.
+    const SPOTS = [];
+    [[5, .19], [4, 0], [4, -.19]].forEach(([n, y], row) => { for (let k = 0; k < n; k++) SPOTS.push([(k - (n - 1) / 2) * (w - .14) / 5 + ((k * 37 + row * 11) % 7 - 3) * .004, y + ((k * 13 + row * 5) % 5 - 2) * .006]); });
+    const pin = new T.MeshStandardMaterial({color: 0xd8b07c, roughness: .45}), card = new T.MeshStandardMaterial({color: 0xf2efe8, roughness: .9});
     settling.push(fetch('../portfolio-data.json').then(r => r.json()).then(data => {
-        const images = data.projects.map(p => p.image).filter(Boolean).slice(0, SPOTS.length);
-        images.forEach((src, i) => texture('../' + src, map => {
+        const shown = data.projects.filter(p => p.image && !['Coursework', 'Awards & Certificates'].includes(p.category)).slice(0, SPOTS.length);
+        shown.forEach((project, i) => texture('../' + project.image, map => {
             map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
-            const aspect = map.image.width / map.image.height, h = aspect > 1 ? .1 / aspect : .11, w = h * aspect;
+            const aspect = map.image.width / map.image.height, ph = aspect > 1 ? .095 / aspect : .1, pw = ph * aspect;
             const print = new T.Group(), [x, y] = SPOTS[i];
-            const card = new T.Mesh(new T.PlaneGeometry(w + .012, h + .012), new T.MeshStandardMaterial({color: 0xe8e6e0, roughness: .9}));
-            const photo = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({map, roughness: .7}));
-            photo.position.z = .0005;
-            const head = new T.Mesh(new T.SphereGeometry(.005, 12, 8), pin); head.position.set(0, h / 2 - .002, .004);
-            print.add(card, photo, head);
-            print.position.set(x, y, .002); print.rotation.z = ((i * 7919) % 9 - 4) * .012;
-            print.traverse(node => { node.receiveShadow = !!node.isMesh; });
-            scene.add(print);
+            const paper = new T.Mesh(new T.PlaneGeometry(pw + .012, ph + .016), card); paper.position.y = -.002;
+            const photo = new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({map, roughness: .7})); photo.position.z = .0005;
+            const head = new T.Mesh(new T.CylinderGeometry(.0055, .0065, .008, 16).rotateX(Math.PI / 2), pin); head.position.set(0, ph / 2 - .002, .005);
+            print.add(paper, photo, head);
+            // Each a little further out than the one before, so where two overlap one lies plainly on the other.
+            print.position.set(x, y, .009 + i * .0016); print.rotation.z = ((i * 7919) % 9 - 4) * .015;
+            print.traverse(node => { if (node.isMesh) { node.receiveShadow = true; node.castShadow = node === head; } });
+            board.add(print);
+            hang(pics, print, project.id, new T.Vector3(0, 0, 1));
         }));
     }).catch(() => {}));
-    return () => {};
+}
+
+// The right-hand wall, by the door: the certificates framed about it between the corner and the door,
+// and past the door a light switch and a small round wall clock at the time of the visit.
+function rightWall(scene, add, pics) {
+    const face = new T.Group(); face.position.set(RIGHT, 0, 0); face.rotation.y = -Math.PI / 2; scene.add(face);
+    // (On the wall: x along it toward the room's front, y up, z out from it.)
+    const put = (geometry, material, x, y, z) => { const mesh = new T.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; face.add(mesh); return mesh; };
+    const white = new T.MeshStandardMaterial({color: 0xf6f4ef, roughness: .4});
+    // The switch: a white rocker plate at hand height a hand's breadth from the door's corner.
+    put(new T.BoxGeometry(.072, .116, .006), white, 1.46, 1.0, .003);
+    put(new T.BoxGeometry(.034, .066, .008), white, 1.46, 1.0, .007).rotation.x = -.06;
+    // The certificates (the Awards & Certificates projects' pictures), framed and hung about the wall
+    // between the corner and the door, each its own size and a little askew. (x, y, width, tilt.)
+    const black = new T.MeshStandardMaterial({color: 0x161412, roughness: .5}), matte = new T.MeshStandardMaterial({color: 0xf3efe6, roughness: .9});
+    const SLOTS = [[.13, 1.62, .15, .02], [.35, 1.72, .12, -.015], [.31, 1.38, .17, -.01], [.11, 1.17, .13, .025], [.27, .96, .15, -.02]];
+    settling.push(fetch('../portfolio-data.json').then(r => r.json()).then(data => {
+        const certificates = data.projects.filter(p => p.image && (p.category === 'Awards & Certificates' || p.additionalCategories?.includes('Awards & Certificates'))).slice(0, SLOTS.length);
+        certificates.forEach((project, i) => texture('../' + project.image, map => {
+            map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+            const [x, y, width, tilt] = SLOTS[i], aspect = map.image.width / map.image.height, w = aspect > 1 ? width : width * aspect * 1.2, h = w / aspect;
+            const frame = new T.Group(); frame.position.set(x, y, 0); frame.rotation.z = tilt; face.add(frame);
+            for (const [geometry, material, z] of [[new T.BoxGeometry(w + .04, h + .04, .016), black, .008], [new T.PlaneGeometry(w + .026, h + .026), matte, .0165], [new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({map, roughness: .6}), .0167]]) {
+                const mesh = new T.Mesh(geometry, material); mesh.position.z = z; mesh.castShadow = mesh.receiveShadow = true; frame.add(mesh);
+            }
+            hang(pics, frame, project.id, new T.Vector3(-1, 0, 0));
+        }));
+    }).catch(() => {}));
+    // The clock: a black rim, a white face with its twelve marks, its hands at the time it was hung.
+    // The clock: past the door, over the switch.
+    const clock = new T.Group(); clock.position.set(1.49, 1.55, 0); clock.scale.setScalar(.78); face.add(clock);
+    const part = (geometry, material, x, y, z) => { const mesh = new T.Mesh(geometry, material); mesh.position.set(x, y, z); clock.add(mesh); return mesh; };
+    part(new T.CylinderGeometry(.13, .13, .03, 48).rotateX(Math.PI / 2), black, 0, 0, .015).castShadow = true;
+    part(new T.CircleGeometry(.118, 48), white, 0, 0, .031);
+    for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6, mark = part(new T.PlaneGeometry(k % 3 ? .004 : .007, k % 3 ? .014 : .022), black, Math.sin(a) * .1, Math.cos(a) * .1, .032);
+        mark.rotation.z = -a;
+    }
+    const now = new Date(), hours = (now.getHours() % 12 + now.getMinutes() / 60) / 12, minutes = now.getMinutes() / 60;
+    for (const [turn, long, wide] of [[hours, .062, .007], [minutes, .092, .005]]) {
+        const hand = part(new T.PlaneGeometry(wide, long).translate(0, long / 2 - .01, 0), black, 0, 0, .033 + wide / 1000);
+        hand.rotation.z = -turn * Math.PI * 2;
+    }
+    part(new T.CircleGeometry(.008, 16), black, 0, 0, .035);
+}
+
+// The door to the garage in the right wall by the desk's end (door.js, the garage's own door the same),
+// facing into the room, hung on its front edge to open away into the white. `box` is what a click on it
+// picks; `casing`, its moulding, what is outlined; `out` the way it faces.
+function garageDoor(scene, THICK) {
+    const {z0, z1, high} = DOOR, made = door({width: z1 - z0, height: high, thick: THICK});
+    made.group.position.set(RIGHT, 0, (z0 + z1) / 2); made.group.rotation.y = -Math.PI / 2;
+    scene.add(made.group); made.group.updateMatrixWorld(true);
+    return {box: made.box(), casing: made.casing, open: made.open, middle: made.group.localToWorld(made.middle.clone()), out: new T.Vector3(-1, 0, 0)};
 }
 
 // The room round the desk, for its warmth: a rug, a floor lamp in the corner, floating shelves of
@@ -355,8 +501,9 @@ function furnishRoom(scene, add) {
     rug.castShadow = false;
     for (const end of [-1, 1]) add(new T.BoxGeometry(.015, .002, .8, 1, 1, 1), mat(0xecdcc0), -.05 + end * .76, .001, 1.05).castShadow = false;
 
-    // The floor lamp in the front left corner: a black stand, a linen drum shade lit from inside.
-    const black = mat(0x1c1a18, {roughness: .4, metalness: .3}), lampAt = new T.Vector3(LEFT + .2, 0, .95);
+    // The floor lamp in the front left corner: a black stand, a linen drum shade lit from inside. It stands
+    // well forward, by the view, so the whole desk's view (`overview`) never takes it in.
+    const black = mat(0x1c1a18, {roughness: .4, metalness: .3}), lampAt = new T.Vector3(LEFT + .2, 0, 1.4);
     add(new T.CylinderGeometry(.13, .14, .025, 40), black, lampAt.x, .0125, lampAt.z);
     add(new T.CylinderGeometry(.009, .009, 1.5, 12), black, lampAt.x, .76, lampAt.z);
     const linen = new T.MeshStandardMaterial({color: 0xf3e2c4, roughness: .9, side: T.DoubleSide, emissive: 0xffc88a, emissiveIntensity: .9});
@@ -364,29 +511,30 @@ function furnishRoom(scene, add) {
     const corner = new T.PointLight(0xffd0a8, 1, 3.2, 1.3);
     corner.position.set(lampAt.x, 1.5, lampAt.z); scene.add(corner);
 
-    // Two floating shelves on the left wall.
+    // Two floating shelves on the left wall (`hung`: put up DROP lower).
+    const hung = (geometry, material, x, y, z, ry) => add(geometry, material, x, y - DROP, z, ry);
     const walnut = mat(0x4a2e1e, {roughness: .5}), along = 1.4;
-    for (const y of [1.2, 1.5]) add(new T.BoxGeometry(.16, .025, .5), walnut, LEFT + .08, y - .0125, along);
+    for (const y of [1.2, 1.5]) hung(new T.BoxGeometry(.16, .025, .5), walnut, LEFT + .08, y - .0125, along);
     // Lower: three cream candles, lit, and a stack of books lying flat.
     const wax = mat(0xf4ead8, {roughness: .6}), flame = new T.MeshBasicMaterial({color: 0xffc46a});
     for (const [z, h] of [[1.23, .09], [1.29, .06], [1.34, .12]]) {
-        add(new T.CylinderGeometry(.022, .022, h, 24), wax, LEFT + .08, 1.2 + h / 2, z);
-        const tip = add(new T.ConeGeometry(.006, .02, 10), flame, LEFT + .08, 1.2 + h + .012, z); tip.castShadow = false;
+        hung(new T.CylinderGeometry(.022, .022, h, 24), wax, LEFT + .08, 1.2 + h / 2, z);
+        const tip = hung(new T.ConeGeometry(.006, .02, 10), flame, LEFT + .08, 1.2 + h + .012, z); tip.castShadow = false;
     }
     const candles = new T.PointLight(0xffa452, .8, 1.4, 1.6);
-    candles.position.set(LEFT + .2, 1.33, 1.29); scene.add(candles);
+    candles.position.set(LEFT + .2, 1.33 - DROP, 1.29); scene.add(candles);
     let y = 1.2;
-    for (const [h, w, colour] of [[.03, .2, 0x2f4a5f], [.025, .18, 0xb08d57], [.02, .16, 0x6b3a3a]]) { add(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, y + h / 2, 1.52); y += h; }
+    for (const [h, w, colour] of [[.03, .2, 0x2f4a5f], [.025, .18, 0xb08d57], [.02, .16, 0x6b3a3a]]) { hung(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, y + h / 2, 1.52); y += h; }
     // Upper: books standing, and a little pot of trailing ivy hanging over the edge.
     let z = 1.18;
     for (const [w, h, colour] of [[.025, .2, 0x3e5b45], [.02, .17, 0xc9b28a], [.03, .22, 0x7a3b2e], [.018, .16, 0x2f3b5f], [.024, .19, 0xd9cbb0]]) {
-        add(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, 1.5 + h / 2, z + w / 2); z += w + .002;
+        hung(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, 1.5 + h / 2, z + w / 2); z += w + .002;
     }
-    add(new T.CylinderGeometry(.045, .035, .08, 28), mat(0xd9cfc0, {roughness: .7}), LEFT + .08, 1.54, 1.55);
+    hung(new T.CylinderGeometry(.045, .035, .08, 28), mat(0xd9cfc0, {roughness: .7}), LEFT + .08, 1.54, 1.55);
     const ivy = mat(0x4f7a44, {roughness: .6});
     for (let i = 0; i < 40; i++) {
         const strand = i % 4, drop = (i / 4 | 0) * .03, a = strand * 1.6;
-        const leaf = add(new T.SphereGeometry(.012, 8, 6), ivy, LEFT + .12 + Math.cos(a) * .03 + (strand % 2) * .02, 1.58 - drop, 1.55 + Math.sin(a) * .04 + Math.sin(drop * 9) * .01);
+        const leaf = hung(new T.SphereGeometry(.012, 8, 6), ivy, LEFT + .12 + Math.cos(a) * .03 + (strand % 2) * .02, 1.58 - drop, 1.55 + Math.sin(a) * .04 + Math.sin(drop * 9) * .01);
         leaf.scale.set(1, .5, 1.2); leaf.rotation.set(i, i * 2, 0);
     }
 
@@ -401,7 +549,7 @@ function furnishRoom(scene, add) {
     // Framed posters of the projects on the left wall, over the desk.
     settling.push(fetch('../portfolio-data.json').then(response => response.json()).then(data => {
         const images = data.projects.map(p => p.image).filter(Boolean);
-        [[images[2], .3, 1.62, .34], [images[5], .62, 1.55, .24], [images[8], .62, 1.83, .2]].forEach(([src, at, high, size]) => src && texture('../' + src, map => {
+        [[images[2], .3, 1.62 - DROP, .34], [images[5], .62, 1.55 - DROP, .24], [images[8], .62, 1.83 - DROP, .2]].forEach(([src, at, high, size]) => src && texture('../' + src, map => {
             map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
             const aspect = map.image.width / map.image.height, w = aspect > 1 ? size : size * aspect, h = w / aspect;
             const poster = new T.Group();
@@ -415,7 +563,7 @@ function furnishRoom(scene, add) {
         }));
     }).catch(() => {}));
 
-    // Lucky bamboo in the corner beside the desk's right end, in a cream glazed ceramic pot: dark
+    // Lucky bamboo beside the desk's right end, just in front of it, in a cream glazed ceramic pot: dark
     // soil in it with tufts of grass round the stalks, six thick bright green stalks of different
     // heights with flat cut tops and darker rings at the nodes, and thin shoots from under the tops
     // ending in fans of broad pointed leaves.
@@ -572,12 +720,12 @@ function shelf(scene, loader) {
         return y + h;
     };
     // Turned a quarter, so the spine (down the cover's height) runs along the shelf and faces the room.
-    const stack = book(.82, top, middle, [.088, .11, .024], Math.PI / 2 + .04, 0x22327a, '../assets/books/intro-mechanical-engineering.jpg');
-    const onTop = book(.822, stack, middle - .002, [.07, .098, .017], Math.PI / 2 - .06, 0x3a3060, '../assets/books/modern-communications-systems.jpg');
+    const stack = book(SHELF.x + .02, top, middle, [.088, .11, .024], Math.PI / 2 + .04, 0x22327a, '../assets/books/intro-mechanical-engineering.jpg');
+    const onTop = book(SHELF.x + .022, stack, middle - .002, [.07, .098, .017], Math.PI / 2 - .06, 0x3a3060, '../assets/books/modern-communications-systems.jpg');
 
     // The planters: printed in blue with fine ribs twisting up them, on a white tray.
     const tray = new T.MeshStandardMaterial({color: 0xf4f4f2, roughness: .4});
-    const trayX = .925;
+    const trayX = SHELF.x + .125;
     add(new T.BoxGeometry(.1, .006, .042), tray, trayX, top + .003, middle);
     const blue = new T.MeshStandardMaterial({color: 0x34508f, roughness: .55}), soil = new T.MeshStandardMaterial({color: 0x3a2a20, roughness: 1});
     const green = new T.MeshStandardMaterial({color: 0x5f8a5a, roughness: .6}), sage = new T.MeshStandardMaterial({color: 0x8aa27a, roughness: .6});
@@ -636,7 +784,7 @@ function shelf(scene, loader) {
         scene.add(model);
     }).catch(() => {}));
     place('pawn', MINI_X + .056, top, middle, 0);
-    place('bottle-opener-linkedin', .822, onTop, middle, .43);
+    place('bottle-opener-linkedin', SHELF.x + .022, onTop, middle, .43);
 }
 
 // A turned part's mesh made smooth: its profile read back from its own corners (the widest radius
@@ -752,7 +900,9 @@ function deskLamp(scene, base, aim) {
     const light = new T.SpotLight(0xffe4c8, 7, 3.2, .72, .6, 1.4);
     light.position.copy(lamp.localToWorld(neck.clone().addScaledVector(down, .1)));
     light.target.position.copy(aim);
-    light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -.0004;
+    light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .002;
+    // The shadow camera's default 0.5 m near plane would leave out the desk under the lamp, and its light would fall through to the floor.
+    light.shadow.camera.near = .02; light.shadow.camera.far = 3.2;
     scene.add(light, light.target);
     return light;
 }
@@ -775,30 +925,44 @@ function lay(model, x, z, turn) {
     model.traverse(node => { if (node.isMesh) node.castShadow = node.receiveShadow = true; });
     model.updateMatrixWorld(true);
 }
-// The MotionModule's case as printed: black PLA standing on its base, its layers showing, and the
-// lettering cut 0.4 mm into its top (at 29.1 mm under the face at 29.5) filled in blue, printed
-// in a second colour as the real one is.
-const LETTERING = 0x2f6fe0;
+// The MotionModule's case as printed: charcoal PLA standing on its base, its layers showing, and the
+// lettering cut 0.4 mm into its top (at 29.1 mm under the face at 29.5) filled in a second colour as
+// on the real one: blue, but every "Vin" and the dot cut under "IMU" red.
+const LETTERING = 0x4a86e8, POWER = 0xe0452b;
+// "Vin" heads each driver's row of terminal labels: the near row's left end, the far row's right.
+const isVin = (x, y) => { const from = y < -.033 ? .050 : y > .025 ? .085 : null; return from !== null && ((x - from) % .055 + .055) % .055 < .011; };
 function printedCase(model) {
     const mesh = named(model, /^COMPOUND$/);
     if (!mesh) return;
     const geometry = mesh.geometry.clone(), at = geometry.attributes.position;
     const index = geometry.index ? geometry.index.array : Array.from({length: at.count}, (_, i) => i);
-    const letters = [], rest = [];
+    const rest = [], blue = [], red = [];
     for (let t = 0; t < index.length; t += 3) {
-        const z = [0, 1, 2].map(k => at.getZ(index[t + k])), low = Math.min(...z), high = Math.max(...z);
-        (low > .02905 && low < .02945 && high < .02955 ? letters : rest).push(index[t], index[t + 1], index[t + 2]);
+        const v = [0, 1, 2].map(k => index[t + k]), z = v.map(i => at.getZ(i)), low = Math.min(...z), high = Math.max(...z);
+        const x = v.reduce((s, i) => s + at.getX(i), 0) / 3, y = v.reduce((s, i) => s + at.getY(i), 0) / 3;
+        const dot = low < .02945 && v.every(i => at.getZ(i) > .02 && Math.hypot(at.getX(i) - .0367, at.getY(i) + .0299) < .0017);
+        // The rim's edges lie at the lettering's depth too: outside where the words are cut, or long strips.
+        const long = v.some(i => v.some(j => Math.hypot(at.getX(i) - at.getX(j), at.getY(i) - at.getY(j)) > .012));
+        const word = low > .02905 && low < .02945 && high < .02955 && !long && x > .025 && x < .165 && y > -.042 && y < .034;
+        (dot ? red : word ? (isVin(x, y) ? red : blue) : rest).push(...v);
     }
-    geometry.setIndex([...rest, ...letters]);
-    geometry.clearGroups(); geometry.addGroup(0, rest.length, 0); geometry.addGroup(rest.length, letters.length, 1);
+    geometry.setIndex([...rest, ...blue, ...red]);
+    geometry.clearGroups();
+    geometry.addGroup(0, rest.length, 0); geometry.addGroup(rest.length, blue.length, 1); geometry.addGroup(rest.length + blue.length, red.length, 2);
     const base = new T.Vector3(0, 0, -1);
     mesh.geometry = geometry;
-    mesh.material = [pei({color: new T.Color(0x141416)}, base, {roughness: .6}), pei({color: new T.Color(LETTERING)}, base, {roughness: .5})];
+    // The fills glow a little of their own colour, so they still read in the room's dim light.
+    const fill = color => Object.assign(pei({color: new T.Color(color)}, base, {roughness: .5}), {emissive: new T.Color(color), emissiveIntensity: .45});
+    mesh.material = [pei({color: new T.Color(0x5c5c62)}, base, {roughness: .75}), fill(LETTERING), fill(POWER)];
 }
 const named = (root, pattern) => { let found = null; root.traverse(node => { if (!found && node.isMesh && pattern.test(node.name || node.parent?.name)) found = node; }); return found; };
 
 // Everything on and over the desk, live. `except` is the project its own viewer builds itself; the
 // projects of `detail` load in full, the rest in their light versions.
+// A screen drawn over the glass or panel it lies on: the XL's is 0.02 mm in front of its panel, the
+// camera's inside its glass, the Mini's 0.1 mm off its bezel, and from across the room those fought
+// in the depth buffer and flickered. Pulled forward in depth only, so nothing moves.
+const onTop = material => Object.assign(material, {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4});
 export async function furnish(scene, revision, {except = null, detail = []} = {}) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const load = id => loader.loadAsync(`models/${revision}/${id}/${detail.includes(id) ? 'assembly' : 'light'}.glb`).then(g => g.scene);
@@ -808,6 +972,9 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     // The three swerve modules, loading while the rest is built: their files, and whether they stand z-up.
     const swerves = Promise.all(SWERVES.map(([id, file, zUp]) => loader.loadAsync(file.replace('$', revision))
         .then(g => ({id, model: g.scene, zUp, parser: g.parser}), () => null)));
+    // The robots on the floor under the desk, building while the desk is dressed (the room adds them).
+    const reflection = roomReflection();
+    const floor = import('./floor-robots.js').then(m => m.floorRobots(loader, revision, DESK, reflection));
     strip(scene);
 
     board.updateMatrixWorld(true);
@@ -827,6 +994,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const surface = Object.assign(document.createElement('canvas'), {width: TRAIN_SCREEN.width, height: TRAIN_SCREEN.height});
     const train = createTrainScreen(surface);
     const texture = screenTexture(display, surface);
+    onTop(display.material);
     const glow = new T.PointLight(0x7f9cff, .04, .9, 2);
     glow.position.set(BOARD_X, BOARD_Y + .17, .12);
     scene.add(glow);
@@ -836,7 +1004,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
 
     // Its lead: pushed home in the inlet, then straight down the wall to the desk.
     const inlet = board.localToWorld(new T.Vector3(mm(INLET[0]), mm(INLET[1]), mm(INLET[2])));
-    const top = plugIn(scene, inlet, new T.Vector3(0, 1, 0));
+    const top = tailOf(plugIn(scene, inlet, new T.Vector3(0, 1, 0)));
     const wallZ = laneZ('trainui-xl');
     scene.add(tube(cablePath('trainui-xl', [top, top.clone().add(new T.Vector3(0, -.03, 0)), new T.Vector3(top.x, top.y - .12, wallZ),
         new T.Vector3(top.x, DESK_TOP + .05, wallZ), new T.Vector3(top.x - .004, LANE_Y + .004, wallZ)])));
@@ -860,6 +1028,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     ink.colorSpace = T.SRGBColorSpace; ink.magFilter = T.NearestFilter; ink.anisotropy = 8;
     const epaper = new T.Mesh(new T.PlaneGeometry(.0515, .0251), new T.MeshStandardMaterial({map: ink, emissiveMap: ink, emissive: 0xffffff, emissiveIntensity: .35, roughness: .85}));
     epaper.position.set(-.001, -.001, md / 2 + .0008);
+    onTop(epaper.material);
     mini.add(bezel, epaper);
     mini.position.set(MINI_X, SHELF.y + mh / 2 + .001, SHELF.depth / 2 + .005);
     mini.traverse(node => { node.castShadow = node.receiveShadow = !!node.isMesh; });
@@ -867,7 +1036,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     shelf(scene, loader);
     mini.updateMatrixWorld(true);
     // Its lead from the port on top over to the shelf's left end, then down the wall to the desk.
-    const miniTop = plugIn(scene, mini.localToWorld(new T.Vector3(0, mh / 2 + .001, 0)), new T.Vector3(0, -1, 0));
+    const miniTop = tailOf(plugIn(scene, mini.localToWorld(new T.Vector3(0, mh / 2 + .001, 0)), new T.Vector3(0, -1, 0)));
     const miniLane = laneZ('mini'), down = SHELF.x - SHELF.width / 2 - .012;
     scene.add(tube(cablePath('mini', [miniTop, miniTop.clone().add(new T.Vector3(0, .02, 0)), new T.Vector3(down + .015, miniTop.y + .025, .025),
         new T.Vector3(down, SHELF.y, miniLane), new T.Vector3(down, SHELF.y - .2, miniLane), new T.Vector3(down, DESK_TOP + .03, miniLane), new T.Vector3(down, LANE_Y + .003, miniLane)])));
@@ -877,7 +1046,42 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const ticks = [];
     // Star's body and the camera's case both in the same black nylon.
     for (const prop of [props.glowlings, props['digital-camera']]) prop?.traverse(node => { if (node.isMesh && (node.material.name === 'Case black PLA' || /^full.case$/.test(node.name))) node.material = nylon(); });
-    if (props['digital-camera']) { stand(props['digital-camera'], 'digital-camera'); scene.add(props['digital-camera']); cameraLead(scene, props['digital-camera']); }
+    // The two leads a click pulls out and pushes back in when their project is looked at (`plugs`):
+    // the plug slid out of its socket, the cable drawn again from it, and the device told as its own
+    // firmware finds out (`react`, after how long that takes).
+    const plugs = [];
+    // The plug slides out or in over 0.4 s, eased, its cable drawn again each frame; a click mid-way turns it back from where it is.
+    const pluggable = (id, lead, cable, made, react) => {
+        const home = lead.position.clone(), out = new T.Vector3(0, -1, 0).applyQuaternion(lead.quaternion).multiplyScalar(mm(16));
+        let plugged = true, told = 0, at = 0, from = 0, start = null;
+        ticks.push(time => {
+            if (start === null) return;
+            if (start < 0) start = time;
+            const k = Math.min(1, (time - start) / 400);
+            at = from + ((plugged ? 0 : 1) - from) * k * k * (3 - 2 * k);
+            lead.position.copy(home).addScaledVector(out, at); lead.updateMatrixWorld(true);
+            made.removeFromParent(); made.geometry.dispose(); made = cable(); scene.add(made);
+            if (k === 1) start = null;
+        });
+        plugs.push({id, lead, get cable() { return made; }, get plugged() { return plugged; }, toggle() {
+            plugged = !plugged; from = at; start = -1;
+            const now = ++told; react(plugged, fn => now === told && fn());
+        }});
+    };
+    if (props['digital-camera']) {
+        const camera = props['digital-camera'];
+        stand(camera, 'digital-camera'); scene.add(camera);
+        const {lead, cable, made} = cameraLead(scene, camera);
+        let lcd = null; camera.traverse(node => { if (node.name === 'lcd_screen') lcd = node; });
+        if (lcd) {
+            const canvas = Object.assign(document.createElement('canvas'), {width: 320, height: 240});
+            const screen = cameraScreen(canvas), map = screenTexture(lcd, canvas); onTop(lcd.material);
+            ticks.push(time => { if (screen.update(time)) map.needsUpdate = true; });
+            // Its firmware reads the battery: a step in it over 100 mV and it shows "--%" while it settles (3 s),
+            // then its estimate, about 96% on USB and about 40% on the cell. Charging is the board's blue LED only.
+            pluggable('digital-camera', lead, cable, made, (on, later) => { screen.settle(); setTimeout(() => later(() => screen.battery(on ? 96 : 40)), 3000); });
+        }
+    }
     if (props.glowlings) {
         const star = props.glowlings;
         // Its carabiner turned about its bend (x 0, y 60.5, z -6.4 mm, as in Star's own viewer) to
@@ -900,14 +1104,21 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         const size = body.getSize(new T.Vector3());
         holder.add(starStand(tall, Math.max(size.x, size.z) / 2 + .01));
         holder.position.copy(hook); holder.rotation.y = turned; scene.add(holder);
+        // Picked by Star itself and its stand, not the box round them (`picked`).
+        star.userData.hit = [star, holder];
         const face = named(star, /^TFT.screen/i);
+        // Plugged in it charges: green eyes and bubbles. Its BatteryState sees the voltage step either way
+        // in a couple of polls, about a second; unplugged, the charge plays out and its own eyes come back.
+        let eyes = null;
         if (face) import('./glowlings-face.js').then(m => {
             const canvas = Object.assign(document.createElement('canvas'), {width: 240, height: 240});
-            const eyes = m.createStarFace(canvas), map = screenTexture(face, canvas);
+            eyes = m.createStarFace(canvas); eyes.setCharging(true);
+            const map = screenTexture(face, canvas);
             ticks.push(time => { eyes.update(time); map.needsUpdate = true; });
         });
-        const tail = plugIn(scene, star.localToWorld(new T.Vector3(mm(.1), mm(4.1), mm(3.25))), new T.Vector3(0, 1, 0).applyQuaternion(star.quaternion), 0x1b1b1f);
-        scene.add(tube(cablePath('glowlings', starDrop(tail, holder)), mm(1.75), 0x1b1b1f));
+        const lead = plugIn(scene, star.localToWorld(new T.Vector3(mm(.1), mm(4.1), mm(3.25))), new T.Vector3(0, 1, 0).applyQuaternion(star.quaternion), 0x1b1b1f);
+        const cable = () => tube(cablePath('glowlings', starDrop(tailOf(lead), holder)), mm(1.75), 0x1b1b1f), made = cable(); scene.add(made);
+        pluggable('glowlings', lead, cable, made, (on, later) => setTimeout(() => later(() => eyes?.setCharging(on)), 1000));
     }
     // Both MotionModules on the mat, turned 45° each way with their Pis' ends toward the wall, a
     // brushed gearmotor on each motor driver and two servos on the servo board.
@@ -918,13 +1129,14 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         printedCase(model);
         model.userData.size = new T.Box3().setFromObject(model).getSize(new T.Vector3());
         lay(model, x, z, turn); scene.add(model);
-        wireModule(model, loader, MOTORS[id], id === 'motion-module' ? ['2004-0025-0001', '2000-0025-0003'] : ['2004-0025-0002'], id === 'motion-module' ? 0 : -53.3);
+        // The full module's servos lay across the Mini, so it has none out; the Mini's lies at 45°, in
+        // from the desk's front edge (world x, z and the way its length points).
+        wireModule(model, loader, MOTORS[id], id === 'motion-module' ? [] : [['2004-0025-0002', [.45, .55, 45]]], id === 'motion-module' ? 0 : -53.3);
     }
 
     // The swerve modules in a row in the middle of the mat, each lying on its side with its wheel
     // turned face-on to the viewer, finished as their real metals and plastics (finish.js),
     // reflecting the room. Their motor leads and zip ties are left off: the desk shows the modules.
-    const reflection = roomReflection();
     for (const item of await swerves) {
         if (!item) continue;
         const {id, model, zUp, parser} = item;
@@ -964,6 +1176,8 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
             model.traverse(node => { if (node.isMesh && named(node, parts)) at.expandByObject(node); });
             if (at.getCenter(new T.Vector3()).z < new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).z) tip.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI));
         }
+        // Let go on the mat, it tips over on to the face its weight sits over (`settle`).
+        tip.quaternion.premultiply(settle(holder));
         holder.rotation.y = turn; holder.updateMatrixWorld(true);
         const box = new T.Box3().setFromObject(holder);
         holder.position.set(x - (box.min.x + box.max.x) / 2, DESK_TOP + MAT - box.min.y, z - (box.min.z + box.max.z) / 2);
@@ -990,14 +1204,85 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const trainui = [board, mini];
     // `about` is what the sidebar names while it is looked at: the Minis are their own.
     const pick = [{id: 'trainui-xl', box: caseBox, object: trainui}, {id: 'trainui-xl', about: 'trainui-mini', box: new T.Box3().setFromObject(caseMesh), object: trainui}];
-    for (const [id, model] of Object.entries(props)) pick.push({id: id === 'motion-module-mini' ? 'motion-module' : id, about: id === 'motion-module' ? 'motionmodule' : id, box: ownBox(model), object: model});
-    return {board, box, mini, trainui, display, epaper, caseMesh, caseBox, props, pick, update};
+    for (const [id, model] of Object.entries(props)) pick.push({id: id === 'motion-module-mini' ? 'motion-module' : id, about: id === 'motion-module' ? 'motionmodule' : id, box: ownBox(model), object: model, hit: model.userData.hit});
+    return {board, box, mini, trainui, display, epaper, caseMesh, caseBox, props, pick, plugs, update, floor};
 }
 // The swerve modules on the desk: viewer id, file ($ the revision), z-up, and where (x, z, turn).
 // Every project on the desk is first looked at where it lies, and opened on a second click; the
 // swerve pods, which have no room of their own, are picked up there and then (`openHere`).
 export const visitFirst = () => true;
 const isPod = id => SWERVES.some(s => s[0] === id);
+// How a thing set down on a flat floor comes to rest, as gravity tips it: it stands on its lowest points,
+// and while its centre of mass (each part weighed by the volume of its box) is not over the polygon those
+// points make, it rolls about that polygon's nearest edge or corner, toward the centre of mass, until another
+// point comes down to the floor; stopped when the centre is over three or more of them. Quasi-static: no
+// bounce or slide, the face it ends on is the one gravity takes it to. The turn (about the world's axes,
+// `object` standing unturned) that takes it there.
+function settle(object) {
+    object.updateMatrixWorld(true);
+    const points = [], com = new T.Vector3(), m = new T.Matrix4(), one = new T.Matrix4(), v = new T.Vector3(), box = new T.Box3(), size = new T.Vector3();
+    let mass = 0;
+    object.traverse(node => {
+        if (!node.isMesh || !node.visible || node.userData.shell || !node.geometry.attributes.position) return;
+        const at = node.geometry.attributes.position;
+        if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+        for (let k = 0; k < (node.isInstancedMesh ? node.count : 1); k++) {
+            m.copy(node.matrixWorld);
+            if (node.isInstancedMesh) { node.getMatrixAt(k, one); m.multiply(one); }
+            for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(m); points.push(v.x, v.y, v.z); }
+            box.copy(node.geometry.boundingBox).applyMatrix4(m).getSize(size);
+            const w = Math.max(size.x, .001) * Math.max(size.y, .001) * Math.max(size.z, .001);
+            com.addScaledVector(box.getCenter(v), w); mass += w;
+        }
+    });
+    const turn = new T.Quaternion();
+    if (!mass) return turn;
+    com.divideScalar(mass);
+    const n = points.length / 3, up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), p = new T.Vector3(), pivot = new T.Vector3();
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    for (let step = 0; step < 40; step++) {
+        let low = Infinity;
+        for (let i = 1; i < points.length; i += 3) low = Math.min(low, points[i]);
+        // The points on the floor (within half a millimetre), and the polygon round them.
+        const feet = [];
+        for (let i = 0; i < n; i++) if (points[i * 3 + 1] < low + .0005) feet.push([points[i * 3], points[i * 3 + 2]]);
+        feet.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const hull = [];
+        for (const pass of [feet, [...feet].reverse()]) {
+            const start = hull.length;
+            for (const f of pass) { while (hull.length >= start + 2 && cross(hull.at(-2), hull.at(-1), f) <= 0) hull.pop(); hull.push(f); }
+            hull.pop();
+        }
+        if (!hull.length) hull.push(feet[0]);
+        const c = [com.x, com.z];
+        if (hull.length >= 3 && hull.every((a, i) => cross(a, hull[(i + 1) % hull.length], c) >= 0)) break;
+        // The nearest point of the polygon's edge to the centre, and the way from it to the centre.
+        let best = hull[0], far = Infinity;
+        hull.forEach((a, i) => {
+            const b = hull[(i + 1) % hull.length], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
+            const t = l ? T.MathUtils.clamp(((c[0] - a[0]) * dx + (c[1] - a[1]) * dz) / l, 0, 1) : 0, e = [a[0] + dx * t, a[1] + dz * t];
+            const d = Math.hypot(c[0] - e[0], c[1] - e[1]); if (d < far) { far = d; best = e; }
+        });
+        if (far < 1e-6) break; // balanced on an edge or a corner: it stays
+        const way = new T.Vector3(c[0] - best[0], 0, c[1] - best[1]).normalize(), axis = up.clone().cross(way);
+        pivot.set(best[0], low, best[1]);
+        // Rolled toward the centre, the first point it brings down to the floor.
+        let angle = Math.PI / 2;
+        for (let i = 0; i < n; i++) {
+            p.set(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]).sub(pivot);
+            const u = p.dot(way);
+            if (u > 1e-5) angle = Math.min(angle, Math.atan2(Math.max(p.y, 0), u));
+        }
+        angle = Math.max(angle, 1e-4);
+        q.setFromAxisAngle(axis, angle); turn.premultiply(q);
+        for (let i = 0; i < n; i++) {
+            p.set(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]).sub(pivot).applyQuaternion(q).add(pivot);
+            points[i * 3] = p.x; points[i * 3 + 1] = p.y; points[i * 3 + 2] = p.z;
+        }
+        com.sub(pivot).applyQuaternion(q).add(pivot);
+    }
+    return turn;
+}
 // A mesh holding a pod's two flat plates (and whatever else came in its body) split into its
 // solids: the plate nearer the wheel keeps its own colour, finished as aluminium; the one farther
 // from it (wheel, in the mesh's own frame) is clear acrylic.
@@ -1013,7 +1298,8 @@ function splitPlates(mesh, wheel, envMap) {
     const flat = shells.filter(shell => shell.plate).sort((a, b) => a.far - b.far);
     if (flat.length < 2) return;
     const top = flat.at(-1);
-    const clear = new T.MeshPhysicalMaterial({color: 0xe8eef1, roughness: .05, metalness: 0, clearcoat: 1, transparent: true, opacity: .22, depthWrite: false, envMap, side: T.DoubleSide});
+    // Smoked acrylic, grey and only half see-through: clear, the pods read as empty frames.
+    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide});
     const parent = mesh.parent;
     for (const shell of shells) {
         const part = new T.Mesh(shell.geometry, shell === top ? clear : mesh.material);
@@ -1087,8 +1373,9 @@ function finishDiffPod(model, envMap) {
     const box = node => new T.Box3().setFromObject(node);
     const meshes = []; model.traverse(node => { if (node.isMesh) meshes.push(node); });
     const under = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
-    const clear = new T.MeshPhysicalMaterial({color: 0xe8eef1, roughness: .05, metalness: 0, clearcoat: 1, transparent: true, opacity: .22, depthWrite: false, envMap, side: T.DoubleSide});
-    const tinted = new T.MeshPhysicalMaterial({color: 0x9aa3ab, roughness: .05, metalness: 0, clearcoat: 1, transparent: true, opacity: .38, depthWrite: false, envMap, side: T.DoubleSide});
+    // Smoked acrylic, grey and only half see-through: clear, the pods read as empty frames.
+    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide});
+    const tinted = new T.MeshPhysicalMaterial({color: 0x2c3137, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .7, depthWrite: false, envMap, side: T.DoubleSide});
     const steel = new T.MeshStandardMaterial({color: 0xb9bdc3, roughness: .3, metalness: 1, envMap});
     steel.userData.finish = 'steel';
     let top = null, bottom = null;
@@ -1224,8 +1511,9 @@ const DRIVERS = [[56, -1], [56, 1], [112, -1], [112, 1]]; // slot's low x, side 
 const MOTORS = {
     // World x, z and heading of each. The full module, at the back, keeps one motor on each of two
     // drivers, behind and beside it; the Mini's four lie fanned out round it at the desk's right end.
-    'motion-module': [[], [[.2, .19, 175]], [], [[.47, .16, 5]]],
-    'motion-module-mini': [[[.29, .53, 185], [.3, .43, 170]], [[.54, .36, 80], [.55, .52, 100]]]};
+    // (Those that lay behind the goBILDA pod or across the other module were taken off.)
+    'motion-module': [[], [], [], [[.47, .16, 5]]],
+    'motion-module-mini': [[[.29, .53, 185]], [[.54, .36, 80], [.55, .52, 100]]]};
 // The 5203's parts by name: yellow can (its jacket and the can under it, yellow all round), black
 // encoder cap, aluminium gearbox, steel shafts.
 const metal = (color, roughness, metalness = 1) => new T.MeshStandardMaterial({color, roughness, metalness});
@@ -1329,8 +1617,10 @@ function wireModule(model, loader, motors, servos, shift) {
     const header = [156.8 + shift, 159.3 + shift, 161.9 + shift], end = 196 + shift;
     const plugged = [];
     model.traverse(node => { if (/^Futaba/.test(node.name) && !plugged.length) plugged.push(node); });
-    servos.forEach((file, channel) => {
-        const y = 5.6 - channel * 2.54, [sx, sy, turn] = [[end + 40, 30, .5], [end + 44, -36, -.8]][channel], [bottom, grommet] = SERVOS[file];
+    servos.forEach(([file, [wx, wz, degrees]], channel) => {
+        const spot = model.worldToLocal(new T.Vector3(wx, DESK_TOP, wz)).multiplyScalar(1000), a = T.MathUtils.degToRad(degrees);
+        const way = new T.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(model.matrixWorld.clone().invert());
+        const y = 5.6 - channel * 2.54, [sx, sy, turn] = [spot.x, spot.y, Math.atan2(way.y, way.x)], [bottom, grommet] = SERVOS[file];
         if (channel && plugged[0]) {
             const plug = plugged[0].clone(), into = model.worldToLocal(plugged[0].getWorldPosition(new T.Vector3())).add(new T.Vector3(0, u(-2.54), 0));
             plugged[0].parent.add(plug); plug.position.copy(plug.parent.worldToLocal(model.localToWorld(into)));
@@ -1431,23 +1721,122 @@ export function cameraCable(tail, {left, back}) {
         // Back past the camera's left end, along the mat's left edge, to the desk's back edge.
         new T.Vector3(-.635, flat, Math.min(turn.z - .03, .3)), new T.Vector3(-.635, LANE_Y + .001, .12)]);
 }
+// The camera's screen as its firmware draws it (assets/digital-camera-viewfinder.webp): the card's use and
+// the battery across the top, the live picture under corner marks and a cross, the buttons' uses along the
+// bottom. The picture is a dim stand-in for the desk in front of it, its sensor noise moving.
+function cameraScreen(canvas) {
+    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+    let percent = 96, drawn = -1e9, changed = true;
+    const draw = () => {
+        const sky = g.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#3a3833'); sky.addColorStop(.55, '#55493a'); sky.addColorStop(.56, '#6b5440'); sky.addColorStop(1, '#3d2e22');
+        g.fillStyle = sky; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .06})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+        g.fillStyle = '#000'; g.fillRect(0, 0, W, 24); g.fillRect(0, H - 24, W, 24);
+        g.font = '15px monospace'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 2;
+        // The card, then what is on it; the battery and its estimate at the right.
+        g.beginPath(); g.moveTo(8, 6); g.lineTo(17, 6); g.lineTo(21, 10); g.lineTo(21, 19); g.lineTo(8, 19); g.closePath(); g.stroke();
+        g.fillText('1.7M/31.3G', 28, 13);
+        const text = percent === null ? '--%' : `~${percent}%`, tw = g.measureText(text).width, bx = W - tw - 40;
+        g.strokeRect(bx, 6, 24, 13); g.fillRect(bx + 24, 10, 3, 5);
+        if (percent !== null) g.fillRect(bx + 2, 8, 20 * percent / 100, 9);
+        g.fillText(text, W - tw - 8, 13);
+        // The frame's corners and its middle.
+        const m = 30, l = 22, top = 24 + 14, bottom = H - 24 - 14;
+        g.strokeStyle = 'rgba(255,255,255,.85)';
+        for (const [x, y, dx, dy] of [[m, top, 1, 1], [W - m, top, -1, 1], [m, bottom, 1, -1], [W - m, bottom, -1, -1]]) { g.beginPath(); g.moveTo(x + dx * l, y); g.lineTo(x, y); g.lineTo(x, y + dy * l); g.stroke(); }
+        g.beginPath(); g.moveTo(W / 2 - 9, H / 2); g.lineTo(W / 2 + 9, H / 2); g.moveTo(W / 2, H / 2 - 9); g.lineTo(W / 2, H / 2 + 9); g.stroke();
+        g.fillStyle = '#fff'; g.fillText('OK Shutter', 8, H - 12);
+        const home = '^ Home'; g.fillText(home, W - g.measureText(home).width - 8, H - 12);
+    };
+    return {
+        update(time) { if (!changed && time - drawn < 400) return false; drawn = time; changed = false; draw(); return true; },
+        settle() { percent = null; changed = true; },
+        battery(value) { percent = value; changed = true; },
+    };
+}
 // On the desk in the other viewers: the camera's lead plugged into its socket, its cable to the strip.
 export function cameraLead(scene, camera) {
     const lead = usbLead([0, 0, 0], 0x1b1b1f);
     poseLead(lead, 0); lead.userData.cable.visible = false;
     seatCameraLead(lead, camera); scene.attach(lead); lead.updateMatrixWorld(true);
-    const tail = lead.localToWorld(lead.userData.plug.position.clone().add(new T.Vector3(0, mm(-24), 0)));
-    scene.add(tube(cameraCable(tail, lead.userData), mm(1.75), 0x1b1b1f));
+    const cable = () => tube(cameraCable(lead.localToWorld(lead.userData.plug.position.clone().add(new T.Vector3(0, mm(-24), 0))), lead.userData), mm(1.75), 0x1b1b1f);
+    const made = cable(); scene.add(made);
+    return {lead, cable, made};
 }
 
 // Where a click lands among the desk's projects: the nearest box the ray goes through.
-// A project under the pointer is outlined: each of its meshes gets a back-faced shell pushed out
-// along its normals a fixed few pixels on the screen, built the first time and kept.
-const shells = new Map(), shellMaterial = new T.MeshBasicMaterial({color: 0xc9b8ff, side: T.BackSide, toneMapped: false});
+// A project under the pointer is outlined round its outside only. Each separate piece of each of its
+// meshes is wrapped in its convex hull, so a plate's pockets and holes are filled; the hulls mark the
+// stencil wherever they cover the screen, and a back-faced copy of them pushed out along its normals a
+// fixed few pixels on the screen is drawn only off that mark: a line round the whole, none inside it.
+// Built the first time and kept.
+const hulls = new WeakMap();
+function hullOf(geometry) {
+    if (hulls.has(geometry)) return hulls.get(geometry);
+    const pos = geometry.attributes.position, n = pos.count, index = geometry.index;
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox.getSize(new T.Vector3()).length() || 1, q = size * 1e-5;
+    // Corners at the same place welded, then each triangle's corners joined: the pieces.
+    const key = new Map(), weld = new Int32Array(n), first = [];
+    for (let i = 0; i < n; i++) {
+        const k = `${Math.round(pos.getX(i) / q)},${Math.round(pos.getY(i) / q)},${Math.round(pos.getZ(i) / q)}`;
+        let w = key.get(k);
+        if (w === undefined) { key.set(k, w = first.length); first.push(i); }
+        weld[i] = w;
+    }
+    const parent = Int32Array.from(first, (_, i) => i);
+    const find = a => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; };
+    const corner = index ? i => weld[index.getX(i)] : i => weld[i], count = index ? index.count : n;
+    for (let t = 0; t + 2 < count; t += 3) { const a = find(corner(t)); parent[find(corner(t + 1))] = a; parent[find(corner(t + 2))] = a; }
+    const pieces = new Map();
+    first.forEach((i, w) => { const r = find(w); if (!pieces.has(r)) pieces.set(r, []); pieces.get(r).push(new T.Vector3().fromBufferAttribute(pos, i)); });
+    const positions = [], normals = [], indices = [];
+    for (const points of pieces.values()) {
+        if (points.length < 4) continue;
+        // (A piece of tens of thousands of corners is wrapped round a sample of them.)
+        const step = Math.ceil(points.length / 20000), use = step > 1 ? points.filter((_, i) => i % step === 0) : points;
+        let hull;
+        try { hull = new ConvexHull().setFromPoints(use); } catch { continue; }
+        const at = new Map(), base = positions.length / 3;
+        const vertex = point => {
+            let i = at.get(point);
+            if (i === undefined) { at.set(point, i = base + at.size); positions.push(point.x, point.y, point.z); normals.push(0, 0, 0); }
+            return i;
+        };
+        for (const face of hull.faces) {
+            const ring = []; let edge = face.edge;
+            do { ring.push(vertex(edge.head().point)); edge = edge.next; } while (edge !== face.edge);
+            for (const i of ring) { normals[i * 3] += face.normal.x * face.area; normals[i * 3 + 1] += face.normal.y * face.area; normals[i * 3 + 2] += face.normal.z * face.area; }
+            for (let k = 1; k + 1 < ring.length; k++) indices.push(ring[0], ring[k], ring[k + 1]);
+        }
+    }
+    let made = null;
+    if (indices.length) {
+        made = new T.BufferGeometry();
+        made.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+        made.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+        const normal = made.attributes.normal, v = new T.Vector3();
+        for (let i = 0; i < normal.count; i++) { v.fromBufferAttribute(normal, i).normalize(); normal.setXYZ(i, v.x, v.y, v.z); }
+        made.setIndex(indices);
+    }
+    hulls.set(geometry, made);
+    return made;
+}
+const shells = new Map(), shellMaterial = new T.MeshBasicMaterial({color: 0xc9b8ff, side: T.BackSide, toneMapped: false,
+    stencilWrite: true, stencilRef: 1, stencilFunc: T.NotEqualStencilFunc, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp, stencilZPass: T.KeepStencilOp});
+const maskMaterial = new T.MeshBasicMaterial({colorWrite: false, depthWrite: false, depthTest: false, side: T.DoubleSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilFail: T.ReplaceStencilOp, stencilZFail: T.ReplaceStencilOp, stencilZPass: T.ReplaceStencilOp});
 shellMaterial.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
-        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
-        mvPosition.xyz += normalize(normalMatrix * normal) * -mvPosition.z * .0035;
+        vec4 mvPosition = vec4(transformed, 1.0);
+        vec3 outward = normal;
+        #ifdef USE_INSTANCING
+            mvPosition = instanceMatrix * mvPosition;
+            outward = mat3(instanceMatrix) * outward;
+        #endif
+        mvPosition = modelViewMatrix * mvPosition;
+        mvPosition.xyz += normalize(normalMatrix * outward) * -mvPosition.z * .0035;
         gl_Position = projectionMatrix * mvPosition;`);
 };
 let outlined = null;
@@ -1457,18 +1846,31 @@ export function outline(object) {
     for (const shell of shells.get(outlined) || []) shell.visible = false;
     outlined = object;
     if (!object) return;
-    if (!shells.has(object)) {
+    // (A robot on the floor trades the meshes it loaded with for its working ones: shells on the old are dropped.)
+    const inside = shell => { for (let n = shell; n; n = n.parent) if (n === object) return true; return false; };
+    if (!shells.has(object) || !Array.isArray(object) && !shells.get(object).every(inside)) {
         const meshes = [];
         // Only the project itself: not what is plugged into it (userData.extra), nor its shells.
         const walk = node => {
             if (node.userData.extra || node.userData.shell) return;
-            if (node.isMesh && !node.isInstancedMesh && node.geometry.attributes.normal) meshes.push(node);
+            if (node.isMesh && node.geometry.attributes.normal) meshes.push(node);
             node.children.forEach(walk);
         };
         [object].flat().forEach(walk);
-        const made = meshes.map(node => {
-            const shell = new T.Mesh(node.geometry, shellMaterial);
-            shell.userData.shell = true; shell.raycast = () => {}; node.add(shell); return shell;
+        const made = meshes.flatMap(node => {
+            const hull = hullOf(node.geometry);
+            // A flat piece (a screen) has no hull: it marks the stencil with itself, so no line crosses it.
+            const layers = hull ? [[maskMaterial, 1, hull], [shellMaterial, 2, hull]] : [[maskMaterial, 1, node.geometry]];
+            return layers.map(([material, order, hull]) => {
+                let shell;
+                if (node.isInstancedMesh) {
+                    // On the instances' own matrices, as many as are drawn.
+                    shell = new T.InstancedMesh(hull, material, node.instanceMatrix.count);
+                    shell.instanceMatrix = node.instanceMatrix; shell.frustumCulled = false;
+                    shell.onBeforeRender = () => { shell.count = node.count; };
+                } else shell = new T.Mesh(hull, material);
+                shell.renderOrder = order; shell.userData.shell = true; shell.raycast = () => {}; node.add(shell); return shell;
+            });
         });
         shells.set(object, made);
     }
@@ -1482,23 +1884,33 @@ function ownBox(object) {
     walk(object);
     return box;
 }
+// How far along the ray an item is met, or Infinity: one with its own shape (`hit`) only on it, the rest on their box.
+const reachOf = (ray, item, at = new T.Vector3()) => item.hit ? ray.intersectObjects(item.hit, true)[0]?.distance ?? Infinity
+    : ray.ray.intersectBox(item.box, at) ? at.distanceTo(ray.ray.origin) : Infinity;
 export function picked(ray, pick) {
     let best = null, nearest = Infinity;
-    const at = new T.Vector3();
-    for (const item of pick) if (ray.ray.intersectBox(item.box, at)) { const d = at.distanceTo(ray.ray.origin); if (d < nearest) { nearest = d; best = item; } }
+    for (const item of pick) { const d = reachOf(ray, item); if (d < nearest) { nearest = d; best = item; } }
     return best;
 }
 // What the first frames would do all at once, done before the view starts to move, while the
 // last viewer's still is up: the shaders compiled (in parallel where the browser can), every texture
 // uploaded and the shadows drawn, in one frame no one sees. Otherwise the glide in stuttered.
 export async function warm(gl, scene, camera) {
-    // The pictures and props still loading come in first (but no more than 3 s is waited for them).
-    const cap = new Promise(done => setTimeout(done, 3000));
+    // The pictures and props still loading come in first: every project is drawn in the first frame,
+    // none popping in later (no more than 20 s is waited, for a file that never comes).
+    const cap = new Promise(done => setTimeout(done, 20000));
     while (settling.length) await Promise.race([Promise.all(settling.splice(0)), cap]);
     await gl.compileAsync(scene, camera);
+    const textures = new Set();
     scene.traverse(node => {
-        for (const material of [node.material ?? []].flat()) for (const key in material) if (material[key]?.isTexture) gl.initTexture(material[key]);
+        for (const material of [node.material ?? []].flat()) for (const key in material) if (material[key]?.isTexture) textures.add(material[key]);
     });
+    // A few at a time, letting frames through: all at once they held the page up for a third of a second.
+    let since = performance.now();
+    for (const texture of textures) {
+        gl.initTexture(texture);
+        if (performance.now() - since > 25) { await new Promise(done => setTimeout(done)); since = performance.now(); }
+    }
     gl.shadowMap.needsUpdate = true;
     gl.render(scene, camera);
 }
@@ -1511,20 +1923,28 @@ export function fadeIn(canvas) {
 // Leaving for another project on the desk: the view flies in toward it first...
 // A swerve pod looked at already is lifted off the desk toward the view (`carry`) and held there,
 // the view standing back far enough to take it whole.
+const NEIGHBOURS = .6; // m of desk a first look takes in across
 export function flight(item, camera, lift = false) {
     const target = item.box.getCenter(new T.Vector3()), size = item.box.getSize(new T.Vector3()).length();
-    const eye = camera.position.clone().sub(target).setLength(Math.max(.2, size * 1.8)).add(target);
+    // A first look takes in a stretch of the desk, a part of the projects either side showing, to step on to.
+    const across = !lift && camera.fov ? NEIGHBOURS / 2 / (Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) : 0;
+    const eye = camera.position.clone().sub(target).setLength(Math.max(.2, size * 1.8, across)).add(target);
     const trip = {id: item.id, about: item.about || item.id, target, eye, start: performance.now()};
-    if (lift && isPod(item.id) && item.object?.isObject3D) {
+    // Off to its own viewer from looking at it already: that look stood where this one would, so
+    // the view held still the whole flight and then the page changed. It pushes in instead.
+    const held = isPod(item.id) || HELD.includes(item.id);
+    if (lift && !held) eye.sub(target).multiplyScalar(.6).add(target);
+    if (lift && held && item.object?.isObject3D) {
         const holder = item.object, from = holder.position.clone();
-        const rise = camera.position.clone().sub(target).multiplyScalar(.35).add(new T.Vector3(0, size * .5, 0));
+        // (The camera and Star, small and looked at close already, come most of the way to the view.)
+        const rise = camera.position.clone().sub(target).multiplyScalar(isPod(item.id) ? .35 : .6).add(new T.Vector3(0, size * .5, 0));
         eye.sub(target).setLength(Math.max(.25, size * 2)).add(target).add(rise); target.add(rise);
         trip.holder = holder;
         // Steered or its wheel turned by hand, it comes back straight as it rises (`unwind`), not at once.
         const rig = holder.userData.rig;
         trip.turned = [rig?.steer, rig?.wheel].filter(Boolean).map(part => [part.pivot, part.pivot.quaternion.clone()]);
         trip.carry = t => { holder.position.copy(from).addScaledVector(rise, t * t * (3 - 2 * t)); holder.updateMatrixWorld(true); };
-        // The coax and A301 modules run their viewer's simulation (`simulate`): the view holds still
+        // The modules run their viewer's simulation (`simulate`): the view holds still
         // while the module flies up into the simulation's opening pose in front of it.
         if (SIMULATED.includes(item.id)) {
             trip.sim = true; trip.rest = {p: from, q: holder.quaternion.clone()};
@@ -1533,7 +1953,11 @@ export function flight(item, camera, lift = false) {
     }
     return trip;
 }
-const SIMULATED = ['swerve', 'kiwi-pod'];
+const SIMULATED = ['swerve', 'kiwi-pod', 'gobilda-swerve'];
+// Looked at, a second click brings these to the viewer and holds them there, as a pod is held, their card beside them.
+const HELD = ['glowlings', 'digital-camera'];
+// The viewers that are this room (viewer.js opens them with room3d).
+export const ROOMS = ['trainui-xl', 'motion-module'];
 const STRAIGHT = new T.Quaternion();
 function unwind(trip, k) {
     if (trip.unwound) return;
@@ -1542,8 +1966,8 @@ function unwind(trip, k) {
 }
 // Each frame of a trip: a pod being lifted rises, and once up its own viewer opens over the room
 // (`openHere`) rather than the page leaving for it; closed, it is set back down. Says 'land' when
-// the page should go on to the trip's viewer after all, 'end' when the trip is over, 'idle' while
-// the viewer is up and the room behind it needs no frames.
+// a trip into the other room (`ROOMS`) has arrived, 'end' when the trip is over, and null otherwise,
+// the room behind a viewer drawing on at thirty frames a second.
 export function carryOn(trip, canvas, camera, still = false) {
     const now = performance.now(), t = still ? 1 : Math.min(1, (now - trip.start) / FLIGHT_MS);
     if (!trip.carry) return t >= 1 ? 'land' : null;
@@ -1557,7 +1981,8 @@ export function carryOn(trip, canvas, camera, still = false) {
     }
     trip.carry(t); unwind(trip, t);
     if (t >= 1) openHere(trip, canvas, camera);
-    if (trip.held) turnHeld(trip, trip.turn);
+    // Scrolled, it turns round (`spin`, eased).
+    if (trip.held) { trip.spun += (trip.spin - trip.spun) * .2; turnHeld(trip, trip.turn + trip.spun); }
     // Held, it steers to and fro through most of a turn each way while its wheel runs.
     const {steer, wheel} = trip.rig || {};
     if (wheel) { const dt = Math.min(.05, (now - (trip.ran || now)) / 1000); trip.ran = now; wheel.pivot.rotateOnAxis(wheel.axle, dt * 9); }
@@ -1574,14 +1999,14 @@ async function simulatedParts(model, id, parser, revision) {
         id === 'kiwi-pod' ? fetch(`models/${revision}/kiwi-v2/joints.json`).then(r => r.json()) : null]);
     const own = new Set();
     model.traverse(node => own.add(node));
-    const {root, parts, batches} = readAssembly({scene: model, parser}, {id, imported: id === 'kiwi-pod'});
+    const {root, parts, batches} = readAssembly({scene: model, parser}, {id, imported: id !== 'swerve'});
     // The model's frame as it was read (turned upright about x), which the parts are placed in.
     const read = model.matrix.clone();
     const added = [];
     model.traverse(node => { if (!own.has(node)) added.push(node); });
     added.forEach(node => node.removeFromParent());
-    // (As the viewer: the coax pod's simulation takes the Kiwi V2's first pod.)
-    const sim = joints ? createImportedSimulation(id, joints.slice(0, 1), batches, root.box, new T.Scene(), parts) : createSimulation(id, batches, root.box, new T.Scene());
+    // (As the viewer: the coax pod's simulation takes the Kiwi V2's first pod; the differential's has none.)
+    const sim = id !== 'swerve' ? createImportedSimulation(id, joints?.slice(0, 1) || [], batches, root.box, new T.Scene(), parts) : createSimulation(id, batches, root.box, new T.Scene());
     const rig = new T.Group();
     rig.matrixAutoUpdate = false; rig.matrix.copy(read).invert();
     model.add(rig);
@@ -1612,6 +2037,28 @@ const simOf = holder => holder.children[0]?.children[0]?.userData.sim;
 // the wheel or anything in its drive spins the drive, anything else steers the module. A click (a
 // press that moves under 6 px) opens it (`open`): its simulation or, with none, held up in the view.
 // Presses in its box are the module's, never the view's.
+// How a drag of `piece`, grabbed at `point`, turns it: the viewer's gain (inspection.js), an
+// angle per pixel along the way the grabbed point moves on the screen as the part turns. `sim` is
+// a module's or a floor robot's hand: {sim, rig, pose, module?}.
+export function grabber(canvas, camera, sim, piece, point) {
+    const m = piece.spinModule || piece.steerModule || piece.pivotModule || sim.module, spin = !!piece.spinModule;
+    const joint = piece.dragJoint || (spin ? (m.axle || m.wheel) : (m.hinge || m.steer));
+    const parent = joint.parent?.matrix || sim.sim.body, world = sim.rig.matrixWorld;
+    const origin = joint.origin.clone().applyMatrix4(parent).applyMatrix4(world);
+    const axis = joint.axis.clone().transformDirection(parent).transformDirection(world);
+    const tangent = axis.cross(point.clone().sub(origin));
+    const a = point.clone().project(camera), b = point.clone().add(tangent).project(camera);
+    const gain = new T.Vector2((b.x - a.x) * canvas.clientWidth / 2, (a.y - b.y) * canvas.clientHeight / 2);
+    if (gain.length() < 16) gain.set(60, 0);
+    gain.multiplyScalar((spin ? piece.driveRatio ?? 1 : piece.pivotModule ? m.outward : 1) / gain.lengthSq());
+    const from = spin ? m.spin : m.angle;
+    // A mecanum channel swings out on its hinge no further than the viewer lets it: 65°.
+    return (dx, dy) => {
+        const to = from + dx * gain.x + dy * gain.y;
+        if (spin) m.spin = to; else m.angle = m.hinge ? T.MathUtils.clamp(to, 0, T.MathUtils.degToRad(65)) : to;
+        sim.pose();
+    };
+}
 export function handleModule(canvas, camera, pick, peekId, open) {
     const ray = new T.Raycaster(), at = new T.Vector2();
     let press = null;
@@ -1622,23 +2069,8 @@ export function handleModule(canvas, camera, pick, peekId, open) {
         ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
         return ray.ray.intersectsBox(item.box) ? item : null;
     };
-    // How a drag of `piece`, grabbed at `point`, turns it: the viewer's gain (inspection.js), an
-    // angle per pixel along the way the grabbed point moves on the screen as the part turns.
-    const grab = (sim, piece, point) => {
-        const m = piece.spinModule || piece.steerModule || sim.module, spin = !!piece.spinModule;
-        const joint = piece.dragJoint || (spin ? (m.axle || m.wheel) : m.steer);
-        const parent = joint.parent?.matrix || sim.sim.body, world = sim.rig.matrixWorld;
-        const origin = joint.origin.clone().applyMatrix4(parent).applyMatrix4(world);
-        const axis = joint.axis.clone().transformDirection(parent).transformDirection(world);
-        const tangent = axis.cross(point.clone().sub(origin));
-        const a = point.clone().project(camera), b = point.clone().add(tangent).project(camera);
-        const gain = new T.Vector2((b.x - a.x) * canvas.clientWidth / 2, (a.y - b.y) * canvas.clientHeight / 2);
-        if (gain.length() < 16) gain.set(60, 0);
-        gain.multiplyScalar((spin ? piece.driveRatio ?? 1 : 1) / gain.lengthSq());
-        const from = spin ? m.spin : m.angle;
-        return (dx, dy) => { m[spin ? 'spin' : 'angle'] = from + dx * gain.x + dy * gain.y; sim.pose(); };
-    };
-    // A module with no simulation (the differential, for now) turns its wheel or its steering.
+    const grab = (sim, piece, point) => grabber(canvas, camera, sim, piece, point);
+    // A module whose simulation failed to load turns its wheel or its steering.
     const turnRig = (item, hit) => {
         const rig = rigPod(item.object, item.id);
         let wheel = false;
@@ -1702,22 +2134,34 @@ function simulate(trip, canvas, camera, still) {
     if (trip.back) {
         const k = still ? 1 : Math.min(1, (now - trip.back) / HANDOFF_MS);
         holder.position.lerpVectors(trip.goal.p, trip.rest.p, ease(k)); holder.quaternion.slerpQuaternions(trip.goal.q, trip.rest.q, ease(k));
-        holder.updateMatrixWorld(true);
+        holder.updateMatrixWorld(true); keepAbove(trip);
         return k >= 1 ? 'end' : null;
     }
     if (!trip.pose) return null;
-    if (!trip.goal) { trip.goal = poseBefore(holder, camera, trip.pose); trip.from = {p: holder.position.clone(), q: holder.quaternion.clone()}; trip.goalAt = now; }
+    if (!trip.goal) {
+        trip.goal = poseBefore(holder, camera, trip.pose); trip.from = {p: holder.position.clone(), q: holder.quaternion.clone()}; trip.goalAt = now;
+        // As low as it may go on the way: where it lies on the mat.
+        trip.floor = lowest(holder);
+    }
     const k = still ? 1 : Math.min(1, (now - trip.goalAt) / HANDOFF_MS);
     holder.position.lerpVectors(trip.from.p, trip.goal.p, ease(k)); holder.quaternion.slerpQuaternions(trip.from.q, trip.goal.q, ease(k));
     unwind(trip, k);
-    holder.updateMatrixWorld(true);
+    holder.updateMatrixWorld(true); keepAbove(trip);
     if (k >= 1 && !trip.shownAt) {
         trip.shownAt = now;
         trip.frame.style.opacity = '1'; trip.frame.style.pointerEvents = 'auto'; canvas.style.filter = 'brightness(.42) blur(3px)'; holder.visible = false;
         trip.frame.contentWindow.postMessage({cad: 'start'}, location.origin); trip.frame.focus();
     }
-    // Once the viewer is up the room behind it needs no frames.
-    return trip.shownAt && now - trip.shownAt > 600 ? 'idle' : null;
+    // The room behind the viewer keeps drawing (the rain, the Star's eyes), dimmed under it.
+    return null;
+}
+// Turning as it flies, a module would dig its corners into the mat, and its viewer's first pose can
+// stand it lower than the mat: it is lifted as much as keeps its lowest point at the mat's (`floor`).
+// Its box is the loose one, never higher than the parts, so it is never lifted too little.
+const lowest = object => new T.Box3().setFromObject(object).min.y;
+function keepAbove(trip) {
+    const lift = trip.floor - lowest(trip.holder);
+    if (lift > 0) { trip.holder.position.y += lift; trip.holder.updateMatrixWorld(true); }
 }
 // Where the module's holder stands so that, seen from this camera, the module is turned and placed
 // as the viewer's orthographic camera first shows it (`pose`: its camera's turn, the point it looks
@@ -1763,6 +2207,8 @@ function overlay(trip, canvas) {
         }
     };
     addEventListener('message', heard);
+    // The page's own X shuts it as the viewer's would (it has none of its own over the room).
+    trip.close = () => trip.shownAt && !trip.back && heard({source: frame.contentWindow, data: {cad: 'close'}});
 }
 // A held pod turned by so much about the upright through its own middle, not its holder's origin.
 function turnHeld(trip, by) {
@@ -1783,7 +2229,7 @@ const WHEEL_PART = /^(tire|tread|wheel(?![ _]?(holder|shaft|spacer))|v4[ _]wheel
 const POD_PARTS = {
     swerve: {steer: /^(pulley[ _]tech|wheel[ _]holder|motor[ _]to[ _]wheel|tire$)/i, axis: /^pod[ _]pulley/i, hardware: true},
     'kiwi-pod': {steer: /^(v4[ _]pod|pod[ _]rotation[ _]pulley)/i, axis: /^pod[ _]rotation[ _]pulley/i},
-    'gobilda-swerve': {steer: /^stupid[ _]2\.?5[ _]module|colson[ _]wheel|^shaft[ _]\(3\)|^involute[ _]bevel[ _]1|^hex[ _]collar|^wheel[ _]spacer/i, axis: /^involute[ _]bevel[ _]2[ _]v18/i}
+    'gobilda-swerve': {steer: /^stupid[ _]2\.?5[ _]module|colson[ _]wheel|^shaft[ _]\(3\)|^involute[ _]bevel[ _]1|^hex[ _]collar|^wheel[ _]spacer/i, axis: /^involute[ _]bevel[ _]2[ _]v18/i, axle: /^shaft[ _]\(3\)/i}
 };
 function rigPod(holder, id) {
     if (holder.userData.rig) return holder.userData.rig;
@@ -1795,6 +2241,20 @@ function rigPod(holder, id) {
     }, new T.Box3());
     const under = re => { const out = []; holder.traverse(node => { if (node.isMesh) for (let n = node; n && n !== holder; n = n.parent) if (re.test(n.name)) { out.push(node); break; } }); return out; };
     const thinWay = box => { const size = box.getSize(new T.Vector3()).toArray(); return new T.Vector3().setComponent(size.indexOf(Math.min(...size)), 1); };
+    // The way parts are longest, whatever their slant: the main axis of their points' spread (power iteration).
+    const longWay = parts => {
+        const points = [], v = new T.Vector3(), mean = new T.Vector3(), c = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (const mesh of parts) {
+            local.multiplyMatrices(inverse, mesh.matrixWorld);
+            const pos = mesh.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) points.push(v.fromBufferAttribute(pos, i).applyMatrix4(local).toArray());
+        }
+        for (const p of points) mean.add(v.fromArray(p)); mean.divideScalar(points.length);
+        for (const p of points) { const d = v.fromArray(p).sub(mean).toArray(); for (let i = 0; i < 9; i++) c[i] += d[i / 3 | 0] * d[i % 3]; }
+        const way = new T.Vector3(1, .7, .4);
+        for (let k = 0; k < 40; k++) way.set(c[0] * way.x + c[1] * way.y + c[2] * way.z, c[3] * way.x + c[4] * way.y + c[5] * way.z, c[6] * way.x + c[7] * way.y + c[8] * way.z).normalize();
+        return way;
+    };
     // A pivot at a point of the holder's space, its parts moved onto it where they stand.
     const pivotAt = (point, parts, parent) => {
         const pivot = new T.Group(); parent.add(pivot);
@@ -1813,16 +2273,20 @@ function rigPod(holder, id) {
         const ringBox = boxOf(ring);
         rig.steer = {pivot: pivotAt(ringBox.getCenter(new T.Vector3()), [...parts], holder), axis: thinWay(ringBox)};
     }
-    if (wheels.length) rig.wheel = {pivot: pivotAt(wheelBox.getCenter(new T.Vector3()), wheels, rig.steer?.pivot || holder), axle: thinWay(wheelBox)};
+    // A wheel standing square in the CAD turns about its box's thinnest way; one set at a slant (the
+    // differential's, at 45 degrees) about the long way of its axle shaft (`axle`).
+    const shaft = want?.axle ? under(want.axle) : [];
+    if (wheels.length) rig.wheel = {pivot: pivotAt(wheelBox.getCenter(new T.Vector3()), wheels, rig.steer?.pivot || holder), axle: shaft.length ? longWay(shaft) : thinWay(wheelBox)};
     return holder.userData.rig = rig;
 }
 // Lifted, a pod is held there in the desk's own view, as the camera and Star are picked up: a drag
-// turns it, it steers and its wheel runs, and a click off it, Escape or the X sets it back down. While it is held
+// turns it, it steers and its wheel runs, and a click off it sets it back down; Escape or the X as well, out to the first view. While it is held
 // the viewer under it hears none of the presses.
 function openHere(trip, canvas, camera) {
     if (trip.held) return;
     const holder = trip.holder, ray = new T.Raycaster(), at = new T.Vector2();
-    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) ? {} : rigPod(holder, trip.id);
+    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) || HELD.includes(trip.id) ? {} : rigPod(holder, trip.id);
+    trip.spin = trip.spun = 0;
     trip.offset = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).sub(holder.position);
     const over = event => {
         const r = canvas.getBoundingClientRect();
@@ -1830,7 +2294,6 @@ function openHere(trip, canvas, camera) {
         return ray.intersectObject(holder, true).length > 0;
     };
     let down = null;
-    const before = window.cadBack;
     const on = {
         pointerdown: event => { down = {x: event.clientX, y: event.clientY, far: 0}; try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus(); },
         pointermove: event => {
@@ -1841,45 +2304,30 @@ function openHere(trip, canvas, camera) {
             down.far += Math.abs(dx); down.x = event.clientX;
         },
         pointerup: event => { const click = down && down.far < 6 && Math.abs(event.clientY - down.y) < 6; down = null; if (click && !over(event)) put(); },
-        keydown: event => { if (event.key === 'Escape') { event.preventDefault(); put(); } else return; }
+        keydown: event => { if (event.key === 'Escape') { event.preventDefault(); window.cadBack?.(); } }
     };
     const stop = event => { if (!trip.back) { event.stopImmediatePropagation(); on[event.type](event); } };
     for (const type in on) canvas.addEventListener(type, stop, true);
     function put() {
         if (trip.back) return;
+        trip.turn += trip.spun; trip.spin = trip.spun = 0;
         for (const type in on) canvas.removeEventListener(type, stop, true);
-        window.cadBack = before; canvas.style.cursor = '';
+        canvas.style.cursor = '';
         trip.back = performance.now();
     }
-    window.cadBack = () => { put(); return true; };
+    // The room's X and Escape (`cadBack` in room3d) set it down through this.
+    trip.put = put;
 }
 export const FLIGHT_MS = 650;
-// ...then the page goes on with its last frame kept, and the next viewer starts from where it was.
-export function land(trip, gl, scene, camera, looking) {
-    gl.render(scene, camera);
-    try {
-        sessionStorage.setItem('desk-handoff', JSON.stringify({id: trip.id, image: gl.domElement.toDataURL('image/jpeg', .9),
-            eye: camera.position.toArray(), target: looking.toArray()}));
-    } catch {} // storage full or blocked: the next viewer simply comes in from the whole desk
-    open(trip.id);
-}
-// Off to another project's own viewer.
-// Its X comes back to the whole desk of this viewer (`from`).
-export function open(id) {
-    const url = new URL(location.href), from = url.searchParams.get('model');
-    url.searchParams.set('model', id); url.searchParams.delete('part'); url.searchParams.delete('at');
-    if (from) url.searchParams.set('from', from);
-    location.href = url;
-}
-
 // TrainUI's viewer and the MotionModules': the desk, the view closing in from the whole of it on the
 // project's own pieces. A click on one looks at it alone, a click off it at the pieces together, then
 // at the whole desk, where a click on any project opens its own viewer.
-export async function room3d(entry, revision, words, handoff, peekAt = null) {
+export async function room3d(entry, revision, words, peekAt = null) {
     const stage = document.getElementById('stage');
-    const gl = new T.WebGLRenderer({antialias: true});
-    gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const gl = new T.WebGLRenderer({antialias: true, stencil: true});
     gl.toneMapping = T.ACESFilmicToneMapping;
+    // The garage printer's print is cut off above the layer being printed (hydra-print.js).
+    gl.localClippingEnabled = true;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = T.PCFSoftShadowMap;
     // Nothing casting a shadow moves: the shadows are drawn now and then.
@@ -1891,16 +2339,111 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
 
     const scene = new T.Scene();
     scene.background = new T.Color(0x0b0b0d);
-    room(scene);
-    const ids = [entry.id, ...entry.companions];
-    const desk = await furnish(scene, revision, {detail: ids});
+    const {door, laptop, pics} = room(scene), slides = laptop.userData.slides;
+    // Every viewer this room serves loads its projects in full, so a trip from one to another
+    // switches here (`switchTo`) without the page loading again.
+    const desk = await furnish(scene, revision, {detail: words.models.filter(m => ROOMS.includes(m.id)).flatMap(m => [m.id, ...m.companions])});
     const camera = new T.PerspectiveCamera(50, 1, .02, 30);
+    // The robots on the floor under the desk (floor-robots.js), in once loaded and compiled: picked from
+    // the whole desk as the desk's projects are. Looked at, one stands still where it is and a drag on a
+    // wheel (or a swerve pod, to steer it) works it by hand; clicked again a chassis is taken to the FTC
+    // field (`field`) and drives its tour round it once, the view moving as its viewer's does; only then is it
+    // worked by hand there, and a click on it opens its own viewer.
+    const robots = await import('./floor-robots.js');
+    let floor = [], field = null, station = null, fading = false, grabbed = null;
+    // Where each robot's run on the field got to (its tour clock), or that it has been seen to the end:
+    // gone back to, a run left part way plays on from there, and a finished one waits for replay.
+    const runs = new Map();
+    let jolt = 0;
+    // The cards beside a robot on the field (debrief.js): one per phase of its run, paced to be read, then
+    // its project's card from the 2D site, with how to drive it.
+    const cards = (await import('./debrief.js')).debriefs(stage, words, () => resize());
+    // (A Mini with no project of its own is its model's: the MotionModule Mini is MotionModule's.)
+    const projectOf = item => words.models.find(m => m.id === item.about || m.id === item.about?.replace(/-mini$/, ''))?.project || item.about;
+    const driveHint = item => words.driveHint + (item.id === 'swechanum' ? ` ${robots.mode(item) === 'swerve' ? words.modeSwerve : words.modeMecanum}. ${words.flipHint}` : '');
+    // Held keys and a gamepad drive the robot on the field once its run is over (`robots.drive`).
+    const held = new Set();
+    let padA = false;
+    const stick = () => {
+        const want = {x: 0, z: 0, turn: 0};
+        let f = (held.has('w') || held.has('arrowup')) - (held.has('s') || held.has('arrowdown')), r = held.has('d') - held.has('a');
+        want.turn = (held.has('q') || held.has('arrowleft')) - (held.has('e') || held.has('arrowright'));
+        // A gamepad as a driver's: the left stick moves, the right stick turns, A rolls the Swechanum over.
+        const pad = [...(navigator.getGamepads?.() || [])].find(p => p?.connected), dead = v => Math.abs(v) < .12 ? 0 : v;
+        if (pad) {
+            f ||= -dead(pad.axes[1] || 0); r ||= dead(pad.axes[0] || 0); want.turn ||= -dead(pad.axes[2] || 0);
+            const a = !!pad.buttons[0]?.pressed;
+            if (a && !padA && robots.flip(field.item)) cards.project(projectOf(field.item), driveHint(field.item));
+            padA = a;
+        }
+        // Forward is the way the view looks, over the floor.
+        const ahead = new T.Vector3(); camera.getWorldDirection(ahead); ahead.y = 0;
+        if (ahead.lengthSq() < 1e-6) ahead.set(0, 0, -1);
+        ahead.normalize();
+        want.x = ahead.x * f - ahead.z * r; want.z = ahead.z * f + ahead.x * r;
+        return want;
+    };
+    addEventListener('keydown', event => {
+        if (!field?.done || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, [contenteditable]')) return;
+        const key = event.key.toLowerCase();
+        if (!['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) return;
+        event.preventDefault(); held.add(key);
+    });
+    addEventListener('keyup', event => held.delete(event.key.toLowerCase()));
+    addEventListener('blur', () => held.clear());
+    // Waited for before the view starts (below), so every project is in the first frame.
+    const robotsIn = desk.floor.then(async items => {
+        const group = new T.Group(); group.add(...items.map(item => item.object));
+        await gl.compileAsync(group, camera, scene);
+        for (const item of items) scene.add(item.object);
+        floor = items; gl.shadowMap.needsUpdate = true;
+        // Come from another viewer's room by a click on a robot: looked at where it stands.
+        const asked = items.find(item => item.id === new URL(location.href).searchParams.get('floor'));
+        if (asked && !field && !trip) spot = {...robots.closeUp(asked, camera), peek: asked.id, about: asked.about};
+    }).catch(error => console.warn('No robots on the floor', error));
+    const lookedAt = () => !field && !inGarage && spot.peek && floor.find(item => item.id === spot.peek);
+    // The garage behind the door right of the desk (garage.js): built out of sight once the room is up,
+    // gone into through the door (`toGarage`), its own overview (`garageView`) kept fitted to the view.
+    let garageLoad = null, theGarage = null, inGarage = false, passing = false, doorOpen = 0, doorTo = 0;
+    const garageView = {middle: new T.Vector3(), eye: new T.Vector3(), about: 'garage'};
+    const garageIn = () => garageLoad ??= import('./garage.js')
+        .then(m => m.garage(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), revision))
+        .then(async g => { g.arena.visible = true; await gl.compileAsync(g.scene, camera); theGarage = g; Object.assign(garageView, g.view(camera)); return g; });
+    // A label by the pointer over the door (and the garage's doorway back), the white the view goes
+    // through between the two, and the arrows beside the laptop while it is looked at.
+    const tip = Object.assign(document.createElement('div'), {className: 'door-tip', hidden: true});
+    const whiteOut = Object.assign(document.createElement('div'), {className: 'white-out'});
+    stage.append(tip, whiteOut);
+    const showTip = (text, event, hint = '') => {
+        if (!text) { tip.hidden = true; return; }
+        const r = stage.getBoundingClientRect();
+        const x = event.clientX - r.left, y = event.clientY - r.top;
+        tip.replaceChildren(text); if (hint) tip.append(Object.assign(document.createElement('small'), {textContent: hint})); tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
+        // Up and right of the pointer, flipped left where it would run off the right of the view and
+        // under the pointer where it would run off the top.
+        const w = tip.offsetWidth, h = tip.offsetHeight, left = x + 14 + w > r.width - 8, below = y - h * 1.3 < 8;
+        tip.style.transform = `translate(${left ? `calc(-100% - 14px)` : '14px'}, ${below ? '22px' : '-130%'})`;
+    };
+    const white = (to, ms) => { whiteOut.style.transition = `opacity ${ms}ms ease`; whiteOut.style.opacity = String(to); };
+    const arrows = ['previousSlide', 'nextSlide'].map((key, i) => {
+        const button = Object.assign(document.createElement('button'), {type: 'button', className: 'slide-arrow ' + (i ? 'next' : 'prev'), hidden: true});
+        button.setAttribute('aria-label', words[key]);
+        button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
+        button.addEventListener('click', () => slides.step(i ? 1 : -1));
+        stage.append(button); return button;
+    });
+    const laptopBox = () => new T.Box3().setFromObject(laptop);
+    // The robot that can be worked by hand now: the one looked at on the floor, or on the field once its drive is over.
+    const inHand = () => field ? field.done && !field.item.floor.state?.driven && field.item : lookedAt();
 
     // The pieces this viewer is about, each looked at alone, and together.
     const sized = (box, pitch, margin = 1.35) => ({middle: box.getCenter(new T.Vector3()), size: box.getSize(new T.Vector3()), pitch, margin});
     let pieces, pair;
+    const about = next => {
+    entry = next;
+    const ids = [entry.id, ...entry.companions];
     if (entry.id === 'trainui-xl') {
-        pieces = [{spot: {middle: new T.Box3().setFromObject(desk.display).getCenter(new T.Vector3()), close: CLOSE, pitch: 0}, box: desk.caseBox, object: desk.trainui},
+        pieces = [{spot: {middle: new T.Box3().setFromObject(desk.display).getCenter(new T.Vector3()), close: CLOSE, pitch: 0, about: 'trainui-xl'}, box: desk.caseBox, object: desk.trainui},
             {spot: {middle: desk.epaper.getWorldPosition(new T.Vector3()), close: MINI_CLOSE, pitch: .1, about: 'trainui-mini'}, box: new T.Box3().setFromObject(desk.caseMesh), object: desk.trainui}];
         pair = sized(desk.caseBox.clone().union(pieces[1].box), .05);
         document.getElementById('dimensions').textContent = desk.box.getSize(new T.Vector3()).toArray().map(n => Math.round(n * 1000)).join(' × ') + ' mm';
@@ -1909,15 +2452,23 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         pair = sized(pieces.reduce((all, p) => all.union(p.box), new T.Box3()), .5, 1.25);
         document.getElementById('dimensions').textContent = desk.props[entry.id].userData.size.toArray().map(n => Math.round(n * 1000)).join(' × ') + ' mm';
     }
+    };
+    about(entry);
     const whole = {middle: new T.Vector3(), eye: new T.Vector3()};
     const middle = new T.Vector3(), eye = new T.Vector3();
     let yaw = 0, yawTarget = 0;
     function resize() {
         const {width, height} = stage.getBoundingClientRect();
+        // Drawn at the screen's own pixels, at most about a 2880 x 1800 screen's worth, however far the browser is
+        // zoomed: zoomed in the view is not blurred, zoomed out it is not drawn at many times the pixels.
+        gl.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(2880 * 1800 / Math.max(1, width * height))));
         gl.setSize(width, height, false);
-        camera.aspect = width / Math.max(1, height);
+        // Framed in what a card beside it leaves free (debrief.js), the view going on under the card.
+        const free = cards.free(width, height);
+        camera.aspect = free.width / free.height;
         // A tall phone widens its view so the board still fits across it.
         camera.fov = camera.aspect < .62 ? T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(25)) * .62 / camera.aspect)) : 50;
+        cards.offset(camera, width, height);
         camera.updateProjectionMatrix();
         // Far enough back that each fits, with a margin, whatever the shape of the view.
         const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
@@ -1925,21 +2476,48 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
             s.close = s.margin * Math.max(s.size.y / 2 / reach, Math.max(s.size.x, s.size.z) / 2 / (reach * camera.aspect)) + s.size.z / 2;
         const {target, eye: from} = overview(camera);
         whole.middle.copy(target); whole.eye.copy(from);
+        if (theGarage) { Object.assign(garageView, theGarage.view(camera)); if (field) theGarage.place(field.seat); }
     }
     resize();
     new ResizeObserver(resize).observe(stage);
-    // It opens on the whole desk, or where the last viewer left off, and closes in on the pieces together.
+    // It opens on the whole desk and closes in on the pieces together.
     middle.copy(whole.middle); eye.copy(whole.eye);
-    if (handoff) { middle.fromArray(handoff.target); eye.fromArray(handoff.eye); }
-    let trip = null;
+    let trip = null, hop = null, slid = null, deskCard = null, deskTurn = 0;
+    const CARDED = ['glowlings', 'digital-camera', 'trainui-xl', 'trainui-mini', 'motionmodule', 'motion-module-mini'];
     // Sent to the desk (`at=desk`) it stays on the whole of it; otherwise (from its card, or from the
     // desk) it closes in on the pieces together where they stand, and a click looks at one alone.
-    let spot = !handoff && new URL(location.href).searchParams.get('at') === 'desk' ? whole : pair;
+    let spot = (new URL(location.href).searchParams.get('at') === 'desk' || new URL(location.href).searchParams.has('floor')) ? whole : pair;
     // Opened for a swerve, it closes in on that pod where it lies, as a first click on it would.
     const peeked = peekAt && spot !== whole && desk.pick.find(p => p.id === peekAt);
     if (peeked) { camera.position.copy(whole.eye); const f = flight(peeked, camera); spot = {middle: f.target, eye: f.eye, peek: peekAt, about: f.about}; }
-    // The X: from a piece back to the whole desk; anywhere else it leaves for the site.
-    window.cadBack = () => { if (spot === whole || spot === pair || spot.peek) return false; spot = whole; yawTarget = 0; return true; };
+    // Off to another viewer of this room: it becomes that viewer where the view is, as the page it
+    // would have loaded (`open`) would, closing in on that viewer's pieces together.
+    const switchTo = id => {
+        const url = new URL(location.href), from = url.searchParams.get('model');
+        url.searchParams.set('model', id); for (const key of ['part', 'at', 'floor']) url.searchParams.delete(key);
+        if (from) url.searchParams.set('from', from);
+        history.replaceState(null, '', url);
+        about(words.models.find(m => m.id === id)); resize();
+        window.cadEntry?.(entry);
+        spot = pair; yawTarget = 0; told = undefined;
+    };
+    // The X and Escape (`cadBack`): from anything looked at, however deep (a project, its pieces, the laptop,
+    // a lifted pod, the field), straight back to the first view of the room or of the garage; only from
+    // that first view does it say false, for the page to leave for the site. Mid-way (a door, a dip, a pod
+    // flying) it waits.
+    const start = spot;
+    window.cadBack = () => {
+        if (passing || fading || sink) return true;
+        const home = inGarage ? garageView : whole;
+        if (field) { field.back.spot = home; fromField(); return true; }
+        if (trip) {
+            if (!(trip.shownAt || trip.held) || trip.back) return true;
+            trip.close?.(); trip.put?.();
+        } else if (spot === home && !hop || spot === start) return false;
+        // Leaving the garage's printer, the print held out (or on its way) is chucked (hydra-print.js).
+        if (inGarage) for (const item of theGarage.items) item.print?.leave();
+        hop = null; spot = home; yawTarget = 0; outline(null); return true;
+    };
     // Turned round the boards, the view goes no further than the bamboo: it never passes into its leaves.
     const turnedTo = (yaw, s) => new T.Vector3(Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(yaw) * Math.cos(s.pitch)).multiplyScalar(s.close).add(s.middle);
     const clearOfPlant = p => p.y > PLANT.top || Math.hypot(p.x - PLANT.x, p.z - PLANT.z) > PLANT.clear;
@@ -1949,82 +2527,595 @@ export async function room3d(entry, revision, words, handoff, peekAt = null) {
         if (Math.abs(want) < Math.abs(yawTarget) || clearOfPlant(turnedTo(want, spot))) yawTarget = want;
     };
     let drag = null, downAt = null;
-    canvas.addEventListener('pointerdown', event => { drag = event.clientX; downAt = [event.clientX, event.clientY]; try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus(); }); // capture throws for a pointer already gone
+    canvas.addEventListener('pointerdown', event => {
+        drag = event.clientX; downAt = [event.clientX, event.clientY];
+        // A press on a wheel or swerve pod of the robot in hand takes hold of it, to work it.
+        const robot = inHand();
+        aimAt(event);
+        const wheel = robot && robots.wheelAt(robot, ray);
+        grabbed = wheel && grabber(canvas, camera, wheel.hand, wheel.piece, wheel.point);
+        try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
+    }); // capture throws for a pointer already gone
     const ray = new T.Raycaster(), at = new T.Vector2();
     const aimAt = event => {
         const r = canvas.getBoundingClientRect();
         ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
     };
     const own = () => picked(ray, pieces.map((p, i) => ({box: p.box, object: p.object, i})));
+    // The desk's projects by their boxes, the robots on the floor by their own parts: whichever is nearer.
+    // The whole desk, or closed in a first time (the pieces together, a project looked at).
+    const first = () => spot === whole || spot === pair || !!spot.peek;
+    // The printer printing: its card down the right, and the view from the chest's front left corner at its
+    // left edge to past the dryer, framed in what the card leaves free (`resize` has set the aspect for it).
+    let printCard = null;
+    const printView = item => {
+        const box = item.box.clone().expandByPoint(theGarage.chestCorner), middle = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
+        const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), away = Math.max(size.x / 2 / (reach * camera.aspect), size.y / 2 / reach) + size.z / 2;
+        return {middle, eye: new T.Vector3(0, .3, 1).normalize().multiplyScalar(away).add(middle), peek: item.id, about: item.about};
+    };
+    const showPrinting = async item => { printCard = item; await cards.model(item.about); if (printCard === item && spot.peek === item.id) spot = printView(item); };
+    // In the garage, what the pointer is on: the printer only on its own parts (not the dryer beside it,
+    // nor the air in its box), and nothing at all while its print is out of it or on its way (`held`).
+    const onPrinter = item => ray.intersectObject(item.object, true).some(h => { for (let o = h.object; o; o = o.parent) if (o === item.print.dryer) return false; return true; });
+    const garageHit = () => {
+        const all = [...theGarage.items, {back: true, box: theGarage.door.box}], hit = picked(ray, all);
+        return hit?.print && !onPrinter(hit) ? picked(ray, all.filter(item => item !== hit)) : hit;
+    };
+    const printOut = () => inGarage && theGarage.items.find(item => ['opening', 'bringing', 'closing', 'showing'].includes(item.print?.state));
+    // A project under the pointer named by it, and what a click does: look closer, or, looked at already, set it going.
+    const tipOver = (about, id, event) => showTip(window.cadName?.(about), event, spot.about === about || (id && spot.peek === id) ? (pieces.some(p => p.spot === spot) ? '' : words.hoverRun) : words.hoverLook);
+    // Closed in a first time, another project is gone to by way of the whole desk: out quickly, in
+    // not quite as quickly (`hop`, worked in frame()). A click mid-way only changes where it ends.
+    // One standing beside it (on the same surface, within 0.6 m) is slid across to instead (`slid`),
+    // straight to its own first look, never out.
+    const beside = (a, b) => a.peek && b.peek && a.middle && b.middle && Math.abs(a.middle.y - b.middle.y) < .3 && Math.hypot(a.middle.x - b.middle.x, a.middle.z - b.middle.z) < .6;
+    const go = next => {
+        if (hop && !hop.in) hop.to = next;
+        else if (spot === whole || still) spot = next;
+        else if (beside(spot, next)) spot = slid = next;
+        else { hop = {to: next}; spot = whole; }
+        yawTarget = 0;
+    };
+    const plugUnder = () => desk.plugs.find(p => spot.about === p.id && !trip && ray.intersectObject(p.lead, true).length);
+    const pickAny = () => {
+        const box = picked(ray, desk.pick), robot = robots.hit(ray, floor);
+        if (!box || !robot) return box || robot?.item;
+        return reachOf(ray, box) < robot.distance ? box : robot.item;
+    };
     canvas.addEventListener('pointermove', event => {
+        if (grabbed && drag !== null) { grabbed(event.clientX - downAt[0], event.clientY - downAt[1]); canvas.style.cursor = 'grabbing'; return; }
+        // The garage printer's finished print, held out, turned in the hand by a drag (hydra-print.js).
+        if (drag !== null && inGarage && theGarage.items.some(item => item.print?.turnBy(event.movementX, event.movementY))) { canvas.style.cursor = 'grabbing'; return; }
         if (drag !== null) { turn((drag - event.clientX) * .004); drag = event.clientX; return; }
         aimAt(event);
-        const over = own() || ((spot === whole || spot.peek) && picked(ray, desk.pick));
-        canvas.style.cursor = over ? 'pointer' : '';
-        // On the whole desk only, what the pointer is over is outlined as well; zoomed in, nothing is.
-        outline(spot === whole ? over?.object : null);
-    });
-    canvas.addEventListener('pointerleave', () => outline(null));
-    handleModule(canvas, camera, () => desk.pick, () => trip ? null : spot.peek, item => { if (!trip) trip = flight(item, camera, true); });
-    const back = () => { spot = spot === pair || spot.peek ? whole : pair; yawTarget = 0; };
-    canvas.addEventListener('pointerup', event => {
-        drag = null;
-        if (!downAt || Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 6) return;
-        aimAt(event);
-        const mine = own();
-        // From the whole desk a first click closes in on the pieces together, a second on one alone.
-        if (mine) { spot = spot === whole || spot.peek ? pair : pieces[mine.i].spot; yawTarget = 0; outline(null); return; }
-        const other = (spot === whole || spot.peek) && picked(ray, desk.pick);
-        if (other) {
-            if (trip) return;
-            if (visitFirst(other.id) && spot.about !== (other.about || other.id)) { const f = flight(other, camera); spot = {middle: f.target, eye: f.eye, peek: other.id, about: f.about}; outline(null); }
-            else trip = flight(other, camera, true);
+        showTip(null);
+        if (passing) { canvas.style.cursor = ''; outline(null); return; }
+        if (field) { canvas.style.cursor = ''; return; }
+        // In the garage: a robot under the pointer outlined, the doorway back labelled.
+        if (inGarage) {
+            if (printOut()) { canvas.style.cursor = ''; outline(null); return; }
+            const over = garageHit();
+            canvas.style.cursor = over ? 'pointer' : '';
+            outline(over?.back ? theGarage.door.casing : over && spot.peek !== over.id ? over.object : null);
+            if (over?.back) showTip(words.garageBack, event);
+            else if (over) tipOver(over.about || over.id, over.id, event);
             return;
         }
-        // A click off everything goes all the way out to the whole desk.
-        if (spot !== whole) { spot = whole; yawTarget = 0; }
+        const plug = plugUnder();
+        if (plug) { canvas.style.cursor = 'pointer'; outline(null); showTip(plug.plugged ? words.hoverUnplug : words.hoverPlug, event); return; }
+        const robot = inHand();
+        if (robot && robots.wheelAt(robot, ray)) { canvas.style.cursor = 'grab'; outline(null); tipOver(robot.about || robot.id, robot.id, event); return; }
+        if (field) { canvas.style.cursor = ''; return; }
+        if (robot && robots.hit(ray, [robot])) { canvas.style.cursor = 'pointer'; outline(null); tipOver(robot.about || robot.id, robot.id, event); return; }
+        const over = own() || (first() && pickAny());
+        // The door to the garage, labelled where the pointer is; the laptop, to look at its slides.
+        if (!over && first() && ray.ray.intersectsBox(door.box)) { canvas.style.cursor = 'pointer'; outline(door.casing); showTip(words.garageDoor, event); return; }
+        if (!over && !spot.laptop && ray.ray.intersectsBox(laptopBox())) { canvas.style.cursor = 'pointer'; outline(first() ? laptop : null); return; }
+        // A picture on the wall low enough to be looked at, outlined.
+        const pic = !over && first() && picked(ray, pics);
+        if (pic) { canvas.style.cursor = 'pointer'; outline(spot.pic === pic ? null : pic.object); return; }
+        canvas.style.cursor = over ? 'pointer' : '';
+        if (over) { const about = over.i !== undefined ? pieces[over.i].spot.about : over.about || over.id; tipOver(about, over.id, event); }
+        // On the whole desk and closed in a first time, what the pointer is over is outlined as well;
+        // closed in on one alone, nothing is.
+        outline(first() ? over?.object : null);
+    });
+    canvas.addEventListener('pointerleave', () => { outline(null); showTip(null); });
+    handleModule(canvas, camera, () => desk.pick, () => trip ? null : spot.peek, item => { if (!trip) trip = flight(item, camera, true); });
+    canvas.addEventListener('pointerup', event => {
+        drag = null; showTip(null);
+        grabbed = null;
+        if (!downAt || Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 6) return;
+        aimAt(event);
+        // On the field a click off the robot goes back to it on the floor.
+        // Driving it, a click on the Swechanum rolls it over to its other drivetrain.
+        if (field) {
+            // Driving, a click on the laptop looks at its screen close, a second back over it to the field.
+            const display = theGarage.laptop.userData.display.mesh;
+            if (field.done && (spot.station || ray.intersectObject(display).length)) { spot = spot.station ? {...spot, ...driverView(field.item), station: false} : {...spot, ...screenView(display), seat: false, station: true}; return; }
+            if (!ray.ray.intersectsBox(field.item.box)) fromField();
+            else if (field.done && robots.hit(ray, [field.item]) && robots.flip(field.item)) cards.project(projectOf(field.item), driveHint(field.item));
+            return;
+        }
+        if (passing) return;
+        // In the garage a click on a robot looks at it, a second opens its own viewer where it has one; one on
+        // the doorway goes back to the room, one off everything back to the whole garage.
+        if (inGarage) {
+            // The finished print held out in front of the printer: any click chucks it.
+            // The print out of the printer: any click chucks it (on its way out, once it is out); nothing else answers.
+            const out = printOut();
+            if (out) { out.print.leave(); return; }
+            const hit = garageHit();
+            if (hit?.back) fromGarage();
+            else if (hit && spot.peek === hit.id) {
+                if (hit.print) { hit.print.press(); if (hit.print.state === 'printing') showPrinting(hit); }
+                else if (hit.floor?.entry.field) toField(hit);
+            }
+            else if (hit) { spot = {...robots.closeUp(hit, camera), peek: hit.id, about: hit.about}; outline(null); if (hit.floor) robots.settle(hit, revision); }
+            else if (eye.distanceTo(goal) < .005) spot = garageView;
+            return;
+        }
+        // The Star's or the camera's lead, its project looked at: pulled out, or pushed back in.
+        const plug = plugUnder();
+        if (plug) { plug.toggle(); return; }
+        const mine = own();
+        if (!mine && first() && ray.ray.intersectsBox(door.box) && !pickAny()) { toGarage(); return; }
+        // Looked at, a click on its screen goes on to the next slide (after the last, the first again).
+        if (!mine && ray.ray.intersectsBox(laptopBox()) && !(first() && pickAny())) { if (!spot.laptop) lookAtLaptop(); else if (ray.intersectObject(slides.screen).length) slides.step(1); return; }
+        const pic = !mine && first() && !pickAny() && picked(ray, pics);
+        if (pic) { if (spot.pic !== pic) lookAtPicture(pic); return; }
+        // From the whole desk a first click closes in on the pieces together, a second on one alone.
+        if (mine) {
+            if (spot.peek) go(pair);
+            else if (hop && !hop.in) hop.to = pair;
+            else spot = spot === whole ? pair : pieces[mine.i].spot;
+            yawTarget = 0; outline(null); return;
+        }
+        const other = first() && pickAny();
+        if (other) {
+            if (trip) return;
+            // A robot on the floor: looked at where it stands, then (a chassis) off to the field.
+            if (other.floor) {
+                if (spot.peek !== other.id && !(hop && !hop.in && hop.to.peek === other.id)) { go({...robots.closeUp(other, camera), peek: other.id, about: other.about}); outline(null); robots.settle(other, revision); }
+                else if (other.floor.entry.field) toField(other);
+                return;
+            }
+            const at = hop && !hop.in ? hop.to : spot;
+            // Its first look is the one a click on it from the whole desk gives, wherever the view is now:
+            // aimed from where the view stood on the way here, it came in at a slant and was put right after.
+            if (visitFirst(other.id) && at.about !== (other.about || other.id)) { const f = flight(other, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}); go({middle: f.target, eye: f.eye, peek: other.id, about: f.about}); outline(null); }
+            else if (hop && !hop.in) return;
+            // A second click lifts a swerve pod or moves into the MotionModule's room; nothing leaves the room.
+            else if (isPod(other.id) || ROOMS.includes(other.id)) trip = flight(other, camera, true);
+            else if (HELD.includes(other.id)) {
+                trip = flight(other, camera, true);
+                // Its lead is left on the desk: hidden while it is held, back as it is set down.
+                const plug = desk.plugs.find(p => p.id === other.id), shown = [plug?.lead, plug?.cable].filter(Boolean);
+                for (const o of shown) o.visible = false;
+                trip.restore = () => { for (const o of shown) o.visible = true; };
+            }
+            return;
+        }
+        // A click off everything goes all the way out to the whole desk; while the view still glides
+        // what was under the pointer has moved, so a click that misses then is not one off everything.
+        if (spot !== whole && eye.distanceTo(goal) < .005) { spot = whole; yawTarget = 0; }
     });
     canvas.addEventListener('keydown', event => {
-        // On the whole desk an Escape is left for the page to close the viewer.
-        if (event.key === 'Escape') { if (spot !== whole) { event.preventDefault(); back(); } return; }
+        // Escape steps back as the X does; from the first view it is left for the page to close the viewer.
+        if (event.key === 'Escape') { if (window.cadBack()) event.preventDefault(); return; }
+        if (spot.laptop) return;
         const by = {ArrowLeft: -.1, a: -.1, ArrowRight: .1, d: .1}[event.key];
         if (by === undefined) return;
         event.preventDefault(); turn(by);
     });
+    // Looking at the laptop, the arrow keys and A and D go back and on through its slides, wherever the
+    // page's focus is (its arrow buttons take it from the canvas), but not while typing in a field.
+    addEventListener('keydown', event => {
+        if (!spot.laptop || !canvas.isConnected || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, [contenteditable]')) return;
+        const slide = {ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1}[event.key];
+        if (slide) { event.preventDefault(); slides.step(slide); }
+    });
 
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const goal = new T.Vector3();
+    const goal = new T.Vector3(), eyeSpeed = new T.Vector3(), middleSpeed = new T.Vector3(), off = new T.Vector3(), push = new T.Vector3();
+    // The view glides on a critically damped spring (exact step): it sets off from rest, never
+    // overshoots, and a new click mid-way carries its speed on. A lerp per frame jumped at the start.
+    const glide = (at, speed, to, w, dt) => {
+        if (still) { at.copy(to); speed.set(0, 0, 0); return; }
+        const fade = Math.exp(-w * dt);
+        off.subVectors(at, to); push.copy(off).multiplyScalar(w).add(speed).multiplyScalar(dt);
+        at.copy(to).add(off.add(push).multiplyScalar(fade));
+        speed.addScaledVector(push, -w).multiplyScalar(fade);
+    };
+    // To the field and back: the view dips out, the robot changes scenes under it, and the view comes
+    // back in on the other place (they are not in one space to glide between).
+    const dip = async swap => {
+        fading = true;
+        canvas.style.transition = 'opacity .22s ease'; canvas.style.opacity = '0';
+        await new Promise(done => setTimeout(done, still ? 0 : 230));
+        swap();
+        middle.copy(spot.middle); eye.copy(spot.eye); goal.copy(eye); middleSpeed.set(0, 0, 0); eyeSpeed.set(0, 0, 0);
+        requestAnimationFrame(() => { canvas.style.opacity = '1'; fading = false; });
+    };
+    // To the field and back the view sinks: down through the room's floor, and in from above down onto
+    // the field; back, up out of the field and up through the room's floor to where it was. The two
+    // places are not in one space, so the scene changes where the view passes through a floor, the
+    // spring's speed carried across (`sink`, in `frame`).
+    const DOWN = new T.Vector3(0, -3, 0), SKY = 2.2;
+    let sink = null;
+    const shift = (to, by) => { middle.copy(to.middle).add(by); eye.copy(to.eye).add(by); };
+    // The field stands in the garage behind the view on going in (garage.js `ARENA`), the driver's table
+    // and laptop in front of it. A robot from the desk sinks to it through the room's floor; one from the
+    // garage's shelf is put on it behind the view, and the view turns round to it.
+    let turning = false;
+    // From the shelf to the field: one quick swoop, the view turning half round as it rises to the driver's
+    // table (`swoop`, worked in frame() over the spring), there in `ms`.
+    let swoop = null;
+    const swoopTo = async (to, ms) => {
+        turning = true;
+        const look = m => { const d = m.middle.clone().sub(m.eye); return {yaw: Math.atan2(d.x, d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), far: d.length()}; };
+        const from = look({middle, eye}), end = look(to);
+        let turn = end.yaw - from.yaw;
+        turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+        swoop = {start: performance.now(), ms, eye0: eye.clone(), eye1: to.eye.clone(), from, end, turn};
+        spot = to;
+        await wait(ms);
+        swoop = null; turning = false;
+    };
+    const turnRound = async to => {
+        turning = true;
+        const look = middle.clone().sub(eye).setY(0).applyAxisAngle(UPRIGHT, Math.PI / 2);
+        spot = {...to, middle: eye.clone().add(look), eye: eye.clone()};
+        await wait(520);
+        spot = to; turning = false;
+    };
+    async function toField(item) {
+        if (field || fading || sink || turning) return;
+        fading = true;
+        const g = await garageIn().catch(error => { console.warn('No garage', error); return null; });
+        if (!g) { fading = false; return; }
+        await robots.settle(item, revision);
+        await gl.compileAsync(item.object, camera, g.scene);
+        fading = false;
+        const back = {parent: item.object.parent, p: item.object.position.clone(), q: item.object.quaternion.clone(), spot, garage: inGarage};
+        // Where the driver stands: from the shelf, where the view is now; from the desk, where the whole garage
+        // is seen from. The field and table go right behind it.
+        // Always at the same height, 1.8 m, which the driver's table is matched to (garage.js `ARENA.top`): the laptop's top level with the near field wall's.
+        const seat = (back.garage ? eye.clone() : garageView.eye.clone()).setY(1.8);
+        const enter = () => {
+            g.place(seat);
+            g.arena.visible = true;
+            g.field.add(item.object);
+            // It drives from rest, once the view is down on the field; with reduced motion it doesn't drive at all.
+            robots.rest(item);
+            cards.hide(); held.clear();
+            // (Kiwi V2 under the desk has no run and no card on the field: it is only driven. Its card and run are V1's, on the shelf.)
+            const run = runs.get(item.id), bare = item.id === 'kiwi-v2';
+            field = {item, back, seat, bare, start: 0, clock: run?.clock || 0, want: run?.clock || 0, arriving: !still && !bare, done: still || bare || !!run?.done, tour: bare ? null : robots.tour(item)};
+            // Started where its whole run stays inside the walls: the middle of how far it goes, kept on the field.
+            const reach = field.tour?.reach, home = new T.Vector3();
+            if (reach && !reach.isEmpty()) {
+                const middle = reach.getCenter(new T.Vector3()), room = robots.FIELD / 2 - .02;
+                home.set(T.MathUtils.clamp(-middle.x, -room - reach.min.x, room - reach.max.x), 0, T.MathUtils.clamp(-middle.z, -room - reach.min.z, room - reach.max.z));
+            }
+            field.home = home;
+            item.object.position.copy(home); item.object.rotation.set(0, 0, 0); item.object.updateMatrixWorld(true);
+            item.box = new T.Box3().setFromObject(item.object);
+            seatStation(item);
+            if (field.done) { if (!bare) cards.project(projectOf(item), driveHint(item)); spot = {...driverView(item), about: item.about, onField: true}; }
+            // The view comes to rest where its viewer's Run simulation starts (floor-robots.js `tour`), or where it was left.
+            else spot = {...(field.tour?.(field.clock, camera) || robots.closeUp(item, camera)), about: item.about, onField: true};
+            runControls();
+        };
+        if (still) return dip(enter);
+        // From the shelf: the view turns round where it stands, onto the table and the field the robot is
+        // now on, and only then goes in to its run.
+        if (back.garage) {
+            enter();
+            const run = spot;
+            // Half round and up to the table in half a second, half a second there, then in to the robot.
+            await swoopTo({...run, ...driverView()}, 500);
+            if (field?.item !== item || field.done) return;
+            turning = true; await wait(500); turning = false;
+            if (field?.item === item) spot = run;
+            return;
+        }
+        sink = {down: true, cross: -.05, then: () => { enter(); shift(spot, new T.Vector3(0, SKY, 0)); }};
+        spot = {...spot, middle: middle.clone().add(DOWN), eye: eye.clone().add(DOWN)};
+    }
+    // The laptop's driver station for the robot on the field, and its webcam (MotionModule's) at the
+    // front of its top, looking ahead and a little down.
+    function seatStation(item) {
+        station?.dispose();
+        station = driverStation(theGarage.laptop.userData.display, item.id);
+        if (station.feed) {
+            const box = new T.Box3().setFromObject(item.object), at = item.object.getWorldPosition(new T.Vector3());
+            station.feed.camera.position.set(0, box.max.y - at.y + .03, box.min.z - at.z - .02);
+            station.feed.camera.rotation.set(-.14, 0, 0);
+            item.object.add(station.feed.camera);
+        }
+    }
+    // The driver's view: where the garage's view stands, turned round, over the table and laptop at the
+    // whole field.
+    const driverView = () => ({middle: theGarage.field.getWorldPosition(new T.Vector3()).setY(.05), eye: field.seat.clone(), seat: true});
+    // The laptop's screen square on, filling most of the view.
+    function screenView(screen) {
+        const middle = new T.Box3().setFromObject(screen).getCenter(new T.Vector3());
+        const facing = new T.Vector3(0, 0, 1).transformDirection(screen.matrixWorld), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+        return {middle, eye: middle.clone().addScaledVector(facing, 1.2 * Math.max(.1 / reach, .155 / (reach * camera.aspect)))};
+    }
+    // The run over, seen to the end or skipped: at rest where it started, to be driven, the card at its top.
+    function endRun() {
+        const {item} = field;
+        field.done = true; runs.set(item.id, {done: true});
+        robots.rest(item);
+        item.object.position.copy(field.home); item.object.rotation.set(0, 0, 0); item.object.updateMatrixWorld(true);
+        item.box = new T.Box3().setFromObject(item.object);
+        cards.project(projectOf(item), driveHint(item));
+        spot = {...spot, ...driverView(item)};
+        station.reset();
+        runControls();
+    }
+    // The run scrubbed by scrolling (debrief.js `scrub`): it plays as far as it is scrolled, back as well as
+    // on; scrolled to the end it is over and driven, scrolled back up from there it is put back where its run
+    // ended and plays backwards from there.
+    function runControls() {
+        if (!field?.tour || still) { cards.unscrub(); return; }
+        const ms = field.tour.ms;
+        cards.scrub(ms / 1000, p => {
+            if (!field?.tour) return;
+            if (field.done && p < 1 && !field.leaving && !sink) {
+                const {item} = field;
+                held.clear(); robots.rest(item);
+                item.object.position.copy(field.home); item.object.rotation.set(0, 0, 0); item.object.updateMatrixWorld(true);
+                item.box = new T.Box3().setFromObject(item.object);
+                Object.assign(field, {done: false, clock: ms - 30, phase: null}); // (just short of the end, or it ends again at once)
+                station.reset(); runs.delete(item.id);
+                cards.project(projectOf(item));
+            }
+            field.want = p * ms;
+        }, field.done ? 1 : field.clock / ms);
+    }
+    async function fromField() {
+        if (!field || fading || sink || turning) return;
+        const leave = () => {
+            const {item, back} = field;
+            if (!field.done && field.clock > 0) runs.set(item.id, {clock: field.clock});
+            cards.hide(); cards.unscrub(); held.clear();
+            robots.rest(item);
+            station?.dispose(); station = null;
+            back.parent.add(item.object); item.object.position.copy(back.p); item.object.quaternion.copy(back.q); item.object.updateMatrixWorld(true);
+            item.box = new T.Box3().setFromObject(item.object);
+            spot = back.spot; field = null;
+        };
+        // Off the field the table and field go back right behind the garage's overview, where it stood on going in:
+        // left where the driver stood, they stood between the overview and the shelf.
+        const behind = () => { if (!field && inGarage) theGarage.place(garageView.eye); };
+        if (still) return dip(() => { leave(); behind(); });
+        // Back to the shelf as it came: a cut to the driver's table, a moment there, and the swoop half round
+        // and down to where the robot was looked at on its shelf, the robot back on it.
+        if (field.back.garage) {
+            const table = driverView();
+            field.leaving = true;   // the run's tour no longer steers the view
+            jump(table.middle, table.eye); spot = {...spot, ...table};
+            turning = true;
+            await wait(300);
+            leave();
+            await swoopTo(spot, 500);
+            behind();
+            return;
+        }
+        field.leaving = true;
+        sink = {down: false, cross: eye.y + SKY * .8, then: () => {
+            leave();
+            const to = spot.eye ? spot : {middle: spot.middle, eye: goal.clone()};
+            shift(to, new T.Vector3(0, -to.eye.y - .4, 0));
+        }};
+        spot = {...spot, middle: middle.clone().sub(DOWN), eye: eye.clone().sub(DOWN)};
+    }
+    // The laptop looked at square on, its screen filling most of the view, the show held on its slide.
+    function lookAtLaptop() {
+        const screen = slides.screen, middle = new T.Box3().setFromObject(screen).getCenter(new T.Vector3());
+        const facing = new T.Vector3(0, 0, 1).transformDirection(screen.matrixWorld), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+        const away = 1.3 * Math.max(.1 / reach, .155 / (reach * camera.aspect));
+        spot = {middle, eye: middle.clone().addScaledVector(facing, away), laptop: true, about: null};
+        outline(null); yawTarget = 0;
+    }
+    // A picture on the wall looked at square on, filling most of the view, with no title over it.
+    function lookAtPicture(pic) {
+        const size = pic.box.getSize(new T.Vector3()), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+        const away = 1.5 * Math.max(size.y / 2 / reach, Math.max(size.x, size.z) / 2 / (reach * camera.aspect));
+        spot = {middle: pic.middle.clone(), eye: pic.middle.clone().addScaledVector(pic.normal, Math.max(.2, away)), peek: 'picture', pic, about: null};
+        outline(null); yawTarget = 0;
+    }
+    const wait = ms => new Promise(done => setTimeout(done, still ? 0 : ms));
+    const jump = (to, from) => { middle.copy(to); eye.copy(from); goal.copy(eye); middleSpeed.set(0, 0, 0); eyeSpeed.set(0, 0, 0); };
+    // Into the garage: up to the door, it swings open on white light, the view goes through it into the
+    // white, and comes out of the white through the garage's doorway back, on the whole garage.
+    async function toGarage() {
+        if (passing || field || trip) return;
+        passing = true; outline(null); showTip(null);
+        const load = garageIn(), at = door.middle;
+        spot = {middle: at.clone(), eye: at.clone().addScaledVector(door.out, 1.3).add(new T.Vector3(0, .12, 0)), about: null};
+        await wait(800);
+        doorTo = 1;
+        await wait(950);
+        spot = {middle: at.clone().addScaledVector(door.out, -2), eye: at.clone().addScaledVector(door.out, -.3), about: null};
+        white(1, 500);
+        await wait(520);
+        const g = await load.catch(error => { console.warn('No garage', error); return null; });
+        if (!g) { white(0, 400); doorTo = 0; spot = whole; passing = false; return; }
+        inGarage = true; doorTo = doorOpen = 0; door.open(0);
+        // Landed well inside, so nothing past the walls' edges (the empty black round the set) shows as the white clears.
+        jump(garageView.middle, g.door.middle.clone().add(new T.Vector3(-.15, .05, .95)));
+        spot = garageView; gl.shadowMap.needsUpdate = true;
+        await wait(250);
+        white(0, 800);
+        await wait(800);
+        passing = false;
+    }
+    // And back: to the doorway, into its white, and out through the room's door, open behind the view and
+    // swinging shut, on the whole desk.
+    async function fromGarage() {
+        if (passing || !inGarage) return;
+        passing = true; outline(null); showTip(null);
+        const at = theGarage.door.middle;
+        spot = {middle: at.clone(), eye: at.clone().add(new T.Vector3(-.08, .12, 1.5)), about: 'garage'};
+        await wait(800);
+        doorTo = 1;
+        await wait(950);
+        spot = {middle: at.clone().add(new T.Vector3(0, 0, -2)), eye: at.clone().add(new T.Vector3(0, 0, -.3)), about: 'garage'};
+        white(1, 500);
+        await wait(520);
+        theGarage.door.open(0);
+        inGarage = false; doorOpen = 1; door.open(1); doorTo = 0;
+        jump(door.middle.clone().addScaledVector(door.out, 1.6).add(new T.Vector3(0, -.2, .3)), door.middle.clone().addScaledVector(door.out, .7).add(new T.Vector3(0, .05, 0)));
+        spot = whole; gl.shadowMap.needsUpdate = true;
+        await wait(250);
+        white(0, 800);
+        await wait(800);
+        passing = false;
+    }
     camera.position.copy(eye); camera.lookAt(middle);
+    camera.layers.enable(FEED_LAYER);
+    await robotsIn;
     await warm(gl, scene, camera);
     let last = 0, shadowsAt = -1, told;
+    // The garage built out of sight a moment after the room first shows, so the door opens on it at once.
+    setTimeout(() => garageIn().catch(error => console.warn('No garage', error)), 1500);
+    // The site's own 3D view (`#3d` in portfolio.js) shows the room only once everything in it is ready:
+    // every robot in its working parts, the garage and the field built, and every scene's shaders,
+    // shadows and pictures already on the graphics card (`warm`), so nothing stalls once it is up.
+    // The garage and its field too, waited for under the site's loading bar: built behind the first view
+    // they held the page up for seconds just as the room came up.
+    if (new URLSearchParams(location.search).has('preload')) {
+        const first = Promise.all(floor.map(item => robots.settle(item, revision))).then(() => warm(gl, scene, camera)).then(async () => {
+            const g = await garageIn();
+            g.arena.visible = true; await warm(gl, g.scene, camera);
+        });
+        window.cadRoomReady = first.catch(error => console.warn('Preload', error));
+    }
     function frame(time) {
         requestAnimationFrame(frame);
         // Thirty frames a second at rest; while the view moves, every frame up to sixty, so it glides.
-        const moving = trip || drag !== null || Math.abs(yawTarget - yaw) > 1e-4 || eye.distanceToSquared(goal) > 1e-8;
+        const moving = (trip && !(trip.shownAt && !trip.back)) || sink || swoop || passing || (inGarage && theGarage.items.some(item => item.print?.busy || item.print?.state === 'showing')) || doorOpen !== doorTo || drag !== null || (field && (!field.done || held.size || jolt > 0 || robots.driving(field.item))) || Math.abs(yawTarget - yaw) > 1e-4 || eye.distanceToSquared(goal) > 1e-8;
         if (document.hidden || time - last < (moving ? 15 : 30)) return;
         // The easing goes by the clock, as tuned at thirty frames, whatever the rate; a frame held up
         // (a first one compiling) moves it no further than one at thirty would, so nothing jumps.
         const dt = Math.min(1 / 30, (time - last) / 1000), step = f => still ? 1 : 1 - (1 - f) ** (dt * 30);
         last = time;
         yaw += (yawTarget - yaw) * step(.12);
-        const k = step(trip ? .12 : .07);
-        middle.lerp(trip ? trip.target : spot.middle, k);
+        // The door swings in 0.9 s; the laptop's show waits while it is looked at, its arrows beside it.
+        if (doorOpen !== doorTo) { doorOpen = still ? doorTo : T.MathUtils.clamp(doorOpen + Math.sign(doorTo - doorOpen) * dt / .9, 0, 1); (inGarage ? theGarage.door : door).open(doorOpen); }
+        slides.hold(!!spot.laptop);
+        const arrowsUp = !!spot.laptop && eye.distanceToSquared(goal) < 1e-4;
+        for (const arrow of arrows) if (arrow.hidden === arrowsUp) arrow.hidden = !arrowsUp;
+        // Eye and middle on the one spring, so they arrive together; a trip (650ms) goes quicker.
+        // A hop between projects goes out at several times the usual pace and comes in at about twice it;
+        // it turns back in once nearly out, so the way out's speed carries into the turn.
+        if (hop && spot === whole && eye.distanceTo(whole.eye) < .1) { spot = hop.to; hop.in = true; }
+        else if (hop && (spot !== (hop.in ? hop.to : whole) || hop.in && eye.distanceToSquared(goal) < 1e-6)) hop = null;
+        const w = trip ? 7 : hop ? (hop.in ? 10.125 : 30) : spot === slid ? 7 : 4.5;
+        // The robot on the field drives its own viewer's tour once, the view moving as that viewer's camera
+        // does (it smooths its own way, so the view is put there, not glided), then comes to rest to be
+        // worked by hand, the view staying where the tour left it.
+        if (sink && (sink.down ? eye.y < sink.cross : eye.y > sink.cross)) { const {then} = sink; sink = null; then(); }
+        if (field?.arriving && !turning && eye.distanceToSquared(spot.eye) < 1e-4 && eyeSpeed.lengthSq() < 1e-3) { field.arriving = false; field.start = time; }
+        if (field && !field.done && !field.arriving && !field.leaving) {
+            // It plays no further than it is scrolled (`want`, the wheel or a finger), back as well as on,
+            // its clock eased after the scroll so the robot and the view move with it, not by themselves.
+            const view = field.tour?.(field.clock, camera);
+            field.clock += (field.want - field.clock) * step(.25);
+            // (Eased, it would never quite get there: near enough, it is there.)
+            if (Math.abs(field.want - field.clock) < 2) field.clock = field.want;
+            if (field.tour) cards.shown(field.clock / field.tour.ms);
+            if (view) {
+                Object.assign(spot, view); middle.copy(view.middle); eye.copy(view.eye); middleSpeed.set(0, 0, 0); eyeSpeed.set(0, 0, 0);
+                if (view.phase !== field.phase) {
+                    field.phase = view.phase;
+                    cards.show(field.item.id, view.phase, words.scrollHint);
+                }
+            }
+            else endRun();
+        }
+        // Driven, the view goes along with it, keeping where it looks from.
+        if (field?.done && !field.leaving && !sink && !grabbed) {
+            const moved = robots.drive(field.item, stick(), dt);
+            // A knock against the wall jolts the view a little, as much as it struck.
+            if (moved?.hit > .1) jolt = Math.max(jolt, Math.min(.018, moved.hit * .014));
+            if (moved) field.item.box.setFromObject(field.item.object);
+            station?.update(field.item.object, dt, time);
+            // MotionModule's webcam, ten times a second, its own picture never in it.
+            if (station?.feed && time - (station.fed || 0) > 100) {
+                station.fed = time;
+                gl.setRenderTarget(station.feed.target); gl.render(theGarage.scene, station.feed.camera); gl.setRenderTarget(null);
+            }
+        }
+        glide(middle, middleSpeed, trip ? trip.target : spot.middle, w, dt);
         if (trip) goal.copy(trip.eye);
         else if (spot.eye) goal.copy(spot.eye);
         else goal.set(Math.sin(yaw) * Math.cos(spot.pitch), Math.sin(spot.pitch), Math.cos(yaw) * Math.cos(spot.pitch)).multiplyScalar(spot.close).add(spot.middle);
-        eye.lerp(goal, k);
+        if (deskCard && !trip && deskTurn) goal.sub(spot.middle).applyAxisAngle(UPRIGHT, deskTurn).add(spot.middle);
+        glide(eye, eyeSpeed, goal, w, dt);
+        if (swoop) {
+            const k = T.MathUtils.smootherstep(Math.min(1, (performance.now() - swoop.start) / swoop.ms), 0, 1), {from, end} = swoop;
+            const yaw = from.yaw + swoop.turn * k, pitch = T.MathUtils.lerp(from.pitch, end.pitch, k), far = T.MathUtils.lerp(from.far, end.far, k);
+            eye.lerpVectors(swoop.eye0, swoop.eye1, k); goal.copy(eye); eyeSpeed.set(0, 0, 0); middleSpeed.set(0, 0, 0);
+            middle.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(far).add(eye);
+        }
         camera.position.copy(eye);
+        if (jolt > 1e-4) { camera.position.x += (Math.random() - .5) * jolt; camera.position.y += (Math.random() - .5) * jolt; jolt *= Math.exp(-14 * dt); } else jolt = 0;
+        // On the field the view keeps inside the garage's walls.
+        // (Brought in toward what it looks at, along its line of sight, so it never sits flat against a wall.)
+        if (field && !sink) {
+            const off = camera.position.clone().sub(middle);
+            let t = 1;
+            for (const [axis, low, high] of [['x', -2.15, 2.15], ['z', .2, 11.4]]) {
+                const at = middle[axis] + off[axis];
+                if (at > high && off[axis] > 0) t = Math.min(t, (high - middle[axis]) / off[axis]);
+                if (at < low && off[axis] < 0) t = Math.min(t, (low - middle[axis]) / off[axis]);
+            }
+            if (t < 1) camera.position.copy(middle).addScaledVector(off, Math.max(.15, t));
+        }
         camera.lookAt(middle);
+        // Going through the door and back, the room closed round the view (its front wall and ceiling, on the
+        // lens's layer), so past the right wall's front end is wall, not the black outside the cutaway.
+        if (passing && !inGarage && eye.z < ROOM_FRONT + RUN - .05) camera.layers.enable(LENS_ONLY); else camera.layers.disable(LENS_ONLY);
         desk.update(time);
+        // The garage's printer, printing; its card gone once the view leaves it.
+        if (inGarage) for (const item of theGarage.items) item.print?.tick(time);
+        if (printCard && (!inGarage || spot.peek !== printCard.id)) { printCard = null; cards.hide(); }
+        // Both TrainUIs looked at on the desk, and the camera and Star held up to the view: their card down the
+        // right, the model framed in what it leaves free. Scrolled (debrief.js `scrub`), a TrainUI is turned
+        // round, out to each side and back; the camera or Star in hand turns all the way round.
+        const heldCard = trip?.held && !trip.back && HELD.includes(trip.id) ? trip.about : null;
+        const wantCard = heldCard || (!trip && !field && !inGarage && CARDED.includes(spot.about) && !HELD.includes(spot.about) && (spot.peek || pieces.some(p => p.spot === spot)) ? spot.about : null);
+        if (wantCard !== deskCard) {
+            deskCard = wantCard; deskTurn = 0;
+            if (!wantCard) { cards.hide(); cards.unscrub(); }
+            else cards.project(projectOf({about: wantCard})).then(() => {
+                if (deskCard !== wantCard) return;
+                const holding = heldCard && trip;
+                let last = 0;
+                cards.scrub(8, p => {
+                    cards.shown(p);
+                    if (holding) { holding.spin += (p - last) * 2 * Math.PI; last = p; }
+                    else deskTurn = TURN * Math.sin(2 * Math.PI * p);
+                });
+                const item = !heldCard && spot.peek && desk.pick.find(p => (p.about || p.id) === wantCard);
+                if (!item || spot.about !== wantCard) return;
+                const f = flight(item, {position: whole.eye, fov: camera.fov, aspect: camera.aspect});
+                spot = {...spot, middle: f.target, eye: f.eye};
+            });
+        }
         // The sidebar follows the view: the desk's own project, the one looked at, or the desk alone.
-        const about = spot === whole ? null : spot.about ?? entry.id;
+        const about = spot === whole || spot.about === null ? null : spot.about ?? entry.id;
         if (about !== told) { told = about; window.cadProject?.(about); }
         if (Math.floor(time / 2000) !== shadowsAt) { shadowsAt = Math.floor(time / 2000); gl.shadowMap.needsUpdate = true; }
         const next = trip && carryOn(trip, canvas, camera, still);
-        if (next === 'land') { land(trip, gl, scene, camera, middle); trip = null; return; }
-        if (next === 'end') trip = null;
-        if (next === 'idle') return;
-        gl.render(scene, camera);
+        if (next === 'land') { switchTo(trip.id); trip = null; }
+        if (next === 'end') { trip.restore?.(); trip = null; }
+        gl.render(field || inGarage ? theGarage.scene : scene, camera);
         shown();
     }
     requestAnimationFrame(frame);

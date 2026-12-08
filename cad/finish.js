@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { pei } from './showcase.js';
+import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
+import { solidGeometries } from './drivetrain.js';
 
 // The CAD exports carry one flat colour per body and nothing of what it is made of, so every part
 // read as the same half-metal plastic. Each part's finish is read from its name (and the names of
@@ -31,8 +33,15 @@ const FINISHES = {
     blackOxide: () => ({ color: new T.Color(.025, .025, .027), metalness: .8, roughness: .45 }),
     rubber: m => ({ color: luma(m.color) > .3 ? new T.Color(.012, .012, .013) : m.color.clone(), metalness: 0, roughness: .86 }),
     tpu: m => ({ color: m.color.clone(), metalness: 0, roughness: .7 }),
-    plastic: m => ({ color: m.color.clone(), metalness: 0, roughness: .48 })
+    plastic: m => ({ color: m.color.clone(), metalness: 0, roughness: .48 }),
+    // Clean matte print, no layer lines or grain: Scrappy's white PLA, which the pei finish made look rough.
+    matte: m => ({ color: m.color.clone(), metalness: 0, roughness: .72 }),
+    // A textured PEI sheet's powder coat: matte, since any shine on its flat top mirrored the room's lamps as bands.
+    powder: m => ({ color: m.color.clone(), metalness: .05, roughness: .9 })
 };
+const NAMED = new Map([['printed_white', 'matte'], ['bed_textured_pei', 'powder'], ['brass_nut', 'anodized'], ['steel_joint', 'steel'],
+    ['stepper_body', 'anodized'], ['stepper_cap', 'blackAnodized'], ...['driver_black', 'driver_hole', 'oled_board', 'oled_glass', 'jst_red', 'driver_button'].map(n => [n, 'plastic']),
+    ['driver_screw', 'steel'], ['driver_pin', 'anodized']]);
 // The exports store normals in 8 bits, so curved metal shows bands of flat steps. Each vertex
 // takes the normal worked out again from its faces at full precision, unless that strays far from
 // the exported one, where the export welded across a sharp edge and its own normal is kept.
@@ -60,7 +69,75 @@ function instancedPei(material) {
     material.customProgramCacheKey = () => 'finish-' + key;
     return Object.assign(material, { metalness: 0 });
 }
-const luma = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+// OmniBot is printed all through but its STEP is flat grey (and "bearing side" reads as hardware):
+// its three panels, the electronics plate, the screen mount, the wheels with their hubs and the
+// rollers are printed: the body and wheels in one black filament, as built (assets/omnibot-assembled.webp),
+// and the TPU rollers white, so they never read as the chassis. The bearing placeholder,
+// motors, servo and the Pi are not printed.
+const OMNIBOT_PRINTED = /(battery|screen|bearing) side|screen placement|compound( \d+)? electronics|omni wheel better|roller( \d+)? omni bot/;
+const BLACK = new T.Color(0x2b2b2e);   // a plain black filament, not the deepest
+const OMNIBOT_FILAMENT = {body: BLACK, wheel: BLACK, roller: new T.Color(0xe8e7e3)};
+const omnibotPrint = own => !OMNIBOT_PRINTED.test(own) || /placeholder/.test(own) ? null
+    : /roller( \d+)? omni bot/.test(own) ? 'roller' : /omni wheel better/.test(own) ? 'wheel' : 'body';
+// Where two of OmniBot's body prints meet, a fine dark line along the joint, as two bolted-together
+// prints show (`seams`): the edges of one that lie along edges of another, each drawn as a 0.6 mm
+// square rod half sunk in the surface, a child of the print it belongs to so it moves with it.
+const SEAM_TOLERANCE = .0003, SEAM_WIDTH = .0006;
+function seams(prints) {
+    const edges = prints.map(node => {
+        const g = new T.EdgesGeometry(node.geometry, 30), at = g.attributes.position, out = [];
+        for (let i = 0; i < at.count; i += 2) out.push([new T.Vector3().fromBufferAttribute(at, i).applyMatrix4(node.matrixWorld), new T.Vector3().fromBufferAttribute(at, i + 1).applyMatrix4(node.matrixWorld)]);
+        g.dispose();
+        return out;
+    });
+    // The edges of every print but the one asked about, in 5 mm cells along their length.
+    const CELL = .005, cells = new Map(), cellOf = p => `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)},${Math.floor(p.z / CELL)}`;
+    edges.forEach((list, owner) => list.forEach(([a, b]) => {
+        const steps = Math.ceil(a.distanceTo(b) / (CELL / 2)) + 1;
+        for (let k = 0; k <= steps; k++) { const c = cellOf(a.clone().lerp(b, k / steps)); (cells.get(c) ?? cells.set(c, []).get(c)).push([a, b, owner]); }
+    }));
+    const line = new T.Line3(), near = new T.Vector3(), lies = (p, owner) => {
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+            const c = `${Math.floor(p.x / CELL) + dx},${Math.floor(p.y / CELL) + dy},${Math.floor(p.z / CELL) + dz}`;
+            for (const [a, b, other] of cells.get(c) ?? []) if (other > owner && line.set(a, b).closestPointToPoint(p, true, near).distanceTo(p) < SEAM_TOLERANCE) return true;
+        }
+        return false;
+    };
+    const dark = new T.MeshStandardMaterial({color: 0x030304, roughness: .9});
+    prints.forEach((node, owner) => {
+        const rods = [];
+        for (const [a, b] of edges[owner]) {
+            const length = a.distanceTo(b);
+            if (length < .002 || !lies(a, owner) || !lies(b, owner) || !lies(a.clone().lerp(b, .5), owner)) continue;
+            const rod = new T.BoxGeometry(SEAM_WIDTH, length, SEAM_WIDTH);
+            rod.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+            rods.push(rod.translate(...a.clone().lerp(b, .5).toArray()));
+        }
+        if (!rods.length) return;
+        const geometry = mergeGeometries(rods).applyMatrix4(node.matrixWorld.clone().invert());
+        const mesh = new T.Mesh(geometry, dark);
+        mesh.userData.finish = 'seam'; mesh.castShadow = false; mesh.receiveShadow = true;
+        node.add(mesh);
+    });
+}
+// Kiwi V1's chassis is one unnamed COMPOUND under the robot: its light 1/4" top plate is smoked
+// acrylic, the dark belly pan under it aluminium. The COMPOUND under Base is the electronics box,
+// printed upright in white PLA with its layers showing.
+const KIWI_V1 = /^kiwi swerve v1/;
+function kiwiV1Part(all, material) {
+    // The loader numbers repeated names (COMPOUND_2) and calls unnamed nodes _1, _2.
+    const names = all.filter(n => !/^ ?\d*$/.test(n)).map(n => n.replace(/ \d+$/, ''));
+    // The Kiwi V2's odometry battery holder (its SOLID), printed in black.
+    const solid = names.indexOf('solid');
+    if (solid >= 0 && solid < 2 && names[solid + 1] === 'battery holder' && names.includes('kiwi swerve odometry')) return 'mount';
+    const at = names.indexOf('compound');
+    if (at < 0) return null;
+    if (KIWI_V1.test(names[at + 1] ?? '')) return luma(material.color) > .5 ? 'acrylic' : 'pan';
+    return names[at + 1] === 'base' && KIWI_V1.test(names[at + 2] ?? '') ? 'box' : null;
+}
+const SMOKED = color => new T.MeshPhysicalMaterial({color, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04,
+    transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide});
+const luma = c =>.2126 * c.r + .7152 * c.g + .0722 * c.b;
 const hsl = {};
 
 function finishOf(names, material) {
@@ -68,6 +145,9 @@ function finishOf(names, material) {
     const { s, l } = material.color.getHSL(hsl, T.SRGBColorSpace);
     // A pulley's name says belt; it is metal (steel, as built), unless it is a printed one.
     if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'steel';
+    if (omnibotPrint(own)) return 'printed';
+    // Scrappy's export names its finishes (cad/blender/scrappy.py): by colour white prints read as aluminium.
+    if (NAMED.has(material.name)) return NAMED.get(material.name);
     if (GEAR.test(own)) return 'aluminium';
     if (RUBBER.test(own)) return /belt|roller|tire|tyre/.test(own) || l < .45 ? 'rubber' : 'tpu';
     // A Colson's hub is grey moulded plastic, its tread black rubber.
@@ -89,16 +169,76 @@ function finishOf(names, material) {
 // without an environment map, envMap is what the metals reflect.
 export function realistic(root, { envMap = null } = {}) {
     const made = new Map(), smoothed = new Set();
+    root.updateMatrixWorld(true);
+    // OmniBot's rollers: most stand loose under the robot, the rest are shells inside each wheel's
+    // mesh, split off here into meshes of their own.
+    const wheels = [];
+    root.traverse(n => { if (/^Omni[_ ]wheel[_ ]better/.test(n.name)) wheels.push(n); });
+    for (const wheel of wheels) {
+        const meshes = []; wheel.traverse(n => { if (n.isMesh && /^COMPOUND/.test(n.parent?.name ?? '')) meshes.push(n); });
+        for (const mesh of meshes) {
+            // The shells share the mesh's whole vertex buffer, so each is measured by its own triangles.
+            const shells = solidGeometries(mesh.geometry), at = mesh.geometry.attributes.position, scale = new T.Vector3().setFromMatrixScale(mesh.matrixWorld);
+            const size = g => { const box = new T.Box3(), p = new T.Vector3(); for (const i of g.index.array) box.expandByPoint(p.fromBufferAttribute(at, i)); return box.getSize(p).multiply(scale); };
+            const small = shells.filter(g => Math.max(...size(g).toArray()) < .065);
+            if (!small.length || small.length === shells.length) continue;
+            const rest = mesh.geometry.clone();
+            rest.setIndex(shells.filter(g => !small.includes(g)).flatMap(g => Array.from(g.index.array)));
+            mesh.geometry = rest;
+            for (const g of small) {
+                const roller = new T.Mesh(g, mesh.material);
+                roller.position.copy(mesh.position); roller.quaternion.copy(mesh.quaternion); roller.scale.copy(mesh.scale);
+                roller.userData.roller = true; mesh.parent.add(roller);
+            }
+        }
+    }
+    root.updateMatrixWorld(true);
+    const bodyPrints = [];
     root.traverse(node => {
         const source = node.material;
         if (!node.isMesh || !source?.isMeshStandardMaterial || source.userData.finish || source.map || source.emissiveMap || source.transparent) return;
         const names = [];
         for (let n = node; n; n = n.parent) if (n.name) names.push(n.name.toLowerCase().replace(/_/g, ' '));
-        const finish = finishOf(names, source), key = source.uuid + finish;
+        const kiwi = kiwiV1Part(names, source);
+        if (kiwi) {
+            const key = source.uuid + kiwi;
+            if (!made.has(key)) {
+                const material = kiwi === 'acrylic' ? SMOKED(0xe2620f)
+                    : kiwi === 'pan' ? Object.assign(source.clone(), FINISHES.aluminium(source), {roughness: .34})
+                    : instancedPei(pei({color: kiwi === 'mount' ? new T.Color(.035, .035, .038) : new T.Color(.86, .86, .84), side: source.side}, new T.Vector3(0, 1, 0),
+                        {roughness: .6, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .5}));
+                if (envMap) material.envMap = envMap;
+                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : kiwi === 'acrylic' ? 'acrylic' : 'printed'};
+                made.set(key, material);
+            }
+            node.material = made.get(key);
+            if (kiwi === 'acrylic') node.userData.clear = true;
+            if (!smoothed.has(node.geometry)) smoothNormals(node.geometry), smoothed.add(node.geometry);
+            return;
+        }
+        const finish = finishOf(names, source);
+        let filament = finish === 'printed' && omnibotPrint(names.slice(0, 3).join(' '));
+        if (node.userData.roller) filament = 'roller';
+        // A printed part is taken to have lain on the bed on a face along its CAD z axis; an OmniBot
+        // wheel or hub on its face, its axle (its mesh's thinnest way) up, and its body parts upside
+        // down, their tops on the PEI sheet. OmniBot's layers are 0.4 mm, their ridges shallow, so
+        // they read as a fine even texture up every side, as on a good print, not as stripes. The
+        // export stores positions quantized and scales them back in the node, so lengths are divided
+        // by its scale.
+        let front = new T.Vector3(0, 0, 1), layer = .0002;
+        if (filament) {
+            if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+            const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray(), thin = size.indexOf(Math.min(...size)), scale = node.matrixWorld.getMaxScaleOnAxis();
+            front = filament !== 'body' ? new T.Vector3().setComponent(thin, 1)
+                : new T.Vector3(0, 0, 1).transformDirection(new T.Matrix4().copy(root.matrixWorld).invert().multiply(node.matrixWorld).invert()).normalize();
+            layer = +(.0004 / scale).toPrecision(4);
+            if (filament === 'body') bodyPrints.push(node);
+        }
+        const key = source.uuid + finish + filament + front.toArray() + layer;
         if (!made.has(key)) {
-            // A printed part is taken to have lain on the bed on a face along its CAD z axis.
             const material = finish === 'printed'
-                ? instancedPei(pei(source, new T.Vector3(0, 0, 1), { roughness: .62 }))
+                ? instancedPei(pei(filament ? {color: OMNIBOT_FILAMENT[filament], side: source.side} : source, front,
+                    filament ? { roughness: .68, layer, depth: .28, satin: true } : { roughness: .62 }))
                 : Object.assign(source.clone(), FINISHES[finish](source));
             if (envMap && material.metalness > .5) material.envMap = envMap;
             material.userData = { ...source.userData, finish };
@@ -107,6 +247,7 @@ export function realistic(root, { envMap = null } = {}) {
         node.material = made.get(key);
         if (!smoothed.has(node.geometry)) smoothNormals(node.geometry), smoothed.add(node.geometry);
     });
+    if (bodyPrints.length > 1) seams(bodyPrints);
     return root;
 }
 

@@ -18,6 +18,10 @@ export function assemblyMotion(model,batches,followers,bounds,{physics:usePhysic
     const solids=cableColliders(batches), groups=new Map(), cables=[], connectors=[], identity=new T.Matrix4();
     const middle=bounds.getCenter(v()), span=bounds.getSize(v()).length();
     const chassis=model==='swechanum' || model==='mecanum';
+    // Swechanum's leads stay where they are routed, unsimulated, as its pods lift out from among them:
+    // bent after the pods they only clumped and cut through the rails.
+    const held=model==='swechanum';
+    if(held) { usePhysics=false; for(const f of followers) if(f.flex) f.held=true; }
     const frame={};
     for(const {piece} of solids) {
         let group=assembly(piece.part,model);
@@ -26,7 +30,7 @@ export function assemblyMotion(model,batches,followers,bounds,{physics:usePhysic
             if(j===(piece.steerModule || piece.spinModule)?.steer) group=j;
         const station=piece.spinModule || piece.steerModule;
         // (The differential pod comes apart as before: its gears' joints only turn them.)
-        if(station && !chassis && model!=='swerve' && model!=='gobilda-swerve') {
+        if(station && !chassis && !['swerve','gobilda-swerve','diffy-swerve'].includes(model)) {
             // A wired motor can stay on its mount while its complete wheel or steering carrier lifts off.
             const carrier=station.steer || station.wheel || station.axle;
             for(let j=piece.joint;j;j=j.parent) if(j===carrier) group=carrier;
@@ -80,8 +84,9 @@ export function assemblyMotion(model,batches,followers,bounds,{physics:usePhysic
         const physics=createWirePhysics(J,cables,solids);
         physics.settle(kin);
         physics.dispose();
-        // a wire the solver lost (nowhere near where it is held) keeps the shape it is held in
-        for(const c of cables) if(c.points.some((p,i)=>!(p.distanceToSquared(c.kin[i])<.05**2))) c.points.forEach((p,i)=>p.copy(c.kin[i]));
+        // a wire the solver lost (nowhere near where it is held) keeps the shape it is held in; one with a
+        // weight riding on it (the Kiwi's fuse holder) swings much further as it hangs, and keeps that
+        for(const c of cables) if(c.points.some((p,i)=>!(p.distanceToSquared(c.kin[i])<(c.loads ? .15 : .05)**2))) c.points.forEach((p,i)=>p.copy(c.kin[i]));
         // kept in the route's own frame (the sag, and the pull into its ties, on top of it), since what it
         // is fixed to poses it from there
         for(const c of cables) { const carried=physicsPose(c,c.rest.map(p=>p.clone())); c.base=c.points.map((p,i)=>p.clone().sub(carried[i]).add(c.rest[i])); poseInto(c,c.points,0); draw(c); }
@@ -183,6 +188,7 @@ export function assemblyMotion(model,batches,followers,bounds,{physics:usePhysic
         const {rest}=c, base=c.base || rest, n=rest.length-1;
         for(let i=0;i<=n;i++) {
             if(value) out[i].copy(base[i]);
+            else if(held) out[i].copy(base[i]);
             else if(c.motor?.posed) out[i].copy(c.motor.posed[i]).add(sag.subVectors(base[i],rest[i]));
             else {
                 const first=c.first.joint?.matrix || identity, last=c.last.joint?.matrix || identity;

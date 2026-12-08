@@ -1126,6 +1126,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         document.querySelectorAll('.cursor-spark, .cursor-ripple, .press-ripple, .switch-fx').forEach(layer => layer.remove());
     }
+    // While the 3D site is up (`setupSite3d`) the 2D page draws nothing: its backdrops are taken down as
+    // at None and put back, at the level it is at, when the 3D site closes.
+    document.addEventListener('portfolio:site-3d', event => {
+        if (event.detail) { stopBackdrops(); return; }
+        if (effectsMode === 'none') return;
+        mountBackdrops();
+        cursor.setEnabled(effectsMode === 'high');
+        wakeEffectsBackground();
+        syncSkies();
+    });
 
     function limitToMedium() {
         if (root.dataset.effectsRenderer !== 'hardware' || root.dataset.rendererCeiling === 'medium') return;
@@ -1323,6 +1333,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setupModal();
             document.getElementById('cad-close').setAttribute('aria-label', data.cadViewer.close);
             renderContent(data);
+            setupSite3d(data.view3d, data.projects);
             renderProfile(data.profile);
             renderAbout(data.about);
             renderSkills(data.skills);
@@ -4374,7 +4385,7 @@ function openModal(project, opener = document.activeElement) {
     const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
     details.innerHTML = illustratedSections.map(section => {
             const figures=(section.figures || []).map(({src,caption,alt,width,height}) =>
-                `<figure class="article-cad-figure"><a href="${escapeAttribute(src)}" target="_blank" rel="noopener"><img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${Number(width)}" height="${Number(height)}" loading="lazy" decoding="async"></a><figcaption>${escapeAttribute(caption)}</figcaption></figure>`
+                `<figure class="article-cad-figure"><img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${Number(width)}" height="${Number(height)}" loading="lazy" decoding="async"><figcaption>${escapeAttribute(caption)}</figcaption></figure>`
             ).join('');
             return `<section class="modal-detail-section"><h4>${escapeAttribute(section.heading)}</h4>${figures}<p>${escapeAttribute(section.body)}</p></section>`;
         }).join('');
@@ -4452,6 +4463,86 @@ function aimSheetAt(modal, card) {
 // Everything under the project modal, the hero included (it sits outside
 // <main>). index.html starts the modal itself inert, so its invisible close
 // button and links are out of the tab order until a project opens.
+// The site in 3D (#3d): TrainUI's room, the garage and the field, in a frame of its own over the
+// page. Nothing of it loads until it is asked for, and the frame goes, WebGL context and all, when it
+// is left. Offered only where the page runs effects at all: at None (no hardware graphics, a lost
+// context, or too slow for any) the button is gone (portfolio.css) and #3d stays on the 2D page.
+function setupSite3d(words, projects) {
+    const root = document.documentElement, stage = document.getElementById('site-3d');
+    const closeButton = document.getElementById('site-3d-close');
+    closeButton.setAttribute('aria-label', words.close);
+    const able = () => root.dataset.effects !== 'none';
+    const behind = () => document.querySelectorAll('body > :not(#site-3d, script)');
+    let frame = null, returnTo = null, cameIn = false;
+    const leave = () => {
+        if (!frame) return;
+        frame.remove();
+        frame = null;
+        stage.hidden = true;
+        stage.classList.remove('is-ready');
+        behind().forEach(element => { element.inert = false; });
+        delete root.dataset.site3d;
+        document.dispatchEvent(new CustomEvent('portfolio:site-3d', { detail: false }));
+        document.dispatchEvent(new CustomEvent('portfolio:modal-close'));
+        (returnTo?.isConnected ? returnTo : document.getElementById('view-3d-link'))?.focus({ preventScroll: true });
+    };
+    const plain = () => history.replaceState(history.state, '', location.pathname + location.search);
+    // Back to where #3d was come from when it was a step in this tab, so the Back button stays true.
+    const exit = () => { if (cameIn) history.back(); else { plain(); leave(); } };
+    // The X and Escape step the room back first (`cadBack` in cad/trainui-room.js): it leaves only from the room's or the garage's first view.
+    const back = () => { try { if (frame?.contentWindow?.cadBack?.()) return; } catch {} exit(); };
+    const enter = () => {
+        if (frame) return;
+        returnTo = document.activeElement;
+        // The loading bar fills over as long as the room took last time here (20 s before it is known).
+        const began = performance.now();
+        let last = 0; try { last = Number(localStorage.getItem('site3dLoadMs')); } catch {}
+        stage.style.setProperty('--load', `${last || 20000}ms`);
+        // Past 20 s a line under it says it is slow, a new one every 10 s after (`view3d.slow`), the last kept.
+        const slow = stage.querySelector('.site-3d-slow'), lines = words.slow || [];
+        slow.textContent = '';
+        let line = 0;
+        const later = () => { if (frame !== shown || stage.classList.contains('is-ready') || !lines.length) return; slow.textContent = lines[Math.min(line++, lines.length - 1)]; if (line < lines.length) setTimeout(later, 10000); };
+        setTimeout(later, 20000);
+        stage.hidden = false;
+        behind().forEach(element => { element.inert = true; });
+        // As a project sheet does: the backdrop rests and the frame monitor stops counting.
+        document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
+        const shown = frame = Object.assign(document.createElement('iframe'), {
+            className: 'cad-frame', title: words.open, src: 'cad/?model=trainui-xl&at=desk&preload=all', allow: 'fullscreen'
+        });
+        shown.addEventListener('load', () => shown.contentWindow?.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); back(); }
+        }));
+        stage.append(shown);
+        closeButton.focus({ preventScroll: true });
+        (async () => {
+            // shortcut: a viewer that fails never sets cadRoomReady, so its message shows after a minute; read its status if that wait matters.
+            const until = performance.now() + 60000;
+            while (shown.isConnected && !shown.contentWindow?.cadRoomReady && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+            await shown.contentWindow?.cadRoomReady;
+            if (!shown.isConnected) return;
+            try { localStorage.setItem('site3dLoadMs', String(Math.round(performance.now() - began))); } catch {}
+            stage.classList.add('is-ready');
+            // Up, the room is the whole page: the 2D site under it is hidden and draws nothing.
+            root.dataset.site3d = '';
+            document.dispatchEvent(new CustomEvent('portfolio:site-3d', { detail: true }));
+        })();
+    };
+    const route = async () => {
+        if (location.hash.toLowerCase() !== '#3d') return leave();
+        // A first visit straight to #3d waits for the page to know its graphics (`answerAboutGraphics`).
+        for (let tries = 0; !root.dataset.effectsRenderer && tries < 40; tries++) await new Promise(done => setTimeout(done, 100));
+        if (location.hash.toLowerCase() !== '#3d') return;
+        if (able()) enter(); else plain();
+    };
+    window.addEventListener('hashchange', () => { cameIn = location.hash.toLowerCase() === '#3d'; route(); });
+    closeButton.addEventListener('click', back);
+    // Dropped to None while in it (the admin panel, a lost context): back to the 2D site.
+    document.addEventListener('portfolio:effects-changed', () => { if (frame && !able()) exit(); });
+    route();
+}
+
 function setPageBehindModalInert(inert) {
     document.querySelectorAll('body > :not(#project-modal, script)')
         .forEach(element => { element.inert = inert; });
@@ -4464,6 +4555,7 @@ function setupModal() {
     const cadLayer = document.getElementById('cad-layer');
     const close = () => {
         if (!modal.classList.contains('active')) return;
+        // Docked beside the site in 3D, it just goes (setupSite3d), the room staying up.
         // Taking a player off the page ends it, sound and all. (Sending it to
         // about:blank first fired its load while the project was still open,
         // which could wake the graphics adapter for a player that never ran.)
@@ -4526,21 +4618,17 @@ function setupModal() {
     };
     modalCard.addEventListener('touchend', letGo);
     modalCard.addEventListener('touchcancel', letGo);
-    // View 3D CAD swaps the project sheet for the viewer, full screen, on the
-    // same dark layer; its X closes both, so the visitor lands where closing
-    // the sheet would have left them, on the card that opened it. A new-tab
-    // click (modifier or middle button) still opens the viewer page on its own.
+    // View 3D CAD swaps the project sheet for the 3D room (at the project's robot),
+    // full screen, on the same dark layer; its X closes both, so the visitor lands
+    // where closing the sheet would have left them, on the card that opened it. A
+    // new-tab click (modifier or middle button) still opens the room on its own.
     document.getElementById('modal-cad-link').addEventListener('click', event => {
         const link = event.currentTarget;
         if (!link.href || !modal.classList.contains('active') || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         // The sheet closes out: a project video playing in it stops.
         sheet.querySelectorAll('iframe').forEach(video => video.remove());
-        const frame = document.createElement('iframe');
-        frame.className = 'cad-frame';
-        frame.title = link.textContent.trim();
-        frame.src = link.href;
-        frame.allow = 'fullscreen';
+        const frame = Object.assign(document.createElement('iframe'), { className: 'cad-frame', title: link.textContent.trim(), src: link.href, allow: 'fullscreen' });
         // Escape pressed inside the viewer never reaches this page.
         frame.addEventListener('load', () => frame.contentWindow?.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); close(); }

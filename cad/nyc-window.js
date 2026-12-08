@@ -232,17 +232,76 @@ const SKY_DOME = {
             vec3 d = normalize(dir);
             float alt = degrees(asin(d.y)), az = degrees(atan(d.x, -d.z));
             vec3 c = texture2D(sky, vec2((1.5 + az / 140.) / 3., clamp(alt / ${SKY_TOP}., .002, .998))).rgb;
-            gl_FragColor = vec4(c + horizonGlow * exp(-max(alt, 0.) / 5.), 1.);
+            gl_FragColor = vec4(c + horizonGlow * exp(-max(alt, 0.) / 5.), 0.);   // alpha 0: sky (the pane's sky life goes only here)
         }`};
 
 // The pane in the window shows that picture where it falls on the screen, with rain or snow on two
 // sheets, one close and one out over the street, moving across it as the eye moves.
+// Under the weather, the sky is never still (`skyLife`, by the clock, in degrees of azimuth and altitude):
+// at night stars twinkle, a meteor streaks across every so often, a satellite creeps over, and planes go
+// by on their red and green lights and white strobe; by day the planes are specks drawing contrails and
+// flocks of birds cross, flapping. The weather lies over it all: cloud, fog, rain and snow take it out
+// (`life`), and the falling rain or snow is drawn over it.
 const PANE = `
     uniform sampler2D city, fall;
     uniform vec4 vp;
     uniform vec2 size, centre, fallShift[2];
-    uniform float fallAlpha, fallScale;
+    uniform float fallAlpha, fallScale, time, dayness, life;
     varying vec3 at;
+    float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+    float spot(float d, float r) { return smoothstep(r, 0., d); }
+    // The patch of sky the window shows from the desk (azimuth, altitude): everything crosses it.
+    const vec2 VIEW = vec2(-11., 5.);
+    vec3 skyLife(vec2 p, float px) {
+        vec3 c = vec3(0.);
+        float night = (1. - dayness) * life, day = dayness * life;
+        if (night > .01) {
+            // Twinkling: a star in some cells of a 0.7° grid, each at its own pace.
+            vec2 cell = floor(p / .7), s = vec2(h2(cell + 3.1), h2(cell + 7.7));
+            float r = h2(cell);
+            if (r > .8) c += vec3(.85, .9, 1.) * night * spot(length(p / .7 - cell - s) * .7 / px, 1.3) * (.5 + .5 * sin(time * (1.2 + r * 4.) + r * 60.)) * (r - .8) * 3.;
+            // Meteors: in two staggered rhythms, most turns one streaks down across part of the sky in under a second.
+            for (int i = 0; i < 2; i++) {
+                float P = 9. + float(i) * 5.3, T = time + float(i) * 3.7, k = floor(T / P), e = (T - k * P) / .8;
+                if (e < 1. && h1(k + float(i) * 17.) > .3) {
+                    vec2 from = vec2(VIEW.x - 7. + 14. * h1(k * 1.3 + float(i)), 7. + 4. * h1(k * 2.7)), way = normalize(vec2(h1(k * 3.1) > .5 ? 1. : -1., -.3 - .5 * h1(k * 5.3)));
+                    vec2 head = from + way * e * 7., tail = head - way * (1. + 3. * e);
+                    float along = clamp(dot(p - tail, way) / distance(head, tail), 0., 1.);
+                    c += vec3(1., .95, .85) * night * spot(seg(p, head, tail) / px, 2.6) * along * along * (1. - e) * 2.5;
+                }
+            }
+            // A satellite, steady and faint, over most turns of 45 s.
+            float k = floor(time / 45.);
+            if (h1(k * 9.1) > .35) c += vec3(.9) * night * .7 * spot(length(p - mix(vec2(VIEW.x - 10., 3. + 7. * h1(k * 4.4)), vec2(VIEW.x + 10., 3. + 7. * h1(k * 6.6)), fract(time / 45.))) / px, 2.4);
+        }
+        // Two planes, always on their way somewhere, each turn on its own line and height.
+        for (int i = 0; i < 2; i++) {
+            float P = 42. + float(i) * 19., T = time + float(i) * 13., k = floor(T / P), e = fract(T / P), side = h1(k * 2.1 + float(i)) > .5 ? 1. : -1.;
+            vec2 a = vec2(VIEW.x - 11. * side, 2. + 8. * h1(k * 7.3 + float(i))), b = vec2(VIEW.x + 11. * side, a.y + (h1(k * 1.9) - .5) * 2.), s = mix(a, b, e), way = normalize(b - a), wing = vec2(-way.y, way.x) * .2;
+            c += night * (vec3(1.6, .2, .12) * spot(length(p - s - wing) / px, 3.2) + vec3(.25, 1.6, .45) * spot(length(p - s + wing) / px, 3.2)
+                + vec3(2.4) * step(fract(time * .85 + float(i) * .37), .06) * spot(length(p - s) / px, 4.5));
+            float behind = clamp(dot(s - p, way) / 5., 0., 1.);
+            c += day * vec3(.55) * spot(seg(p, s - way * .3, s - way * 5.) / px, 2.5 + behind * 3.) * (1. - behind);   // the contrail, spreading and fading
+            c -= day * .5 * spot(length(p - s) / px, 3.);
+        }
+        // A flock of birds over most turns of 28 s, flapping out of step.
+        if (day > .01) {
+            float k = floor(time / 28.), e = fract(time / 28.), side = h1(k * 8.8) > .5 ? 1. : -1.;
+            if (h1(k * 3.3) > .25) {
+                vec2 lead = vec2(VIEW.x + mix(-10., 10., e) * side, 2. + 6. * h1(k * 5.5) + sin(time * .5) * .6);
+                for (int j = 0; j < 8; j++) {
+                    float f = float(j), row = floor((f + 1.) / 2.), up = mod(f, 2.) * 2. - 1.;
+                    vec2 b = lead + vec2(-side * row * .55, up * row * .32 + h1(f + k) * .2);
+                    float flap = sin(time * 8. + f * 1.9) * .1, w = .22;
+                    float d = min(seg(p, b, b + vec2(-w, w * .4 + flap)), seg(p, b, b + vec2(w, w * .4 + flap)));
+                    c -= day * .6 * spot(d / px, 2.2);
+                }
+            }
+        }
+        return c;
+    }
     vec2 onPlane(vec3 dir, float d) {
         vec2 p = at.xy + dir.xy * (d / -dir.z) - centre;
         return p / (size * (2. + d) / 2.) * vec2(1. / 3., 1.) + .5;
@@ -250,7 +309,10 @@ const PANE = `
     void main() {
         vec3 dir = normalize(at - cameraPosition);
         if (dir.z > -.01) dir.z = -.01;
-        vec3 c = texture2D(city, (gl_FragCoord.xy - vp.xy) / vp.zw).rgb;
+        vec4 seen = texture2D(city, (gl_FragCoord.xy - vp.xy) / vp.zw);
+        vec3 c = seen.rgb;
+        vec2 p = vec2(degrees(atan(dir.x, -dir.z)), degrees(asin(dir.y)));
+        if (seen.a < 1. && life > .01 && p.y > 0.) c = max(c + skyLife(p, max(length(fwidth(p)), 1e-4) ) * (1. - seen.a), 0.);
         if (fallAlpha > 0.) {
             vec4 a = texture2D(fall, onPlane(dir, 3.) * vec2(3., 1.) * fallScale * 1.6 + fallShift[0]);
             vec4 b = texture2D(fall, onPlane(dir, .25) * vec2(3., 1.) * fallScale + fallShift[1]);
@@ -305,7 +367,7 @@ export function nycWindow(scene, add, W) {
 
     const shader = new T.ShaderMaterial({
         uniforms: {city: {value: null}, vp: {value: new T.Vector4()}, fall: {value: rain}, size: {value: new T.Vector2(W.width, W.height)}, centre: {value: new T.Vector2(W.x, W.y)},
-            fallShift: {value: [new T.Vector2(), new T.Vector2()]}, fallAlpha: {value: 0}, fallScale: {value: 1}},
+            fallShift: {value: [new T.Vector2(), new T.Vector2()]}, fallAlpha: {value: 0}, fallScale: {value: 1}, time: {value: 0}, dayness: {value: 0}, life: {value: 1}},
         vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: PANE});
     // At the wall's outer face, the opening's own size: any line of sight through the reveal ends on it.
@@ -448,6 +510,8 @@ export function nycWindow(scene, add, W) {
         const s = shader.uniforms;
         s.fall.value = kind === 'snow' ? snow : rain; s.fallScale.value = kind === 'snow' ? 1 : 1.4;
         s.fallAlpha.value = kind === 'snow' ? .85 : kind === 'rain' ? .35 + Math.min(weather.precip, 4) * .12 : 0;
+        // The sky's life shows through as much as the weather leaves of the sky.
+        s.dayness.value = day; s.life.value = (1 - fogged) * (1 - dull * .5);
     }
 
     let drawnAt = -Infinity, fetchedAt = -Infinity;
@@ -457,11 +521,13 @@ export function nycWindow(scene, add, W) {
         if (t - drawnAt > DRAW_MS) { drawnAt = t; draw(); }
         // The near sheet falls faster across the window than the far one, as it would.
         const snowing = u.fall.value === snow, s = t / 1000;
+        u.time.value = s % 3600;
         u.fallShift.value[0].set(snowing ? Math.sin(s / 1.9) * .04 : 0, s * (snowing ? .05 : .9) % 1);
         u.fallShift.value[1].set(snowing ? Math.sin(s / 1.4) * .03 : 0, s * (snowing ? .14 : 1.9) % 1);
         if (renderer) drawCity(renderer, camera);
     }
     nycSky.draws.add(draw);
+    nycSky.pane = shader.uniforms;   // the sky life's clock, day and weather, to read from the console
     nycSky.city = {boxes: boxes.length, tanks: tanks.length, beacons: beacons.length};
     // Kept up by the renderer itself, in whichever viewer draws the room, and only while it does.
     pane.onBeforeRender = tick; pane.frustumCulled = false; // off screen too, so the light in the room keeps time

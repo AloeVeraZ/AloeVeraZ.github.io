@@ -4,9 +4,11 @@ const up=new T.Vector3(0,1,0);
 
 
 // An open belt on two equal pulleys: two common tangents and two half circles.
-// Distance is measured along the pitch line, so the index marks never stretch.
-// With `tooth` ({pitch, height, base}) its teeth stand on its inside and run with it.
-export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount,batches,synthesize,steering,tooth,thickness=.00165,color=0xf39c48}) {
+// Distance is measured along the pitch line, so the teeth never stretch.
+// With `tooth` ({pitch, height, base, offset}) its teeth stand on its inside and run with it; `offset`
+// slides them along the belt to seat in the pulleys' grooves. `grooved` ({piece, joint, color}) cuts
+// those grooves into a start pulley whose model has none at the belt, turning on `joint`.
+export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount,batches,synthesize,tooth,grooved,thickness=.00165,color=0xf39c48}) {
     const forward=end.clone().sub(start).setY(0);
     const straight=forward.length();
     forward.normalize();
@@ -66,18 +68,30 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         teeth=batch(geometry,color);
         for (let i=Math.round(length/tooth.pitch);i>0;i--) teeth.pieces.push({part,joint:mount,box:new T.Box3(),matrix:new T.Matrix4()});
     }
-    const marks=batch(new T.BoxGeometry(steering ? .0015 : .0011,width+.00025,.0019),steering?0x54301b:0xacfff0);
-    const count=Math.max(4,Math.round(length/.017));
-    for (let i=0;i<count;i++) marks.pieces.push({part,joint:mount,box:new T.Box3(),matrix:new T.Matrix4()});
+    // The pulley's toothed rim at the belt: its tips meet the belt's inside, a groove the belt's tooth
+    // shape for each pitch, the first where the belt's first tooth sits at rest.
+    if (tooth && grooved) {
+        const tip=radius-thickness, count=Math.round(2*Math.PI*pitchRadius/tooth.pitch), w=tooth.base/2*1.06, outline=[];
+        for (let k=0;k<count*24;k++) {
+            const a=2*Math.PI*k/(count*24), u=tip*(T.MathUtils.euclideanModulo(a+Math.PI/count,2*Math.PI/count)-Math.PI/count);
+            const r=Math.abs(u)<w ? tip-tooth.height*1.04*Math.sqrt(1-(u/w)**2) : tip;
+            outline.push(new T.Vector2(r*Math.cos(a),r*Math.sin(a)));
+        }
+        const shape=new T.Shape(outline), hole=new T.Path();
+        hole.absarc(0,0,tip-tooth.height-.0008,0,2*Math.PI,true); shape.holes.push(hole);
+        const geometry=new T.ExtrudeGeometry(shape,{depth:width*.96,bevelEnabled:false,curveSegments:48}).translate(0,0,-width*.48).rotateX(Math.PI/2);
+        const rim=batch(geometry,grooved.color);
+        const first=side.clone().applyAxisAngle(up,(tooth.offset||0)/pitchRadius);
+        const matrix=new T.Matrix4().makeRotationAxis(up,Math.atan2(-first.z,first.x)).setPosition(start);
+        rim.pieces.push({...grooved.piece,joint:grooved.joint,shell:false,matrix,box:geometry.boundingBox.clone().applyMatrix4(matrix)});
+    }
+    // A belt whose loop is not a whole number of pitches spaces its teeth a little apart; it runs one of
+    // those spaces per groove, so its teeth stay in the grooves however far it turns.
+    const lead=tooth ? length/teeth.pieces.length*Math.round(2*Math.PI*pitchRadius/tooth.pitch)/(2*Math.PI) : pitchRadius;
     return angle=>{
-        const phase=pitchRadius*angle;
-        marks.pieces.forEach((piece,i)=>{
-            frame(length*i/count+phase);
-            piece.matrix.makeBasis(tangent,up,normal).setPosition(position);
-            piece.box.copy(marks.geometry.boundingBox).applyMatrix4(piece.matrix);
-        });
+        const phase=lead*angle;
         teeth?.pieces.forEach((piece,i,all)=>{
-            frame(length*i/all.length+phase);
+            frame(length*i/all.length+phase+(tooth.offset||0));
             piece.matrix.makeBasis(tangent,up,normal).setPosition(position.addScaledVector(normal,-thickness));
             piece.box.copy(teeth.geometry.boundingBox).applyMatrix4(piece.matrix);
         });

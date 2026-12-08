@@ -4,12 +4,15 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 const cad=new URL('../cad/',import.meta.url);
+// No page here: showcase.js (the printed plastic) reads the page's look and the bought parts draw their labels on canvases.
+const context=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?()=>({width:0}):()=>context,set:(o,k,v)=>(o[k]=v,true)});
+globalThis.document??={documentElement:{dataset:{}},createElement:()=>({width:0,height:0,style:{},getContext:()=>context})};
 registerHooks({resolve(s,c,next){return next(s==='three'?new URL('vendor/three.module.min.js',cad).href:s,c);}});
 const T=await import('three');
 const {GLTFLoader}=await import('../cad/vendor/loaders/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../cad/vendor/meshopt_decoder.module.js');
 const {readAssembly}=await import('../cad/inspection.js');
-const {OMNIBOT_BOLTS,OMNIBOT_WHEELS,OMNIBOT_LID_HOLES}=await import('../cad/bought-parts.js');
+const {OMNIBOT_BOLTS,OMNIBOT_WHEELS,OMNIBOT_LID_HOLES,OMNIBOT_PLATE_BOLTS,OMNIBOT_PINION}=await import('../cad/bought-parts.js');
 const {createImportedSimulation}=await import('../cad/holonomic.js');
 const model='models/2026-12-04/omnibot/';
 const json=async path=>JSON.parse(await readFile(new URL(path,cad)));
@@ -134,6 +137,17 @@ for(const quality of ['assembly','light']){
         });
     }
     if(quality==='assembly'){
+        // The bottom plate's six bolts up into the panels, each with its nut, and the servo pinion's four screws and the horn's centre one.
+        const groups=[];scene.traverse(o=>{if(o.userData.bought&&/^(Plate bolts|Servo gear screws|Servo horn screw)/.test(o.userData.label))groups.push(o);});
+        const at=label=>groups.filter(g=>g.userData.label===label).flatMap(g=>g.children[0]?.isGroup?g.children:[g]).map(b=>[b,b.getWorldPosition(v()).multiplyScalar(1000)]);
+        const nuts=b=>{let n=0;b.traverse(o=>{if(o.isMesh&&o.geometry.parameters.radialSegments===6&&o.geometry.parameters.height>.0015)n++;});return n;};
+        for(const [label,list] of [['Plate bolts M4 x 12',OMNIBOT_PLATE_BOLTS.m4],['Plate bolts M3 x 16',OMNIBOT_PLATE_BOLTS.m3]]){
+            const bolts=at(label);assert.equal(bolts.length,3,label);
+            for(const [x,z] of list){const b=bolts.find(([,p])=>Math.hypot(p.x-x,p.z-z)<.01);assert.ok(b&&Math.abs(b[1].y+2)<.5&&nuts(b[0])===1,label+' at '+x+','+z);}
+        }
+        const gear=at('Servo gear screws M3 x 12');assert.equal(gear.length,4,'servo gear screws');
+        for(const [x,z] of OMNIBOT_PINION.screws)assert.ok(gear.some(([,p])=>Math.hypot(p.x-x,p.z-z)<.01&&Math.abs(p.y-130.4)<.1),'servo gear screw at '+x+','+z);
+        const horn=at('Servo horn screw M3 x 6');assert.ok(horn.length===1&&Math.abs(horn[0][1].y-120.4)<.1,'servo horn screw');
         // Wheel and motor hardware: every hole found in the mesh (not listed here) has its fastener, seated on its floor.
         const unit=o=>o.clone().normalize(), up=v(0,1,0);
         const printedMeshes=name=>{const list=[];scene.getObjectByName(name).traverse(o=>{if(o.isMesh&&!bought(o))list.push(o);});return list;};
@@ -212,5 +226,5 @@ for(const quality of ['assembly','light']){
         }
         assert.equal(bound,276,'wheel and motor hardware pieces bound');
     }
-    console.log(quality+': three shaft seats, six tab contacts, driver and accessory feeds, coaxial shafts, 17 bolts, wheel hubs, wheel bolts, 42 roller axles and 18 motor screws, 8 plate screws (full mesh), the original lid openings and wires above the wheels verified');
+    console.log(quality+': three shaft seats, six tab contacts, driver and accessory feeds, coaxial shafts, 17 bolts, wheel hubs, wheel bolts, 42 roller axles and 18 motor screws, 8 plate screws, 6 bottom plate bolts with nuts, 5 servo gear and horn screws (full mesh), the original lid openings and wires above the wheels verified');
 }

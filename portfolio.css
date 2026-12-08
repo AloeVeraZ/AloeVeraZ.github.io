@@ -611,6 +611,8 @@ html[data-effects="none"] main .section {
 .modal-detail-section:has(.article-cad-figure) { display: flow-root; }
 .article-cad-figure { float: right; width: min(37%, 21rem); margin: 0 0 .75rem 1.25rem; }
 .article-cad-figure img { display: block; width: 100%; height: auto; border-radius: .55rem; }
+/* A project's pictures are only to look at: nothing to drag out, select or open. */
+.modal-image img, .modal-media-item img, .article-cad-figure img { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 .article-cad-figure figcaption { color: var(--muted); font-size: var(--type-meta); line-height: 1.4; margin-top: .4rem; }
 @media (max-width: 40rem) {
     .modal-detail-section:has(.article-cad-figure) { display: flex; flex-direction: column; }
@@ -3417,6 +3419,25 @@ body:has(.modal-overlay.active) { overflow: hidden; }
 .modal-overlay.showing-cad > .modal-card { opacity: 0; visibility: hidden; transform: translateY(.75rem) scale(.98); transition: opacity .18s ease, transform .18s var(--ease), visibility 0s .18s; }
 .cad-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
 .cad-layer > .cad-close { position: absolute; top: max(var(--space-4), var(--safe-area-top)); right: auto; left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
+/* The site in 3D (#3d): the room's frame over everything, its loading bar on black until it is built. */
+.site-3d { position: fixed; inset: 0; z-index: 2000; background: #000; }
+html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
+.site-3d > .cad-frame { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; }
+.site-3d.is-ready > .cad-frame { opacity: 1; }
+.site-3d-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-4); color: var(--muted); font-size: var(--type-small); transition: opacity .4s ease; }
+.site-3d.is-ready > .site-3d-loading { opacity: 0; pointer-events: none; }
+.site-3d-loading p { margin: 0; }
+/* A line under it once loading runs past 20 s, another every 10 s (`view3d.slow`, setupSite3d). */
+.site-3d-slow { min-height: 1.4em; font-size: .85em; opacity: .7; }
+/* Filled over how long the room took to build last time (`--load`, setupSite3d), held at 95% until it is up;
+   a transform, so it keeps moving while the room's building holds the page's thread for seconds at a time. */
+.site-3d-bar { width: min(16rem, 60vw); height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.site-3d-bar > span { display: block; height: 100%; background: var(--blue-light); transform-origin: left; transform: scaleX(0); animation: site-3d-fill var(--load, 20s) linear forwards; }
+.site-3d.is-ready .site-3d-bar > span { animation: none; transform: scaleX(1); }
+@keyframes site-3d-fill { to { transform: scaleX(.95); } }
+.site-3d > .site-3d-close { position: absolute; z-index: 1; top: max(var(--space-4), var(--safe-area-top)); left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
+/* No 3D without the graphics for it: at None the offer is gone (setupSite3d). */
+html[data-effects="none"] .view-3d-link { display: none; }
 html[data-effects="none"] .cad-layer,
 html[data-effects="none"] .modal-overlay.showing-cad > .modal-card { transition: none; }
 @media (prefers-reduced-motion: reduce) {

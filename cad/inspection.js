@@ -5,13 +5,15 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { createSimulation, solidGeometries } from './drivetrain.js';
 
 import { createImportedSimulation } from './holonomic.js';
+import { debriefs } from './debrief.js';
+import { refineFasteners } from './fasteners.js';
 import { seatKiwiBearings } from './kiwi-bearings.js';
 import { fitOmnibotParts, fitKiwiV1Parts, fitKiwiV2Parts } from './bought-parts.js';
 import { fitM18Battery } from './m18-battery.js';
 import { assemblyMotion } from './assembly-motion.js';
 import { wireRobot } from './wiring/index.js';
 import { look } from './floor-grid.js';
-import { omnibotDashboard, kiwiDashboard } from './pi-dashboards.js';
+import { fitDashboard } from './pi-dashboards.js';
 import { createViewCube } from './view-cube.js';
 import { realistic, studio } from './finish.js';
 
@@ -46,7 +48,7 @@ export function readAssembly(gltf,entry,plate,wiring) {
     // These Fusion exports share a Z-up working orientation after translation.
     // Put their original vertical axis along the viewer's Y-up floor normal.
     // The goBILDA pod's STEP is Z-up too: its bottom plate faces -Z, so its wheel lands on the floor.
-    gltf.scene.rotation.x = entry.imported && entry.id!=='omnibot' && entry.id!=='gobilda-swerve' ? 0 : -Math.PI/2;
+    gltf.scene.rotation.x = entry.imported && !['omnibot','gobilda-swerve','diffy-swerve'].includes(entry.id) ? 0 : -Math.PI/2;
     // (The coax pod may come trimmed and seated already, dressed as on the desk: `trimKiwiPod`.)
     if ((entry.id==='kiwi-v2' || entry.id==='kiwi-pod') && !gltf.scene.userData.trimmed) seatKiwiBearings(gltf.scene);
     if (entry.id==='kiwi-pod' && !gltf.scene.userData.trimmed) {
@@ -90,6 +92,23 @@ export function readAssembly(gltf,entry,plate,wiring) {
                 if (!shellCache.has(node.geometry)) shellCache.set(node.geometry,solidGeometries(node.geometry));
                 shells = shellCache.get(node.geometry);
             }
+            // Kiwi V1's electronics box is one solid with its 7.5 mm lid (52.5-60 mm, with the screen's
+            // window): the lid's triangles (all above 52 mm) are cut off as their own part, so its run can lift it off the Pi.
+            const v1Box=entry.id==='kiwi-v1' && part.name==='COMPOUND' && part.parent?.name==='Base';
+            if (v1Box) {
+                const position=node.geometry.attributes.position, indices=node.geometry.index.array, sides=[[],[]];
+                const y=i=>vertex.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld).y;
+                // (Measured down from the box's top, 78 mm at the screen's stand, wherever the model stands.)
+                let top=-Infinity; for (let i=0;i<position.count;i++) top=Math.max(top,y(i));
+                const lid=i=>y(i)>top-.026;
+                for (let i=0;i<indices.length;i+=3) sides[+(lid(indices[i]) && lid(indices[i+1]) && lid(indices[i+2]))].push(indices[i],indices[i+1],indices[i+2]);
+                shells=sides.map(triangles=>{
+                    const shell=new T.BufferGeometry();
+                    for (const [name,value] of Object.entries(node.geometry.attributes)) shell.setAttribute(name,value);
+                    shell.setIndex(triangles);
+                    return shell;
+                });
+            }
             for (const geometry of shells) {
                 const box = new T.Box3(), position = geometry.attributes.position;
                 if (shells.length===1) box.setFromObject(node,true);
@@ -105,7 +124,8 @@ export function readAssembly(gltf,entry,plate,wiring) {
                 if ((kiwiFrame || v1Frame) && extent.y>.035 && extent.x>.18 && extent.z>.12) continue;
                 // The pocketed STEP uses the same three mounting axes and Y datum.
                 if ((kiwiFrame || v1Deck) && extent.x>.4 && extent.y<.007 && extent.z>.3) continue;
-                const owner=kiwiFrame ? addPart('Odometry mount · '+(extent.x>extent.z ? 'transverse' : 'longitudinal'),part.parent) : part;
+                const owner=kiwiFrame ? addPart('Odometry mount · '+(extent.x>extent.z ? 'transverse' : 'longitudinal'),part.parent) :
+                    v1Box && geometry===shells[1] ? addPart('Box lid',part.parent) : part;
                 const piece = { part:owner, node, box, shell:shells.length>1, matrix: node.matrixWorld.clone() };
                 if(node.userData.wire) { piece.cableRadius=node.userData.wire.radius/1000; piece.wireSupports=node.userData.wire.supports; piece.wireSlack=node.userData.wire.slack; piece.wireCinch=node.userData.wire.cinch; }
                 for (let n=node; n; n=n.parent) if (n.userData.followMotor) {
@@ -137,6 +157,8 @@ export function readAssembly(gltf,entry,plate,wiring) {
     const partsByNode=new Map([...nodeParts].map(([node,part])=>[node.name,part]));
     for(const batch of batches.values()) for(const p of batch.pieces)
         if(p.connectorOwner) p.connectorOwner=partsByNode.get(p.connectorOwner);
+    // Its screws and nuts drawn finely, not in the export's few facets (fasteners.js).
+    refineFasteners(batches);
     return { root, parts: parts.filter(part => !part.box.isEmpty()), batches, followers };
 }
 
@@ -163,7 +185,7 @@ export function bindMotorWiring(followers,batches) {
 }
 
 export function poseMotorWiring(followers) {
-    for (const f of followers) if (f.flex && f.joint && !f.last.equals(f.joint.matrix)) {
+    for (const f of followers) if (f.flex && !f.held && f.joint && !f.last.equals(f.joint.matrix)) {
         const position=f.geometry.attributes.position, radial=f.geometry.parameters.radialSegments+1;
         const centers=f.centers, segments=centers.length-1;
         const start=centers[0].clone().applyMatrix4(f.joint.matrix);
@@ -172,9 +194,13 @@ export function poseMotorWiring(followers) {
         const length=f.geometry.parameters.path.getLength();
         while (end<segments && start.distanceTo(centers[end])>length*end/segments*.96) end++;
         const p=vec(), chord=vec(), base=vec(), previous=vec(), motorRotation=new T.Quaternion().setFromRotationMatrix(f.joint.matrix);
+        // Lifted (a swerve pod raised off its chassis) the lead goes across at the motor's height first and
+        // then down to where it plugs in, over the frame's rails rather than straight through them.
+        const drop=T.MathUtils.clamp((start.y-centers[0].y)/.03,0,1);
         function centerAt(i,bend) {
             const t=i/end, weight=1-T.MathUtils.smoothstep(t,0,1);
-            chord.lerpVectors(start,centers[end],t);
+            chord.lerpVectors(start,centers[end],T.MathUtils.lerp(t,T.MathUtils.smoothstep(t,0,.6),drop));
+            chord.y=T.MathUtils.lerp(start.y,centers[end].y,T.MathUtils.lerp(t,T.MathUtils.smoothstep(t,.45,1),drop));
             base.copy(centers[i]).applyMatrix4(f.joint.matrix).lerp(centers[i],1-weight);
             if (bend<=1) return base.lerp(chord,1-bend);
             base.y-=(bend-1)*length*Math.sin(Math.PI*t)**2;
@@ -348,29 +374,8 @@ export async function inspect(model, words, entry, revision) {
         }
     }
 
-    // OmniBot's and Kiwi V1's 5" Pi touchscreens show their driver dashboards, drawn from the drive
-    // simulation. The canvas covers the panel's top face (BoxGeometry's own UVs: left at -x, top at -z)
-    // with the 800 x 480 picture centred in a black bezel the size of the display's lit area.
-    const panel=['omnibot','kiwi-v1'].includes(model) && [...batches.values()].find(b=>b.pieces[0].part.name==='Touchscreen');
-    let dashboard=null, dashboardTexture=null;
-    if (panel) {
-        dashboard=(model==='omnibot' ? omnibotDashboard : kiwiDashboard)(simulation);
-        const {width,depth}=panel.geometry.parameters, lit=Math.min(width-.01,(depth-.01)*5/3), scale=800/lit;
-        const face=Object.assign(document.createElement('canvas'),{width:Math.round(width*scale),height:Math.round(depth*scale)});
-        const g=face.getContext('2d');
-        dashboardTexture=new T.CanvasTexture(face);
-        dashboardTexture.colorSpace=T.SRGBColorSpace;
-        dashboardTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-        panel.material=panel.solid.material=new T.MeshBasicMaterial({map:dashboardTexture,toneMapped:false});
-        const update=dashboard.update;
-        dashboard.update=(seconds,enabled)=>{
-            if (!update(seconds,enabled)) return;
-            g.fillStyle='#050607'; g.fillRect(0,0,face.width,face.height);
-            g.drawImage(dashboard.canvas,(face.width-800)/2,(face.height-480)/2);
-            dashboardTexture.needsUpdate=true;
-        };
-        dashboard.update(0,false);
-    }
+    // OmniBot's and Kiwi V1's Pi touchscreens show their driver dashboards (pi-dashboards.js).
+    const dashboard=fitDashboard(model,batches,simulation,renderer.capabilities.getMaxAnisotropy());
     if (entry.drive) floor.position.y=simulation.floorY;
     const restFloor=floor.position.clone();
     const plane = new T.Plane();
@@ -405,8 +410,11 @@ export async function inspect(model, words, entry, revision) {
             p=p.parent;
         }
     }
-    function matchesSelection(part) {
-        return selected instanceof Set ? selected.has(part) : under(part,selected);
+    // What is isolated: a part and all under it, a set of parts (a category), or one body picked by a
+    // double-click (a set holding that piece alone: an export's COMPOUND carries plates, tread and wheel
+    // as one part, so a part would bring them all).
+    function matchesSelection(piece) {
+        return selected instanceof Set ? selected.has(piece) || selected.has(piece.part) : under(piece.part,selected);
     }
     const visibleBounds = new T.Box3(), displaced = new T.Box3();
     const transform = new T.Matrix4(), matrix = new T.Matrix4(), offset = vec();
@@ -432,11 +440,11 @@ export async function inspect(model, words, entry, revision) {
                 batch.ghost.material=!selected && steeringPod && model==='swechanum' ? chassisContext : ghostMaterial;
             }
             for (const piece of batch.pieces) {
-                if (piece.hidden || (piece.tourOnly && !playing) || (piece.inspectionOnly && playing)) continue;
+                if (piece.hidden || simulation.shot.hidden?.has(piece.part) || (piece.tourOnly && !playing) || (piece.inspectionOnly && playing)) continue;
                 assemblies.transform(piece,transform).premultiply(simulation.body);
                 matrix.multiplyMatrices(transform,piece.matrix);
                 visibleBounds.union(displaced.copy(piece.box).applyMatrix4(transform));
-                const ghost=(selected && !matchesSelection(piece.part)) || (focusParts && !focusParts.has(piece.part) && !focusParts.has(piece));
+                const ghost=(selected && !matchesSelection(piece)) || (focusParts && !focusParts.has(piece.part) && !focusParts.has(piece));
                 let mesh = ghost ? batch.ghost : batch.solid;
                 if (!selected && steeringPod && model==='swechanum' && piece.swervePod && piece.swervePod!==steeringPod)
                     mesh=batch.solid;
@@ -478,9 +486,19 @@ export async function inspect(model, words, entry, revision) {
     const camera = new T.OrthographicCamera(-1,1,1,-1,span*.001,span*100);
     const orbit = new OrbitControls(camera,canvas);
     orbit.enablePan = false;
-    orbit.minZoom = .45;
+    // Not far out: the model never shrinks below most of the view.
+    orbit.minZoom = .85;
     orbit.maxZoom = 6;
     orbit.maxPolarAngle = Math.PI*.96;
+    // In toward the pointer; out from where the view is, drifting back to the model's middle as it goes,
+    // so zooming out always ends on the whole model.
+    canvas.addEventListener('wheel',event=>{
+        orbit.zoomToCursor = event.deltaY<0;
+        if (event.deltaY>0) {
+            const back = vec().subVectors(center,orbit.target).multiplyScalar(.25);
+            orbit.target.add(back); camera.position.add(back);
+        }
+    },{capture:true,passive:true});
     // On the wall the camera stays in front of it and short of the floor and ceiling, turning about the TrainUI.
     const roomAngles = new T.Spherical();
     function keepInRoom() {
@@ -500,6 +518,11 @@ export async function inspect(model, words, entry, revision) {
     const projected = new T.Box3();
     let homeHeight = span, aspect = 1;
     let queued = false, playing = false, started = null, lastPhase = '';
+    // A card per phase of the run beside the model (debrief.js), the run scrubbed by scrolling (`want`, its
+    // clock eased after it); the project's own card once it ends.
+    const cards = debriefs(el('stage'), words, () => resize());
+    cards.project(entry.project);
+    let clock = 0, tick = 0, want = 0;
     let idleTimer = 0, returning = null, tourTime = 0;
     // snapping: a view cube move in flight; pinned: a view picked on the cube stays
     // put instead of drifting home; autoRun: the simulation starting by itself.
@@ -586,6 +609,9 @@ export async function inspect(model, words, entry, revision) {
     const explodedView = new T.Vector3(.82,.9,Math.sign(homeDirection.z)*1.55).normalize();
     const transmissionView = (model==='omnibot' ? new T.Vector3(1.6,.38,.42) : new T.Vector3(1.65,.72,.70)).normalize();
     const splineView = new T.Vector3(-.47,.32,-1.55).normalize();
+    // A close-up of a part keeps room round it (the part about three quarters of the view), so the model
+    // stays the thing seen, never one piece filling the screen.
+    const CLOSE_UP = 1.35;
     function heightFor(box) {
         projected.copy(box).applyMatrix4(camera.matrixWorldInverse).getSize(extents);
         return Math.max(extents.y,extents.x/aspect);
@@ -626,13 +652,14 @@ export async function inspect(model, words, entry, revision) {
                 camera.position.copy(target).addScaledVector(direction,span*4);
                 camera.lookAt(target);camera.updateMatrixWorld(true);
             }
-            setHeight(detail ? T.MathUtils.lerp(wide,heightFor(box)*1.2,detail) : wide);
+            setHeight(detail ? T.MathUtils.lerp(wide,heightFor(box)*CLOSE_UP,detail) : wide);
             return;
         }
         visibleBounds.getCenter(target);
         box.getCenter(focus);
         target.lerp(focus,detail);
         direction.copy(hingeView).lerp(serviceView,wheel);
+        if(simulation.shot.opening) direction.lerp(simulation.shot.openingView,simulation.shot.opening).normalize();
         if(simulation.shot.underside) direction.lerp(simulation.shot.direction,simulation.shot.underside).normalize();
         direction.lerp(homeDirection,1-detail).lerp(explodedView,overview).normalize();
         orbit.target.copy(target);
@@ -640,7 +667,7 @@ export async function inspect(model, words, entry, revision) {
         camera.lookAt(target);
         camera.updateMatrixWorld(true);
         const wideHeight = Math.max(homeHeight,heightFor(visibleBounds)*1.14);
-        setHeight(T.MathUtils.lerp(wideHeight,heightFor(box)*1.14,detail));
+        setHeight(T.MathUtils.lerp(wideHeight,heightFor(box)*CLOSE_UP,detail));
     }
     function cancelReturn() {
         clearTimeout(idleTimer);
@@ -777,7 +804,7 @@ export async function inspect(model, words, entry, revision) {
         else component.add(option);
     });
     component.onchange = () => {
-        selected = component.value.startsWith('category-') ? categories.get(component.value.slice(9)) :
+        selected = component.value==='picked' ? new Set([picked]) : component.value.startsWith('category-') ? categories.get(component.value.slice(9)) :
             component.value ? parts[Number(component.value)] : null;
         pose(); render();
     };
@@ -820,7 +847,13 @@ export async function inspect(model, words, entry, revision) {
         updateCut();
     }
     const gestureHint=el('gesture-hint'), inspectionHint=gestureHint.textContent;
+    // How far this model's run got in this tab (its clock), or that it was seen to the end or skipped
+    // (`done`): the module lifted off the desk again plays on from there, or waits for replay.
+    const runKey='cad-run:'+model;
+    const remembered=()=>{ try { return JSON.parse(sessionStorage.getItem(runKey)); } catch { return null; } };
+    const remember=value=>{ try { if (value) sessionStorage.setItem(runKey,JSON.stringify(value)); else sessionStorage.removeItem(runKey); } catch {} };
     function finish() {
+        remember({done:true});
         cancelReturn();
         playing = false;
         tourTime = 0;
@@ -834,6 +867,7 @@ export async function inspect(model, words, entry, revision) {
         gestureHint.textContent=inspectionHint;
         el('run-drive').textContent = words.run;
         el('phase').textContent = '';
+        cards.project(entry.project);
         inspectTools.disabled = false;
         clearInspection();
         simulation.reset();
@@ -947,7 +981,12 @@ export async function inspect(model, words, entry, revision) {
                 if (previousFrame) heavyFrames=time-previousFrame>90 ? heavyFrames+1 : 0;
                 if (heavyFrames>=6) stepping=true;
                 previousFrame=time;
-                const wall=Math.max(0,(time-started)/1000);
+                // Eased after the scroll, by the clock as at thirty frames; near enough, there.
+                clock+=(want-clock)*(1-.75**(Math.min(.1,Math.max(0,time-tick)/1000)*30)); tick=time;
+                if (Math.abs(want-clock)<.002) clock=want;
+                cards.shown(clock/runLength);
+                if (time-savedAt>400) { savedAt=time; remember({clock}); }
+                const wall=clock;
                 let seconds=wall<lead ? wall : lead+(wall-lead)*pace;
                 tourTime=seconds;
                 const keyTime=stepping ? Math.floor(seconds/KEY_POSE)*KEY_POSE : seconds;
@@ -959,12 +998,13 @@ export async function inspect(model, words, entry, revision) {
                     const phase = simulation.sample(seconds);
                     dashboard?.update(seconds,true);
                     if (phase!==lastPhase) {
-                        el('phase').textContent = words[phase];
+                        el('phase').textContent = words[phase] || '';
                         lastPhase = phase;
+                        cards.show(model,phase,words.scrollHint);
                     }
                     pose();
                     framePlayback(time);
-                    if (!manualCamera) openingSwing(time-started);
+                    if (!manualCamera) openingSwing(clock*1000);
                     easeHome(seconds);
                 }
             } else if (returning) updateReturn(time);
@@ -981,7 +1021,22 @@ export async function inspect(model, words, entry, revision) {
             if (playing || returning || snapping || turning()) render();
         });
     }
-    el('run-drive').onclick = () => {
+    // Its whole run in the clock's seconds: the scroll bar's length.
+    const runLength = lead+Math.max(0,simulation.duration-lead)/pace+.001; // (a hair over: rounding left it short of the end)
+    // Scrolled (debrief.js `scrub`): the run goes there; scrolled back up once it is over, it plays back
+    // from its end.
+    const scrolled = p => {
+        if (!playing && p<1) el('run-drive').onclick(null,runLength-.001);
+        want = p*runLength;
+    };
+    // Its run, from where it was left in this tab, or at its end (scrolled back up to see it again).
+    function startRun() {
+        const run=remembered();
+        if (run?.done) { cards.project(entry.project); want=runLength; cards.scrub(runLength,scrolled,1); return; }
+        el('run-drive').onclick(null,run?.clock || 0);
+    }
+    let savedAt=0;
+    el('run-drive').onclick = (event,from=0) => {
         clearTimeout(autoRun);
         if (playing) {
             finish();
@@ -994,7 +1049,11 @@ export async function inspect(model, words, entry, revision) {
         homeView();
         previousFrame=slowFrames=heavyFrames=0;
         stepping=false; shownPose=-1;
-        started=performance.now();
+        cards.project(entry.project); clock=from;
+        // It plays as far as it is scrolled, from where it is picked up.
+        want=from;
+        cards.scrub(runLength,scrolled,from/runLength);
+        started=tick=performance.now();
         playing = true;
         if (software) renderer.setPixelRatio(Math.min(1.18,restingPixelRatio));
         gestureHint.textContent=words.playbackHint;
@@ -1009,14 +1068,15 @@ export async function inspect(model, words, entry, revision) {
         const hit = ray.intersectObjects(solids,false).find(h=>!clipped || plane.distanceToPoint(h.point)>=0);
         if (hit) return {piece:hit.object.userData.pieces[hit.instanceId],point:hit.point};
     }
-    let drag = null, tap = null, completedTap=null, firstPart=null;
+    let drag = null, tap = null, completedTap=null, firstPart=null, picked=null, release=0;
+    const showAll = () => { component.value=''; component.querySelector('[data-picked]')?.remove(); component.onchange(); };
     const touched = new Set();
     canvas.addEventListener('pointerdown',event=>{
         drag=tap=completedTap=null;
         if (playing || !event.isPrimary || event.button!==0 || event.shiftKey || event.ctrlKey || event.metaKey) return;
         cancelReturn();
         const hit = pick(event);
-        tap={id:event.pointerId,x:event.clientX,y:event.clientY,part:hit?.piece.part};
+        tap={id:event.pointerId,x:event.clientX,y:event.clientY,part:hit?.piece.part,piece:hit?.piece};
         if (!hit) return;
         const {piece,point} = hit;
         const m = piece.spinModule || piece.steerModule || piece.pivotModule;
@@ -1062,24 +1122,21 @@ export async function inspect(model, words, entry, revision) {
         const click=completedTap;
         completedTap=null;
         if(!click || playing || event.button!==0) { firstPart=null; return; }
-        const part=click.part;
-        if(!part || event.detail===1) {
-            firstPart=part;
-            if(!part && selected) {
-                component.value='';
-                component.querySelector('[data-picked]')?.remove();
-                component.onchange();
-            }
+        const piece=click.piece;
+        // A double-click isolates the one body under it; a single click (not the first of a double)
+        // while one is isolated shows everything again, wherever it lands.
+        clearTimeout(release);
+        if(event.detail===1) {
+            firstPart=piece;
+            if(selected) release=setTimeout(showAll,280);
             return;
         }
-        if(event.detail!==2 || !part || part!==firstPart || part===selected) return;
+        if(event.detail!==2 || !piece || piece!==firstPart) return;
         component.querySelector('[data-picked]')?.remove();
-        const value=String(parts.indexOf(part));
-        if (!Array.from(component.options).some(option=>option.value===value)) {
-            const option=new Option(part.name,value);
-            option.dataset.picked=''; component.add(option);
-        }
-        component.value=value;
+        const option=new Option(piece.part.name,'picked');
+        option.dataset.picked=''; component.add(option);
+        picked=piece;
+        component.value='picked';
         component.onchange();
     });
     canvas.addEventListener('pointercancel',()=>{drag=tap=completedTap=firstPart=null;},true);
@@ -1090,7 +1147,8 @@ export async function inspect(model, words, entry, revision) {
         canvas.addEventListener('pointerup',event=>{
             const click=pressed && Math.hypot(event.clientX-pressed[0],event.clientY-pressed[1])<=5;
             pressed=null;
-            if (!click) return;
+            // (While a body is isolated a click shows everything again instead.)
+            if (!click || selected) return;
             const r=canvas.getBoundingClientRect();
             ray.setFromCamera(new T.Vector2((event.clientX-r.left)/r.width*2-1,-((event.clientY-r.top)/r.height*2-1)),camera);
             if (!ray.ray.intersectsBox(visibleBounds)) window.cadBack?.();
@@ -1123,7 +1181,10 @@ export async function inspect(model, words, entry, revision) {
     canvas.addEventListener('webglcontextlost',() => { if (playing) finish(); });
     function resize() {
         const w = Math.max(1,stage.clientWidth), h = Math.max(1,stage.clientHeight);
-        aspect = w/h;
+        // Framed in what a card beside it leaves free (debrief.js), the view going on under the card.
+        const free = cards.free(w,h);
+        aspect = free.width/free.height;
+        cards.offset(camera,w,h);
         renderer.setSize(w,h,false);
         if (playing) {
             homeHeight = Math.max(homeExtent.y,homeExtent.x/aspect)*1.16;
@@ -1147,16 +1208,19 @@ export async function inspect(model, words, entry, revision) {
         first.position.subVectors(camera.position,orbit.target).applyAxisAngle(UP,1.15).add(orbit.target);
         first.lookAt(orbit.target);
         window.cadPose = {quat: first.quaternion.toArray(), center: orbit.target.toArray(), height: 2*camera.top/.74, rotX: gltf.scene.rotation.x};
-        window.cadStart = () => { if (!playing && !reducedMotion.matches) el('run-drive').onclick(); };
+        window.cadStart = () => { if (!playing && !reducedMotion.matches) startRun(); };
+        // The differential pod has no drive, but a run of its own (diffy-swerve.js `diffyPodTour`) to start again.
+        if (model==='gobilda-swerve') el('tools').hidden=false;
     } else if (!el('tools').hidden && !reducedMotion.matches && !calm) {
         autoRun = setTimeout(() => {
-            if (!playing) el('run-drive').onclick();
+            if (!playing) startRun();
         }, Math.max(0,3000-performance.now()));
     }
     // An assembly with no drive to run tours itself instead: three seconds in it turns slowly,
     // comes apart into its sub-assemblies, holds, and goes back together over 16 seconds,
     // unless the visitor takes hold of it or touches a tool first.
-    if (entry.imported && !entry.drive && !entry.single && !reducedMotion.matches && !calm) {
+    // (Over the desk the pod runs its simulation instead.)
+    if (entry.imported && !entry.drive && !entry.single && !reducedMotion.matches && !calm && !document.documentElement.hasAttribute('data-in-room')) {
         const begin = performance.now()+3000;
         let stopped = false;
         const stop = () => { stopped=true; if (!touring) return; touring=false; el('explode').value='0'; manualPose(); };

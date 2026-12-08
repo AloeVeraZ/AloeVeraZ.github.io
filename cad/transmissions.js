@@ -109,7 +109,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     const size=belt.box.getSize(new T.Vector3());
     const upper=timingBelt({start,end,radius:Math.min(size.x,size.z)/2,width:size.y,part:belt,
         pitchRadius:.002*14/(2*Math.PI),mount:m.mount,batches,
-        synthesize:true,color:0x161618,thickness:.00063,tooth:{pitch:.002,height:.00075,base:.00114}});
+        // (Half a pitch along, the teeth sit in the GT2 pulleys' grooves rather than on their tips.)
+        synthesize:true,color:0x161618,thickness:.00063,tooth:{pitch:.002,height:.00075,base:.00114,offset:-.001}});
     const part={name:'HTD5 steering belt',parent:belt.parent,children:[],box:new T.Box3()};
     belt.parent.children.push(part); parts.push(part);
     m.steeringParts.add(part);
@@ -125,8 +126,11 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
         ];
     }
     const steeringPitch=.005*16/(2*Math.PI);
+    // The servo pulley's model is smooth where the belt runs: it gets its 16 HTD5 grooves cut in.
+    const [servoBatch,servoPiece]=[...batches.values()].flatMap(b=>b.pieces.map(p=>[b,p])).find(([,p])=>p.part===steeringMotor);
     const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:steeringPitch+.0011,pitchRadius:steeringPitch,
-        width:.006,part,mount:m.mount,batches,synthesize:true,steering:true,tooth:{pitch:.005,height:.00206,base:.00305}});
+        width:.006,part,mount:m.mount,batches,synthesize:true,tooth:{pitch:.005,height:.00206,base:.00305},
+        grooved:{piece:servoPiece,joint:servo,color:servoBatch.material.color}});
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
         // reverses the sign; the bevel pair changes from vertical to axle axis.
@@ -141,7 +145,7 @@ export function fitOmniRollers(m,batches) {
     for (const {piece} of m.members) {
         const dims=piece.box.getSize(new T.Vector3());
         const roller=piece.part.name==='Roller' || (piece.part.name==='COMPOUND' && Math.max(dims.x,dims.y,dims.z)<.065);
-        if (!roller) {if (!/ (pins|screws|bolts) /.test(piece.part.name+' ')) piece.tone=piece.part.name==='hub' ? 0x85cfc5 : 0xa191bc;continue;} // bought hardware keeps its steel
+        if (!roller) continue; // the printed wheel and hub keep their printed finish (finish.js), the hardware its steel
         const origin=center(piece);
         let r=m.rollers.find(item=>item.origin.distanceTo(origin)<.002);
         if (!r) {
@@ -150,18 +154,9 @@ export function fitOmniRollers(m,batches) {
             r=joint(origin,m.axle.axis.clone().cross(radial).normalize(),m.axle);
             r.radial=radial; r.angle=0; m.rollers.push(r);
         }
-        piece.joint=r;piece.tone=0x303841;
+        piece.joint=r;
     }
-    // Small surface index marks make passive rotation readable on a symmetric roller.
-    const geometry=new T.BoxGeometry(.011,.0014,.0023),material=new T.MeshStandardMaterial({color:0xdbf7ed});
-    geometry.computeBoundingBox();
-    const marks={geometry,material,pieces:[]};batches.set(geometry.uuid,marks);
-    for (const r of m.rollers) {
-        const piece=m.members.find(({piece})=>piece.joint===r).piece;
-        const basis=new T.Matrix4().makeBasis(r.axis,r.radial,r.axis.clone().cross(r.radial))
-            .setPosition(r.origin.clone().addScaledVector(r.radial,.0184));
-        marks.pieces.push({part:piece.part,joint:r,spinModule:m,matrix:basis,box:geometry.boundingBox.clone().applyMatrix4(basis)});
-    }
+    // (The rollers' own printed dimples show them turning; no index marks on them.)
     m.transmission=()=>{for (const r of m.rollers) rotate(r,r.angle);};
 }
 
@@ -209,8 +204,11 @@ export function glide(t,edge=.3) {
 //   top ring = steer + k * wheel, bottom ring = steer - k * wheel, k = pinion / ring mesh radius.
 // shortcut: radii (mm) measured off the CAD's teeth, not tooth counts; count them if the pod is redesigned.
 const DIFF = {ringOuter: 43.3, ringMesh: 38.2, pinion: 15.55, topDriver: 13.5, bottomDriver: 11.8};
-export function fitDifferentialPod(batches) {
-    const pieces=[...batches.values()].flatMap(b=>b.pieces);
+// `within`: one pod's part, where a robot carries several (the Simple Swerve's two); the gears and the
+// wheel are kept as `gears` and `wheel` (pieces), and the steering axis as `axis`, the axle's as `axleAxis`.
+export function fitDifferentialPod(batches,within=null) {
+    const inside=piece=>{for (let p=piece.part;p;p=p.parent) if (p===within) return true; return false;};
+    const pieces=[...batches.values()].flatMap(b=>b.pieces).filter(piece=>!within || inside(piece));
     const under=(piece,re)=>{for (let p=piece.part;p;p=p.parent) if (re.test(p.name)) return true; return false;};
     const of=re=>pieces.filter(p=>under(p,re));
     const boxOf=list=>list.reduce((b,p)=>b.union(p.box),new T.Box3());
@@ -252,5 +250,7 @@ export function fitDifferentialPod(batches) {
         rotate(motorTop,top); rotate(motorBottom,low);
     };
     m.transmission();
+    Object.assign(m,{axis,axleAxis,centre,wheelCentre,radius:boxOf(of(/Colson Wheel/)).getSize(new T.Vector3()).y/2,
+        gears:[...top,...bottom,...pinion,...topDriver,...bottomDriver,...bevels],wheel:of(/Colson Wheel/),axleParts,ringRatio:k});
     return m;
 }
