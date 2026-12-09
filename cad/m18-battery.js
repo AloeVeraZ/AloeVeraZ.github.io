@@ -8,7 +8,7 @@ import {rounded,attacher} from './bought-parts.js';
 const mm=v=>v/1000;
 const mat=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.55,...o});
 const BLACK=mat(0x151515,{roughness:.7}), SHELL=mat(0x1d1d1d,{roughness:.5}), RED=mat(0xc8201a,{roughness:.45});
-const PURPLE=mat(0x9a7fd6,{roughness:.8}), ALU=mat(0x9a9da3,{metalness:.85,roughness:.4}), GREY=mat(0x6a6d72,{roughness:.5});
+const PURPLE=mat(0x8f72d8,{roughness:.62}), ALU=mat(0x9a9da3,{metalness:.85,roughness:.4}), GREY=mat(0x6a6d72,{roughness:.5});
 const YELLOW=mat(0xe3b51c,{roughness:.5}), WHITE=mat(0xe6e6e6);
 
 const at=(parent,mesh,x,y,z)=>{ mesh.position.set(mm(x),mm(y),mm(z)); parent.add(mesh); return mesh; };
@@ -53,7 +53,8 @@ function m18Battery() {
 export const ADAPTER={height:92,width:80,depth:30,seat:10}; // seat: how far the battery's tower runs in
 function adapter() {
     const g=new T.Group(), {height:h,width:w,depth:d}=ADAPTER;
-    const body=rounded(h,d,w,4,BLACK); body.rotation.z=Math.PI/2; at(g,body,0,h/2,0);      // thickness along -x
+    // The dock printed in the chassis's purple, as on the robot.
+    const body=rounded(h,d,w,4,PURPLE); body.rotation.z=Math.PI/2; at(g,body,0,h/2,0);      // thickness along -x
     const receiver=rounded(h-10,4,58,3,RED); receiver.rotation.z=Math.PI/2; at(g,receiver,-d,h/2-5,0);
     at(g,box(4,14,50,RED),-d-2,h-6,0);                                                      // release at the top end
     // Rocker on the front face: bezel, the rocker tilted to O, the I and O marks raised on it.

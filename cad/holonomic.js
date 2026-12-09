@@ -27,7 +27,7 @@ function makeStations(rows) {
     });
 }
 
-export function createImportedSimulation(model, rows, batches, bounds, scene, parts) {
+export function createImportedSimulation(model, rows, batches, bounds, scene, parts, {asBuilt = false} = {}) {
     const stations = makeStations(rows);
     const middle = bounds.getCenter(new T.Vector3());
     const span = bounds.getSize(new T.Vector3()).length();
@@ -70,7 +70,7 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         } else if (group !== path[0]) piece.joint=mount(group);
     }
     for (const m of stations) {
-        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1');
+        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1',asBuilt);
         else fitOmniRollers(m,batches);
     }
     // The differential pod has no drive to run: a drag on its wheel or round its steering works its gears.
@@ -81,22 +81,30 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     // Short, slow moves: at the viewer's pace a longer one crossed the screen too fast to follow.
     const distance=span*.22, yaw=Math.PI*.3;
     const odometry=model==='kiwi-v2' && fitOdometry(parts,batches,floorY,scene,pivot,distance);
-    if (stations.length) colorDrivetrain(batches,model==='kiwi-pod');
+    // In the room (`asBuilt`) a robot keeps its real finishes; the viewer's tour colours its drive.
+    if (stations.length) colorDrivetrain(batches,asBuilt || model==='kiwi-pod');
     grid.position.y=floorY-.0001; grid.visible=false;
     scene.add(grid);
     let explosion=0;
     // Where the chassis has driven to, for the onboard screens to read.
     const motion={dx:0,dz:0,angle:0};
+    // Worked by hand during a run (inspection.js): a module's `byHand` turn and steer go on top of the
+    // run's own, only while nothing is opened (`free`); opened, they are dropped and the run's pose holds.
+    let live=false;
+    const handOn=(m,free)=>{ m.free=free; if (!free) m.byHand=null; const h=free && m.byHand; if (h) { m.angle+=h.angle; m.spin+=h.spin; } return h; };
+    const handOff=(m,h)=>{ if (h) { m.angle-=h.angle; m.spin-=h.spin; } };
     function manual(value,tour=false,dx=0,dz=0,angle=0) {
         explosion=value;
         Object.assign(motion,{dx,dz,angle});
         for (const m of mounts) m.matrix.makeTranslation(m.delta.x*value,m.delta.y*value,m.delta.z*value);
         for (const m of stations) {
+            const h=live && handOn(m,!value);
             if (m.steer) rotate(m.steer,m.angle);
             rotate(m.axle,m.spin);
             m.transmission(tour);
+            handOff(m,h);
         }
-        differential?.transmission();
+        if (differential) { const h=live && handOn(differential,!value); differential.transmission(); handOff(differential,h); }
         if (odometry) odometry.pose(dx,dz,angle,tour);
     }
 
@@ -156,25 +164,23 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     // where the last one left it.
     const chain=part=>{ const names=[]; for (let q=part;q;q=q.parent) names.push(q.name || ''); return names; };
     const printed=part=>{ const c=chain(part); return c.some(n=>/^(battery|screen) side$/i.test(n)) || (c[0]==='COMPOUND' && /^(bearing side|electronics)$/i.test(c[1] || '')); };
-    const encoders=part=>{ const c=chain(part); return /encoder/i.test(c.join('|')) && c.some(n=>/^New Moduel v1/.test(n)); };
     const named=re=>part=>chain(part).some(n=>re.test(n));
-    // Kiwi V1 reads its pods' angles from the absolute encoders inside its Axon steering servos: the servo, its pulley, belt and the pod pulley.
-    const steering=part=>detailStation?.steeringParts?.has(part) && !/^(v4 Wheel|Wheel|Tread|AXON-ROBOTICS|Configurable Shaft|2303|2106)/.test(part.name);
     const plans={
-        omnibot:[{key:'omniPower',detail:'power'},{key:'omniPrinted',move:0,focus:printed},{key:'sideways',move:1,brisk:2},
-            {key:'omniDashboard',hold:2.6,focus:named(/^(screen placement|Raspberry Pi 4)/i),direction:new T.Vector3(.55,1.5,.85).normalize()},
+        omnibot:[{key:'omniPower',detail:'power'},{key:'omniPrinted',move:0,focus:printed},{key:'sideways',move:1},
+            {key:'omniDashboard',hold:1.3,focus:named(/^(screen placement|Raspberry Pi 4)/i),direction:new T.Vector3(.55,1.5,.85).normalize()},
             {key:'turn',move:2,brisk:2},{key:'returnHome',back:true,brisk:2}],
-        kiwi:[{key:'kiwiIntro',hold:2.4},{key:'kiwiSteering',detail:'steer'},{key:'kiwiEncoders',hold:3.4,focus:model==='kiwi-v1' ? steering : encoders},
-            // (On V1 the box's lid, its touchscreen and the USB socket through it come off for a look at the Pi and drivers inside.)
-            ...(model==='kiwi-v1' ? [{key:'kiwiPi',hold:3.4,focus:named(/^Raspberry Pi 4/i),open:named(/^(Box lid|Touchscreen|USB socket)$/),direction:new T.Vector3(.5,1.6,.8).normalize()}] : []),
-            {key:'forward',move:0},{key:powerKey,detail:'power'},{key:'sideways',move:1},{key:'turn',move:2},{key:'returnHome',back:true}]
+        // (As Aloe asked: the steering's close-up held on through the encoders' words, turning the whole time
+        // (`then`: the key it goes on to, and when); no look into the Pi's box; the drive forward twice as long
+        // (`slow`), the view going once round the whole robot as it goes (`orbit`); V1's drive close-up twice as long (`stretch`).)
+        kiwi:[{key:'kiwiIntro',hold:2.4},{key:'kiwiSteering',detail:'steer',span:11.9,then:['kiwiEncoders',8.5]},
+            {key:'forward',move:0,slow:2,orbit:true},{key:powerKey,detail:'power',stretch:model==='kiwi-v1' ? 2 : 1},{key:'sideways',move:1},{key:'turn',move:2},{key:'returnHome',back:true}]
     };
     const plan=!podTour && !podOnly && detailStation ? plans[model==='omnibot' ? 'omnibot' : 'kiwi'] : null;
     let at=0, travelled=0;
     for (const beat of plan || []) {
-        beat.span=beat.detail ? (detailStation.steer ? (beat.detail==='steer' ? 8.5 : 5) : detailSpan) : beat.hold ?? (beat.back ? half : phaseLength);
-        // (OmniBot's drives from its drive code and controller, and home, at twice the pace: `brisk`.)
-        beat.len=(beat.detail ? beat.span/quick : beat.span)/(beat.brisk || 1);
+        beat.span=(beat.span ?? (beat.detail ? (detailStation.steer ? (beat.detail==='steer' ? 8.5 : 5) : detailSpan) : beat.hold ?? (beat.back ? half : phaseLength)))*(beat.stretch || 1);
+        // (OmniBot's drives from its controller, and home, at twice the pace: `brisk`; the one under its drive code at its own.)
+        beat.len=(beat.detail ? beat.span/quick : beat.span)/(beat.brisk || 1)*(beat.slow || 1);
         beat.start=at; at+=beat.len;
         if (beat.move!==undefined) { beat.from=beat.move*phaseLength; travelled=beat.from+phaseLength; }
         else if (beat.back) { beat.from=half; travelled=travelTime; }
@@ -185,7 +191,6 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
             for (const part of beat.parts) if (part.box) beat.box.union(part.box);
             if (beat.box.isEmpty()) delete beat.focus;
         }
-        if (beat.open) beat.openParts=new Set(parts.filter(beat.open));
     }
     const duration=podTour ? podTour.duration : plan ? at : travelTime+(detailStation ? detailTime : 0);
     // The tour stretches a short run to 15 s (floor-robots.js `tour`); a sped-up one keeps the pace it had unsped.
@@ -221,9 +226,10 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         const index=Math.min(moves.length-1,Math.floor(elapsed/phaseLength));
         return {dx,dz,angle,key:reverse ? 'returnHome' : progress[index]<align ? 'alignPods' : moves[index].key};
     }
-    function sample(t) {
+    function sample(t) { live=true; try { return sampleRun(t); } finally { live=false; } }
+    function sampleRun(t) {
         shot.parts=null; shot.steeringPod=null; shot.hidden=null;
-        shot.detail=0; shot.direction=null;
+        shot.detail=0; shot.direction=null; shot.orbit=0;
         if (podTour) { const {phase,open}=podTour(t); manual(open,true); return phase; }
         if (plan) {
             const beat=plan.findLast(b=>b.start<=t) || plan[0], local=clamp(t-beat.start,0,beat.len);
@@ -238,15 +244,17 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
                     shot.parts=steer ? detailStation.steeringParts : detailStation.driveParts;
                     if (steer) shot.steeringPod=ancestors(detailStation.members[0].piece.part).find(p=>/^New Moduel v1/.test(p.name));
                 }
-                if (steer) detailStation.angle+=(ease(s/3)-ease((s-4)/3))*Math.PI*.9;
-                else detailStation.spin+=(ease((s-.6)/2)-ease((s-2.85)/1.7))*4*Math.PI*(detailStation.tourDriveRatio ?? 1);
-            } else if (beat.focus) {
+                // (Held on longer, it turns out and back twice.)
+                if (steer) detailStation.angle+=(ease(s/3)-ease((s-4)/3)+(beat.span>9 ? ease((s-6)/2.4)-ease((s-9)/2.4) : 0))*Math.PI*.9;
+                else { const k=s/(beat.stretch || 1); detailStation.spin+=(ease((k-.6)/2)-ease((k-2.85)/1.7))*4*Math.PI*(detailStation.tourDriveRatio ?? 1); }
+                if (beat.then && s>=beat.then[1]) { manual(0,true,dx,dz,angle); return beat.then[0]; }
+            } else if (beat.orbit) shot.orbit=ease(local/beat.len);
+            else if (beat.focus) {
                 // In on the parts the words are about and back out, over the beat.
                 const edge=Math.min(1.1,beat.len/3);
                 shot.box=focused.copy(beat.box).applyMatrix4(body);
                 shot.direction=beat.direction || null;
                 shot.detail=ease(local/edge)*ease((beat.len-local)/edge);
-                if (beat.openParts && shot.detail>.3) shot.hidden=beat.openParts;
             }
             manual(0,true,dx,dz,angle);
             return beat.key;
@@ -304,8 +312,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     }
     function reset() {
         shot.detail=shot.wheel=shot.overview=shot.underside=0;shot.parts=null;shot.steeringPod=null;shot.hidden=null;
-        for (const m of stations) { m.angle=m.spin=0; for (const r of m.rollers || []) r.angle=0; }
-        if (differential) differential.angle=differential.spin=0;
+        for (const m of stations) { m.angle=m.spin=0; m.byHand=null; for (const r of m.rollers || []) r.angle=0; }
+        if (differential) { differential.angle=differential.spin=0; differential.byHand=null; }
         body.identity(); grid.visible=false; grid.position.x=grid.position.z=0; manual(0);
     }
     reset();

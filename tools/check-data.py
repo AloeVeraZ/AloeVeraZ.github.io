@@ -39,7 +39,7 @@ FORMATS = {
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
         'forward sideways turn mecanumPower swervePower swerveSteering omniPower kiwiV1Power kiwiPower kiwiSteering '
         'kiwiOdometry alignPods returnHome diffDrive diffSteer diffBoth kinematic inspectHint roomHint deskHint deskTitle deskBrief deskWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
-        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint').split()] +
+        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint').split()] +
         [('models', ['viewerModel']), ('debriefs', ['debrief'])],
     # A card shown while a robot's run plays a phase: `model` is a viewer model's id, or "" for any.
     'debrief': [('model', 'str'), ('phase', 'str'), ('quote', 'str')],

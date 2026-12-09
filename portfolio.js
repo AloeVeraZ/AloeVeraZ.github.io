@@ -1331,7 +1331,6 @@ document.addEventListener('DOMContentLoaded', () => {
             // page, and a render that throws part-way must not leave a project
             // open that nothing can close.
             setupModal();
-            document.getElementById('cad-close').setAttribute('aria-label', data.cadViewer.close);
             renderContent(data);
             setupSite3d(data.view3d, data.projects);
             renderProfile(data.profile);
@@ -4314,7 +4313,7 @@ function openModal(project, opener = document.activeElement) {
         // Not where the 3D can't run (`site3dFit`, and no hardware graphics: portfolio.css).
         cadLink.hidden = !viewer || site3dFit.fit() === 'none';
         if (viewer) {
-            cadLink.href = viewer.url;
+            cadLink.href = site3dAt(viewer.url);
             cadLink.querySelector('span').textContent = viewer.label;
         } else {
             cadLink.removeAttribute('href');
@@ -4477,23 +4476,39 @@ const site3dFit = (() => {
     const small = navigator.userAgentData?.mobile === true || /Android|Mobile/i.test(ua) || navigator.deviceMemory <= 4;
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const write = (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch {} };
-    const died = read('site3dOpen');
-    let fell = read('site3dFell');
-    if (died) { fell = died === 'lite' || fell === 'lite' ? 'lite' : 'full'; write('site3dFell', fell); write('site3dOpen', null); }
+    // A tab holds this lock while it has a 3D view open, and the browser lets it go when the tab dies.
+    const LOCK = 'site3d-open', marked = read('site3dOpen');
+    let fell = read('site3dFell'), died = false;
     const fit = () => fell === 'lite' ? 'none' : (apple || inApp || small || fell === 'full' || window.__site3dForce === 'lite') ? 'lite' : 'full';
+    // Marked open and no tab holding the lock: the tab it was open in died with it (a crash). Held, it is open in another
+    // tab now (a second one, a View 3D CAD opened in a new one), and no crash. Without Web Locks, a crash as before.
+    const settled = (marked && navigator.locks ? navigator.locks.query().then(({held}) => held.some(lock => lock.name === LOCK), () => false) : Promise.resolve(false)).then(elsewhere => {
+        if (marked && !elsewhere) { died = true; fell = marked === 'lite' || fell === 'lite' ? 'lite' : 'full'; write('site3dFell', fell); write('site3dOpen', null); }
+        if (fit() === 'none') document.documentElement.dataset.no3d = '';
+    });
     // How many 3D views are open (the site's and a project's can be at once), and which room they are.
-    let open = null, count = 0;
-    // Left on purpose (a link, the tab closed) is no crash; back from the back/forward cache it is open again.
-    addEventListener('pagehide', () => write('site3dOpen', null));
+    let open = null, count = 0, letGo = null, asking = false;
+    const hold = () => {
+        if (asking || letGo || !navigator.locks) return;
+        asking = true;
+        navigator.locks.request(LOCK, {mode: 'shared'}, () => { asking = false; return count ? new Promise(done => { letGo = done; }) : null; }).catch(() => { asking = false; });
+    };
+    // Left on purpose (a link, the tab closed) is no crash; back from the back/forward cache it is open again. A tab with
+    // none open leaves another tab's mark alone.
+    addEventListener('pagehide', () => { if (count) write('site3dOpen', null); });
     addEventListener('pageshow', event => { if (event.persisted && count) write('site3dOpen', open); });
-    if (fit() === 'none') document.documentElement.dataset.no3d = '';
+    // Another tab letting go of its 3D clears the mark this tab's open one still needs: set again.
+    addEventListener('storage', event => { if (event.key === 'site3dOpen' && !event.newValue && count) write('site3dOpen', open); });
     return {
-        crashed: !!died, fit,
-        opened: () => { count++; write('site3dOpen', open = fit()); },
-        closed: () => { count = Math.max(0, count - 1); if (!count) write('site3dOpen', null); },
+        get crashed() { return died; }, settled, fit,
+        opened: () => { count++; hold(); write('site3dOpen', open = fit()); },
+        closed: () => { count = Math.max(0, count - 1); if (!count) { write('site3dOpen', null); letGo?.(); letGo = null; } },
         src: url => fit() === 'lite' ? `${url}${url.includes('?') ? '&' : '?'}lite` : url
     };
 })();
+// A link into the 3D viewer (a project's `viewer` link) as the site in 3D at its project (`#3d/<id>`, setupSite3d):
+// the project it names (`model`), or its robot in TrainUI's room (`floor`).
+const site3dAt = href => { const asked = new URL(href, location.href).searchParams; return `#3d/${asked.get('floor') || asked.get('model')}`; };
 
 // The site in 3D (#3d): TrainUI's room, the garage and the field, in a frame of its own over the
 // page. Nothing of it loads until it is asked for, and the frame goes, WebGL context and all, when it
@@ -4506,9 +4521,10 @@ function setupSite3d(words, projects) {
     // Hardware graphics (WebGL 2, not a software renderer, `answerAboutGraphics`) and a browser that can hold it (`site3dFit`).
     const able = () => root.dataset.effectsRenderer === 'hardware' && site3dFit.fit() !== 'none';
     const behind = () => document.querySelectorAll('body > :not(#site-3d, script)');
-    let frame = null, returnTo = null, cameIn = false;
+    let frame = null, returnTo = null, cameIn = false, crew = null;
     const leave = () => {
         if (!frame) return;
+        crew?.stop(); crew = null;
         frame.remove();
         frame = null;
         site3dFit.closed();
@@ -4525,7 +4541,7 @@ function setupSite3d(words, projects) {
     const exit = () => { if (cameIn) history.back(); else { plain(); leave(); } };
     // The X and Escape step the room back first (`cadBack` in cad/trainui-room.js): it leaves only from the room's or the garage's first view.
     const back = () => { try { if (frame?.contentWindow?.cadBack?.()) return; } catch {} exit(); };
-    const enter = () => {
+    const enter = visit => {
         if (frame) return;
         returnTo = document.activeElement;
         // The loading bar fills over as long as the room took last time here (20 s before it is known).
@@ -4553,6 +4569,18 @@ function setupSite3d(words, projects) {
         }));
         stage.append(shown);
         closeButton.focus({ preventScroll: true });
+        // The loading screen: a crew of cursors builds a low-resolution picture of the room (crew.js), and clicks
+        // the real one open once it is up. Its words are the page's (`view3d.loading`); its dots are its own.
+        // Its picture is the room as it first stands (`overview` and `pulledBack` in cad/trainui-room.js), small then
+        // sharp. Wider than about 4:3 the room keeps one camera and only shows more at the sides, so the wide still
+        // (cad/?model=trainui-xl&at=desk&preload=all at 1680×700 @2x, `#exit` hidden) is cropped to any of them; on a
+        // phone the camera stands back far and only widens its lens, so the tall one (the same at 360×900 @3x) is.
+        // Made with `cwebp -q 70` (sharp at full size; the small 640 and 270 wide): make them again when the room changes.
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const still = innerWidth < innerHeight ? 'cad/stills/room-loading-tall' : 'cad/stills/room-loading';
+        import('./crew.js').then(({ crewLoading }) => {
+            if (frame === shown && !stage.classList.contains('is-ready')) crew = crewLoading(stage, { words: words.loading, pictures: [`${still}.webp`, `${still}-hd.webp`], reduced });
+        }).catch(error => console.warn('No loading crew', error));
         (async () => {
             // shortcut: a viewer that fails never sets cadRoomReady, so its message shows after a minute; read its status if that wait matters.
             const until = performance.now() + 60000;
@@ -4560,22 +4588,51 @@ function setupSite3d(words, projects) {
             await shown.contentWindow?.cadRoomReady;
             if (!shown.isConnected) return;
             try { localStorage.setItem('site3dLoadMs', String(Math.round(performance.now() - began))); } catch {}
+            // The room opens out in a circle from the larger cursor's click, cut through the crew's canvas over it:
+            // the room is put under the canvas, all there, as the click lands.
+            const mine = crew;
+            if (mine && !reduced) {
+                await mine.finish(() => Object.assign(shown.style, { transition: 'none', opacity: '1' }));
+                if (!shown.isConnected) return;
+            }
             stage.classList.add('is-ready');
+            shown.style.removeProperty('opacity'); shown.style.removeProperty('transition');
+            mine?.stop(); if (crew === mine) crew = null;
+            // Shown, the view glides in a little from where it waited (`cadSettleIn` in cad/trainui-room.js): ready.
+            try { shown.contentWindow?.cadSettleIn?.(); } catch {}
+            // Come from a project's sheet: on to its project (`cadVisit` in cad/trainui-room.js).
+            if (visit) try { shown.contentWindow?.cadVisit?.(visit); } catch {}
             // Up, the room is the whole page: the 2D site under it is hidden and draws nothing.
             root.dataset.site3d = '';
             document.dispatchEvent(new CustomEvent('portfolio:site-3d', { detail: true }));
         })();
     };
     const route = async () => {
+        // #3d/<id> (a project's View 3D CAD, `site3dAt`; in this tab or a new one): the site in 3D, gone on to that
+        // project once the room is up, the address put back to plain #3d and a project sheet it was in closed (setupModal).
+        const visit = /^#3d\/([\w-]+)$/i.exec(location.hash)?.[1];
+        if (visit) { history.replaceState(history.state, '', '#3d'); document.dispatchEvent(new CustomEvent('portfolio:visit-3d')); }
         if (location.hash.toLowerCase() !== '#3d') return leave();
-        // Come back to after the 3D killed the tab (`site3dFit`): the 2D page, not the 3D again.
-        if (site3dFit.crashed && !cameIn) return plain();
-        // A first visit straight to #3d waits for the page to know its graphics (`answerAboutGraphics`).
+        // A first visit straight to #3d waits to know whether the 3D died here (`site3dFit`) and the page's graphics
+        // (`answerAboutGraphics`).
+        await site3dFit.settled;
         for (let tries = 0; !root.dataset.effectsRenderer && tries < 40; tries++) await new Promise(done => setTimeout(done, 100));
         if (location.hash.toLowerCase() !== '#3d') return;
-        if (able()) enter(); else plain();
+        // Come back to after the 3D killed the tab: the 2D page, not the 3D again.
+        if (site3dFit.crashed && !cameIn) return plain();
+        if (able()) enter(visit); else plain();
     };
-    window.addEventListener('hashchange', () => { cameIn = location.hash.toLowerCase() === '#3d'; route(); });
+    window.addEventListener('hashchange', () => { cameIn = /^#3d(\/[\w-]+)?$/i.test(location.hash); route(); });
+    // Any other link on the page into the 3D viewer (cad/index.html?model=…) goes by way of the site in 3D too.
+    const viewer = ['cad/', 'cad/index.html'].map(path => new URL(path, location.href).pathname);
+    document.addEventListener('click', event => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !able()) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !viewer.includes(url.pathname)) return;
+        event.preventDefault();
+        location.hash = site3dAt(url.href);
+    });
     closeButton.addEventListener('click', back);
     // Dropped to None while in it (the admin panel, a lost context): back to the 2D site.
     document.addEventListener('portfolio:effects-changed', () => { if (frame && !able()) exit(); });
@@ -4591,19 +4648,13 @@ function setupModal() {
     const modal = document.getElementById('project-modal');
     const modalCard = modal.querySelector('.modal-scroll');
     const sheet = modal.querySelector('.modal-card');
-    const cadLayer = document.getElementById('cad-layer');
     const close = () => {
         if (!modal.classList.contains('active')) return;
         // Docked beside the site in 3D, it just goes (setupSite3d), the room staying up.
         // Taking a player off the page ends it, sound and all. (Sending it to
         // about:blank first fired its load while the project was still open,
         // which could wake the graphics adapter for a player that never ran.)
-        // The CAD's frame goes the same way, and its WebGL context with it.
         modal.querySelectorAll('iframe').forEach(video => video.remove());
-        if (modal.classList.contains('showing-cad')) site3dFit.closed();
-        modal.classList.remove('showing-cad');
-        sheet.inert = false;
-        cadLayer.inert = true;
         const returnFocusTo = modal._returnFocusTo;
         modal._returnFocusTo = null;
         // Back into the card it came from, which takes it (peak-end).
@@ -4637,7 +4688,7 @@ function setupModal() {
     let pull = 0;
     modalCard.addEventListener('touchstart', event => {
         pull = 0;
-        pullFrom = event.touches.length === 1 && modalCard.scrollTop <= 0 && !modal.classList.contains('showing-cad') ? event.touches[0].clientY : null;
+        pullFrom = event.touches.length === 1 && modalCard.scrollTop <= 0 ? event.touches[0].clientY : null;
     }, { passive: true });
     modalCard.addEventListener('touchmove', event => {
         if (pullFrom === null) return;
@@ -4658,33 +4709,9 @@ function setupModal() {
     };
     modalCard.addEventListener('touchend', letGo);
     modalCard.addEventListener('touchcancel', letGo);
-    // View 3D CAD swaps the project sheet for the 3D room (at the project's robot),
-    // full screen, on the same dark layer; its X closes both, so the visitor lands
-    // where closing the sheet would have left them, on the card that opened it. A
-    // new-tab click (modifier or middle button) still opens the room on its own.
-    document.getElementById('modal-cad-link').addEventListener('click', event => {
-        const link = event.currentTarget;
-        if (!link.href || !modal.classList.contains('active') || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        // The sheet closes out: a project video playing in it stops.
-        sheet.querySelectorAll('iframe').forEach(video => video.remove());
-        const frame = Object.assign(document.createElement('iframe'), { className: 'cad-frame', title: link.textContent.trim(), src: site3dFit.src(link.href), allow: 'fullscreen' });
-        site3dFit.opened();
-        // Escape pressed inside the viewer never reaches this page.
-        frame.addEventListener('load', () => frame.contentWindow?.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); close(); }
-        }));
-        cadLayer.append(frame);
-        sheet.inert = true;
-        cadLayer.inert = false;
-        modal.classList.add('showing-cad');
-        document.getElementById('cad-close').focus({ preventScroll: true });
-    });
-    // The viewer takes the X first when it has somewhere to go back to (`cadBack` in cad/viewer.js).
-    document.getElementById('cad-close').addEventListener('click', () => {
-        try { if (cadLayer.querySelector('iframe')?.contentWindow?.cadBack?.()) return; } catch {}
-        close();
-    });
+    // View 3D CAD (`#3d/<id>`) goes by way of the site in 3D (setupSite3d), the sheet closing first: the room's X
+    // steps back to its first view, then leaves onto the card that opened the sheet.
+    document.addEventListener('portfolio:visit-3d', () => { if (modal.classList.contains('active')) close(); });
     // A drag that starts in the sheet and ends on the backdrop is not a click
     // outside. This also avoids closing while selecting project text.
     let startedOnBackdrop = false;

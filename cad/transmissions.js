@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {timingBelt} from './timing-belts.js';
 import {addPreviewGears} from './spur-preview.js';
-import {GEAR} from './finish.js';
+import {GEAR,printedIn} from './finish.js';
+import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 
 const up=new T.Vector3(0,1,0);
 const center=part=>part.box.getCenter(new T.Vector3());
@@ -38,7 +39,7 @@ export function colorDrivetrain(batches, asBuilt = false) {
     for (const [key,batch] of grouped) batches.set(key,batch);
 }
 
-export function fitKiwiTransmission(m,batches,parts,preview) {
+export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
     const named=pattern=>m.members.find(({piece})=>pattern.test(piece.part.name))?.piece.part;
     const driveMotor=named(/^5000-0002-0001 motor shaft/);
     const steeringMotor=named(/^3417-4008-0016 body/);
@@ -92,7 +93,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     stripe.computeBoundingBox();
     const stripes={geometry:stripe,material:new T.MeshStandardMaterial({color:0xf1eed4}),pieces:[]};
     batches.set(stripe.uuid,stripes);
-    for (const {piece} of m.members) {
+    // (Not on a robot seen as built: the real pulleys carry no stripe.)
+    if (!asBuilt) for (const {piece} of m.members) {
         const name=piece.part.name;
         const drive=name.startsWith('3764N102'), carrier=name.startsWith('Pod Rotation Pulley');
         if (!drive && !carrier && !name.startsWith('3417-4008-0016 body')) continue;
@@ -129,7 +131,8 @@ export function fitKiwiTransmission(m,batches,parts,preview) {
     // The servo pulley's model is smooth where the belt runs: it gets its 16 HTD5 grooves cut in.
     const [servoBatch,servoPiece]=[...batches.values()].flatMap(b=>b.pieces.map(p=>[b,p])).find(([,p])=>p.part===steeringMotor);
     const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:steeringPitch+.0011,pitchRadius:steeringPitch,
-        width:.006,part,mount:m.mount,batches,synthesize:true,tooth:{pitch:.005,height:.00206,base:.00305},
+        // As built (in the room) the HTD5 belt is black rubber; the tour draws it orange.
+        width:.006,part,mount:m.mount,batches,synthesize:true,tooth:{pitch:.005,height:.00206,base:.00305},color:asBuilt ? 0x161618 : undefined,
         grooved:{piece:servoPiece,joint:servo,color:servoBatch.material.color}});
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
@@ -197,13 +200,82 @@ export function glide(t,edge=.3) {
     return (t<edge ? rise(t/edge) : t>1-edge ? area-rise((1-t)/edge) : edge/2+t-edge)/area;
 }
 
-// The differential swerve pod (goBILDA): each 5203 motor turns a bevel, a vertical gear on it turns
-// one of the two ring gears by its outside teeth, and the bevel pinion on the wheel's axle meshes
-// both rings' faces. Rings turning together steer the pod; turning against each other they spin
-// the wheel. So a pose (steering angle, wheel angle) gives every gear's angle:
+// The differential swerve pod (goBILDA): two mirrored trains, one per 5203 motor. The motor's bevel turns
+// a vertical bevel gear (Motor Bevel 2 on the right, its mirror "Spacer (4)(Mirror)" on the left), whose
+// spur turns the pinion of a second gear ("Gear (2)", its mirror "Spacer(Mirror)"), whose big spur turns
+// a ring by its outside teeth: the right train the top ring, the left the bottom one. The bevel pinion on
+// the wheel's axle meshes both rings' faces. Rings turning together steer the pod; turning against each
+// other they spin the wheel. So a pose (steering angle, wheel angle) gives every gear's angle:
 //   top ring = steer + k * wheel, bottom ring = steer - k * wheel, k = pinion / ring mesh radius.
 // shortcut: radii (mm) measured off the CAD's teeth, not tooth counts; count them if the pod is redesigned.
-const DIFF = {ringOuter: 43.3, ringMesh: 38.2, pinion: 15.55, topDriver: 13.5, bottomDriver: 11.8};
+const DIFF = {ringOuter: 43.3, ringMesh: 38.2, pinion: 15.55, second: 13.5, secondPinion: 5.9, first: 11.9};
+// The pod as built: its gear train printed blue and its two ring gears red, layers showing; the
+// Colson grey as the real one is; the flanged bearings and the hex shaft (which the export left a few
+// points each) drawn again round and true. Batches are dressed once, whichever pod reaches them first.
+const POD_BLUE = new T.Color(.03, .04, .3), POD_RED = new T.Color(.42, .012, .014);
+function dressDifferentialPod(batches,under,axis,shafts) {
+    const each=(re,fn)=>{ for (const b of batches.values()) if (!b.dressed && b.pieces.length && b.pieces.every(p=>under(p,re))) { b.dressed=true; fn(b); } };
+    const local=(b,v)=>v.clone().transformDirection(new T.Matrix4().copy(b.pieces[0].matrix).invert()).normalize();
+    const scale=b=>b.pieces[0].matrix.getMaxScaleOnAxis();
+    each(/^Involute Bevel 2/,b=>{ b.material=printedIn(POD_RED,local(b,axis),scale(b)); });
+    each(/^Involute Bevel 1|^Motor Bevel|^Gearbox Spur 2|^Gear \(2\)|^Spacer \(4\)\(Mirror\)|^Spacer\(Mirror\)/,b=>{ b.material=printedIn(POD_BLUE,local(b,axis),scale(b)); });
+    // Each bearing stands on its gear's shaft: centred on that gear's axis, not the export's lopsided points.
+    // Steel as the pod's other steel (its reflections with it); bare metal with nothing to reflect reads black.
+    const steel=[...batches.values()].map(b=>b.material).find(m=>m?.userData?.finish==='steel' && m.envMap)
+        || new T.MeshStandardMaterial({color:0xc9cdd2,metalness:.35,roughness:.32});
+    const flat=v=>v.clone().addScaledVector(axis,-v.dot(axis));
+    each(/^3x7x3 bearing flanged/,b=>{
+        const at=b.pieces[0].box.getCenter(new T.Vector3());
+        const on=shafts.reduce((a,c)=>flat(c.clone().sub(at)).length()<flat(a.clone().sub(at)).length() ? c : a);
+        b.geometry=flangedBearing(b.geometry,on.clone().applyMatrix4(new T.Matrix4().copy(b.pieces[0].matrix).invert()));
+        b.material=steel;
+    });
+    const shaft=[]; each(/^Shaft \(3\)/,b=>shaft.push(b));
+    shaft.sort((a,b)=>b.geometry.attributes.position.count-a.geometry.attributes.position.count);
+    shaft.forEach((b,i)=>{ b.geometry=i ? emptyGeometry() : hexShaft(b.geometry); b.material=new T.MeshStandardMaterial({color:0x0b0b0c,metalness:.8,roughness:.42}); });
+    // The Colson: a grey rubber tread round a lighter grey hub.
+    const colson=[]; each(/Colson Wheel/,b=>colson.push(b));
+    const reach=b=>{ b.geometry.computeBoundingSphere(); return b.geometry.boundingSphere.radius; };
+    colson.sort((a,b)=>reach(b)-reach(a));
+    colson.forEach((b,i)=>{ b.material=new T.MeshStandardMaterial(i ? {color:0x6c7073,roughness:.55} : {color:0x4b4f52,roughness:.9}); });
+}
+const emptyGeometry=()=>{ const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute([],3)); g.setAttribute('normal',new T.Float32BufferAttribute([],3)); return g; };
+// The bearing (3 x 7 x 3 mm, an 8.1 x 0.8 mm flange) round its thinnest way, the flange at the end
+// where the export's points reach furthest out; sized from the export's own flange.
+function flangedBearing(source,axisAt) {
+    source.computeBoundingBox();
+    const box=source.boundingBox, size=box.getSize(new T.Vector3()).toArray(), centre=box.getCenter(new T.Vector3());
+    const i=size.indexOf(Math.min(...size)), width=size[i], mm=Math.min(...size.filter((_,k)=>k!==i))/8.1;
+    for (let k=0;k<3;k++) if (k!==i) centre.setComponent(k,axisAt.getComponent(k));
+    const at=source.attributes.position, p=new T.Vector3();
+    let low=0, high=0;
+    for (let k=0;k<at.count;k++) {
+        p.fromBufferAttribute(at,k).sub(centre);
+        const axial=p.getComponent(i); p.setComponent(i,0);
+        if (p.length()>3.8*mm) { if (axial<0) low++; else high++; }
+    }
+    // Each face of the profile turned on its own, so every edge stays sharp.
+    const profile=[[1.5,0],[4.05,0],[4.05,.8],[3.5,.8],[3.5,width/mm],[1.5,width/mm],[1.5,0]].map(([r,y])=>new T.Vector2(r*mm,y*mm));
+    const faces=profile.slice(1).map((q,k)=>new T.LatheGeometry([profile[k],q],64));
+    const g=mergeGeometries(faces.map(f=>f.toNonIndexed()));
+    const along=new T.Vector3().setComponent(i,low>=high ? 1 : -1);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),along));
+    g.translate(...centre.clone().setComponent(i,low>=high ? box.min.getComponent(i) : box.max.getComponent(i)).toArray());
+    return g;
+}
+// A 1/2" hex shaft the length of the export's, along its longest way, corners across its wider way.
+function hexShaft(source) {
+    source.computeBoundingBox();
+    const box=source.boundingBox, size=box.getSize(new T.Vector3()), s=size.toArray(), centre=box.getCenter(new T.Vector3());
+    const long=s.indexOf(Math.max(...s)), [j,k]=[0,1,2].filter(n=>n!==long).sort((a,b)=>s[b]-s[a]);
+    const g=new T.CylinderGeometry(s[j]/2,s[j]/2,s[long],6).toNonIndexed();
+    const axis=n=>new T.Vector3().setComponent(n,1);
+    const basis=new T.Matrix4().makeBasis(axis(k),axis(long),axis(j));
+    if (basis.determinant()<0) basis.makeBasis(axis(k).negate(),axis(long),axis(j));
+    g.applyMatrix4(basis); g.translate(centre.x,centre.y,centre.z);
+    g.computeVertexNormals();
+    return g;
+}
 // `within`: one pod's part, where a robot carries several (the Simple Swerve's two); the gears and the
 // wheel are kept as `gears` and `wheel` (pieces), and the steering axis as `axis`, the axle's as `axleAxis`.
 export function fitDifferentialPod(batches,within=null) {
@@ -215,8 +287,10 @@ export function fitDifferentialPod(batches,within=null) {
     const thinAxis=box=>{const s=box.getSize(new T.Vector3()).toArray(), i=s.indexOf(Math.min(...s)); return new T.Vector3().setComponent(i,1);};
     const top=of(/^Involute Bevel 2 v18/), bottom=of(/^Involute Bevel 2 v40/), pinion=of(/^Involute Bevel 1/);
     const module=of(/^stupid 2\.5 Module/), axleParts=of(/Colson Wheel|^Shaft \(3\)|^Involute Bevel 1|^Hex Collar|^Wheel Spacer/);
-    const topDriver=of(/^Gearbox Spur 2|^Gear \(2\)/), bottomDriver=of(/^Motor Bevel 2/), bevels=of(/^Motor Bevel 1/);
-    if (![top,bottom,pinion,topDriver,bottomDriver,bevels].every(list=>list.length)) return null;
+    const rightFirst=of(/^Motor Bevel 2/), rightSecond=of(/^Gearbox Spur 2|^Gear \(2\)/);
+    const leftFirst=of(/^Spacer \(4\)\(Mirror\)/), leftSecond=of(/^Spacer\(Mirror\)/), bevels=of(/^Motor Bevel 1/);
+    const bearings=of(/^3x7x3 bearing flanged/);
+    if (![top,bottom,pinion,rightFirst,rightSecond,leftFirst,leftSecond,bevels].every(list=>list.length)) return null;
     const ringBox=boxOf(top), axis=thinAxis(ringBox), centre=ringBox.getCenter(new T.Vector3());
     const wheelCentre=boxOf(of(/Colson Wheel/)).getCenter(new T.Vector3());
     const out=boxOf(pinion).getCenter(new T.Vector3()).sub(wheelCentre);
@@ -226,31 +300,37 @@ export function fitDifferentialPod(batches,within=null) {
     m.axle=joint(wheelCentre,axleAxis,m.steer);
     const spinner=(list,re)=>{const c=boxOf(list).getCenter(new T.Vector3());return joint(c,re||axis.clone(),null);};
     const ringTop=joint(centre,axis,null), ringBottom=joint(centre,axis,null);
-    const driveTop=spinner(topDriver), driveBottom=spinner(bottomDriver);
-    // Each motor's bevel goes with the vertical gear standing nearest its side.
+    // Each motor's bevel goes with the vertical bevel gear standing nearest it.
     const x=list=>boxOf(list).getCenter(new T.Vector3());
     const bevelParts=[...new Set(bevels.map(p=>p.part.parent))];
     const groups=bevelParts.map(part=>bevels.filter(p=>p.part.parent===part));
     const dist=(list,gear)=>x(list).distanceTo(x(gear));
-    const bottomBevel=groups.reduce((a,b)=>dist(a,bottomDriver)<dist(b,bottomDriver)?a:b), topBevel=groups.find(g=>g!==bottomBevel) || [];
-    const motorTop=spinner(topBevel,thinAxis(boxOf(topBevel))), motorBottom=spinner(bottomBevel,thinAxis(boxOf(bottomBevel)));
+    const rightBevel=groups.reduce((a,b)=>dist(a,rightFirst)<dist(b,rightFirst)?a:b), leftBevel=groups.find(g=>g!==rightBevel) || [];
+    const train=(bevel,first,second)=>({motor:spinner(bevel,thinAxis(boxOf(bevel))),first:spinner(first),second:spinner(second)});
+    const right=train(rightBevel,rightFirst,rightSecond), left=train(leftBevel,leftFirst,leftSecond);
     const k=DIFF.pinion/DIFF.ringMesh;
     const set=(list,j,extra={})=>{for (const p of list) Object.assign(p,{joint:j},extra);};
     set(module,m.steer,{steerModule:m});
     set(top,ringTop,{steerModule:m}); set(bottom,ringBottom,{steerModule:m});
     set(axleParts,m.axle,{spinModule:m,steerModule:undefined});
-    set(topDriver,driveTop); set(bottomDriver,driveBottom);
-    set(topBevel,motorTop); set(bottomBevel,motorBottom);
+    for (const [t,bevel,first,second] of [[right,rightBevel,rightFirst,rightSecond],[left,leftBevel,leftFirst,leftSecond]]) {
+        set(bevel,t.motor); set(first,t.first); set(second,t.second);
+    }
+    // A ring's angle back through its train: each mesh turns the other way, by the ratio of the radii.
+    const drive=(t,ring)=>{
+        const second=-ring*DIFF.ringOuter/DIFF.second, first=-second*DIFF.secondPinion/DIFF.first;
+        rotate(t.second,second); rotate(t.first,first); rotate(t.motor,first);
+    };
     m.transmission=()=>{
         const a=m.angle+k*m.spin, b=m.angle-k*m.spin;
         rotate(m.steer,m.angle); rotate(m.axle,m.spin);
         rotate(ringTop,a); rotate(ringBottom,b);
-        const top=-a*DIFF.ringOuter/DIFF.topDriver, low=-b*DIFF.ringOuter/DIFF.bottomDriver;
-        rotate(driveTop,top); rotate(driveBottom,low);
-        rotate(motorTop,top); rotate(motorBottom,low);
+        drive(right,a); drive(left,b);
     };
     m.transmission();
+    dressDifferentialPod(batches,under,axis,[right.first,right.second,left.first,left.second].map(j=>j.origin));
     Object.assign(m,{axis,axleAxis,centre,wheelCentre,radius:boxOf(of(/Colson Wheel/)).getSize(new T.Vector3()).y/2,
-        gears:[...top,...bottom,...pinion,...topDriver,...bottomDriver,...bevels],wheel:of(/Colson Wheel/),axleParts,ringRatio:k});
+        gears:[...top,...bottom,...pinion,...rightFirst,...rightSecond,...leftFirst,...leftSecond,...bevels,...bearings],
+        wheel:of(/Colson Wheel/),axleParts,ringRatio:k});
     return m;
 }

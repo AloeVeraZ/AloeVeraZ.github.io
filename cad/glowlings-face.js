@@ -1,15 +1,21 @@
 // Glowlings "Star" keychain face: a browser port of the StarFace firmware
 // (Keychains/Star/StarFace). The eye maths, springs, timings, colours and the
 // per-pixel renderer follow EyeRenderer.cpp, Eyes.cpp, CreatureAnimator.cpp,
-// Blinker.h, GazeController.h, IdleBehavior.h, TouchTracker.h, ChargeFlow.h and
-// the touch handling in StarFace.ino. The device is emulated in always-on mode
-// with a full battery and no motion sensor.
+// Blinker.h, GazeController.h, IdleBehavior.h, EnvironmentBehavior.h, ShakeDetector.h,
+// TouchTracker.h, InteractionPolicy.h, ChargeFlow.h, BatteryGlyphs.h and the touch and
+// motion handling in StarFace.ino. The device is emulated in always-on mode with a full
+// battery; its motion sensor is whatever the room feeds `motion` (or, failing that, `spin`).
 //
 //   const face = createStarFace(canvas240);  // 240x240 round GC9A01 screen
 //   face.update(nowMs);                       // every animation frame
-//   face.setCharging(true | false);
+//   face.setCharging(on, slow);               // slow: a plug just went in, the eyes take ~2 s to turn green
 //   face.touch(x, y); face.release();         // screen px, 0..240
-//   face.look(x, y); face.look(null);         // hover gaze, no touch reactions
+//   face.look(x, y); face.look(null);         // where the viewer is, screen px: the eyes keep to it (its tilt)
+//   face.motion(a, g);                        // its IMU, every frame it moves: a = [x, y, z] m/s^2 as an
+//                                             //   accelerometer reads it (gravity included, +9.81 up when still),
+//                                             //   g = [x, y, z] rad/s; x to the screen's right, y up it, z out of it
+//   face.spin(x, y);                          // without `motion`: how fast it is turned, rad/s: across, up
+//   face.perform(name);                       // play one firmware behaviour now (keys of PERFORM)
 
 // ---- FaceConfig.h ----
 const EYE_COLOR = 0xB04DFF, BATTERY_CHARGING_COLOR = 0x38ED86, CHARGE_BUBBLES = 3;
@@ -30,12 +36,19 @@ const EHW = EYE_WIDTH * S * .5, EHH = EYE_HEIGHT * S * .5, EHS = EYE_SPACING * S
 const EYE_CENTER_Y = CY + EYE_OFFSET_Y * S;
 const FRAME_MS = 50, MAX_FRAME_DT = .12; // StarFace.ino FRAME_US: the panel runs at 20 FPS
 const TAU = 6.28318531, PI = 3.14159265, FAR = 1e6;
+const DIZZY_ANIM_MS = 2850, BATTERY_MORPH_MS = 280, BATTERY_SHOW_MS = 4200, RECENTER_ANIM_MS = 460, TOUCH_CENTER_GAP_MS = 420;
+const SHAKE_STROKE_MS2 = 11, SHAKE_GAP_MS = 500, SHAKE_NOISE_MS2 = 3, SHAKE_FULL_MS2 = 7, SHAKE_DIZZY_STRENGTH = 2.5;
+const SHAKE_DIZZY_HOLD_MS = 1000, SHAKE_DIZZY_DROPOUT_MS = 500, SHAKE_DIZZY_SWINGS = 4, BUMP_MS2 = 9, PICKUP_MS2 = 2.2;
+const FREEFALL_MS = 90, UPSIDE_DOWN_MS = 500, INERTIA_GAIN = 220;
+const ALWAYS_ON_REST_MS = 20000, ALWAYS_ON_REST_FRAME_MS = 100, ALWAYS_ON_REST_BACKLIGHT = .65;
+const RECENTER_INTERVAL_MS = 15000, RECENTER_STILL_MS = 2000, RECENTER_BLEND_MS = 1000;
 
 // ---- AnimMath.h ----
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const clampf = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 const mix = (a, b, t) => a + (b - a) * t;
 const easeOut = t => { t = 1 - clamp01(t); return 1 - t * t * t; };
+const easeInOut = t => { t = clamp01(t); if (t < .5) return 4 * t * t * t; const u = 2 - 2 * t; return 1 - u * u * u * .5; };
 const ss = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const smoothstep = (e0, e1, x) => ss((x - e0) / (e1 - e0));
 const approach = (cur, target, rate, dt) => target + (cur - target) * Math.exp(-rate * dt);
@@ -95,7 +108,7 @@ const shapeOf = (e, right) => right ? PRESETS[e].r : PRESETS[e].l;
 const mixInto = (out, a, b, t) => { for (let i = 0; i < 15; ++i) out[i] = a[i] + (b[i] - a[i]) * t; return out; };
 
 // ---- Blinker.h ----
-const B_NORMAL = 0, B_FAST = 1, B_LONG = 2, B_HALF = 3, B_SLOW = 4, B_UNEVEN = 6, SETTLE_MS = 110;
+const B_NORMAL = 0, B_FAST = 1, B_LONG = 2, B_HALF = 3, B_SLOW = 4, B_SQUEEZE = 5, B_UNEVEN = 6, SETTLE_MS = 110;
 class Blinker {
   constructor(R) { this.R = R; this.b = { active: false, start: 0, closeMs: 55, holdMs: 30, openMs: 140, total: 0, lag: [0, 0], depth: [1, 1] };
     this.next = 0; this.secondAt = 0; this.amount = [0, 0]; this.pace = 1; this.heavy = 1; this.allowed = true; }
@@ -128,6 +141,7 @@ class Blinker {
       case B_LONG: closeMs = c * 1.3; holdMs = R.randMs(160, 300); openMs = o * 1.25; break;
       case B_HALF: closeMs = c; holdMs = 10; openMs = o * .8; depth = R.frand(.45, .65); break;
       case B_SLOW: closeMs = c * 4; holdMs = R.randMs(250, 450); openMs = o * 3.5; break;
+      case B_SQUEEZE: closeMs = c * 1.4; holdMs = R.randMs(70, 120); openMs = o * 1.2; break;
       default: closeMs = c * R.frand(.9, 1.25); holdMs = R.randMs(15, 45); openMs = o * R.frand(.85, 1.15);
     }
     b.active = true; b.start = now;
@@ -234,7 +248,7 @@ const CURIOUS_GROW = .08, INERTIA_LIMIT_X = .075, INERTIA_LIMIT_Y = .065, IDLE_R
 const FIT_N = 20, FIT_C = [], FIT_S = [];
 for (let k = 0; k < FIT_N; ++k) { FIT_C[k] = Math.cos(TAU * k / FIT_N); FIT_S[k] = Math.sin(TAU * k / FIT_N); }
 const newFrame = right => ({ cx: 0, cy: 0, rx: 1, ry: 1, tilt: 0, bend: 0, topA: 0, topB: 0, topC: 0, botA: 0, botB: 0, botC: 0,
-  lidRound: 0, pupilX: 0, pupilY: 0, pupilR: 0, pupilSX: 1, pupilSY: 1, rightEye: right });
+  lidRound: 0, pupilX: 0, pupilY: 0, pupilR: 0, pupilSX: 1, pupilSY: 1, heart: 0, spiral: 0, spiralPhase: 0, rightEye: right });
 function scaleFrame(f, k) {
   f.rx *= k; f.ry *= k; f.bend *= k; f.topA *= k; f.topC /= k; f.botA *= k; f.botC /= k;
   f.lidRound *= k; f.pupilR *= k; f.pupilX *= k; f.pupilY *= k;
@@ -284,6 +298,7 @@ class Eyes {
     this.bodyX = new Spring(); this.bodyY = new Spring(); this.bodyTx = 0; this.bodyTy = 0; this.bodyF = 3; this.bodyZ = .36;
     this.jit = [[0, 0, 0, 0], [0, 0, 0, 0]]; this.jitS = [0, 1].map(() => [0, 1, 2, 3].map(() => new Spring()));
     this.dilateS = new Spring(1); this.dilateTarget = 1;
+    this.biasX = 0; this.biasY = 0; this.forceX = 0; this.forceY = 0; this.spiralSpeed = 7; this.spiralPhase = 0;
     this.tmpA = new Array(15); this.tmpB = new Array(15); this.tmpS = new Array(15);
     this.blinker.begin(now); this.idle.begin(now);
     this.compose();
@@ -323,7 +338,9 @@ class Eyes {
     if (this.lookOwned && this.now - this.lookAtTime > IDLE_RESUME_MS) this.lookOwned = false;
     this.idle.update(this.now, this.drowsy);
     if (!this.lookOwned) {
-      this.gaze.lookAt(clampf(this.idle.gazeX * .8, -1, 1), clampf(this.idle.gazeY * .8, -1, 1), this.idle.fast ? 1.45 : 1);
+      // A clear tilt takes over the gaze; idle glances shrink around it.
+      const roam = .8 * (1 - .6 * Math.min(1, Math.hypot(this.biasX, this.biasY)));
+      this.gaze.lookAt(clampf(this.idle.gazeX * roam + this.biasX, -1, 1), clampf(this.idle.gazeY * roam + this.biasY, -1, 1), this.idle.fast ? 1.45 : 1);
       if (this.idle.bigJump && !this.blinker.b.active && this.R.chance(.3)) this.blinker.blink(this.now);
     }
     this.blinker.heavy = 1 + .7 * this.drowsy;
@@ -338,10 +355,11 @@ class Eyes {
     }
     this.gaze.update(sdt, this.now, this.drowsy);
     this.bodyX.target = this.bodyTx; this.bodyY.target = this.bodyTy;
-    this.bodyX.update(sdt, this.bodyF, this.bodyZ); this.bodyY.update(sdt, this.bodyF, this.bodyZ);
+    this.bodyX.update(sdt, this.bodyF, this.bodyZ, this.forceX); this.bodyY.update(sdt, this.bodyF, this.bodyZ, this.forceY);
     this.bodyX.pos = clampf(this.bodyX.pos, -INERTIA_LIMIT_X * S, INERTIA_LIMIT_X * S);
     this.bodyY.pos = clampf(this.bodyY.pos, -INERTIA_LIMIT_Y * S, INERTIA_LIMIT_Y * S);
     for (let i = 0; i < 2; ++i) for (let c = 0; c < 4; ++c) { const j = this.jitS[i][c]; j.target = this.jit[i][c]; j.update(sdt, 16, .8); }
+    this.spiralPhase = (this.spiralPhase + this.spiralSpeed * dt) % (TAU * 64);
     this.dilateS.target = this.dilateTarget; this.dilateS.update(sdt, 2, .9);
     this.presence.update(sdt, 4.5, .9);
     this.joy = approach(this.joy, this.joyTarget, 3, dt);
@@ -388,9 +406,9 @@ class Eyes {
       f.lidRound = mix(f.lidRound, .5, ce);
       f.topA = mix(oTA, cY - gap, ce); f.topB = mix(oTB, 0, ce); f.topC = mix(oTC, cC, ce);
       f.botA = mix(oBA, cY + gap, ce); f.botB = 0; f.botC = mix(oBC, cC, ce);
-      // heart pulse omitted: no reachable mood uses heart pupils (s[12] stays 0)
+      const pulse = 1 + .07 * s[12] * Math.max(0, Math.sin(clock * TAU * 1.5)); // a beating heart
       const life = 1 + .035 * PUPIL_LIFE * (1 - joy) * noise1(clock * .25, seed + 61);
-      let pr = PUPIL_SIZE * EHW * s[2] * grow * s[11] * smoothstep(.2, .45, s[11]) * life * clampf(this.dilateS.pos, .5, 1.4);
+      let pr = PUPIL_SIZE * EHW * s[2] * grow * s[11] * smoothstep(.2, .45, s[11]) * pulse * life * clampf(this.dilateS.pos, .5, 1.4);
       pr *= 1 - smoothstep(.45, .72, c);
       const roomX = Math.max(0, rx - pr * .9) * MAX_PUPIL_MOVE, roomY = Math.max(0, ry - pr * .9) * MAX_PUPIL_MOVE;
       const openTop = Math.max(-ry, f.topA), openBottom = Math.min(ry, f.botA);
@@ -399,6 +417,7 @@ class Eyes {
       f.pupilR = pr;
       f.pupilSX = 1 - .20 * Math.min(1, gx * gx);
       f.pupilSY = (1 - .14 * Math.min(1, gy * gy)) * (1 - .25 * ce);
+      f.heart = s[12]; f.spiral = s[13]; f.spiralPhase = this.spiralPhase * side + i * 1.3; // the two spirals turn opposite ways
       fitToScreen(f);
     }
     this.separateEyes();
@@ -448,6 +467,15 @@ for (let i = 0; i <= 64; ++i) {
 const glowAt = d => d >= GLOW_PX ? 0 : glowLut[Math.trunc(Math.max(0, d) * (64 / GLOW_PX))];
 const cover = d => clamp01(.5 - d);
 const smoothRange = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+// Heart, about one unit tall, point at y = 0 (Inigo Quilez's sdHeart).
+function sdHeart(x, y) {
+  x = Math.abs(x);
+  if (y + x > 1) { const ax = x - .25, ay = y - .75; return Math.sqrt(ax * ax + ay * ay) - .353553391; }
+  const ay = y - 1, m = .5 * Math.max(x + y, 0), bx = x - m, by = y - m;
+  const d = Math.sqrt(Math.min(x * x + ay * ay, bx * bx + by * by));
+  return x - y < 0 ? -d : d;
+}
+const SPIRAL_TURNS = 2.4, SPIRAL_HALF_WIDTH = .25; // arms of the dizzy spiral across its radius, arm half width in turns
 const smax = (a, b, k, invK) => { const h = Math.max(k - Math.abs(a - b), 0) * invK; return Math.max(a, b) + h * h * k * .25; };
 const shade = a => { const i = Math.trunc(a * 255 + .5); return i < 0 ? 0 : i > 255 ? 255 : i; }; // EyeRenderer::eyeShade index
 
@@ -458,6 +486,7 @@ class Renderer {
     this.eyeColor = -1; this.setEyeColor(EYE_COLOR);
     this.faceCharge = 0; this.faceChargePhase = 0; this.faceChargeStop = -1;
     this.alwaysOn = false; this.modeCue = 0; this.sparkleClock = 0;
+    this.batteryPercent = -1; this.batteryMorph = 0; this.batteryCharging = false; this.batteryPhase = 0; this.batteryColor = EYE_COLOR;
     this.stars = Array.from({ length: 2 * STARFALL_COUNT }, () => ({ x: 0, y: 0, r: 0, invR: 0, reach: 0, light: 0 }));
     this.bubbles = [0, 1].map(() => Array.from({ length: CHARGE_BUBBLES }, () => ({ x: 0, y: 0, radius: 0, pad: 0, merge: false })));
     this.near = [];
@@ -496,9 +525,13 @@ class Renderer {
     const topNormal = 1 / Math.sqrt(1 + e.topB * e.topB), bottomNormal = 1 / Math.sqrt(1 + e.botB * e.botB);
     const pr = e.pupilR, pupil = pr > .4;
     const isx = 1 / Math.max(.05, e.pupilSX), isy = 1 / Math.max(.05, e.pupilSY), pScale = Math.min(e.pupilSX, e.pupilSY);
-    const reach = pr * Math.max(e.pupilSX, e.pupilSY) + 2, pcx = e.cx + e.pupilX, pcy = e.cy + e.pupilY;
+    const heart = clamp01(e.heart), spiral = clamp01(e.spiral);
+    const heartS = pr * 1.35, invHeart = 1 / Math.max(.01, heartS), spiralR = pr * 1.06, invSpiralR = 1 / Math.max(.01, spiralR);
+    const spiralPx = spiralR / SPIRAL_TURNS, spiralShift = e.spiralPhase / TAU;
+    const reach = (spiral > 0 ? spiralR : heart > 0 ? heartS : pr) * Math.max(e.pupilSX, e.pupilSY) + 2, pcx = e.cx + e.pupilX, pcy = e.cy + e.pupilY;
     // Always-on starfall: little stars fall out of the middle of each pupil.
-    const awakeMark = (this.alwaysOn ? 1 : clamp01(this.modeCue)) * smoothRange(.2, .65, aperture);
+    const awakeMark = (this.alwaysOn ? 1 : clamp01(this.modeCue)) * (1 - heart) * (1 - spiral) * smoothRange(.2, .65, aperture) *
+      (1 - smoothRange(0, .45, this.batteryMorph));
     let starCount = 0;
     if (awakeMark > 0 && pupil) {
       const clock = this.sparkleClock;
@@ -554,7 +587,14 @@ class Renderer {
         const ux = x - pcx;
         if (!pupilRow || Math.abs(ux) >= reach) { fb[line + x] = aEye >= 1 ? surfaceIdx : shade(surface * aEye + rim); continue; }
         const sx = ux * isx, sy = uy * isy;
-        const aP = cover((Math.sqrt(sx * sx + sy * sy) - pr) * pScale);
+        let dP = (Math.sqrt(sx * sx + sy * sy) - pr) * pScale;
+        if (heart > 0) dP += (sdHeart(ux * invHeart, -uy * invHeart + .55) * heartS - dP) * heart;
+        if (spiral > 0) {
+          const len = Math.sqrt(ux * ux + uy * uy), vv = len * invSpiralR * SPIRAL_TURNS - Math.atan2(uy, ux) / TAU - spiralShift;
+          let fr = vv - Math.trunc(vv); if (fr < 0) fr += 1;
+          dP += (Math.max((Math.abs(fr - .5) - SPIRAL_HALF_WIDTH) * spiralPx, len - spiralR) - dP) * spiral;
+        }
+        const aP = cover(dP);
         if (starCount && aP >= 1) {
           let light = 0;
           for (let i = 0; i < starCount; ++i) {
@@ -631,8 +671,20 @@ class Renderer {
       }
     }
   }
-  compose(eyes) {
+  compose(source) {
     this.fb.fill(0);
+    const m = this.batteryMorph;
+    let eyes = source;
+    // The readout: the eyes squeeze into one bar (the firmware's swirl is 0), then the reservoir fades in over them.
+    if (m > 0) eyes = source.map((src, i) => {
+      const f = { ...src }, shrinkY = (f.ry * (1 - m) + 22 * m) / f.ry;
+      f.cx = CX + (f.cx - CX) * (1 - m) + (i ? 30 : -30) * m; f.cy = CY + (f.cy - CY) * (1 - m);
+      f.rx = f.rx * (1 - m) + 46 * m; f.ry *= shrinkY;
+      f.topA *= shrinkY; f.topC *= shrinkY; f.botA *= shrinkY; f.botC *= shrinkY; f.bend *= shrinkY;
+      f.pupilR *= 1 - smoothRange(.05, .7, m);
+      return f;
+    });
+    if (smoothRange(.35, 1, m) >= 1) return;
     const counts = [this.chargingBubbles(eyes[0], this.bubbles[0]), this.chargingBubbles(eyes[1], this.bubbles[1])];
     this.renderEye(eyes[0], 0, 0, S - 1, S - 1, null);
     this.renderEye(eyes[1], 0, 0, S - 1, S - 1, null);
@@ -645,11 +697,141 @@ class Renderer {
     }
     for (let i = 0; i < 2; ++i) for (let j = 0; j < counts[i]; ++j) if (!this.bubbles[i][j].merge) this.renderBubble(this.bubbles[i], counts[i], j);
   }
+  // EyeRenderer::renderBattery: a luminous reservoir above the percentage, drawn over `out` (RGB floats).
+  renderBattery(out, opacity) {
+    const scale = .975 + .025 * opacity, tank = scale * 1.1, cx = CX - 3 * tank, cy = CY - 27 * scale;
+    const c = this.batteryCharging ? BATTERY_CHARGING_COLOR : this.batteryColor, cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
+    const hx = 88 * tank, hy = 42 * tank, inX = hx - 3 * tank, inY = hy - 3 * tank, pct = this.batteryPercent;
+    const phase = Math.min(15, Math.trunc(this.batteryPhase * 16)) / 16, level = clamp01(pct / 100);
+    const base = cy + inY - 2 * inY * level, wave = this.batteryCharging && level > 0 && level < 1 ? 2.5 * tank : 0;
+    const surface = new Float32Array(S);
+    for (let x = 0; x < S; ++x) surface[x] = base + wave * (.72 * Math.sin(TAU * phase + (x - cx) * .037) + .28 * Math.sin(TAU * phase * 2 - (x - cx) * .071));
+    const over = (x, y, r, g, b, a) => {
+      if (x < 0 || x >= S || y < 0 || y >= S || a <= 0) return;
+      a = clamp01(a); const i = (y * S + x) * 3;
+      out[i] += (r - out[i]) * a; out[i + 1] += (g - out[i + 1]) * a; out[i + 2] += (b - out[i + 2]) * a;
+    };
+    const breath = this.batteryCharging ? .92 + .08 * Math.cos(TAU * phase) : 1;
+    for (let y = Math.trunc(cy - hy - 5); y <= Math.trunc(cy + hy + 5); ++y) {
+      const outerSpan = roundedSpan(Math.min(Math.abs(y - cy), hy), hx, hy, 25 * tank), innerSpan = roundedSpan(y - cy, inX, inY, 22 * tank);
+      const bottomShade = .64 + .16 * clamp01((cy + inY - y) / (2 * inY));
+      for (let x = Math.trunc(cx - hx - 5); x <= Math.trunc(cx + hx + 5); ++x) {
+        if (x < 0 || x >= S || y < 0 || y >= S) continue;
+        const od = Math.max(Math.abs(x - cx) - outerSpan, Math.abs(y - cy) - hy);
+        const outer = cover(od), inner = cover(Math.abs(x - cx) - innerSpan) * cover(Math.abs(y - cy) - inY);
+        const liquid = pct > 0 ? inner * (pct >= 100 ? 1 : cover(surface[x] - y)) : 0;
+        const meniscus = liquid * clamp01(1 - Math.abs(y - surface[x]) / (2 * tank));
+        let br = breath * Math.max(0, outer - inner) + .045 * inner + bottomShade * liquid + .24 * meniscus;
+        if (od > 0 && od < 5) br = Math.max(br, .19 * (1 - od / 5) * (1 - od / 5));
+        if (br <= .002) continue;
+        if (opacity >= .999) { const i = (y * S + x) * 3, k = clamp01(br); out[i] = cr * k; out[i + 1] = cg * k; out[i + 2] = cb * k; }
+        else over(x, y, cr, cg, cb, opacity * clamp01(br));
+      }
+    }
+    // Small drops rise through the volume and disappear into the meniscus.
+    if (this.batteryCharging && pct > 0) for (let i = 0; i < 3; ++i) {
+      let t = phase + i / 3; t -= Math.floor(t);
+      const bx = cx + (-.48 + i * .48) * inX + 3 * tank * Math.sin(TAU * (phase + i * .23));
+      const by = cy + inY - 4 * tank - t * Math.max(0, 2 * inY * level - 7 * tank), r = (1.5 + .4 * i) * tank * (1 - smoothRange(.82, 1, t));
+      for (let y = Math.trunc(by - r - 1); y <= Math.trunc(by + r + 1); ++y) for (let x = Math.trunc(bx - r - 1); x <= Math.trunc(bx + r + 1); ++x) {
+        if (x < 0 || x >= S || y < 0 || y >= S || y < surface[x]) continue;
+        over(x, y, cr, cg, cb, opacity * .55 * cover(Math.hypot(x - bx, y - by) - r) * cover(roundRect(x - cx, y - cy, inX, inY, 22 * tank)));
+      }
+    }
+    const capX = cx + hx + 5 * tank;
+    for (let y = Math.trunc(cy - 11 * tank); y <= Math.trunc(cy + 11 * tank); ++y) for (let x = Math.trunc(capX - 3 * tank); x <= Math.trunc(capX + 3 * tank); ++x)
+      over(x, y, cr, cg, cb, opacity * .85 * cover(roundRect(x - capX, y - cy, 2.5 * tank, 10 * tank, 2 * tank)));
+    // The percentage in the firmware's own rounded figures, below the reservoir.
+    const label = pct < 0 ? '--' : String(pct), chars = label.length, textScale = 1.5 * scale, smallScale = textScale * .72;
+    const left = CX - ((chars * 28 - 2) * textScale + 7 * scale + 26 * smallScale) * .5, top = CY + 28 * scale;
+    const ir = cr * .28 + 255 * .72, ig = cg * .28 + 255 * .72, ib = cb * .28 + 255 * .72;
+    for (let ch = 0; ch <= chars; ++ch) {
+      const index = ch === chars ? 11 : label[ch] === '-' ? 10 : label.charCodeAt(ch) - 48, sc = ch === chars ? smallScale : textScale;
+      const origin = ch === chars ? left + (chars * 28 - 2) * textScale + 7 * scale : left + ch * 28 * textScale, ty = top + (35 * textScale - 35 * sc);
+      for (let y = Math.trunc(ty); y <= Math.ceil(ty + 39 * sc); ++y) for (let x = Math.trunc(origin); x <= Math.ceil(origin + 25 * sc); ++x)
+        over(x, y, ir, ig, ib, opacity * glyphAt(index, (x - origin) / sc, (y - ty) / sc));
+    }
+  }
+}
+function roundedSpan(y, hx, hy, r) {
+  const a = Math.abs(y); if (a > hy + .5) return -FAR;
+  const corner = Math.max(0, a - hy + r);
+  return hx - r + Math.sqrt(Math.max(0, r * r - corner * corner));
+}
+function roundRect(x, y, hx, hy, r) {
+  const qx = Math.abs(x) - hx + r, qy = Math.abs(y) - hy + r, ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+  return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - r;
 }
 
-// ---- CreatureAnimator.cpp (the moods a still, always-on star can reach by touch) ----
-const M = { IDLE: 0, HAPPY: 1, SAD: 2, ANGRY: 3, SURPRISED: 6, WAKE_UP: 8, BOOP: 10, PETTED: 11, SWIPING: 12,
-  FOLLOWING: 13, SHY: 15, GIGGLE: 26 };
+// ---- BatteryGlyphs.h: rounded monoline figures on a 26 x 40 grid (0-9, '-', '%') ----
+const GW = 26, GH = 40, GLYPHS = Array.from({ length: 12 }, () => new Uint8Array(GW * GH));
+{
+  let px = 0, py = 0, g = 0;
+  const move = (x, y) => { px = x; py = y; };
+  const line = (x, y) => {
+    const dx = x - px, dy = y - py, inv = 1 / (dx * dx + dy * dy + .00001);
+    for (let iy = Math.floor(Math.min(py, y) - 3); iy <= Math.ceil(Math.max(py, y) + 3); ++iy)
+      for (let ix = Math.floor(Math.min(px, x) - 3); ix <= Math.ceil(Math.max(px, x) + 3); ++ix) {
+        if (ix < 0 || ix >= GW || iy < 0 || iy >= GH) continue;
+        const t = Math.min(1, Math.max(0, ((ix - px) * dx + (iy - py) * dy) * inv)), ax = ix - px - t * dx, ay = iy - py - t * dy;
+        const v = Math.trunc(Math.min(1, Math.max(0, 3 - Math.sqrt(ax * ax + ay * ay))) * 255 + .5);
+        if (v > GLYPHS[g][iy * GW + ix]) GLYPHS[g][iy * GW + ix] = v;
+      }
+    px = x; py = y;
+  };
+  const curve = (cx, cy, x, y) => { const x0 = px, y0 = py; for (let i = 1; i <= 10; ++i) { const t = i * .1, u = 1 - t; line(u * u * x0 + 2 * u * t * cx + t * t * x, u * u * y0 + 2 * u * t * cy + t * t * y); } };
+  g = 0; move(13, 4); curve(5, 4, 5, 20); curve(5, 35, 13, 35); curve(21, 35, 21, 20); curve(21, 4, 13, 4);
+  g = 1; move(7, 10); line(14, 4); line(14, 35); move(7, 35); line(21, 35);
+  g = 2; move(5, 10); curve(6, 4, 13, 4); curve(21, 4, 21, 11); curve(21, 16, 13, 23); line(5, 35); line(21, 35);
+  g = 3; move(5, 6); curve(21, 0, 21, 12); curve(21, 19, 12, 19); curve(22, 19, 21, 28); curve(20, 39, 5, 33);
+  g = 4; move(18, 35); line(18, 4); line(4, 25); line(23, 25);
+  g = 5; move(21, 4); line(6, 4); line(5, 19); curve(23, 14, 21, 28); curve(20, 39, 5, 33);
+  g = 6; move(20, 5); curve(4, 0, 5, 23); curve(5, 35, 13, 35); curve(22, 35, 21, 27); curve(21, 18, 13, 18); curve(5, 18, 5, 26);
+  g = 7; move(5, 4); line(22, 4); line(10, 35);
+  g = 8; move(13, 19); curve(5, 18, 5, 11); curve(5, 4, 13, 4); curve(21, 4, 21, 11); curve(21, 18, 13, 19); curve(4, 20, 5, 28); curve(5, 35, 13, 35); curve(21, 35, 21, 28); curve(22, 20, 13, 19);
+  g = 9; move(6, 34); curve(22, 39, 21, 16); curve(21, 4, 13, 4); curve(4, 4, 5, 12); curve(5, 21, 13, 21); curve(21, 21, 21, 13);
+  g = 10; move(6, 20); line(21, 20);
+  g = 11; move(5, 35); line(21, 4);
+  move(8, 6); curve(4, 6, 4, 10); curve(4, 14, 8, 14); curve(12, 14, 12, 10); curve(12, 6, 8, 6);
+  move(18, 25); curve(14, 25, 14, 29); curve(14, 33, 18, 33); curve(22, 33, 22, 29); curve(22, 25, 18, 25);
+}
+function glyphAt(index, x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  if (ix < 0 || ix >= GW - 1 || iy < 0 || iy >= GH - 1) return 0;
+  const fx = x - ix, fy = y - iy, p = GLYPHS[index], o = iy * GW + ix;
+  return ((p[o] * (1 - fx) + p[o + 1] * fx) * (1 - fy) + (p[o + GW] * (1 - fx) + p[o + GW + 1] * fx) * fy) / 255;
+}
+
+// ---- EnvironmentBehavior.h: context edges (moved, settled, held up, a long rest) ----
+const EV_NONE = 0, EV_MOVED = 1, EV_SETTLED = 2, EV_HELD_UP = 5, EV_LONG_REST = 7;
+class Environment {
+  constructor() { this.seeded = false; this.wasAttending = false; this.moving = false; this.hadMovement = false; this.longRestNoted = false; this.motionSince = null; this.quietSince = null; }
+  feed(motion, stillMs, attending, now) {
+    let event = EV_NONE;
+    const note = e => { if (event === EV_NONE) event = e; };
+    if (!this.seeded) { this.seeded = true; this.wasAttending = attending; }
+    if (attending && !this.wasAttending) note(EV_HELD_UP);
+    this.wasAttending = attending;
+    if (motion > .28) {
+      this.quietSince = null; this.motionSince ??= now;
+      if (!this.moving && now - this.motionSince >= 160) { this.moving = this.hadMovement = true; note(EV_MOVED); }
+    } else if (motion < .08) {
+      this.motionSince = null; this.quietSince ??= now;
+      if (this.moving && now - this.quietSince >= 600) { this.moving = false; note(EV_SETTLED); this.hadMovement = false; }
+    } else this.motionSince = this.quietSince = null;
+    if (this.hadMovement && stillMs > 1000 && motion < .08) { note(EV_SETTLED); this.hadMovement = this.moving = false; }
+    if (stillMs < 200) this.longRestNoted = false;
+    if (stillMs >= 18000 && !this.longRestNoted && !attending) { note(EV_LONG_REST); this.longRestNoted = true; }
+    return event;
+  }
+}
+
+// ---- CreatureAnimator.cpp ----
+const M = { IDLE: 0, HAPPY: 1, SAD: 2, ANGRY: 3, DIZZY: 4, SLEEPY: 5, SURPRISED: 6, ANXIOUS: 7, WAKE_UP: 8, BATTERY: 9,
+  BOOP: 10, PETTED: 11, SWIPING: 12, FOLLOWING: 13, CONFUSED: 14, SHY: 15, SHIVER: 16, LOVED: 17, UPSIDE_DOWN: 18,
+  CURIOUS: 19, YAWN: 20, LOOK_AROUND: 21, WINK: 22, PLAYFUL: 23, STRETCH: 24, PEEK: 25, GIGGLE: 26, SNEEZE: 27,
+  SASSY: 28, ALWAYS_ON: 29, AUTO_SLEEP: 30, RECENTER: 31 };
+const PRIORITY = [0, 3, 3, 4, 6, 1, 5, 4, 2, 4, 4, 4, 4, 4, 3, 3, 2, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0]; // priorityOf()
 const ANGRY_ANIM_MS = 1900;
 const WK_SLOW = 1, WK_FAST = 2, WK_BLINK = 4, WK_SQUINT = 8;
 // {t, leftOpen, rightOpen, gazeX, gazeY, flags}
@@ -664,73 +846,157 @@ const WAKE_SCRIPTS = [
     [2400, 100, 98, -35, 0, WK_SLOW], [2900, 100, 100, 25, -4, 0], [3300, 100, 100, 0, 0, WK_BLINK], [3650, 100, 100, 0, 0, 0]],
 ];
 const WAKE_STARTLED_INDEX = 2;
+// The dizzy spin starts fast and winds down (radians).
+const dizzyPhase = t => { const s = Math.max(0, t - .35); return TAU * (2.1 * s - .35 * s * s); };
 
 class Creature {
   constructor(R, eyes, seed, now) {
     Object.assign(this, { R, eyes, seed, clock: 0, current: M.IDLE, previous: M.IDLE, moodStart: now, moodUntil: now, age: 0, prevAge: -1,
-      intensity: 1, queued: M.IDLE, queuedAt: 0, queuedDuration: 0, angrySquintUntil: 0, nextAngrySquint: 0,
+      intensity: 1, queued: M.IDLE, queuedAt: 0, queuedDuration: 0, queuedParam: 0, batteryReturn: M.IDLE, batteryReturnRemaining: 0,
+      batteryDisplayPercent: -1, impactX: 1, impactY: 0, angrySquintUntil: 0, nextAngrySquint: 0, nextDartAt: 0, dartX: 0, dartY: 0,
       touchAngerProtected: false, touchAngerSince: 0, wakeVariant: 0, wakeScale: 1, wakeGazeScale: 1, wakeSwap: false,
-      scriptGX: 0, scriptGY: 0, scriptGazeSpeed: 1, ownedGaze: false, pointerX: 0, pointerY: 0, pointerAt: 0, holdSince: 0,
-      pointerHeld: false, hover: null, holdAnnoy: 0, angerResidue: 1, grumpy: 0, touchX: 120, touchY: 120, swipeX: 0, swipeY: 0, boopFar: -1,
-      charging: false, faceCharge: 0, chargeWasOn: false, alwaysOn: true, chargeStopPhase: -1, chargeDrainUntil: 0,
+      scriptGX: 0, scriptGY: 0, scriptGazeSpeed: 1, tiltX: 0, tiltY: 0, motionLevel: 0, lastNoticeAt: -1e9, ownedGaze: false,
+      heldUp: false, heldSince: 0, stillMs: 0, lookSide: 1, pointerX: 0, pointerY: 0, pointerAt: -1e9, holdSince: 0,
+      pointerHeld: false, upsideDown: false, upsideSince: 0, manualGazeZero: false, holdAnnoy: 0, angerResidue: 1, grumpy: 0,
+      touchX: 120, touchY: 120, swipeX: 0, swipeY: 0, shakeLevel: 0, inertiaX: 0, inertiaY: 0, boopFar: -1,
+      environment: new Environment(), reactedToEnvironment: false, lastEnvironmentAt: 0,
+      charging: false, slowCharge: false, faceCharge: 0, chargeWasOn: false, alwaysOn: true, chargeStopPhase: -1, chargeDrainUntil: 0,
       colorR: (EYE_COLOR >> 16) & 255, colorG: (EYE_COLOR >> 8) & 255, colorB: EYE_COLOR & 255, blLevel: 0 });
     eyes.snapOpenness(.02); // starts shut; the wake script opens it
   }
   pauseActive(now) { return this.touchAngerProtected && now - this.touchAngerSince < TOUCH_ANGER_PAUSE_MS; }
   activeAt(now) { return this.current !== M.IDLE && now - this.moodUntil < 0; }
+  batteryShowing(now) { return this.current === M.BATTERY && this.activeAt(now); }
   crossed(ms) { return this.prevAge < ms && this.age >= ms; }
   finishingCharge() { return !this.charging && this.clock / 3.2 < this.chargeDrainUntil; }
-  react(m, now, ms) { if (this.pauseActive(now)) return false; this.queued = M.IDLE; this.enterMood(m, now, ms); return true; }
-  queue(m, at, ms) { this.queued = m; this.queuedAt = at; this.queuedDuration = ms; }
+  // direct = caused by the user; it may interrupt anything except a dizzy spell.
+  react(m, now, ms, direct = true) {
+    if (this.pauseActive(now) || this.batteryShowing(now)) return false;
+    if (!direct && this.activeAt(now) && (this.current === M.ALWAYS_ON || this.current === M.AUTO_SLEEP)) return false;
+    if (this.activeAt(now) && this.current === M.DIZZY) { if (m !== M.DIZZY) return false; if (this.age < 1600) return true; }
+    if (!direct && this.activeAt(now) && PRIORITY[m] < PRIORITY[this.current]) return false;
+    this.queued = M.IDLE; this.enterMood(m, now, ms); return true;
+  }
+  reactPassive(m, now, ms) { if (this.activeAt(now)) return false; this.enterMood(m, now, ms, this.R.frand(.88, 1.04)); return true; }
+  sustain(m, now, ms) { if (this.current !== m || !this.activeAt(now)) return false; if (this.moodUntil - (now + ms) < 0) this.moodUntil = now + ms; return true; }
+  queue(m, at, ms, param = 0) { this.queued = m; this.queuedAt = at; this.queuedDuration = ms; this.queuedParam = param; }
   huff(amount, now) {
-    if (this.pauseActive(now)) return;
-    amount = clamp01(amount); this.queued = M.IDLE;
+    if (this.pauseActive(now) || this.batteryShowing(now)) return;
+    amount = clamp01(amount);
+    if (this.activeAt(now) && this.current === M.DIZZY) return;
+    this.queued = M.IDLE;
     this.enterMood(M.ANGRY, now, 450 + Math.trunc(900 * amount), .55 + .45 * amount);
     this.angerResidue = amount;
   }
   startTouchAngerPause(now) {
+    if (this.batteryShowing(now)) return;
     this.touchAngerProtected = true; this.touchAngerSince = now; this.queued = M.IDLE; this.pointerHeld = false;
+    this.shakeLevel = this.inertiaX = this.inertiaY = 0;
     this.enterMood(M.ANGRY, now, TOUCH_ANGER_PAUSE_MS);
   }
-  startWake(now) { // startWake(now, fromShake = false, touched = false)
+  showBattery(percent, now) {
+    this.touchAngerProtected = false; this.pointerHeld = false;
+    this.batteryDisplayPercent = percent < 0 ? -1 : Math.min(100, Math.max(0, percent));
+    const resume = this.activeAt(now) && ![M.SWIPING, M.BATTERY, M.SLEEPY, M.WAKE_UP, M.DIZZY].includes(this.current);
+    this.batteryReturn = resume ? this.current : M.IDLE;
+    this.batteryReturnRemaining = resume ? this.moodUntil - now : 0;
+    this.queued = M.IDLE;
+    this.enterMood(M.BATTERY, now, BATTERY_SHOW_MS);
+  }
+  startWake(now, fromShake = false, touched = false) {
     const R = this.R;
-    this.touchAngerProtected = false;
-    const r = R.frand();
-    this.wakeVariant = r < .45 ? 0 : r < .65 ? 1 : r < .80 ? 2 : 3;
-    this.wakeScale = R.frand(.88, 1.15);
+    this.touchAngerProtected = false; this.manualGazeZero = false;
+    if (fromShake) { this.wakeVariant = WAKE_STARTLED_INDEX; this.wakeScale = .8; }
+    else {
+      const r = R.frand();
+      this.wakeVariant = touched ? (r < .4 ? WAKE_STARTLED_INDEX : r < .7 ? 0 : r < .85 ? 1 : 3) : (r < .45 ? 0 : r < .65 ? 1 : r < .80 ? 2 : 3);
+      this.wakeScale = R.frand(.88, 1.15);
+    }
     this.wakeGazeScale = R.frand(.8, 1.2) * (R.chance(.5) ? 1 : -1);
     this.wakeSwap = R.chance(.5);
     if (this.blLevel <= .01) this.eyes.snapOpenness(.02);
     const keys = WAKE_SCRIPTS[this.wakeVariant];
     this.queued = M.IDLE;
     this.enterMood(M.WAKE_UP, now, Math.trunc(keys[keys.length - 1][0] * this.wakeScale));
+    if (fromShake) this.queue(M.DIZZY, this.moodUntil, DIZZY_ANIM_MS);
   }
-  setPointer(x, y, now) { if (this.pauseActive(now)) return; this.pointerX = clampf(x, -1, 1); this.pointerY = clampf(y, -1, 1); this.pointerAt = now; }
+  setPointer(x, y, now) {
+    if (this.pauseActive(now)) return;
+    this.manualGazeZero = false; this.pointerX = clampf(x, -1, 1); this.pointerY = clampf(y, -1, 1); this.pointerAt = now;
+  }
   setPointerHeld(held, now) {
     if (this.pauseActive(now)) { this.pointerHeld = false; return; }
     if (held && !this.pointerHeld) this.holdSince = now;
     this.pointerHeld = held;
   }
+  setUpsideDown(upside, now) { if (upside && !this.upsideDown) this.upsideSince = now; this.upsideDown = upside; }
+  setHeldUp(held, now) { if (held && !this.heldUp) this.heldSince = now; this.heldUp = held; }
+  // Double tap: the pose it is in right now is dead ahead (the reaction already playing goes on).
+  centerGaze(now) {
+    if (this.current === M.BATTERY || this.pauseActive(now)) return;
+    this.pointerHeld = false; this.pointerX = this.pointerY = 0; this.pointerAt = now - 1300;
+    this.holdAnnoy = 0; this.manualGazeZero = true;
+    if (this.current === M.FOLLOWING) this.enterMood(M.IDLE, now, 0);
+    this.ownedGaze = true; this.eyes.biasX = this.eyes.biasY = 0; this.eyes.lookAt(0, 0, 1.8);
+  }
+  showRecenter(now) { if (this.batteryShowing(now) || this.pauseActive(now)) return false; return this.reactPassive(M.RECENTER, now, RECENTER_ANIM_MS); }
+  // Gravity-free device acceleration, m/s^2 on the screen (y down): moving right throws the eyes left.
+  applyInertia(ax, ay) {
+    const band = v => { const a = Math.abs(v) - .7; return a <= 0 ? 0 : Math.sign(v) * Math.min(a, 20); };
+    this.inertiaX = band(ax); this.inertiaY = band(ay);
+  }
+  // A bump or a pick-up it noticed while calm: a quick widen and blink, no mood change.
+  notice(level, now) {
+    if (now - this.lastNoticeAt < 1200 || this.current === M.WAKE_UP) return;
+    this.lastNoticeAt = now; level = clampf(level, .2, 1);
+    for (const sh of this.eyes.shape) { sh[ES_HEIGHT].kick(1.4 * level); sh[ES_PUPIL].kick(-2 * level); }
+    if (this.R.chance(.35)) this.eyes.blinker.blink(this.eyes.now, B_FAST);
+  }
+  // A hard jolt: throw the eyes the other way.
+  impact(ax, ay) {
+    const mag = Math.hypot(ax, ay);
+    if (mag < .01) return;
+    this.impactX = ax / mag; this.impactY = ay / mag;
+    const strength = clampf(mag / 15, .4, 1.6) * 220;
+    this.eyes.bodyX.kick(-this.impactX * strength); this.eyes.bodyY.kick(-this.impactY * strength);
+  }
+  shake(level) { this.shakeLevel = Math.max(this.shakeLevel, clampf(level, 0, 1.3)); }
   enterMood(m, now, ms, strength = 1) {
-    const eyes = this.eyes;
+    const eyes = this.eyes, R = this.R;
     this.previous = this.current; this.current = m;
+    // Anger never just switches off: the lids stay a little heavy, cooling over ANGER_COOLDOWN_S.
     if (this.previous === M.ANGRY && m !== M.ANGRY) this.grumpy = Math.max(this.grumpy, this.angerResidue);
     this.moodStart = now; this.moodUntil = now + ms; this.age = 0; this.prevAge = -1;
-    this.intensity = this.R.frand(.88, 1.08) * strength;
-    if (m === M.BOOP) {
-      const nearEye = this.touchX < CX ? 0 : 1;
-      this.boopFar = 1 - nearEye;
-      eyes.shape[nearEye][ES_HEIGHT].kick(-5); eyes.shape[nearEye][ES_WIDTH].kick(1.6);
-      const dx = clampf((this.touchX - CX) / 100, -1, 1), dy = clampf((this.touchY - CY) / 100, -1, 1);
-      eyes.bodyX.kick(-dx * 90); eyes.bodyY.kick(-dy * 70);
-    } else if (m === M.ANGRY) {
-      this.nextAngrySquint = now + this.R.randMs(700, 1300); this.angrySquintUntil = 0; this.angerResidue = 1;
-    } else if (m === M.SURPRISED) eyes.bodyY.kick(-45);
-    else if (m === M.HAPPY || m === M.PETTED) eyes.bodyY.kick(-70);
-    else if (m === M.GIGGLE) this.lookSide = this.R.chance(.5) ? 1 : -1;
+    this.intensity = R.frand(.88, 1.08) * strength;
+    const push = (x, y) => { eyes.bodyX.kick(x); eyes.bodyY.kick(y); };
+    switch (m) {
+      case M.BOOP: {
+        const nearEye = this.touchX < CX ? 0 : 1;
+        this.boopFar = 1 - nearEye;
+        eyes.shape[nearEye][ES_HEIGHT].kick(-5); eyes.shape[nearEye][ES_WIDTH].kick(1.6);
+        push(-clampf((this.touchX - CX) / 100, -1, 1) * 90, -clampf((this.touchY - CY) / 100, -1, 1) * 70);
+        break;
+      }
+      case M.DIZZY:
+        for (const sh of eyes.shape) { sh[ES_HEIGHT].kick(-2.2); sh[ES_WIDTH].kick(1.4); }
+        push(-this.impactX * 120, -this.impactY * 120);
+        this.queue(M.ANGRY, now + DIZZY_ANIM_MS - 50, ANGRY_ANIM_MS);
+        break;
+      case M.ANGRY: this.nextAngrySquint = now + R.randMs(700, 1300); this.angrySquintUntil = 0; this.angerResidue = 1; break;
+      case M.ANXIOUS: this.nextDartAt = now; break;
+      case M.CURIOUS: case M.LOOK_AROUND: case M.PEEK: case M.GIGGLE: case M.SNEEZE: case M.SASSY: this.lookSide = R.chance(.5) ? 1 : -1; break;
+      case M.WINK:
+        this.lookSide = R.chance(.5) ? 1 : -1;
+        eyes.blinker.wink(eyes.now, this.lookSide > 0 ? 1 : 0); push(-this.lookSide * 35, -22);
+        break;
+      case M.PLAYFUL: this.lookSide = R.chance(.5) ? 1 : -1; push(this.lookSide * 45, -90); break;
+      case M.STRETCH: for (const sh of eyes.shape) { sh[ES_HEIGHT].kick(.9); sh[ES_WIDTH].kick(-.35); } break;
+      case M.SURPRISED: push(0, -45); break;
+      case M.HAPPY: case M.PETTED: case M.LOVED: push(0, -70); break; // a little hop
+    }
   }
   update(dt, now) {
-    const eyes = this.eyes;
+    const eyes = this.eyes, r = eyes.renderer;
     dt = clampf(dt, .0005, .12);
     this.clock += dt;
     const phase = this.clock / 3.2;
@@ -741,20 +1007,29 @@ class Creature {
     this.chargeWasOn = this.charging;
     const visualCharge = this.charging || this.finishingCharge();
     const c = visualCharge ? BATTERY_CHARGING_COLOR : EYE_COLOR; // BatteryState::color() at 100%
-    const colorSpeed = this.charging ? 4 : 3;
+    // slow: just plugged in, so the green comes in over about two seconds rather than the firmware's half second.
+    const colorSpeed = this.charging ? (this.slowCharge ? 1.5 : 4) : 3;
     this.colorR = approach(this.colorR, (c >> 16) & 255, colorSpeed, dt);
     this.colorG = approach(this.colorG, (c >> 8) & 255, colorSpeed, dt);
     this.colorB = approach(this.colorB, c & 255, colorSpeed, dt);
-    eyes.renderer.setEyeColor((Math.trunc(this.colorR + .5) << 16) | (Math.trunc(this.colorG + .5) << 8) | Math.trunc(this.colorB + .5));
+    r.setEyeColor((Math.trunc(this.colorR + .5) << 16) | (Math.trunc(this.colorG + .5) << 8) | Math.trunc(this.colorB + .5));
     this.updateMoodTimeline(now);
     this.updateFace(dt, now);
-    this.faceCharge = approach(this.faceCharge, visualCharge ? 1 : 0, visualCharge ? 5 : 3, dt);
-    const r = eyes.renderer;
-    r.faceCharge = visualCharge ? this.faceCharge : 0; r.faceChargePhase = phase; r.faceChargeStop = this.charging ? -1 : this.chargeStopPhase;
-    r.alwaysOn = this.alwaysOn; r.modeCue = 0; r.sparkleClock = eyes.clock;
+    let morph = 0;
+    if (this.current === M.BATTERY) {
+      morph = easeInOut(this.age / BATTERY_MORPH_MS) * (1 - easeInOut((this.age - (BATTERY_SHOW_MS - BATTERY_MORPH_MS)) / BATTERY_MORPH_MS));
+    }
+    // A near-full cell reads as full: 95-100% shows 100% and a full tank.
+    r.batteryPercent = this.batteryDisplayPercent >= 95 ? 100 : this.batteryDisplayPercent;
+    r.batteryMorph = morph; r.batteryCharging = this.charging; r.batteryColor = EYE_COLOR;
+    r.batteryPhase = this.current === M.BATTERY ? (this.age % 1400) / 1400 : 0;
+    this.faceCharge = approach(this.faceCharge, visualCharge ? 1 : 0, visualCharge ? (this.slowCharge && this.charging ? 1.5 : 5) : 3, dt);
+    r.faceCharge = visualCharge ? this.faceCharge * (1 - morph) : 0; r.faceChargePhase = phase; r.faceChargeStop = this.charging ? -1 : this.chargeStopPhase;
+    const cue = this.current === M.ALWAYS_ON || this.current === M.AUTO_SLEEP ? 1 - smoothstep(900, 1700, this.age) : 0;
+    r.alwaysOn = this.alwaysOn; r.modeCue = cue; r.sparkleClock = eyes.clock;
     this.updateGaze(now);
     this.updateBody();
-    this.updateEffects();
+    this.updateEffects(dt);
     this.blLevel = this.current === M.WAKE_UP
       ? Math.max(this.blLevel, easeOut(this.age / (this.wakeVariant === WAKE_STARTLED_INDEX ? 150 : 380)))
       : Math.min(1, this.blLevel + dt * 5);
@@ -763,54 +1038,89 @@ class Creature {
   }
   updateMoodTimeline(now) {
     if (this.touchAngerProtected && !this.pauseActive(now)) this.touchAngerProtected = false;
-    if (this.queued !== M.IDLE && now - this.queuedAt >= 0) { const m = this.queued; this.queued = M.IDLE; this.enterMood(m, now, this.queuedDuration); }
+    if (this.queued !== M.IDLE && now - this.queuedAt >= 0) {
+      const m = this.queued; this.queued = M.IDLE;
+      if (m === M.BATTERY) this.showBattery(this.queuedParam, now); else this.enterMood(m, now, this.queuedDuration);
+    }
+    // Following a finger lasts as long as the finger stays down; upside down, as long as it stays so.
     if (this.current === M.FOLLOWING && this.pointerHeld && this.moodUntil - now < 250) this.moodUntil = now + 250;
-    this.holdAnnoy = this.pointerHeld ? smoothstep(HOLD_ANGER_START_MS, HOLD_ANGER_FULL_MS, now - this.holdSince) : 0;
-    if (this.current !== M.IDLE && now - this.moodUntil >= 0) this.enterMood(M.IDLE, now, 0);
+    if (this.current === M.UPSIDE_DOWN && this.upsideDown && this.moodUntil - now < 250) this.moodUntil = now + 250;
+    const build = ms => smoothstep(HOLD_ANGER_START_MS, HOLD_ANGER_FULL_MS, ms);
+    this.holdAnnoy = Math.max(this.pointerHeld ? build(now - this.holdSince) : 0, this.upsideDown ? build(now - this.upsideSince) : 0);
+    if (this.current !== M.IDLE && now - this.moodUntil >= 0) {
+      if (this.current === M.BATTERY && this.batteryReturnRemaining) {
+        const remaining = this.batteryReturnRemaining; this.batteryReturnRemaining = 0; this.enterMood(this.batteryReturn, now, remaining);
+      } else this.enterMood(M.IDLE, now, 0);
+    }
     this.age = now - this.moodStart;
-    this.eyes.idle.liveliness = IDLE_LIVELINESS; this.eyes.idle.eyeContact = 0;
+    const attending = this.heldUp && now - this.heldSince > 1200;
+    const event = this.environment.feed(this.motionLevel, this.stillMs, attending, now);
+    // Only real context transitions launch larger scenes, never during another reaction.
+    if (event !== EV_NONE && this.current === M.IDLE && (!this.reactedToEnvironment || now - this.lastEnvironmentAt >= 4500)) {
+      this.reactedToEnvironment = true; this.lastEnvironmentAt = now;
+      if (event === EV_MOVED) this.reactPassive(M.CURIOUS, now, 1300);
+      else if (event === EV_LONG_REST) this.reactPassive(M.LOOK_AROUND, now, 2300);
+      else if (event === EV_SETTLED) this.eyes.blinker.blink(this.eyes.now, B_NORMAL);
+      else if (event === EV_HELD_UP) { this.eyes.blinker.blink(this.eyes.now, B_UNEVEN); this.eyes.lookAt(0, 0, .9); }
+    }
+    this.eyes.idle.liveliness = IDLE_LIVELINESS * (this.stillMs > 18000 ? 1.05 : 1); this.eyes.idle.eyeContact = attending ? .65 : 0;
   }
   updateFace(dt, now) {
     const eyes = this.eyes, age = this.age, sec = age / 1000, open = [1, 1];
     this.grumpy = approach(this.grumpy, 0, 3 / ANGER_COOLDOWN_S, dt);
-    let e = E.NEUTRAL, b = E.NEUTRAL, t = 0, k = this.intensity, speed = 1, openSpeed = 1, blinkOK = true, pace = 1;
-    for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1, 1);
+    let e = E.NEUTRAL, b = E.NEUTRAL, t = 0, k = this.intensity, speed = 1, openSpeed = 1, blinkOK = true, scripted = false, pace = 1;
+    const accent = (i, w, h, tilt) => eyes.setShapeAccent(i, w, h, tilt);
+    for (let i = 0; i < 2; ++i) accent(i, 1, 1);
     switch (this.current) {
-      case M.IDLE: k = 1; if (this.grumpy > .01) { b = E.ANNOYED; t = this.grumpy; } break;
+      case M.IDLE:
+        k = 1;
+        if (this.grumpy > .01) { b = E.ANNOYED; t = this.grumpy; } // still sulking after anger
+        else if (this.heldUp && now - this.heldSince > 1200) { b = E.HAPPY; t = .10; } // looking at you, softly
+        break;
       case M.HAPPY:
         e = E.HAPPY; pace = .9; speed = 1.35;
-        for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1.04, .94 + .05 * Math.sin(sec * TAU * 2.2 + i * .5));
+        for (let i = 0; i < 2; ++i) accent(i, 1.04, .94 + .05 * Math.sin(sec * TAU * 2.2 + i * .5));
         break;
       case M.SAD: e = E.SAD; pace = 1.35; break;
       case M.ANGRY:
-        if (age < 110) { e = E.SQUINT; k = .4; speed = 2; } else e = E.ANGRY;
-        if (this.crossed(110)) { for (const sh of eyes.shape) sh[ES_TOP].kick(2); eyes.bodyY.kick(30); }
+        if (age < 110) { e = E.SQUINT; k = .4; speed = 2; } else e = E.ANGRY; // anticipation
+        if (this.crossed(110)) { for (const sh of eyes.shape) sh[ES_TOP].kick(2); eyes.bodyY.kick(30); } // the lids slam
         if (age >= 110 && now - this.nextAngrySquint >= 0) {
           this.angrySquintUntil = now + this.R.randMs(180, 280); this.nextAngrySquint = now + this.R.randMs(900, 1700);
         }
         if (now - this.angrySquintUntil < 0) { open[0] = .82; open[1] = .80; openSpeed = 2; }
         pace = 1.25;
         break;
+      case M.DIZZY:
+        if (sec < 2) {
+          e = E.DIZZY;
+          open[0] = .90 + .07 * Math.sin(dizzyPhase(sec) * .5); open[1] = .96 + .06 * Math.sin(dizzyPhase(sec) * .5 + 2);
+        } else { e = E.ANNOYED; k = .6; } // recovering, and already a little cross
+        blinkOK = false;
+        break;
       case M.SURPRISED:
-        if (age < 100) { e = E.SQUINT; k = .65; speed = 2.5; for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1.13, .72); }
+        if (age < 100) { e = E.SQUINT; k = .65; speed = 2.5; for (let i = 0; i < 2; ++i) accent(i, 1.13, .72); }
         else {
           e = age < 700 ? E.SURPRISED : E.CURIOUS; speed = 1.7;
-          for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, age < 280 ? .92 : 1, age < 280 ? 1.16 : 1);
+          for (let i = 0; i < 2; ++i) accent(i, age < 280 ? .92 : 1, age < 280 ? 1.16 : 1);
         }
         blinkOK = age > 700;
         break;
+      case M.ANXIOUS: e = E.WORRIED; open[0] = open[1] = .92 + .07 * Math.sin(TAU * 5 * sec); openSpeed = 2; pace = .45; break;
       case M.BOOP:
         blinkOK = false; speed = 2; openSpeed = 2;
-        if (age < 130) { e = E.SQUINT; k = .9; for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1.12, i === this.boopFar ? .9 : .64); }
+        if (age < 130) { e = E.SQUINT; k = .9; for (let i = 0; i < 2; ++i) accent(i, 1.12, i === this.boopFar ? .9 : .64); }
         else if (age < 350) { e = E.SURPRISED; k = .55; open[0] = 1.08; open[1] = 1.13; }
         else { e = E.NEUTRAL; b = E.HAPPY; t = .32; }
         if (this.crossed(420)) eyes.blinker.wink(eyes.now, this.boopFar);
         break;
       case M.PETTED:
         e = E.HAPPY; k *= 1.05; pace = 1.3;
-        for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1.04, .95 + .06 * Math.sin(sec * TAU * 1.4 + i * .7));
+        for (let i = 0; i < 2; ++i) accent(i, 1.04, .95 + .06 * Math.sin(sec * TAU * 1.4 + i * .7));
         break;
+      case M.LOVED: e = E.LOVE; break;
       case M.SWIPING:
+        // The trailing eye compresses slightly as the pair is pulled.
         if (age < 260) {
           if (this.swipeX > 0) open[0] = .8; else if (this.swipeX < 0) open[1] = .8; else open[0] = open[1] = .9;
           openSpeed = 2;
@@ -818,19 +1128,95 @@ class Creature {
         blinkOK = false;
         break;
       case M.FOLLOWING: e = E.NEUTRAL; b = E.ANGRY; t = this.holdAnnoy; k = 1; break;
+      case M.CONFUSED: e = E.CONFUSED; break;
+      case M.WINK: e = E.NEUTRAL; b = E.HAPPY; t = .12; speed = 1.4; break;
+      case M.PLAYFUL:
+        e = age < 180 ? E.SQUINT : E.HAPPY; speed = 1.8;
+        for (let i = 0; i < 2; ++i) accent(i, 1.06, .91 + .10 * Math.sin(sec * TAU * 2 + i * .8), .05 * Math.sin(sec * TAU * 2));
+        if (this.crossed(550)) eyes.blinker.wink(eyes.now, this.lookSide > 0 ? 1 : 0);
+        break;
+      case M.STRETCH: {
+        e = age < 1000 ? E.SURPRISED : E.NEUTRAL; k = .55; speed = age < 1000 ? .7 : 1.3;
+        const reach = Math.sin(PI * clamp01(sec / 1.7));
+        open[0] = open[1] = 1 + .10 * reach;
+        blinkOK = age > 1100;
+        if (this.crossed(1200)) eyes.blinker.blink(eyes.now, B_FAST);
+        for (let i = 0; i < 2; ++i) accent(i, .96, 1 + .14 * reach);
+        break;
+      }
+      case M.PEEK: {
+        const peeking = this.lookSide > 0 ? 1 : 0;
+        blinkOK = false; openSpeed = 2; speed = 1.6;
+        e = age < 180 ? E.SQUINT : age < 1000 ? E.CURIOUS : E.NEUTRAL;
+        open[0] = open[1] = age < 180 ? .16 : 1;
+        if (age >= 180 && age < 620) { open[peeking] = 1.10; open[1 - peeking] = .10; }
+        accent(peeking, .98, 1.10, .08); accent(1 - peeking, 1.08, .85, -.05);
+        if (this.crossed(1100)) eyes.blinker.blink(eyes.now, B_FAST);
+        break;
+      }
       case M.GIGGLE: {
         blinkOK = false; speed = 1.8;
         e = age < 150 ? E.NEUTRAL : age < 1250 ? E.HAPPY : E.NEUTRAL;
         const pulse = Math.max(0, Math.sin(TAU * 3 * (sec - .15))) * (1 - smoothstep(.95, 1.3, sec));
-        for (let i = 0; i < 2; ++i) eyes.setShapeAccent(i, 1 + .10 * pulse, 1 - .14 * pulse, .035 * Math.sin(sec * TAU * 3 + i));
-        const lookSide = this.lookSide;
-        if (this.crossed(220) || this.crossed(520) || this.crossed(820)) { eyes.bodyX.kick(lookSide * 22); eyes.bodyY.kick(-110); }
+        for (let i = 0; i < 2; ++i) accent(i, 1 + .10 * pulse, 1 - .14 * pulse, .035 * Math.sin(sec * TAU * 3 + i));
+        if (this.crossed(220) || this.crossed(520) || this.crossed(820)) { eyes.bodyX.kick(this.lookSide * 22); eyes.bodyY.kick(-110); }
         if (this.crossed(1300)) eyes.blinker.blink(eyes.now, B_FAST);
         break;
       }
+      case M.SNEEZE:
+        blinkOK = false; speed = 2.2; openSpeed = 2;
+        if (age < 260) { e = E.SQUINT; open[0] = .5; open[1] = .4; for (let i = 0; i < 2; ++i) accent(i, 1.12, .72); }
+        else if (age < 460) { e = E.SURPRISED; open[0] = open[1] = 1.16; for (let i = 0; i < 2; ++i) accent(i, .89, 1.18); }
+        else if (age < 650) { e = E.SQUINT; open[0] = open[1] = .15; }
+        else { e = E.CONFUSED; k = .65; }
+        if (this.crossed(260)) eyes.bodyY.kick(-190);
+        if (this.crossed(460)) eyes.bodyY.kick(130);
+        if (this.crossed(850)) eyes.blinker.blink(eyes.now, B_FAST);
+        break;
+      case M.SASSY: {
+        blinkOK = false; speed = 1.9; openSpeed = 1.8;
+        e = age < 180 ? E.CURIOUS : age < 1000 ? E.ANNOYED : E.NEUTRAL;
+        const raised = this.lookSide > 0 ? 1 : 0;
+        if (age >= 180 && age < 1000) { open[raised] = 1.12; open[1 - raised] = .63; accent(raised, .96, 1.09, -.10); accent(1 - raised, 1.06, .87, .09); }
+        if (this.crossed(1120)) eyes.blinker.wink(eyes.now, 1 - raised);
+        break;
+      }
+      case M.ALWAYS_ON:
+        scripted = true; blinkOK = false; speed = 2; openSpeed = 2;
+        if (age < 160) { e = E.SQUINT; open[0] = open[1] = .35; }
+        else if (age < 600) { e = E.SURPRISED; k = .5; open[0] = open[1] = 1.12; }
+        else { e = E.NEUTRAL; b = E.HAPPY; t = .20; }
+        if (this.crossed(620)) eyes.blinker.wink(eyes.now, 0);
+        if (this.crossed(1020)) eyes.blinker.wink(eyes.now, 1);
+        break;
+      case M.RECENTER:
+        // A quick focusing squeeze, a little open-eyed pop, then a soft landing; the gaze stays live.
+        scripted = true; blinkOK = false; speed = 2.4; openSpeed = 3;
+        if (age < 100) { open[0] = open[1] = .15; for (let i = 0; i < 2; ++i) accent(i, 1.06, .86); }
+        else if (age < 240) { b = E.HAPPY; t = .18; open[0] = open[1] = 1.08; for (let i = 0; i < 2; ++i) accent(i, .96, 1.08); }
+        else { b = E.HAPPY; t = .18 * (1 - smoothstep(240, 460, age)); }
+        break;
+      case M.AUTO_SLEEP:
+        scripted = true; blinkOK = false; speed = 1.5; openSpeed = 1.5;
+        b = E.SLEEPY; t = age < 700 ? .35 : 0; open[0] = open[1] = age < 240 ? 1 : age < 600 ? .08 : 1;
+        break;
+      case M.UPSIDE_DOWN: e = E.WORRIED; b = E.ANGRY; t = this.holdAnnoy; k = 1; break; // worried, then cross, then furious
       case M.SHY: e = E.WORRIED; k *= .7; open[0] = .62; open[1] = .52; break;
-      case M.WAKE_UP: {
+      case M.SHIVER: e = E.SQUINT; k *= .8; break;
+      case M.CURIOUS: e = E.CURIOUS; break;
+      case M.LOOK_AROUND: b = E.CURIOUS; t = .35; break;
+      case M.YAWN:
+        // Lids get heavy, the eyes squeeze shut in a big yawn, then a slow blink.
         blinkOK = false;
+        if (age < 450) { e = E.SLEEPY; k = .7; open[0] = open[1] = .85; openSpeed = .6; }
+        else if (age < 1250) { e = E.SQUINT; k = 1; open[0] = open[1] = .3; openSpeed = .45; }
+        else { e = E.SLEEPY; k = .35; openSpeed = .5; }
+        if (this.crossed(450)) for (const sh of eyes.shape) sh[ES_WIDTH].kick(1.2);
+        if (this.crossed(1500)) eyes.blinker.blink(eyes.now, B_SLOW);
+        break;
+      case M.BATTERY: scripted = true; blinkOK = false; k = 1; openSpeed = .8; break; // the renderer warps these open eyes into one bar
+      case M.WAKE_UP: {
+        scripted = true; blinkOK = false;
         const keys = WAKE_SCRIPTS[this.wakeVariant];
         let key = 0;
         for (let i = 0; i < keys.length; ++i) {
@@ -850,54 +1236,106 @@ class Creature {
         break;
       }
     }
+    // Being shaken: the eyes widen in alarm.
+    if (this.shakeLevel > .01 && !scripted) {
+      const a = Math.min(this.shakeLevel, 1);
+      open[0] *= 1 + .14 * a; open[1] *= 1 + .14 * a;
+      if (e === E.NEUTRAL && b === E.NEUTRAL) { b = E.SURPRISED; t = .6 * a; }
+    }
     eyes.setExpressionMix(e, b, t, k, speed);
-    const joyfulRest = this.current === M.IDLE || this.current === M.HAPPY || this.current === M.PETTED ||
+    const joyfulRest = this.current === M.IDLE || this.current === M.HAPPY || this.current === M.PETTED || this.current === M.CURIOUS ||
       (this.current === M.FOLLOWING && this.holdAnnoy < .05);
-    eyes.joyTarget = clamp01(joyfulRest && this.grumpy < .1 ? this.faceCharge : 0);
+    eyes.joyTarget = clamp01(joyfulRest && this.grumpy < .1 && this.shakeLevel < .1 ? this.faceCharge : 0);
     eyes.setOpenness(open[0], open[1], openSpeed);
     eyes.blinker.allowed = blinkOK;
     eyes.blinkPace = pace * (this.grumpy > .3 ? 1.2 : 1);
     eyes.drowsy = 0; // always-on: StarFace.ino keeps drowsiness at zero
   }
   updateGaze(now) {
-    const eyes = this.eyes, cur = this.current, age = this.age;
-    const awake = !(cur === M.WAKE_UP && age < 1200), expressive = cur !== M.IDLE;
-    eyes.presence.target = awake ? (expressive ? .75 : 0) : 0; eyes.presenceGazeGrowth = awake;
-    eyes.dilateTarget = 1 + .08 * Math.min(1, this.pointerHeld ? .6 : 0);
+    const eyes = this.eyes, cur = this.current, age = this.age, tiltX = this.tiltX, tiltY = this.tiltY;
+    eyes.biasX = this.touchAngerProtected ? 0 : tiltX; eyes.biasY = this.touchAngerProtected ? 0 : tiltY;
+    const awake = !(cur === M.WAKE_UP && age < 1200), expressive = cur !== M.IDLE && cur !== M.BATTERY, expand = awake && cur !== M.BATTERY;
+    eyes.presence.target = expand ? Math.max(this.motionLevel, expressive ? .75 : 0) : 0; eyes.presenceGazeGrowth = expand;
+    // Interested pupils: a little wider while something is going on.
+    eyes.dilateTarget = 1 + .08 * Math.min(1, Math.hypot(tiltX, tiltY) + (this.pointerHeld ? .6 : 0) + (this.heldUp ? .6 : 0));
     const usePointer = this.pointerHeld || (now - this.pointerAt < 1300 &&
-      (cur === M.HAPPY || cur === M.BOOP || cur === M.PETTED || cur === M.SWIPING || cur === M.FOLLOWING));
-    // look(): a hovering cursor steers the gaze like a held finger, minus the touch reactions.
-    const hover = !usePointer && this.hover;
-    let own = usePointer || !!hover, gx = hover ? hover.x : this.pointerX, gy = hover ? hover.y : this.pointerY, speed = 1.3;
+      (cur === M.HAPPY || cur === M.BOOP || cur === M.PETTED || cur === M.SWIPING || cur === M.FOLLOWING || cur === M.LOVED));
+    let own = usePointer, gx = this.pointerX, gy = this.pointerY, speed = 1.3;
+    const side = this.lookSide;
     switch (cur) {
+      case M.IDLE: if (!usePointer && Math.abs(tiltX) + Math.abs(tiltY) > .10) { own = true; gx = tiltX; gy = tiltY; speed = 1.55; } break;
       case M.SAD: own = true; gx = 0; gy = .72; speed = .35; break;
       case M.SHY: { own = true; gx = -.85; gy = .2; speed = .8; const cycle = age % 1700; if (age > 600 && cycle > 1100 && cycle < 1450) gx = -.25; break; }
       case M.ANGRY: own = true; gx = .05 * noise1(this.clock * .8, this.seed + 5); gy = -.12; speed = 1.3; break;
+      case M.ANXIOUS:
+        if (now - this.nextDartAt >= 0) { this.dartX = this.R.frand(-.75, .75); this.dartY = this.R.frand(-.55, -.15); this.nextDartAt = now + this.R.randMs(110, 240); }
+        own = true; gx = this.dartX; gy = this.dartY; speed = 2; break;
       case M.SURPRISED: own = true; gx = age < 420 ? 0 : age < 650 ? -.45 : age < 850 ? .4 : 0; gy = -.08; speed = 2.2; break;
+      case M.DIZZY: {
+        own = true; gx = gy = 0; speed = 1.3;
+        const t = age / 1000;
+        if (t > 2) { // struggles to centre, overshooting once or twice
+          if (t < 2.15) { gx = -.38; gy = .14; } else if (t < 2.38) { gx = .28; gy = -.06; } else if (t < 2.58) { gx = -.10; gy = .03; }
+          speed = .8;
+        }
+        break;
+      }
       case M.WAKE_UP: own = true; gx = this.scriptGX; gy = this.scriptGY; speed = this.scriptGazeSpeed; break;
+      case M.ALWAYS_ON: case M.AUTO_SLEEP: own = true; gx = gy = 0; speed = 1.8; break;
+      case M.RECENTER: own = true; gx = tiltX; gy = tiltY; speed = 1.8; break;
+      case M.BATTERY: own = true; gx = gy = 0; speed = .9; break;
+      case M.CONFUSED: own = true; gx = .35; gy = -.4; speed = .8; break;
+      case M.CURIOUS: own = true; gx = .6 * side; gy = -.18; speed = .9; break;
+      case M.WINK: own = true; gx = .18 * side; gy = -.05; speed = 1.6; break;
+      case M.PLAYFUL: own = true; speed = 1.8; gx = age < 450 ? .55 * side : age < 950 ? -.45 * side : 0; gy = -.15; break;
+      case M.STRETCH: own = true; gx = 0; gy = age < 1000 ? -.55 : 0; speed = 1.1; break;
+      case M.PEEK: own = true; gx = age < 180 ? 0 : age < 620 ? .6 * side : age < 1000 ? -.3 * side : 0; gy = age < 180 ? .2 : -.15; speed = 1.9; break;
       case M.GIGGLE: own = true; gx = .12 * Math.sin(age * .012); gy = -.12; speed = 1.5; break;
+      case M.SNEEZE: own = true; gx = 0; gy = age < 260 ? -.22 : age < 650 ? .12 : 0; speed = 2; break;
+      case M.SASSY:
+        own = true; speed = 2.1;
+        gx = age < 300 ? .65 * side : age < 540 ? -.6 * side : age < 1000 ? .2 * side : 0;
+        gy = age < 540 ? -.08 : age < 1000 ? -.68 : 0; break;
+      case M.YAWN: own = true; gx = 0; gy = age < 1250 ? -.35 : 0; speed = .5; break;
+      case M.LOOK_AROUND: // one side, the other, up, then back to you
+        own = true; speed = 1.6;
+        if (age < 650) { gx = -.85 * side; gy = -.1; } else if (age < 1350) { gx = .85 * side; gy = -.2; } else if (age < 1850) { gx = -.3 * side; gy = -.6; } else gx = gy = 0;
+        break;
       case M.SWIPING: own = true; gx = this.swipeX; gy = this.swipeY; speed = 1.5; break;
     }
+    // A new turn redirects spontaneous looks; touch and scripted sequences keep their own gaze.
+    const motionResponsive = cur !== M.WAKE_UP && cur !== M.BATTERY && cur !== M.DIZZY && cur !== M.ALWAYS_ON && cur !== M.AUTO_SLEEP;
+    if (motionResponsive && !this.touchAngerProtected && !usePointer && (Math.abs(tiltX) + Math.abs(tiltY) > .40 || this.motionLevel > .12)) {
+      gx = tiltX; gy = tiltY; own = true; speed = Math.max(speed, 1.6);
+    }
+    if (this.manualGazeZero && cur === M.IDLE && !usePointer) { own = true; gx = tiltX; gy = tiltY; speed = Math.max(speed, 1.8); }
     if (own) eyes.lookAt(gx, gy, speed);
-    else if (this.ownedGaze) eyes.lookOwned = false; // lookAround()
+    else if (this.ownedGaze) eyes.lookOwned = false; // lookAround(): tilt and idle looks take over at once
     this.ownedGaze = own;
-    eyes.gaze.sacOn = !(cur === M.WAKE_UP && age < 900) && !this.touchAngerProtected;
-    eyes.gaze.tense = cur === M.ANGRY;
+    eyes.gaze.sacOn = cur !== M.DIZZY && cur !== M.BATTERY && !(cur === M.WAKE_UP && age < 900) && !this.touchAngerProtected && cur !== M.RECENTER;
+    eyes.gaze.tense = cur === M.ANGRY || cur === M.ANXIOUS;
   }
   updateBody() {
-    const t = this.age / 1000, age = this.age;
+    const t = this.age / 1000, age = this.age, side = this.lookSide;
     let tx = 0, ty = 0, f = 3, z = .36;
     switch (this.current) {
-      case M.IDLE: tx = .9 * Math.sin(this.clock * TAU / 5.3); ty = .8 * Math.sin(this.clock * TAU / 4.1); f = 2.8; z = .8; break;
+      case M.IDLE: tx = .9 * Math.sin(this.clock * TAU / 5.3) + this.tiltX * this.motionLevel * 2.5; ty = .8 * Math.sin(this.clock * TAU / 4.1); f = 2.8; z = .8; break;
+      case M.RECENTER: ty = age < 100 ? 2 : age < 240 ? -2 : 0; f = 7; z = .8; break;
+      case M.WINK: tx = -side * 3.5 * Math.sin(PI * clamp01(t / .76)); ty = -1.8; f = 5; z = .65; break;
+      case M.PLAYFUL: tx = 6.5 * Math.sin(TAU * 2 * t) * (1 - smoothstep(.85, 1.6, t)); ty = -6 * Math.max(0, Math.sin(TAU * 2 * t)); f = 6; z = .48; break;
+      case M.STRETCH: ty = -4 * Math.sin(PI * clamp01(t / 1.7)); f = 3.2; z = .8; break;
+      case M.PEEK: tx = side * (age < 180 ? -2 : age < 620 ? 7 : age < 1000 ? -2 : 0); ty = age < 180 ? 5 : age < 620 ? -4 : 0; f = 5.5; z = .60; break;
       case M.GIGGLE:
         tx = 3 * Math.sin(TAU * 3 * t) * (1 - smoothstep(1, 1.5, t));
         ty = -5.5 * Math.max(0, Math.sin(TAU * 3 * (t - .15))) * (1 - smoothstep(1, 1.5, t)); f = 7; z = .55; break;
+      case M.SNEEZE: ty = age < 260 ? 4 : age < 460 ? -7 : age < 650 ? 4 : 0; f = 6.5; z = .58; break;
+      case M.SASSY: tx = side * (age < 540 ? 4 : age < 1000 ? -3 : 0); ty = age < 1000 ? -2 : 0; f = 5; z = .68; break;
       case M.FOLLOWING: if (this.pointerHeld) { tx = this.pointerX * 2.5; ty = this.pointerY * 2; } break;
-      case M.SWIPING:
+      case M.SWIPING: // pulled with the finger, then released into a springy rebound
         if (age < 260) { const u = easeOut(age / 260); tx = this.swipeX * 15 * u; ty = this.swipeY * 12 * u; }
         f = 4.5; z = .32; break;
       case M.PETTED: tx = 2.2 * Math.sin(TAU * .45 * t); ty = .8 * Math.sin(TAU * .9 * t); f = 2; z = .9; break;
-      case M.HAPPY: {
+      case M.HAPPY: case M.LOVED: {
         const fade = 1 - .5 * smoothstep(0, this.moodUntil - this.moodStart, age);
         ty = -3.5 * Math.max(0, Math.sin(TAU * 2.2 * t)) * fade; f = 6; z = .42; break;
       }
@@ -908,50 +1346,224 @@ class Creature {
     }
     const eyes = this.eyes;
     eyes.bodyTx = tx; eyes.bodyTy = ty; eyes.bodyF = f; eyes.bodyZ = z;
+    eyes.forceX = -this.inertiaX * INERTIA_GAIN; eyes.forceY = -this.inertiaY * INERTIA_GAIN;
   }
-  updateEffects() {
-    const jit = this.eyes.jit, t = this.age / 1000, clock = this.clock, seed = this.seed;
+  updateEffects(dt) {
+    const eyes = this.eyes, jit = eyes.jit, t = this.age / 1000, clock = this.clock, seed = this.seed, cur = this.current;
     for (let i = 0; i < 2; ++i) jit[i][0] = jit[i][1] = jit[i][2] = jit[i][3] = 0;
-    if (this.current === M.GIGGLE) {
+    if (cur === M.GIGGLE) {
       const env = smoothstep(.12, .25, t) * (1 - smoothstep(1.05, 1.4, t));
       for (let i = 0; i < 2; ++i) jit[i][1] += 1.5 * env * Math.sin(TAU * 3 * t + i * .7);
+    } else if (cur === M.SNEEZE && this.age >= 260 && this.age < 700) {
+      const env = 1 - smoothstep(.46, .70, t);
+      for (let i = 0; i < 2; ++i) { jit[i][0] += (i === 0 ? -1 : 1) * 3 * env; jit[i][1] += 2 * env * Math.sin(TAU * 7 * t); }
     }
-    if (this.current === M.FOLLOWING && this.holdAnnoy > .6) {
+    if (cur === M.DIZZY) {
+      for (let i = 0; i < 2; ++i) { // wobble along the impact axis with decaying amplitude
+        const ti = t - i * .03, amp = 7 * Math.exp(-Math.max(0, ti - .08) / .28) * smoothstep(0, .08, ti);
+        const s1 = Math.sin(TAU * 6.5 * ti), s2 = Math.sin(TAU * 5.1 * ti + 1);
+        jit[i][0] += amp * (this.impactX * s1 - this.impactY * .35 * s2);
+        jit[i][1] += amp * (this.impactY * s1 + this.impactX * .35 * s2);
+      }
+      // Each eye circles slightly out of phase, the circles shrinking.
+      const env = smoothstep(.35, .75, t) * (1 - smoothstep(1.85, 2.3, t)), u = clamp01((t - .35) / 1.95), phase = dizzyPhase(t);
+      const radius = mix(10, 3, u) * env, pupilRadius = mix(.6, .25, u) * env;
+      jit[0][0] += Math.cos(phase) * radius; jit[0][1] += Math.sin(phase) * radius * .8;
+      jit[1][0] += Math.cos(phase + .9) * radius * .85; jit[1][1] += Math.sin(phase + .9) * radius * .68;
+      jit[0][2] += Math.cos(1.6 - phase * 1.3) * pupilRadius; jit[0][3] += Math.sin(1.6 - phase * 1.3) * pupilRadius * .85;
+      jit[1][2] += Math.cos(2.5 - phase * 1.3) * pupilRadius; jit[1][3] += Math.sin(2.5 - phase * 1.3) * pupilRadius * .85;
+      // The spirals spin fast at first and wind down with the tumble.
+      eyes.spiralSpeed = 1.6 * TAU * Math.max(.4, 2.1 - .7 * Math.max(0, t - .35)) + (t < .4 ? 9 : 0);
+    } else if (cur === M.SHIVER) {
+      for (let i = 0; i < 2; ++i) {
+        jit[i][0] = 2.4 * Math.sin(TAU * 11 * clock + i * .6) * (.7 + .3 * noise1(clock * 3, seed + i));
+        jit[i][1] = .6 * Math.sin(TAU * 13 * clock + i);
+      }
+    } else if (cur === M.ANXIOUS) jit[0][0] = jit[1][0] = 2.5 * Math.sin(TAU * 8.7 * clock);
+    // Being shaken: both eyes rattle about (a little out of step) and the pupils jiggle, then settle.
+    this.shakeLevel = approach(this.shakeLevel, 0, 3.5, dt);
+    if (this.shakeLevel > .01) {
+      const a = this.shakeLevel;
+      for (let i = 0; i < 2; ++i) {
+        jit[i][0] += a * 6 * noise1(clock * 13 + i * 3.1, seed + 61 + i); jit[i][1] += a * 4.5 * noise1(clock * 11 + i * 1.7, seed + 71 + i);
+        jit[i][2] += a * .55 * noise1(clock * 9 + i, seed + 81 + i); jit[i][3] += a * .40 * noise1(clock * 8 + i, seed + 91 + i);
+      }
+    }
+    // Held on (or upside down) for too long: it trembles with rage.
+    if ((cur === M.FOLLOWING || cur === M.UPSIDE_DOWN) && this.holdAnnoy > .6) {
       const a = (this.holdAnnoy - .6) / .4;
       for (let i = 0; i < 2; ++i) {
         jit[i][0] += 1.8 * a * noise1(clock * 17 + i * 2.3, seed + 101 + i);
         jit[i][1] += 1.0 * a * noise1(clock * 15 + i * 1.1, seed + 111 + i);
       }
     }
-    if (!this.touchAngerProtected && this.current === M.ANGRY)
+    if (!this.touchAngerProtected && (cur === M.ANGRY || cur === M.ANXIOUS))
       for (let i = 0; i < 2; ++i) { jit[i][2] += .05 * noise1(clock * 9, seed + 11 + i); jit[i][3] += .04 * noise1(clock * 9, seed + 21 + i); }
   }
 }
 
-// ---- TouchTracker.h + StarFace.ino handleTouch ----
+// ---- ShakeDetector.h (awake: a steady back-and-forth shake; turning alone never counts) ----
+const SK_NONE = 0, SK_STROKE = 1, SK_STARTLE = 2, SK_DIZZY = 3;
+class Shaker {
+  constructor() { this.strength = 0; this.strokes = 0; this.dir = [0, 0, 0]; this.swingDir = [0, 0, 0]; this.swings = 0;
+    this.last = null; this.lastStrokeAt = -1e9; this.lastBusyAt = -1e9; this.shakingSince = null; this.lastStrongAt = 0; this.lastSwingAt = -1e9; }
+  feed(lin, now) {
+    const dt = this.last === null ? .025 : Math.min(.1, (now - this.last) / 1000);
+    this.last = now;
+    const jolt = Math.hypot(lin[0], lin[1], lin[2]), dot = d => lin[0] * d[0] + lin[1] * d[1] + lin[2] * d[2];
+    this.strength += (Math.max(0, jolt - SHAKE_NOISE_MS2) - this.strength) * (1 - Math.exp(-dt / .35));
+    if (this.strokes && now - this.lastStrokeAt > SHAKE_GAP_MS) this.strokes = 0; // the shake paused
+    let ev = SK_NONE;
+    if (this.strength > 1 || jolt > SHAKE_NOISE_MS2 * 1.5) this.lastBusyAt = now;
+    if (jolt > SHAKE_STROKE_MS2 && now - this.lastStrokeAt > 60 && (this.strokes === 0 || dot(this.dir) < 0)) {
+      ++this.strokes; this.dir = lin.slice(); this.lastStrokeAt = now;
+      ev = this.strokes === 2 ? SK_STARTLE : SK_STROKE;
+    }
+    if (this.strength > SHAKE_DIZZY_STRENGTH) { if (this.shakingSince === null) { this.shakingSince = now; this.swings = 0; } this.lastStrongAt = now; }
+    else if (this.shakingSince !== null && now - this.lastStrongAt > SHAKE_DIZZY_DROPOUT_MS) { this.shakingSince = null; this.swings = 0; }
+    if (this.shakingSince !== null && jolt > SHAKE_NOISE_MS2 + SHAKE_DIZZY_STRENGTH && now - this.lastSwingAt > 60 && (this.swings === 0 || dot(this.swingDir) < 0)) {
+      ++this.swings; this.swingDir = lin.slice(); this.lastSwingAt = now;
+    }
+    // Swings must keep coming: a shake that stopped no longer counts.
+    if (this.shakingSince !== null && this.swings && now - this.lastSwingAt > SHAKE_DIZZY_DROPOUT_MS + 100) { this.shakingSince = null; this.swings = 0; }
+    if (this.shakingSince !== null && now - this.shakingSince >= SHAKE_DIZZY_HOLD_MS && this.swings >= SHAKE_DIZZY_SWINGS && now - this.lastSwingAt <= SHAKE_DIZZY_DROPOUT_MS) {
+      this.shakingSince = now; this.swings = this.strokes = 0; // keep shaking: another spell after another hold
+      return SK_DIZZY;
+    }
+    return ev;
+  }
+  rattle() { return this.strength > SHAKE_NOISE_MS2 * .5 ? this.strength / SHAKE_FULL_MS2 : 0; }
+}
+
+// ---- StarFace.ino handleMotion / handleSurroundings / followWorld, on the room's IMU ----
+// shortcut: no knocks, flicks, rocking, steps, swing reflex or temperature: the room's hand cannot make them; port MotionGestures.h if it ever can.
+class Motion {
+  constructor(c) {
+    Object.assign(this, { c, shaker: new Shaker(), at: null, grav: null, linX: 0, linY: 0, stillSince: null, handledAt: 0, motionLevel: 0,
+      fallSince: null, fallen: false, uprightSince: null, usualSince: null, usual: null, upside: false, upsideCandidate: null,
+      faceDownSince: null, faceDownReacted: false, recenterUp: null, recenterSince: 0, recenteredAt: 0, recentering: null });
+  }
+  // a, g: the screen's frame (x right, y up, z out); impacts and inertia go to the eyes in screen px (y down).
+  feed(a, g, now, touching) {
+    const c = this.c, dt = this.at === null ? .025 : Math.min(.1, (now - this.at) / 1000);
+    this.at = now;
+    const n = Math.hypot(a[0], a[1], a[2]), spinSum = Math.abs(g[0]) + Math.abs(g[1]) + Math.abs(g[2]);
+    // A slow gravity estimate leaves the fast, gravity-free part of the motion.
+    if (!this.grav) this.grav = a.slice();
+    const gk = 1 - Math.exp(-dt / .25), lin = [0, 1, 2].map(i => a[i] - (this.grav[i] += (a[i] - this.grav[i]) * gk));
+    this.linX += (lin[0] - this.linX) * .55; this.linY += (lin[1] - this.linY) * .55;
+    c.applyInertia(this.linX, -this.linY);
+    const jolt = Math.hypot(lin[0], lin[1], lin[2]);
+    const rate = g.map(v => Math.abs(v) < .03 ? 0 : v), spin = Math.hypot(rate[0], rate[1], rate[2]);
+    this.motionLevel += (clamp01((spin - .06) / .8) - this.motionLevel) * (1 - Math.exp(-dt / .10));
+    c.motionLevel = this.motionLevel;
+    const heldStill = Math.abs(n - 9.81) < .85 && spinSum < .45, stillFor = this.stillSince === null ? 0 : now - this.stillSince;
+    this.stillSince = heldStill ? (this.stillSince ?? now) : null;
+    c.stillMs = stillFor;
+    if (jolt > PICKUP_MS2 || this.motionLevel > .25) this.handledAt = now;
+    const impact = (x, y) => c.impact(x, -y);
+    // Weightless (tossed or dropped): the eyes float up, startled.
+    if (n < 3 && this.shaker.strength < 3) {
+      this.fallSince ??= now;
+      if (!this.fallen && now - this.fallSince >= FREEFALL_MS) { this.fallen = true; c.impact(0, 12); c.react(M.SURPRISED, now, 1300, false); }
+    } else { this.fallSince = null; if (n > 7) this.fallen = false; }
+    // Held up in front of someone: screen upright and fairly still.
+    const planar = Math.hypot(a[0], a[1]), upright = planar > 7.5 && Math.abs(n - 9.81) < 1.2 && spinSum < .8;
+    this.uprightSince = upright ? (this.uprightSince ?? now) : null;
+    c.setHeldUp(this.uprightSince !== null && now - this.uprightSince > 600, now);
+    // Shaking: a live rattle; one stroke sloshes, a push back startles, a real shake makes it dizzy (then angry).
+    const ev = this.shaker.feed(lin, now);
+    if (this.shaker.rattle() > 0) c.shake(this.shaker.rattle());
+    if (ev === SK_DIZZY) { impact(lin[0], lin[1]); c.react(M.DIZZY, now, DIZZY_ANIM_MS, false); }
+    else if (ev === SK_STARTLE) { impact(lin[0] * .6, lin[1] * .6); if (c.current !== M.DIZZY && c.current !== M.ANGRY) c.react(M.SURPRISED, now, 650, false); }
+    else if (ev === SK_STROKE) impact(lin[0] * .45, lin[1] * .45);
+    else if (jolt > PICKUP_MS2 && stillFor > 1200 && c.current === M.IDLE) {
+      // Picked up while it was calm: it notices; after a long rest, "oh!" then a happy hello.
+      c.notice(jolt / 8, now);
+      if (stillFor > 20000) { c.react(M.SURPRISED, now, 520, false); c.queue(M.HAPPY, now + 540, 1200); }
+      else c.react(M.PEEK, now, 1450, false);
+    }
+    // Face down for half a second: a sassy look.
+    if (a[2] < -8.5 && Math.abs(g[0]) + Math.abs(g[1]) < 1.2) {
+      this.faceDownSince ??= now;
+      if (!this.faceDownReacted && now - this.faceDownSince > 500) { c.react(M.SASSY, now, 1500, false); this.faceDownReacted = true; }
+    } else { this.faceDownSince = null; this.faceDownReacted = false; }
+    // Upside down relative to how it is usually held: worried, cross, furious; turned back, a huff or a puzzled look.
+    const dirX = planar > .1 ? a[0] / planar : 0, dirY = planar > .1 ? a[1] / planar : 0, steady = planar > 7 && spinSum < .6;
+    if (!this.upside && steady) {
+      if (!this.usual) { this.usualSince ??= now; if (now - this.usualSince >= 1000) this.usual = [dirX, dirY]; }
+      else if (dirX * this.usual[0] + dirY * this.usual[1] > .5) {
+        const u = this.usual; u[0] += (dirX - u[0]) * .002; u[1] += (dirY - u[1]) * .002; const l = Math.hypot(u[0], u[1]); u[0] /= l; u[1] /= l;
+      }
+    } else if (!this.usual) this.usualSince = null;
+    const facing = this.usual ? dirX * this.usual[0] + dirY * this.usual[1] : 1;
+    if (!this.upside) {
+      const upsideNow = this.usual && planar > 6.5 && facing < -.75 && this.shaker.strength < 1.5;
+      this.upsideCandidate = upsideNow ? (this.upsideCandidate ?? now) : null;
+      if (this.upsideCandidate !== null && now - this.upsideCandidate >= UPSIDE_DOWN_MS) { this.upside = true; c.setUpsideDown(true, now); c.react(M.UPSIDE_DOWN, now, 600, false); }
+    } else if (planar < 4 || facing > -.4) {
+      this.upside = false; this.upsideCandidate = null;
+      const anger = c.holdAnnoy;
+      c.setUpsideDown(false, now);
+      if (anger > .35) c.huff(anger, now); else c.react(M.CONFUSED, now, 700, false);
+    }
+    // Held steady, its left/right zero is refreshed every 15 s and the eyes acknowledge it with a quick cue.
+    const quiet = !touching && n > 8.8 && n < 10.8 && this.shaker.strength < 1 && Math.hypot(g[0], g[1], g[2]) < .04;
+    const unit = a.map(v => v / n);
+    if (!quiet) { this.recenterUp = null; this.recentering = null; }
+    else if (!this.recenterUp || unit[0] * this.recenterUp[0] + unit[1] * this.recenterUp[1] + unit[2] * this.recenterUp[2] < .99985) {
+      this.recenterUp = unit; this.recenterSince = now; this.recentering = null;
+    } else {
+      if (this.recentering === null && now - this.recenteredAt >= RECENTER_INTERVAL_MS && now - this.recenterSince >= RECENTER_STILL_MS) this.recentering = this.recenteredAt = now;
+      if (this.recentering !== null && now - this.recentering >= RECENTER_BLEND_MS) { this.recentering = null; this.recenteredAt = now; c.showRecenter(now); }
+    }
+  }
+}
+
+// ---- TouchTracker.h + StarFace.ino handleTouch + InteractionPolicy.h ----
 class Touch {
-  constructor(creature) { this.c = creature; this.down = false; this.hist = []; this.taps = 0; this.lastTapAt = 0; this.lastActionAt = -1e9; this.lastSwipeAt = -1e9; }
+  constructor(creature) {
+    this.c = creature; this.down = false; this.hist = []; this.taps = 0; this.lastTapAt = 0; this.lastActionAt = -1e9; this.lastSwipeAt = -1e9;
+    this.lastActivity = 0; this.haveTap = false; this.candidate = false; this.latched = false; this.tapAt = 0; this.pressAt = 0;
+  }
+  reserved() { return this.candidate || this.latched; } // the second press of tap-then-hold: no finger to follow
   pointAt(x, y, now) { this.c.touchX = x; this.c.touchY = y; this.c.setPointer((x - CX) / (S / 3), (y - CY) / (S / 3), now); }
   move(x, y, now) {
     const press = !this.down;
-    if (press) { this.down = true; this.startX = x; this.startY = y; this.startAt = now; this.hist.length = 0; }
+    this.lastActivity = now;
+    if (press) {
+      this.down = true; this.startX = x; this.startY = y; this.startAt = now; this.hist.length = 0;
+      this.candidate = this.haveTap && now - this.tapAt <= TOUCH_CENTER_GAP_MS && Math.hypot(x - this.tapX, y - this.tapY) <= 30;
+      this.latched = this.haveTap = false; this.pressAt = now; this.pressX = x; this.pressY = y;
+    } else if (this.candidate && Math.hypot(x - this.pressX, y - this.pressY) > 20) this.candidate = false;
     this.lastX = x; this.lastY = y;
     if (this.hist.length === 12) this.hist.shift();
     this.hist.push({ x, y, t: now });
-    if (this.c.pauseActive(now)) return;
+    if (this.c.pauseActive(now) || this.reserved()) return;
     this.pointAt(x, y, now);
     if (press) this.c.react(M.FOLLOWING, now, 600); // follows the finger for as long as it stays down
   }
+  // Tap, then hold the second press: on the device it switches always-on; here it stays on, so it only shows the cue.
+  poll(now) {
+    if (!this.down || !this.candidate || this.latched || now - this.pressAt < 850 || this.c.batteryShowing(now)) return;
+    this.candidate = false; this.latched = true;
+    const c = this.c; c.queued = M.IDLE; c.pointerHeld = false; c.holdAnnoy = 0; c.enterMood(M.ALWAYS_ON, now, 1800);
+  }
   lift(now) {
     if (!this.down) return;
-    this.down = false;
+    this.down = false; this.lastActivity = now;
     const c = this.c, h = this.hist, x = this.lastX, y = this.lastY, heldMs = now - this.startAt;
     const total = Math.hypot(x - this.startX, y - this.startY);
     let k = h.length - 1;
     while (k > 0 && now - h[k - 1].t <= 180) --k;
     const fx = x - h[k].x, fy = y - h[k].y, flick = Math.hypot(fx, fy), flickMs = now - h[k].t;
-    const speed = flickMs > 5 ? flick * 1000 / flickMs : 0;
-    if (heldMs <= TAP_MAX_MS && total < TAP_MAX_MOVE_PX) return this.tap(x, y, now);
+    const speed = flickMs > 5 ? flick * 1000 / flickMs : 0, tap = heldMs <= TAP_MAX_MS && total < TAP_MAX_MOVE_PX;
+    const wasLatched = this.latched, paired = (this.candidate && now - this.pressAt <= TAP_MAX_MS) ||
+      (this.haveTap && now - this.tapAt <= TOUCH_CENTER_GAP_MS && Math.hypot(x - this.tapX, y - this.tapY) <= 30);
+    this.candidate = this.latched = false; this.haveTap = tap && !wasLatched;
+    if (this.haveTap) { this.tapAt = now; this.tapX = x; this.tapY = y; }
+    if (wasLatched) return;
+    if (tap) return this.tap(x, y, now, paired);
     if (c.pauseActive(now)) return;
     let dx = 0, dy = 0;
     if (flick >= SWIPE_MIN_PX && speed >= SWIPE_MIN_SPEED) { dx = fx; dy = fy; }
@@ -961,16 +1573,21 @@ class Touch {
     if (c.holdAnnoy > .35) c.huff(c.holdAnnoy, now);
     else if (heldMs < HOLD_ANGER_START_MS) c.react(M.PETTED, now, 1100);
   }
-  tap(x, y, now) {
+  tap(x, y, now, doubleTapped) {
     const c = this.c;
     if (now - this.lastActionAt < 75) return;
     this.lastActionAt = now;
     this.taps = this.taps && now - this.lastTapAt <= TOUCH_TAP_RUN_GAP_MS ? Math.min(this.taps + 1, TOUCH_BATTERY_TAPS) : 1;
     this.lastTapAt = now;
-    if (this.taps === TOUCH_BATTERY_TAPS) { this.taps = 0; return; } // the battery readout is not emulated
-    if (c.pauseActive(now)) return;
+    if (this.taps === TOUCH_BATTERY_TAPS) { this.taps = 0; c.showBattery(100, now); return; } // ten taps: the battery readout
+    if (c.batteryShowing(now) || c.pauseActive(now)) return;
+    if (this.taps <= 2 && doubleTapped) { this.reaction(2, x, y, now); c.centerGaze(now); return; } // double tap: a new zero
     if (this.taps === 5) { c.startTouchAngerPause(now); return; }
-    const streak = this.taps;
+    this.reaction(this.taps, x, y, now);
+  }
+  // One tap in a run: 1 boop (then a giggle), 2 surprise, 3/4 a brief angry huff.
+  reaction(streak, x, y, now) {
+    const c = this.c;
     this.pointAt(x, y, now);
     const mood = streak >= 3 ? M.ANGRY : streak === 2 ? M.SURPRISED : M.BOOP;
     if (c.react(mood, now, streak >= 3 ? ANGRY_ANIM_MS : streak === 2 ? 1050 : 900) && streak === 1) c.queue(M.GIGGLE, now + 900, 1600);
@@ -984,27 +1601,43 @@ class Touch {
     c.swipeX = sx; c.swipeY = sy; c.setPointer(sx, sy, now);
     c.touchX = clampf(x0 + dx, 0, S - 1); c.touchY = clampf(y0 + dy, 0, S - 1);
     if (!c.react(M.SWIPING, now, 740)) return;
-    if (sy > 0) c.queue(M.SAD, now + 700, 1400);
+    if (sy < 0) c.queue(M.BATTERY, now + 700, BATTERY_SHOW_MS, 100); // swipe up: the battery readout
+    else if (sy > 0) c.queue(M.SAD, now + 700, 1400);
     else if (sx < 0) c.queue(M.SHY, now + 700, 1400);
-    else if (sy === 0) c.queue(M.HAPPY, now + 700, 1400);
-    // swipe up shows the battery readout on the device; not emulated
+    else c.queue(M.HAPPY, now + 700, 1400);
   }
 }
 
+// Every firmware behaviour by name, with the length the firmware gives it.
+const PERFORM = { happy: [M.HAPPY, 1400], sad: [M.SAD, 1400], angry: [M.ANGRY, ANGRY_ANIM_MS], dizzy: [M.DIZZY, DIZZY_ANIM_MS],
+  surprised: [M.SURPRISED, 1050], anxious: [M.ANXIOUS, 1600], boop: [M.BOOP, 900], petted: [M.PETTED, 1100], confused: [M.CONFUSED, 700],
+  shy: [M.SHY, 1400], shiver: [M.SHIVER, 1700], loved: [M.LOVED, 1400], 'upside-down': [M.UPSIDE_DOWN, 2000], curious: [M.CURIOUS, 1300],
+  yawn: [M.YAWN, 1900], 'look-around': [M.LOOK_AROUND, 2300], wink: [M.WINK, 760], playful: [M.PLAYFUL, 1600], stretch: [M.STRETCH, 1700],
+  peek: [M.PEEK, 1450], giggle: [M.GIGGLE, 1600], sneeze: [M.SNEEZE, 1250], sassy: [M.SASSY, 1500], 'always-on': [M.ALWAYS_ON, 1800],
+  'auto-sleep': [M.AUTO_SLEEP, 1800], recenter: [M.RECENTER, RECENTER_ANIM_MS], battery: [M.BATTERY, BATTERY_SHOW_MS], wake: [M.WAKE_UP, 0] };
+
 export function createStarFace(canvas) {
   const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(S, S), px = image.data;
+  const image = ctx.createImageData(S, S), px = image.data, mixed = new Float32Array(S * S * 3);
   const SEED = 0x5A17C3; // the preview build's unit seed (the device uses its MAC)
   const R = makeRandom(0x9E3779B9);
   const renderer = new Renderer();
-  let eyes, creature, touch, t0 = null, lastFrame = 0, pending = null, lifting = false, charging = false, hover = null;
+  let eyes, creature, touch, motion, t0 = null, lastFrame = 0, lastSample = -1e9, pending = null, lifting = false, charging = false, slow = false;
+  let hover = null, turning = [0, 0], imu = null, restLevel = 1, asked = null, giddy = 0;
 
-  // RGB565 framebuffer to the canvas, scaled by the backlight (PWM duty ~ level^2).
+  // RGB565 framebuffer to the canvas, scaled by the backlight (PWM duty ~ level^2); the readout drawn over it.
   function present() {
-    const fb = renderer.fb, rgb = renderer.rgb, bl = creature.blLevel * creature.blLevel;
-    for (let i = 0, j = 0; i < S * S; ++i, j += 4) {
-      const s = fb[i] * 3;
-      px[j] = rgb[s] * bl; px[j + 1] = rgb[s + 1] * bl; px[j + 2] = rgb[s + 2] * bl; px[j + 3] = 255;
+    const fb = renderer.fb, rgb = renderer.rgb, level = creature.blLevel * restLevel, bl = level * level;
+    const bar = smoothRange(.35, 1, renderer.batteryMorph);
+    if (bar <= 0) {
+      for (let i = 0, j = 0; i < S * S; ++i, j += 4) {
+        const s = fb[i] * 3;
+        px[j] = rgb[s] * bl; px[j + 1] = rgb[s + 1] * bl; px[j + 2] = rgb[s + 2] * bl; px[j + 3] = 255;
+      }
+    } else {
+      for (let i = 0; i < S * S; ++i) { const s = fb[i] * 3; for (let c = 0; c < 3; ++c) mixed[i * 3 + c] = rgb[s + c] * (1 - bar); }
+      renderer.renderBattery(mixed, bar);
+      for (let i = 0, j = 0; i < S * S; ++i, j += 4) { px[j] = mixed[i * 3] * bl; px[j + 1] = mixed[i * 3 + 1] * bl; px[j + 2] = mixed[i * 3 + 2] * bl; px[j + 3] = 255; }
     }
     ctx.putImageData(image, 0, 0);
   }
@@ -1015,17 +1648,41 @@ export function createStarFace(canvas) {
       eyes = new Eyes(R, renderer, SEED, 0);
       creature = new Creature(R, eyes, SEED, 0);
       touch = new Touch(creature);
+      motion = new Motion(creature);
       creature.startWake(0); // the device wakes with the face shut, then opens it
       lastFrame = -FRAME_MS;
     }
     const now = Math.floor(nowMs - t0);
     if (pending) { touch.move(pending.x, pending.y, now); pending = null; }
     if (lifting) { touch.lift(now); lifting = false; }
-    creature.setPointerHeld(touch.down, now);
-    creature.charging = charging; creature.hover = hover; // BatteryState at 100%: only the cable changes
-    if (now - lastFrame < FRAME_MS) return;
+    touch.poll(now);
+    creature.setPointerHeld(touch.down && !touch.reserved(), now);
+    if (creature.charging !== charging || slow) creature.slowCharge = charging && (slow || (creature.slowCharge && creature.charging));
+    slow = false;
+    creature.charging = charging;
+    // The viewer's direction stands in for its tilt: the eyes keep to whoever looks at it.
+    creature.tiltX = hover ? hover.x : 0; creature.tiltY = hover ? hover.y : 0;
+    if (asked) {
+      const [m, ms] = asked; asked = null;
+      if (m === M.WAKE_UP) creature.startWake(now); else if (m === M.BATTERY) creature.showBattery(100, now); else { creature.queued = M.IDLE; creature.enterMood(m, now, ms); }
+    }
+    // The IMU, sampled every 25 ms as handleMotion does; resting on its stand it reads still and upright.
+    if (now - lastSample >= 25) {
+      lastSample = now;
+      motion.feed(imu ? imu.a : [0, 9.81, 0], imu ? imu.g : [turning[1], turning[0], 0], now, touch.down);
+      // The room's own rule, not the firmware's (it wants a real shake): a hard spin kept up for about a second makes
+      // it dizzy, from `motion`'s gyro or `spin`; without an IMU feed a turn also throws the eyes outward.
+      const across = imu ? imu.g[1] : turning[0], up = imu ? imu.g[0] : turning[1], w = Math.hypot(across, up);
+      if (!imu) creature.applyInertia(-across * 1.5, up * 1.5);
+      giddy = w > 4 ? giddy + .025 * Math.min(2, w / 6) : Math.max(0, giddy - .05);
+      if (giddy >= 1) { giddy = 0; creature.impact(-across, up); creature.react(M.DIZZY, now, DIZZY_ANIM_MS, false); }
+    }
+    // Always-on with nobody touching or handling it: dimmer, and 10 frames a second.
+    const resting = !touch.down && !creature.batteryShowing(now) && now - touch.lastActivity >= ALWAYS_ON_REST_MS && now - motion.handledAt >= ALWAYS_ON_REST_MS;
+    if (now - lastFrame < (resting ? ALWAYS_ON_REST_FRAME_MS : FRAME_MS)) return;
     const dt = Math.min(MAX_FRAME_DT, (now - lastFrame) / 1000);
     lastFrame = now;
+    restLevel += ((resting ? ALWAYS_ON_REST_BACKLIGHT : 1) - restLevel) * (1 - Math.exp(-dt / (resting ? .8 : .12)));
     creature.update(dt, now);
     renderer.compose(eyes.frame);
     present();
@@ -1033,10 +1690,14 @@ export function createStarFace(canvas) {
 
   return {
     update,
-    setCharging(on) { charging = !!on; },
+    // slow sticks until update() takes it: the room also calls setCharging(true) every frame.
+    setCharging(on, slowly = false) { charging = !!on; if (!on) slow = false; else if (slowly) slow = true; },
     touch(x, y) { pending = { x: Math.round(x), y: Math.round(y) }; },
-    // Gaze target in screen px (null stops); mapped like StarFace.ino pointAt, clamped to -1..1.
+    // Where the viewer is, screen px (null: straight ahead); mapped like StarFace.ino pointAt, clamped to -1..1.
     look(x, y) { hover = x == null ? null : { x: clampf((x - CX) / (S / 3), -1, 1), y: clampf((y - CY) / (S / 3), -1, 1) }; },
     release() { lifting = true; },
+    motion(a, g) { imu = a ? { a: [...a], g: g ? [...g] : [0, 0, 0] } : null; },
+    spin(x, y) { turning = [x || 0, y || 0]; },
+    perform(name) { asked = PERFORM[name] || null; return !!asked; },
   };
 }

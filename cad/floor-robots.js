@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { realistic } from './finish.js';
+import { quick } from './quick-pick.js';
+import { podIsolation } from './drivetrain.js';
 
 // The three robots of the site's own viewers, on the floor under the desk, left to right, each at its
 // true size and turned to face the room: OmniBot, the Kiwi Swerve (V2) and the A301 Swechanum, as
@@ -81,15 +83,15 @@ export async function floorRobots(loader, revision, desk, reflection) {
         item.object.position.set(x + item.floor.width / 2 - item.floor.middle, 0, UNDER);
         x += item.floor.width + gap;
     }
+    // Each in its own viewer's parts (its colours, wires, battery and switch, and the Kiwi without its
+    // bumper, as readAssembly reads it), built before the room takes them, so the floor is never empty
+    // (a frame let through between them); should that fail it stands as its CAD (`settle`).
     for (const item of items) {
         item.floor.home = {p: item.object.position.clone(), q: item.object.quaternion.clone()};
         item.object.updateMatrixWorld(true);
+        await breath(); await settle(item, revision);
         item.box = new T.Box3().setFromObject(item.object);
     }
-    // Each in its own viewer's parts (its colours, wires, battery and switch, and the Kiwi without its
-    // bumper, as readAssembly reads it), swapped in once built: the merged copy shows until then, so
-    // the floor is never empty while they build, and stays only should that fail.
-    (async () => { for (const item of items) { await breath(); await settle(item, revision); } })();
     return items;
 }
 
@@ -104,20 +106,22 @@ export async function standRobot(entry, gltf, plate, reflection) {
     if (plate) realistic(plate.scene, {envMap: reflection});
     model.rotation.x = entry.zUp ? -Math.PI / 2 : 0;
     model.updateMatrixWorld(true);
-    const shown = await merged(model);
-    if (plate) shown.add(...(await merged(plate.scene)).children);
+    // Measured on its CAD itself, stood in the tip for that: a merged copy made only to be measured and
+    // shown until its parts were in held hundreds of megabytes (the Swechanum's alone 217) and seconds.
+    const cad = plate ? [model, plate.scene] : [model];
     const holder = new T.Group(), tip = new T.Group();
-    tip.rotation.y = entry.turn || 0; tip.add(shown); holder.add(tip);
-    holder.updateMatrixWorld(true);
-    const box = new T.Box3().setFromObject(holder);
+    tip.rotation.y = entry.turn || 0; tip.add(...cad); holder.add(tip);
+    // Its shown meshes only, to their vertices (`precise`): a turned robot's parts' boxes reach well past it (the Kiwi's by 14 cm).
+    const bounds = precise => { const box = new T.Box3(); holder.updateMatrixWorld(true); holder.traverse(node => { if (node.isMesh && node.visible) box.expandByObject(node, precise); }); return box; };
+    const box = bounds(false);
     tip.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
     holder.rotation.y = entry.angle || 0;
-    holder.updateMatrixWorld(true);
-    // To its vertices: a turned robot's parts' boxes reach well past it (the Kiwi's by 14 cm).
-    const turned = new T.Box3().setFromObject(holder, true);
+    const turned = bounds(true);
     // Wires and all (`settle`) a robot is a little wider than its CAD alone: 2 cm, kept clear.
     const width = turned.max.x - turned.min.x + .02, middle = (turned.min.x + turned.max.x) / 2;
-    return {id: entry.id, about: entry.about, object: holder, floor: {entry, model, parser: slim(gltf.parser), plate, tip, shown, width, middle}};
+    // Taken out again: its simulation reads it in its own frame (`settle`) and builds the parts it stands in.
+    for (const root of cad) { tip.remove(root); root.updateMatrixWorld(true); }
+    return {id: entry.id, about: entry.about, object: holder, floor: {entry, model, parser: slim(gltf.parser), plate, tip, width, middle}};
 }
 
 // A robot's simulation, built the first time it is looked at: its CAD read as its viewer reads it
@@ -128,11 +132,11 @@ export function settle(item, revision) {
     const {entry} = item.floor;
     if (!entry.sim) return Promise.resolve(null);
     if (!sims.has(item)) sims.set(item, buildSim(item, revision).then(state => item.floor.state = state)
-        .catch(error => { console.warn('Floor robot holds still', entry.id, error); return null; }));
+        .catch(error => { console.warn('Floor robot holds still', entry.id, error); item.floor.tip.add(item.floor.model, ...(item.floor.plate ? [item.floor.plate.scene] : [])); return null; }));
     return sims.get(item);
 }
 async function buildSim(item, revision) {
-    const {entry, model, parser, plate, tip, shown} = item.floor;
+    const {entry, model, parser, plate, tip} = item.floor;
     const [{readAssembly, bindMotorWiring, poseMotorWiring}, {createSimulation}, {createImportedSimulation}, {assemblyMotion}, {fitDashboard}, joints, diffy] = await Promise.all([
         import('./inspection.js'), import('./drivetrain.js'), import('./holonomic.js'), import('./assembly-motion.js'), import('./pi-dashboards.js'),
         entry.sim === 'joints' ? fetch(`models/${revision}/${entry.id}/joints.json`).then(r => r.json()) : null,
@@ -140,10 +144,12 @@ async function buildSim(item, revision) {
     // (The A301 chassis is y-up as exported, so it is read as an imported model is.)
     await breath();
     const {root, parts, batches, followers} = readAssembly({scene: model, parser}, {id: entry.id, imported: !entry.zUp || entry.id === 'omnibot' || entry.id === 'diffy-swerve'}, plate || undefined);
+    // Kiwi V1's leads are left off: Aloe found its CAD's wiring a mess.
+    if (entry.id === 'kiwi-v1') for (const batch of batches.values()) for (const piece of batch.pieces) if (piece.wiring) piece.hidden = true;
     // What its simulation stands beside it (the Kiwi's odometry wedge) rides with it; the viewer's floor grid doesn't.
     const props = new T.Group();
     // (The Simple Swerve's: its two differential pods driven by their rings, diffy-swerve.js.)
-    const sim = diffy ? diffy.createDiffySimulation(batches, root.box, parts) : joints ? createImportedSimulation(entry.id, joints, batches, root.box, props, parts) : createSimulation(entry.id, batches, root.box, props, {ride: true});
+    const sim = diffy ? diffy.createDiffySimulation(batches, root.box, parts) : joints ? createImportedSimulation(entry.id, joints, batches, root.box, props, parts, {asBuilt: true}) : createSimulation(entry.id, batches, root.box, props, {ride: true});
     for (const grid of props.children.filter(c => c.type === 'GridHelper')) grid.removeFromParent();
     // Its Pi touchscreen shows its driver dashboard, as in its viewer, read from this simulation.
     const dashboard = fitDashboard(entry.id, batches, sim);
@@ -165,8 +171,10 @@ async function buildSim(item, revision) {
         // As in its viewer, what a tour shot isn't about goes clear (`ghost`), and a steered pod's own
         // works stay as grey context round it (`context`; inspection.js `pose`).
         const ghost = new T.InstancedMesh(batch.geometry, GHOST, pieces.length), context = new T.InstancedMesh(batch.geometry, CONTEXT, pieces.length);
-        for (const m of [ghost, context]) { m.userData.extra = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.raycast = () => {}; }
-        rig.add(mesh, ghost, context); drawn.push({mesh, ghost, context, pieces});
+        // A pivot study's see-through parts keep their own colour (`podIsolation`).
+        const clear = new T.InstancedMesh(batch.geometry, Object.assign(batch.material.clone(), {transparent: true, opacity: .24, depthWrite: false}), pieces.length);
+        for (const m of [ghost, context, clear]) { m.userData.extra = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.raycast = () => {}; }
+        rig.add(mesh, ghost, context, clear); drawn.push({mesh, ghost, context, clear, pieces});
     }
     props.userData.extra = true;
     rig.add(props);
@@ -178,7 +186,6 @@ async function buildSim(item, revision) {
     for (const m of sim.modules || []) { if (!Number.isFinite(m.angle)) m.angle = 0; if (!Number.isFinite(m.spin)) m.spin = 0; }
     pose(state);
     tip.add(rig);
-    shown.removeFromParent();
     // Stood on the floor by its own lowest point (a wire or wheel may reach below the CAD's).
     const holder = item.object, low = new T.Box3().setFromObject(rig).min.y - holder.getWorldPosition(new T.Vector3()).y;
     tip.position.y -= low; tip.updateMatrixWorld(true);
@@ -186,7 +193,8 @@ async function buildSim(item, revision) {
     return state;
 }
 const placed = new T.Matrix4();
-const GHOST = new T.MeshBasicMaterial({color: 0x70818b, transparent: true, opacity: .02, depthWrite: false});
+// What a tour shot isn't about stays as a faint outline of itself, never gone (Aloe: nothing outright hidden).
+const GHOST = new T.MeshBasicMaterial({color: 0x70818b, transparent: true, opacity: .09, depthWrite: false});
 const CONTEXT = new T.MeshLambertMaterial({color: 0x42484e, transparent: true, opacity: .42, depthWrite: false});
 const PLATE = /plates?|panel|^Hardware$|^28\d\d-|91390A|screw|bolt|\bnut\b|collar|e-clip|^2303-/i;
 const under = (part, above) => { for (; part; part = part.parent) if (part === above) return true; return false; };
@@ -194,9 +202,9 @@ function pose({sim, drawn, followers, poseMotorWiring, motion, playing}) {
     poseMotorWiring(followers);
     motion.update(0, null);
     const focus = sim.shot?.parts, pod = sim.shot?.steeringPod, hidden = sim.shot?.hidden, size = new T.Vector3();
-    for (const {mesh, ghost, context, pieces} of drawn) {
+    for (const {mesh, ghost, context, clear, pieces} of drawn) {
         // With nothing in focus every piece stands solid in its own slot, as a pick by instance expects.
-        mesh.count = ghost.count = context.count = 0;
+        mesh.count = ghost.count = context.count = clear.count = 0;
         for (const p of pieces) {
             // What only its tour shows (the viewer's previews) is drawn only while the tour plays.
             if (p.tourOnly && !playing) continue;
@@ -204,7 +212,9 @@ function pose({sim, drawn, followers, poseMotorWiring, motion, playing}) {
             let into = mesh;
             if (focus && !focus.has(p.part) && !focus.has(p)) {
                 into = ghost;
-                if (pod && under(p.part, pod)) {
+                const isolated = pod && under(p.part, pod) ? podIsolation(p.part) : null;
+                if (isolated) into = isolated === 'solid' ? mesh : clear;
+                else if (pod && under(p.part, pod)) {
                     let plate = false;
                     for (let part = p.part; part; part = part.parent) if (PLATE.test(part.name)) plate = true;
                     if (p.part.name === 'COMPOUND') { p.box.getSize(size); plate ||= size.y < .012 && Math.max(size.x, size.z) > .045; }
@@ -213,7 +223,7 @@ function pose({sim, drawn, followers, poseMotorWiring, motion, playing}) {
             }
             into.setMatrixAt(into.count++, motion.transform(p, placed).premultiply(sim.body).multiply(p.matrix));
         }
-        for (const m of [mesh, ghost, context]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; }
+        for (const m of [mesh, ghost, context, clear]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; }
     }
 }
 
@@ -324,9 +334,12 @@ export function tour(item) {
             look(target, direction);
             height = T.MathUtils.lerp(Math.max(homeHeight(aspect), heightFor(visible, aspect) * 1.14), heightFor(focus, aspect) * CLOSE_UP, detail);
         }
-        // The viewer's spring, about a tenth of a second behind.
-        const offset = direction.clone().multiplyScalar(span * 4), dt = (ms - smooth.time) / 1000;
-        if (!smooth.on || dt <= 0 || dt > .25) Object.assign(smooth, {on: true, height, heightV: 0}), smooth.target.copy(target), smooth.offset.copy(offset), smooth.targetV.set(0, 0, 0), smooth.offsetV.set(0, 0, 0);
+        // The viewer's spring, about a tenth of a second behind, on the wall clock: scrolled (the run's own
+        // clock jumping on and back), the view still pans there rather than cutting.
+        const now = performance.now(), gap = (now - smooth.wall) / 1000, dt = Math.min(.1, gap), offset = direction.clone().multiplyScalar(span * 4);
+        smooth.wall = now;
+        // (Put straight there the first time, or come back to after a while away.)
+        if (!smooth.on || !(gap > 0) || gap > .5) Object.assign(smooth, {on: true, height, heightV: 0}), smooth.target.copy(target), smooth.offset.copy(offset), smooth.targetV.set(0, 0, 0), smooth.offsetV.set(0, 0, 0);
         else {
             for (const axis of ['x', 'y', 'z']) {
                 [smooth.target[axis], smooth.targetV[axis]] = damp(smooth.target[axis], smooth.targetV[axis], target[axis], dt);
@@ -336,6 +349,13 @@ export function tour(item) {
         }
         smooth.time = ms;
         const middle = smooth.target.clone(), away = smooth.offset.clone();
+        // The Swechanum's view goes half round as its card says its mecanum wheels roll free (`drive`), so it
+        // drives toward the view, not out past the field's wall, and back round as it parks and comes home.
+        // A beat that goes round the whole robot (`shot.orbit`, 0 to 1: Kiwi V1's drive forward) once round.
+        let turn = 2 * (sim.shot.orbit || 0);
+        if (item.id === 'swechanum' && sim.cueStart?.drive !== undefined)
+            turn += T.MathUtils.smootherstep(seconds, sim.cueStart.drive, sim.cueEnd.drive) - T.MathUtils.smootherstep(seconds, sim.cueStart.park, sim.duration);
+        if (turn) away.applyAxisAngle(UP, Math.PI * turn);
         let zoom = 1;
         // Swung round and in over the first three seconds...
         if (ms <= 3400) { const e = T.MathUtils.smootherstep(ms, 0, 3000); away.applyAxisAngle(UP, (1 - e) * 1.15); zoom = .74 + .26 * e; }
@@ -377,7 +397,7 @@ export function rest(item) {
 // (a trapezoid profile: so many m/s² and rad/s² up to its top speed), the wheels and pods worked by its
 // own simulation (`sim.drive`) from that speed, and the robot moved over the field, kept inside its walls.
 // The Swechanum drives on its mecanum wheels or on its swerve pods (`flip` rolls it from one to the other,
-// over 2.4 s, slowing to a stop first). Returns how far it moved, for the view to follow.
+// over 1.2 s, slowing to a stop first). Returns how far it moved, for the view to follow.
 const TOP = {speed: 1.1, turn: 3.2, accel: 2.6, turnAccel: 9};
 // From its simulation's frame (the rig, before `sim.body`) into its holder's: what a footprint is drawn in.
 const holderFrame = item => { item.object.updateMatrixWorld(true); return item.object.matrixWorld.clone().invert().multiply(item.floor.state.hand.rig.matrixWorld); };
@@ -423,7 +443,7 @@ export function drive(item, want, dt) {
     const k = len > 1 ? 1 / len : 1, slew = (v, goal, a) => v + T.MathUtils.clamp(goal - v, -a * dt, a * dt);
     d.vx = slew(d.vx, ax * k * TOP.speed, TOP.accel); d.vz = slew(d.vz, az * k * TOP.speed, TOP.accel);
     d.w = slew(d.w, rolling ? 0 : want.turn * TOP.turn, TOP.turnAccel);
-    if (rolling && Math.hypot(d.vx, d.vz) < .02 && Math.abs(d.w) < .05) d.fold = T.MathUtils.clamp(d.fold + Math.sign(d.to - d.fold) * dt / 2.4, 0, 1);
+    if (rolling && Math.hypot(d.vx, d.vz) < .02 && Math.abs(d.w) < .05) d.fold = T.MathUtils.clamp(d.fold + Math.sign(d.to - d.fold) * dt / 1.2, 0, 1);
     state.sim.drive(d.vx, d.vz, d.w, dt, T.MathUtils.smootherstep(d.fold, 0, 1));
     pose(state);
     state.dashboard?.update(performance.now() / 1000, true);
@@ -475,6 +495,7 @@ export function hit(ray, items) {
     let best = null;
     for (const item of items) {
         if (!ray.ray.intersectsBox(item.box)) continue;
+        quick(item.object);
         const state = item.floor.state, h = ray.intersectObjects(state ? state.drawn.map(d => d.mesh) : [item.object], !state)[0];
         if (h && !(best?.distance < h.distance)) best = {item, distance: h.distance};
     }
@@ -545,7 +566,8 @@ export function ftcField() {
     tiles.position.y = -.008; tiles.receiveShadow = true;
     // The perimeter: white panels a foot high, black aluminium rails along their foot and top, the panels
     // joined every two feet by small steel brackets on the outside, and the corners braced.
-    const panel = new T.MeshPhysicalMaterial({color: 0xc9cdd1, roughness: .35, transparent: true, opacity: .9, clearcoat: .6, side: T.DoubleSide});
+    // (Clear polycarbonate, as real fields' Lexan: the robot seen through it from outside.)
+    const panel = new T.MeshPhysicalMaterial({color: 0xeef3f7, roughness: .04, metalness: 0, transparent: true, opacity: .16, clearcoat: 1, clearcoatRoughness: .05, depthWrite: false, side: T.DoubleSide});
     const rail = new T.MeshStandardMaterial({color: 0x17171a, roughness: .45, metalness: .6});
     const steel = new T.MeshStandardMaterial({color: 0xb8bcc2, roughness: .3, metalness: .9});
     const H = 12 * INCH, D = .25 * INCH, R = INCH, half = (FIELD + D) / 2;

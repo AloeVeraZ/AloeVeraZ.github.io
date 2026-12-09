@@ -3408,23 +3408,23 @@ body:has(.modal-overlay.active) { overflow: hidden; }
 }
 
 /* ==========================================================================
-   The 3D CAD layer
+   The site in 3D
 
-   View 3D CAD takes the project sheet's place: the sheet sinks away the way
-   it closes and the viewer comes up edge to edge on the same dark, with its
-   close in the top-left corner, clear of the view cube on the right.
+   The hero's View 3D and a project's View 3D CAD open TrainUI's room (#3d,
+   setupSite3d in portfolio.js); from a project it goes on to that project.
    ========================================================================== */
-.cad-layer { position: fixed; inset: 0; z-index: 3; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
-.modal-overlay.showing-cad .cad-layer { opacity: 1; visibility: visible; transition: opacity .36s var(--ease) .08s; }
-.modal-overlay.showing-cad > .modal-card { opacity: 0; visibility: hidden; transform: translateY(.75rem) scale(.98); transition: opacity .18s ease, transform .18s var(--ease), visibility 0s .18s; }
 .cad-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
-.cad-layer > .cad-close { position: absolute; top: max(var(--space-4), var(--safe-area-top)); right: auto; left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
 /* The site in 3D (#3d): the room's frame over everything, its loading bar on black until it is built. */
 .site-3d { position: fixed; inset: 0; z-index: 2000; background: #000; }
 html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
 .site-3d > .cad-frame { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; }
 .site-3d.is-ready > .cad-frame { opacity: 1; }
-.site-3d-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-4); color: var(--muted); font-size: var(--type-small); transition: opacity .4s ease; }
+.site-3d-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: var(--space-4); color: var(--muted); font-size: var(--type-small); transition: opacity .4s ease; pointer-events: none; }
+/* The cursor crew's canvas (crew.js) over the room's frame: it draws the loading words itself, so the bar and the
+   status line go (the line kept for screen readers), and a slow line sits under its words. */
+.site-3d-crew { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.site-3d:has(.site-3d-crew) .site-3d-loading { align-content: end; padding-bottom: max(1.5rem, 6vh); }
+.site-3d:has(.site-3d-crew) :is(.site-3d-bar, .site-3d-loading > p:first-of-type) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .site-3d.is-ready > .site-3d-loading { opacity: 0; pointer-events: none; }
 .site-3d-loading p { margin: 0; }
 /* A line under it once loading runs past 20 s, another every 10 s (`view3d.slow`, setupSite3d). */
@@ -3435,17 +3435,10 @@ html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
 .site-3d-bar > span { display: block; height: 100%; background: var(--blue-light); transform-origin: left; transform: scaleX(0); animation: site-3d-fill var(--load, 20s) linear forwards; }
 .site-3d.is-ready .site-3d-bar > span { animation: none; transform: scaleX(1); }
 @keyframes site-3d-fill { to { transform: scaleX(.95); } }
-.site-3d > .site-3d-close { position: absolute; z-index: 1; top: max(var(--space-4), var(--safe-area-top)); left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
+.site-3d > .site-3d-close { position: absolute; z-index: 3; top: max(var(--space-4), var(--safe-area-top)); left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
 /* No 3D without the graphics for it (no WebGL 2, a software renderer) or where it would not fit (`site3dFit`):
    the offer is gone, the hero's and a project's alike. */
 html:is([data-effects-renderer="software"], [data-no3d]) :is(.view-3d-link, #modal-cad-link) { display: none; }
-html[data-effects="none"] .cad-layer,
-html[data-effects="none"] .modal-overlay.showing-cad > .modal-card { transition: none; }
-@media (prefers-reduced-motion: reduce) {
-    .cad-layer,
-    .modal-overlay.showing-cad .cad-layer,
-    .modal-overlay.showing-cad > .modal-card { transition: none; transform: none; }
-}
 
 /* ==========================================================================
    The page opens like the eye

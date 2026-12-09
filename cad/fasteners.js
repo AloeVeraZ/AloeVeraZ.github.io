@@ -119,5 +119,5 @@ function nut(corner, bore, tall) {
     const bevel = Math.min(corner * .08, tall / 4);
     const g = new T.ExtrudeGeometry(shape, {depth: tall - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .6, bevelSegments: 2, curveSegments: SIDES / 2});
     g.translate(0, 0, bevel).rotateX(-Math.PI / 2).deleteAttribute('uv');
-    return g.toNonIndexed();
+    return g;   // ExtrudeGeometry is already non-indexed
 }

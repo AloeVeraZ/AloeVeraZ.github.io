@@ -15,7 +15,8 @@ export const STATIONS = {
     'swechanum': {style: 'torque', host: 'Systemcore', odometry: 'wheels', volts: 20.1, drive: 8, steer: 0, opMode: 'Swechanum TeleOp'},
     'mecanum': {style: 'torque', host: 'Systemcore', odometry: 'wheels', volts: 20.1, drive: 4, steer: 0, opMode: 'Mecanum TeleOp'},
     'diffy-swerve': {style: 'torque', host: 'Control Hub', odometry: 'wheels', volts: 12.9, drive: 4, steer: 0, opMode: 'Diffy Swerve TeleOp'},
-    'kiwi-v1': {style: 'motionmodule', host: 'kiwi.local', odometry: 'wheels', volts: 12.6, drive: 3, steer: 3},
+    // (Kiwi V1 carries no camera: no webcam tile, `cam: false`.)
+    'kiwi-v1': {style: 'motionmodule', host: 'kiwi.local', odometry: 'wheels', volts: 12.6, drive: 3, steer: 3, cam: false},
     'omnibot': {style: 'motionmodule', host: 'omnibot.local', odometry: 'wheels', volts: 12.4, drive: 3, steer: 0}
 };
 // The layer the camera feed's plane is on: drawn by the view, never by the robot's own camera.
@@ -44,7 +45,7 @@ export function driverStation(display, id) {
     // MotionModule's camera stream: a small render target shown on a plane laid over its tile.
     let feed = null;
     const CAM = [40, 140, 560, 315];
-    if (kind.style === 'motionmodule') {
+    if (kind.style === 'motionmodule' && kind.cam !== false) {
         const target = new T.WebGLRenderTarget(512, 288);
         target.texture.colorSpace = T.SRGBColorSpace;
         const geometry = mesh.geometry; geometry.computeBoundingBox();
@@ -179,10 +180,9 @@ export function driverStation(display, id) {
         text(`CPU ${(51 + noise() * .6 + Math.min(6, speed * 6)).toFixed(0)}°C`, W - 40, 51, `bold 18px ${FONT}`, '#ffffff', 'right');
         const card = (x, y, w, h, title) => { g.fillStyle = '#ffffff'; g.strokeStyle = '#dfe2e8'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); text(title, x + 18, y + 30, `bold 16px ${FONT}`, '#4a5266'); };
         // The camera's tile; its picture is the plane over it.
-        card(CAM[0] - 16, CAM[1] - 44, CAM[2] + 32, CAM[3] + 60, 'Camera · USB webcam');
-        g.fillStyle = '#0b0d12'; g.fillRect(...CAM);
-        // Under the camera, the controller and the safety checks it keeps, as the dashboard logs them.
-        const ly = CAM[1] + CAM[3] + 32;
+        if (feed) { card(CAM[0] - 16, CAM[1] - 44, CAM[2] + 32, CAM[3] + 60, 'Camera · USB webcam'); g.fillStyle = '#0b0d12'; g.fillRect(...CAM); }
+        // Under the camera (or in its place, with none), the controller and the safety checks it keeps, as the dashboard logs them.
+        const ly = feed ? CAM[1] + CAM[3] + 32 : CAM[1] - 44;
         card(CAM[0] - 16, ly, CAM[2] + 32, H - ly - 16, 'Driver');
         const log = [
             `Controller  keyboard · gamepad 1`, `Drive  field centric · deadzone 15%`,

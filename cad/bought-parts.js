@@ -12,7 +12,7 @@ const material = (color,options={}) => new T.MeshStandardMaterial({color,...opti
 function c920() {
     const bytes=b64 => Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer;
     const finishes={
-        shell: material(0x161616,{roughness:.45}),
+        shell: material(0x2e2f33,{roughness:.3,metalness:.1}),   // the C920's glossy dark-grey plastic, not the print's black
         trim: material(0x8c8f95,{roughness:.3,metalness:.8}),
         lens: material(0x9a9a9a,{roughness:.2,metalness:.5}),
         glass: material(0x050608,{roughness:.05,metalness:.2,transparent:true,opacity:.7,depthWrite:false}),
@@ -74,7 +74,7 @@ export function printed(width,height,paint) {
 // Local axes: base on y = 0, long side along z.
 function breaker20A() {
     const g=new T.Group();
-    const black=material(0x131313,{roughness:.62}), housing=material(0x1a1a1a,{roughness:.5});
+    const black=material(0x1d1d1f,{roughness:.78}), housing=material(0x262628,{roughness:.6});   // matte nylon
     const red=material(0xc9231b,{roughness:.42}), steel=material(0xd0d0d0,{metalness:.85,roughness:.28});
     const rubber=material(0x0c0c0c,{roughness:.92});
     place(g,rounded(50,6,67,3.5,black),0,0,0);
@@ -122,7 +122,7 @@ function breaker20A() {
 // Local axes: bottom on y = 0, length along x, label on the +z side, lead at +x.
 function goBildaBattery() {
     const g=new T.Group();
-    const wrap=material(0x161616,{roughness:.38,metalness:.05});
+    const wrap=material(0x1e2024,{roughness:.2,metalness:.1});   // glossy shrink wrap, shinier than the print
     const L=122.4/2, H=44.5, b=.8;
     // The profile is drawn inside the 0.8 mm edge bevel, so the outside lands on the real size.
     const profile=new T.Shape(), l=L-b, r=11.1-b;
@@ -637,7 +637,7 @@ function powerSwitch() {
 // Local axes: bottom on y = 0, length along x, width along z, label up (+y), boot on the +x end.
 function slimBattery() {
     const g=new T.Group();
-    const L=113.5, H=23, W=90.5, b=1.4, pitch=L/5, wrap=material(0x0a0a0b,{roughness:.2,metalness:.1});
+    const L=113.5, H=23, W=90.5, b=1.4, pitch=L/5, wrap=material(0x2c323c,{roughness:.14,metalness:.15});   // glossy blue-grey wrap, so it reads in the holder's top windows (the hub and the wall cover its faces)
     // The short ends are half-rounds the pack's own thickness; between them the wrap sinks between the cells.
     const r=H/2-b, cx=L/2-b-r, outline=[];
     for (let i=0;i<=60;i++) { const x=-cx+2*cx*i/60, f=Math.pow(Math.abs(((x+L/2)%pitch)-pitch/2)/(pitch/2),2.5); outline.push([x,H-b-1.7*f]); }
@@ -653,14 +653,18 @@ function slimBattery() {
     pack.userData.checkBoxes=[[-45.2,1.2,-43.2,45.2,H-2.6,43.2],[-54.5,7,-43.2,-45.2,16,43.2],[45.2,7,-43.2,54.5,16,43.2]];
     g.add(pack);
     const label=printed(66,24,ctx=>{
-        ctx.fillStyle='#0c0c0d'; ctx.fillRect(0,0,66,24);
+        ctx.fillStyle='#ecebe6'; ctx.fillRect(0,0,66,24);              // the white spec label
         ctx.fillStyle='#d3222a'; ctx.fillRect(5,5,5,14);               // the red logo bar
-        ctx.fillStyle='#f4f4f4'; ctx.textBaseline='middle';
+        ctx.fillStyle='#141414'; ctx.textBaseline='middle';
         ctx.font='800 6.6px Inter, Arial, sans-serif'; ctx.fillText('REV ROBOTICS',13,9.5);
         ctx.font='600 3.2px Inter, Arial, sans-serif'; ctx.fillText('12V SLIM BATTERY  NiMH 3000mAh',13,17);
         ctx.fillText('REV-31-1302',13,21.2);
     });
-    if (label) place(g,label,0,H+.04,0);
+    if (label) {
+        place(g,label,0,H+.04,0);
+        // The wrap is printed on both faces: the one out of the Kiwi V2's holder shows through its cutout.
+        place(g,label.clone(),0,-.04,0).rotation.x=Math.PI;
+    }
     const boot=new T.Mesh(new T.CylinderGeometry(mm(3.4),mm(3.4),mm(9),20).rotateZ(Math.PI/2),material(0x0e0e0f,{roughness:.85}));
     boot.scale.z=.7;
     place(g,boot,L/2+2.5,11.8,-41.05);

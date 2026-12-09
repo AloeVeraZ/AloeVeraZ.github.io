@@ -84,7 +84,7 @@ export function createDiffySimulation(batches, bounds, parts) {
 // The differential swerve module on its own (the desk's, holonomic.js): its run takes each way the
 // rings can turn in turn, the view in on its gears and wheel and the rest gone clear. Turning against
 // each other they spin the wheel while the pod holds; together they steer the pod while the wheel
-// holds; one alone, the other held, does both at once. Then it opens into its parts and closes.
+// holds; one alone, the other held, does both at once. It is never opened into its parts.
 // `tour(t)` poses `m` and `shot` and gives the phase and how far the module is opened.
 export function diffyPodTour(m, shot) {
     const ramp = T.MathUtils.smootherstep;
@@ -92,7 +92,7 @@ export function diffyPodTour(m, shot) {
     const focus = new Set([...m.gears, ...m.axleParts]);
     const box = [...focus].reduce((b, piece) => b.union(piece.box), new T.Box3());
     const view = m.axleAxis.clone().add(up.clone().multiplyScalar(.75)).add(m.axis.clone().cross(m.axleAxis).multiplyScalar(.55)).normalize();
-    const STEPS = [[0, 5, 'diffDrive'], [5, 9.5, 'diffSteer'], [9.5, 14, 'diffBoth'], [14, 16.2, 'explode'], [16.2, 18.4, 'assemble']];
+    const STEPS = [[0, 5, 'diffDrive'], [5, 9.5, 'diffSteer'], [9.5, 14, 'diffBoth'], [14, 15.4, 'diffBack']];
     function tour(t) {
         const [from, to, what] = STEPS.find(([, end]) => t < end) || STEPS[STEPS.length - 1];
         const u = T.MathUtils.clamp((t - from) / (to - from), 0, 1), e = ease(u);
@@ -103,13 +103,13 @@ export function diffyPodTour(m, shot) {
         if (what === 'diffBoth') { angle = Math.PI / 2 * Math.sin(Math.PI * e); spin += angle / m.ringRatio; }
         m.angle = angle; m.spin = spin;
         m.transmission();
-        shot.detail = ramp(t, 0, 1.3) * (1 - ramp(t, 13, 14.2));
-        shot.wheel = 1; shot.overview = ramp(t, 13.6, 15) * (1 - ramp(t, 16.6, 18.4));
+        // In on the gears, and back out to the whole pod at the end.
+        shot.detail = ramp(t, 0, 1.3) * (1 - ramp(t, 13.8, 15.4));
+        shot.wheel = 1; shot.overview = 0;
         shot.underside = shot.detail; shot.direction = view;
         shot.box = box;
         shot.parts = shot.detail > .45 ? focus : null;
-        const open = what === 'explode' ? e : what === 'assemble' ? 1 - e : 0;
-        return {phase: what, open};
+        return {phase: what === 'diffBack' ? 'diffBoth' : what, open: 0};
     }
     tour.duration = STEPS[STEPS.length - 1][1];
     return tour;

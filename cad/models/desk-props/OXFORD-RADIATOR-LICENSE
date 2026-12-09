@@ -1,0 +1,11 @@
+oxford-radiator.glb
+
+"Oxford cast iron radiator (larger version 710)" by termagroup
+https://sketchfab.com/3d-models/oxford-cast-iron-radiator-larger-version-710-a4f26ae256ff4befad98c0eb6cac1804
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes made: the wall piece was removed, the mesh was decimated to about 34k triangles, ambient
+occlusion was baked into the base colour, textures were resized to 1024 px and stored as WebP, the
+geometry was meshopt-compressed, and the room scales it to 0.47 m long and 8 cm deep.

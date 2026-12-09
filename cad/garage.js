@@ -113,12 +113,25 @@ function reflection() {
     return cube;
 }
 
+// What the garage's robots reflect: its brick gone dim, the shelf and ceiling lights as bright strips
+// (as the desk's robots reflect softboxes, trainui-room.js `robotReflection`), so blasted aluminium
+// reads silver, as in the mecanum's photo, not the dark brown-grey of the garage's own `reflection`.
+function robotReflection() {
+    const S = 128, face = (...strips) => { const c = canvas(S, S), k = c.getContext('2d'); k.fillStyle = '#1e1511'; k.fillRect(0, 0, S, S);
+        for (const [x, y, w, h, tone] of strips) { k.fillStyle = tone; k.fillRect(x * S, y * S, w * S, h * S); } return c; };
+    const cube = new T.CubeTexture([face([.38, .05, .16, .8, '#fff4e4']), face([.45, .1, .12, .75, '#e8dccb']),
+        face([.15, .15, .7, .7, '#ffffff']), face([0, 0, 1, 1, '#2a2826']), face([.05, .55, .9, .12, '#c8bfb4']), face([.3, .12, .4, .45, '#6a5248'])]);
+    cube.colorSpace = T.SRGBColorSpace; cube.needsUpdate = true;
+    return cube;
+}
+
 // The garage's scene and, once its robots are in, what a click picks: {id, about, viewer, box, object};
 // the doorway back's box, and `view(camera)`, the whole garage's view.
 export async function garage(loader, revision) {
     const scene = new T.Scene();
     scene.background = new T.Color(0x070707);
     const env = reflection();
+    let robotEnv;
     const add = (geometry, material, x, y, z, parent = scene) => {
         const mesh = new T.Mesh(geometry, material); mesh.position.set(x, y, z);
         mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -249,7 +262,7 @@ export async function garage(loader, revision) {
         const [x, z, turn] = entry.at;
         // A chassis stood as the floor's robots are, ready for its simulation and the field.
         if (entry.sim) {
-            const item = await standRobot(entry, loaded[i], null, env), holder = item.object;
+            const item = await standRobot(entry, loaded[i], null, robotEnv ??= robotReflection()), holder = item.object;
             holder.position.set(sx + x, levels[entry.on] + .001, sz + z * sd / 2); holder.rotation.y = turn;
             holder.traverse(node => { if (node.isMesh) node.castShadow = true; });
             scene.add(holder); holder.updateMatrixWorld(true);

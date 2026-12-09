@@ -14,6 +14,8 @@ import { ConvexHull } from './vendor/math/ConvexHull.js';
 import { realistic } from './finish.js';
 import { seatKiwiBearings } from './kiwi-bearings.js';
 import { solidGeometries } from './drivetrain.js';
+import { quick } from './quick-pick.js';
+import { roomBake } from './room-bake.js';
 
 // One wall of the workroom, a long desk along three quarters of it with the projects on it: TrainUI
 // XL hung above the right end, the Mini, Star on its stand, the camera and both MotionModules on
@@ -65,10 +67,11 @@ const DESK_BACK = .02, laneZ = id => .006 + LANES[id] * .007;
 // The whole desk from in front of it, fitted to the view: where the outer view stands and looks. Its
 // whole length and from the floor (the robots under it, floor-robots.js) to the photos over it.
 export function overview(camera) {
-    // Nearly square on to the desk, it and the robots under it filling the view, the garage door in the
-    // right wall beside it.
-    const target = new T.Vector3(.07, .66, .35), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const away = Math.max(1.16 / (reach * camera.aspect), .88 / reach);
+    // Nearly square on to the desk, close in on it: it and the robots under it filling the view's height, the photos
+    // over it cut, the garage door in the right wall at the view's edge. A narrow view still takes the desk's whole
+    // length (the first term), its front corners standing wider than its middle.
+    const target = new T.Vector3(.07, .61, .35), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const away = Math.max(1.16 / (reach * camera.aspect), .66 / reach);
     // From above the desk, looking down on it: the desk's feet at the bottom of the view, the TrainUI
     // on the wall about the top and the window cut across its middle, the floor lamp out of view.
     const eye = target.clone().add(new T.Vector3(-.26, .32, 1).normalize().multiplyScalar(away));
@@ -146,16 +149,24 @@ function plugIn(scene, at, into, colour = CABLE) {
 function windowJoinery(scene) {
     const [X0, X1, Z0, Z1] = OPENING, WX = (X0 + X1) / 2, WZ = (Z0 + Z1) / 2, OUT = .3, MEET = WZ + .01;
     const parts = new Map();
-    const put = (material, geometry) => { if (!parts.has(material)) parts.set(material, []); parts.get(material).push(geometry.toNonIndexed()); };
+    const put = (material, geometry) => {
+        if (!parts.has(material)) parts.set(material, []);
+        const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+        parts.get(material).push(material === paint ? worldUV(flat, .4, undefined, true) : flat);   // the paint's brush strokes along each piece
+    };
     const box = (material, x0, x1, d0, d1, z0, z1) => put(material, new T.BoxGeometry(x1 - x0, z1 - z0, d1 - d0).translate((x0 + x1) / 2, (z0 + z1) / 2, -(d0 + d1) / 2));
-    const paint = new T.MeshStandardMaterial({color: 0xf1e9dc, roughness: .32});
+    // Old gloss paint, baked in Cycles (cad/blender/bake-surfaces.py --piece window): orange peel, brush strokes, a 0.4 m tile.
+    const paint = new T.MeshStandardMaterial({color: 0xf1e9dc, roughness: .32}); surface(paint, 'paint');
     const brick = new T.MeshStandardMaterial({color: 0x56291e, roughness: .85});
     const stone = new T.MeshStandardMaterial({color: 0xb8b0a0, roughness: .8});
     // No environment map in the room: brass is kept only part metal, so it still has a colour.
     const brass = new T.MeshStandardMaterial({color: 0xf2b45e, roughness: .3, metalness: .2});
-    const bronze = new T.MeshStandardMaterial({color: 0x2a2420, roughness: .4, metalness: .5});
-    // The glass adds only what it reflects, the lamps' highlights, over the city behind it.
+    // Aged bronze, brushed along the rod, darker patina where hands don't reach (bake-surfaces.py --piece drapes).
+    const bronze = new T.MeshStandardMaterial({color: 0x2a2420, roughness: .4, metalness: .5}); surface(bronze, 'brushed');
+    // The glass adds only what it reflects, the lamps' highlights, over the city behind it; a few wipes and a
+    // hand's prints by the lifts scatter them (bake-surfaces.py --piece window), laid once over each sash's glass.
     const glass = new T.MeshStandardMaterial({color: 0x000000, roughness: .06, transparent: true, blending: T.AdditiveBlending, depthWrite: false});
+    texture('textures/glass-roughness.jpg', map => { map.anisotropy = 8; glass.roughnessMap = map; glass.roughness = 1; glass.needsUpdate = true; });
 
     // Outside: the brick face and the reveal's sides, the limestone sill; inside the frame, plaster.
     box(brick, X0 - 2, X0, OUT, OUT + .02, Z0 - 2, Z1 + 2); box(brick, X1, X1 + 2, OUT, OUT + .02, Z0 - 2, Z1 + 2);
@@ -177,7 +188,13 @@ function windowJoinery(scene) {
         box(paint, xa, xb, -.016, 0, Z0, Z1 + C); box(paint, ea, eb, -.026, 0, Z0, Z1 + C + .018);
     }
     box(paint, X0 - C, X1 + C, -.016, 0, Z1, Z1 + C); box(paint, X0 - C, X1 + C, -.028, 0, Z1 + C, Z1 + C + .018);
-    box(paint, X0 - C - .03, X1 + C + .03, -.095, .034, Z0 - .026, Z0); box(paint, X0 - C, X1 + C, -.018, 0, Z0 - .12, Z0 - .026);
+    // The stool, its paint worn as one piece (bake-surfaces.py --piece window, sill): its maps span it once,
+    // u along it, v = 0 at the front edge and running back across the top, and down over the nose in front.
+    const sill = new T.MeshStandardMaterial({color: 0xf1e9dc, roughness: .32}); surface(sill, 'sill');
+    const SL = X0 - C - .03, SW = X1 - X0 + 2 * C + .06, SF = .095, SD = .129;
+    const stool = new T.BoxGeometry(SW, .026, SD).translate(SL + SW / 2, Z0 - .013, SF - SD / 2), sp = stool.attributes.position, sn = stool.attributes.normal;
+    for (let i = 0; i < sp.count; i++) stool.attributes.uv.setXY(i, (sp.getX(i) - SL) / SW, sn.getZ(i) > .5 ? (Z0 - sp.getY(i)) / SD : (SF - sp.getZ(i)) / SD);
+    put(sill, stool); box(paint, X0 - C, X1 + C, -.018, 0, Z0 - .12, Z0 - .026);
     // A sash: stiles, rails, muntins and its glass; rows are the horizontal muntins' heights.
     const sash = (d0, d1, za, zb, top, bottom, rows) => {
         const xa = X0 + .032, xb = X1 - .032, mid = (xa + xb) / 2;
@@ -199,7 +216,10 @@ function windowJoinery(scene) {
 
     // The curtain rod, its brackets, finials and rings.
     const ROD_Z = Z1 + .1, ROD_D = -.12;
-    put(bronze, new T.CylinderGeometry(.008, .008, X1 - X0 + .4, 16).rotateZ(Math.PI / 2).translate(WX, ROD_Z, -ROD_D));
+    const rod = new T.CylinderGeometry(.008, .008, X1 - X0 + .4, 16), ruv = rod.attributes.uv;
+    // Its map along the rod (u), a tile every 0.6 m, and round it a quarter of a tile: the brushing runs its length.
+    for (let i = 0; i < ruv.count; i++) ruv.setXY(i, ruv.getY(i) * (X1 - X0 + .4) / .6, ruv.getX(i) * .25);
+    put(bronze, rod.rotateZ(Math.PI / 2).translate(WX, ROD_Z, -ROD_D));
     for (const x of [X0 - .21, X1 + .21]) put(bronze, new T.SphereGeometry(.018, 16, 10).translate(x, ROD_Z, -ROD_D));
     for (const x of [X0 - .15, X1 + .15]) box(bronze, x - .006, x + .006, ROD_D, 0, ROD_Z - .006, ROD_Z + .006);
     for (const xc of [X0 - .08, X1 + .08]) for (let k = 0; k < 9; k++) put(bronze, new T.TorusGeometry(.011, .0018, 6, 16).rotateY(Math.PI / 2).translate(xc - .08 + k * .02, ROD_Z, -ROD_D));
@@ -212,23 +232,42 @@ function windowJoinery(scene) {
 
     // The sheers: gathered voile panels, their folds wandering and opening toward the hem, about
     // a little see-through.
-    const sheer = new T.MeshStandardMaterial({color: 0xd6bfa8, roughness: .9, transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false});
+    // A faint warm glow of its own: light caught in the cloth, so the folds read as cloth from across the room.
+    const sheer = new T.MeshPhysicalMaterial({color: 0xdcc8b2, roughness: .85, sheen: .5, sheenColor: 0xfff0dc, sheenRoughness: .7,
+        emissive: 0x241c14, transparent: true, opacity: .58, side: T.DoubleSide, depthWrite: false, vertexColors: true});
+    // Its weave baked in Cycles (bake-surfaces.py --piece drapes, a 0.1 m tile): slubbed yarns as colour, relief and
+    // a see-through mask averaging .6, the opacity raised to match so the cloth as a whole stays .58.
+    surface(sheer, 'voile', .5);
+    texture('textures/voile-alpha.jpg', map => { map.wrapS = map.wrapT = T.RepeatWrapping; sheer.alphaMap = map; sheer.opacity = .58 / .6; sheer.needsUpdate = true; });
     let seed = 1859; const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (const [xc, side] of [[X0 - .08, -1], [X1 + .08, 1]]) {
         const NU = 90, NV = 120, top = ROD_Z - .012, bottom = Z0 - .09, phase = [0, 1, 2, 3].map(() => rand() * 6.28);
-        const cloth = new T.PlaneGeometry(1, 1, NU, NV), at = cloth.attributes.position;
+        const cloth = new T.PlaneGeometry(1, 1, NU, NV), at = cloth.attributes.position, shade = new Float32Array(at.count * 3);
+        // Gathered, not pleated: folds of their own widths (about 6-9 cm at the rod, to 7-12 cm at the hem) and
+        // depths, each blending into the next.
+        const folds = [];
+        for (let u = -.1; folds.length < 2 || folds.at(-1)[0] < 1.02; u += .32 + rand() * .23) folds.push([u, .45 + rand() * .85]);
+        const gathered = u => {
+            let k = 0; while (k < folds.length - 2 && folds[k + 1][0] <= u) k++;
+            const [u0, a0] = folds[k], [u1, a1] = folds[k + 1], p = (u - u0) / (u1 - u0), s = p * p * (3 - 2 * p);
+            return Math.cos(2 * Math.PI * p) * (a0 + (a1 - a0) * s);
+        };
         for (let j = 0, v = 0; j <= NV; j++) {
-            const t = j / NV, z = top + (bottom - top) * t, width = .17 + .05 * t ** 1.5, amp = .011 + .012 * t;
+            const t = j / NV, z = top + (bottom - top) * t, width = .17 + .05 * t ** 1.5, amp = .008 + .012 * t;
             const drift = .5 * Math.sin(t * 2.2 + phase[0]) + .3 * Math.sin(t * 5.1 + phase[1]);
             for (let i = 0; i <= NU; i++, v++) {
-                const u = i / NU, fold = Math.sin(u * 2 * Math.PI * 7 + drift) + .35 * Math.sin(u * 2 * Math.PI * 13 + phase[2] + t * 3);
+                // The folds wander a little sideways as they fall, and swell and slacken down the drop.
+                const u = i / NU, fold = gathered(u + .03 * drift) * (1 + .25 * Math.sin(t * 4.3 + u * 7 + phase[2])) + .1 * Math.sin(u * 2 * Math.PI * 2.3 + phase[3] + t * 2.1);
+                shade.fill(.9 + .1 * Math.min(1, Math.max(0, (fold + 1.3) / 2.6)), v * 3, v * 3 + 3);   // the deep troughs a little darker
                 // ...and falling forward toward the hem, out over the stool (to 0.095 m) rather than through it
                 let d = ROD_D + .004 + amp * fold + .006 * Math.sin(u * 3.1 + phase[3]) - .004 * t - .03 * t * t;
                 if (t < .03) d += .006 * Math.sin(u * 2 * Math.PI * 14);   // ruffled where the rings gather it
                 at.setXYZ(v, xc + (u - .5) * width + side * .015 * t * t, z, -d);
             }
         }
-        cloth.computeVertexNormals();
+        // The weave at its own size: the cloth, gathered, is about twice the width it hangs in.
+        const uv = cloth.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * (.2 / .1), uv.getY(i) * (top - bottom) / .1);
+        cloth.computeVertexNormals(); cloth.setAttribute('color', new T.BufferAttribute(shade, 3));
         const panel = new T.Mesh(cloth, sheer);
         panel.receiveShadow = true;
         scene.add(panel);
@@ -238,7 +277,45 @@ function windowJoinery(scene) {
 // What the room is still loading (its photos, posters, book covers, shelf props): `warm` waits for it,
 // so none of it lands while the view is gliding in.
 const settling = [];
-const texture = (src, onLoad) => settling.push(new T.TextureLoader().loadAsync(src).then(onLoad).catch(() => {}));
+// A map asked for twice is loaded once, its texture shared (one copy on the graphics card).
+const loading = new Map();
+// A phone's light room (`LITE`) draws a picture at most 1024 px across: the portfolio's photos, about
+// 1600 x 1200, took about 10 MB each of a phone's graphics memory at full size.
+const liteSized = map => {
+    const {image} = map, scale = LITE ? 1024 / Math.max(image.width, image.height) : 1;
+    if (!(scale < 1)) return map;
+    const canvas = Object.assign(document.createElement('canvas'), {width: Math.round(image.width * scale), height: Math.round(image.height * scale)});
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    map.image = canvas; return map;
+};
+const texture = (src, onLoad) => {
+    if (!loading.has(src)) loading.set(src, new T.TextureLoader().loadAsync(src).then(liteSized));
+    settling.push(loading.get(src).then(onLoad).catch(() => {}));
+};
+// A baked surface's colour, roughness and normal maps (textures/<name>-*.jpg) on a material, repeating.
+const surface = (material, name, normalScale = 1, tint = 0xffffff) => {
+    for (const [kind, slot] of [['color', 'map'], ['roughness', 'roughnessMap'], ['normal', 'normalMap']]) texture(`textures/${name}-${kind}.jpg`, map => {
+        if (slot === 'map') { map.colorSpace = T.SRGBColorSpace; material.color.set(tint); }
+        if (slot === 'roughnessMap') material.roughness = 1;
+        if (slot === 'normalMap') material.normalScale.setScalar(normalScale);
+        map.anisotropy = 8; map.wrapS = map.wrapT = T.RepeatWrapping;
+        material[slot] = map; material.needsUpdate = true;
+    });
+};
+// UVs from a piece's place in the room, a map's repeat every `tile` metres, so the pieces of one surface
+// run on into each other. `along`: u along each face's longer side (the grain of painted wood); else u
+// runs across and v up (a wall).
+const worldUV = (geometry, tile, at = [0, 0, 0], along = false) => {
+    geometry.computeBoundingBox(); const size = geometry.boundingBox.getSize(new T.Vector3()).toArray();
+    const p = geometry.attributes.position, n = geometry.attributes.normal, uv = geometry.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+        const nn = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs), k = nn.indexOf(Math.max(...nn));
+        let [a, b] = k === 0 ? [2, 1] : k === 1 ? [0, 2] : [0, 1];
+        if (along && size[b] > size[a]) [a, b] = [b, a];
+        uv.setXY(i, (p.getComponent(i, a) + at[a]) / tile, (p.getComponent(i, b) + at[b]) / tile);
+    }
+    uv.needsUpdate = true; return geometry;
+};
 export function room(scene) {
     const add = (geometry, material, x, y, z, ry = 0) => {
         const mesh = new T.Mesh(geometry, material);
@@ -249,12 +326,13 @@ export function room(scene) {
     // The room as a cutaway, a box cut open to the front: the back wall, the left and right walls,
     // the floor, each a thick slab whose cut edges show cream, as in a diorama. The walls are
     // smooth plaster painted a plain, faintly warm matte white, as in a modern empty apartment.
-    const wall = new T.MeshStandardMaterial({color: 0xefeee9, roughness: .9});
+    // Its paint baked in Cycles (cad/blender/bake-surfaces.py --piece walls): roller stipple and laps, faint trowel waves, a 1 m tile.
+    const wall = new T.MeshStandardMaterial({color: 0xefeee9, roughness: .9}); surface(wall, 'plaster');
     const cut = new T.MeshStandardMaterial({color: 0xe9dcc8, roughness: .8});
     // The skirting boards are warm medium oak.
     const skirting = new T.MeshStandardMaterial({color: 0x9a6b3f, roughness: .6});
     const HIGH = 2.4 - DROP, THICK = .08, LEFT = -WALL / 2, FLOOR = ROOM_FRONT;
-    const slab = (w, h, d, x, y, z) => add(new T.BoxGeometry(w, h, d), [cut, cut, cut, cut, cut, cut], x, y, z);
+    const slab = (w, h, d, x, y, z) => add(worldUV(new T.BoxGeometry(w, h, d), 1, [x, y, z]), [cut, cut, cut, cut, cut, cut], x, y, z);
     // The back wall is the same plain white plaster as the side walls, in four pieces round the
     // window's opening (OPENING: x, y from and to).
     const [X0, X1, Y0, Y1] = OPENING;
@@ -275,31 +353,29 @@ export function room(scene) {
     const plaster = wall, ceiling = new T.MeshStandardMaterial({color: 0xe9e2d6, roughness: .9});
     for (const [w, h, d, x, y, z] of [[RIGHT - LEFT + THICK * 2, HIGH, THICK, (LEFT + RIGHT) / 2, HIGH / 2, FLOOR + RUN + THICK / 2],
         [RIGHT - LEFT + THICK * 2, THICK, FLOOR + RUN + THICK * 2, (LEFT + RIGHT) / 2, HIGH + THICK / 2, (FLOOR + RUN) / 2]]) {
-        const closed = add(new T.BoxGeometry(w, h, d), h === THICK ? ceiling : plaster, x, y, z);
+        const closed = add(worldUV(new T.BoxGeometry(w, h, d), 1, [x, y, z]), h === THICK ? ceiling : plaster, x, y, z);
         closed.castShadow = false; closed.layers.set(LENS_ONLY);
     }
-    // The floor: oak laid in herringbone, a slab under it cut cream along its front and right.
-    // Drawn turned 45°, so the pattern's two repeats fall on the canvas's axes and it tiles.
-    const boards = Object.assign(document.createElement('canvas'), {width: 512, height: 512});
-    const f = boards.getContext('2d'), PW = 32 / Math.SQRT2, PL = 4 * PW;
-    f.fillStyle = '#3a2214'; f.fillRect(0, 0, 512, 512);
-    f.rotate(-Math.PI / 4);
-    for (let n = -40; n < 40; n++) for (let s = -8; s < 8; s++) for (const upright of [0, 1]) {
-        const x = n * PW + s * PL, y = n * PW - s * PL + upright * PW, tone = 96 + (((n % 16 + 16) * 7 + (s % 4 + 4) * 5 + upright * 3) % 8) * 6;
-        const [w, h] = upright ? [PW, PL] : [PL, PW];
-        f.fillStyle = `rgb(${tone + 34},${tone - 4},${tone - 40})`; f.fillRect(x + .8, y + .8, w - 1.6, h - 1.6);
-        f.fillStyle = 'rgba(60,30,15,.12)';
-        for (let line = 1; line < 4; line++) upright ? f.fillRect(x + line * PW / 4, y + 1, .7, h - 2) : f.fillRect(x + 1, y + line * PW / 4, w - 2, .7);
-    }
-    const oak = new T.CanvasTexture(boards); oak.colorSpace = T.SRGBColorSpace; oak.anisotropy = 8; oak.wrapS = oak.wrapT = T.RepeatWrapping; oak.repeat.set(1.32 * (RIGHT - LEFT + THICK) / (WALL + THICK), 1.06);
+    // The floor: oak laid in herringbone, 7 x 28 cm boards baked in Cycles (cad/blender/bake-oak.py:
+    // colour, roughness and normal, the tile 1.58 m square), a slab under it cut cream along its front and right.
+    const OAK = [1.32 * (RIGHT - LEFT + THICK) / (WALL + THICK), 1.06];
+    const oak = new T.MeshStandardMaterial({color: 0x6b4630, roughness: .5}), runOak = oak.clone();
+    for (const [name, slot] of [['color', 'map'], ['roughness', 'roughnessMap'], ['normal', 'normalMap']]) texture(`textures/floor-oak-${name}.jpg`, map => {
+        if (slot === 'map') { map.colorSpace = T.SRGBColorSpace; oak.color.set(0xffffff); runOak.color.set(0xffffff); }
+        if (slot === 'roughnessMap') oak.roughness = runOak.roughness = 1;
+        map.anisotropy = 8; map.wrapS = map.wrapT = T.RepeatWrapping;
+        // The floor past the open front (RUN) carries on the same boards.
+        for (const [m, ry] of [[oak, OAK[1]], [runOak, OAK[1] * RUN / (FLOOR + THICK)]]) {
+            const t = map.clone(); t.repeat.set(OAK[0], ry); t.needsUpdate = true; m[slot] = t; m.needsUpdate = true;
+        }
+    });
     const floor = slab(RIGHT - LEFT + THICK, THICK, FLOOR + THICK, (LEFT - THICK + RIGHT) / 2, -THICK / 2, FLOOR / 2 - THICK / 2);
-    floor.material = [cut, cut, new T.MeshStandardMaterial({map: oak, roughness: .55}), cut, cut, cut]; floor.castShadow = false;
+    floor.material = [cut, cut, oak, cut, cut, cut]; floor.castShadow = false;
     // The walls, floor and skirting run on past the open front (RUN) on the lens's layer, as the front wall and ceiling are.
     const lens = mesh => { mesh.castShadow = false; mesh.layers.set(LENS_ONLY); return mesh; };
     lens(slab(THICK, HIGH, RUN, LEFT - THICK / 2, HIGH / 2, FLOOR + RUN / 2)).material = [wall, cut, cut, cut, cut, cut];
     lens(slab(THICK, HIGH, RUN, RIGHT + THICK / 2, HIGH / 2, FLOOR + RUN / 2)).material = [cut, wall, cut, cut, cut, cut];
-    const runOak = oak.clone(); runOak.repeat.set(oak.repeat.x, oak.repeat.y * RUN / (FLOOR + THICK)); runOak.needsUpdate = true;
-    lens(slab(RIGHT - LEFT + THICK, THICK, RUN, (LEFT - THICK + RIGHT) / 2, -THICK / 2, FLOOR + RUN / 2)).material = [cut, cut, new T.MeshStandardMaterial({map: runOak, roughness: .55}), cut, cut, cut];
+    lens(slab(RIGHT - LEFT + THICK, THICK, RUN, (LEFT - THICK + RIGHT) / 2, -THICK / 2, FLOOR + RUN / 2)).material = [cut, cut, runOak, cut, cut, cut];
     for (const x of [LEFT + .007, RIGHT - .007]) lens(add(new T.BoxGeometry(.014, .13, RUN), skirting, x, .065, FLOOR + RUN / 2));
     // Tall oak skirting along both walls, a cap on it, and crown moulding stepped out under the
     // ceiling line, painted white like the walls.
@@ -311,33 +387,30 @@ export function room(scene) {
         for (const [z0, z1] of y < 1 ? [[0, DOOR.z0 - .09], [DOOR.z1 + .09, FLOOR]] : [[0, FLOOR]]) add(new T.BoxGeometry(deep, high, z1 - z0), trim, RIGHT - deep / 2, y, (z0 + z1) / 2).castShadow = false;
     }
 
-    // The desk: a dark walnut top on two end panels and a back panel.
-    const grain = Object.assign(document.createElement('canvas'), {width: 1024, height: 256});
-    const g = grain.getContext('2d');
-    g.fillStyle = '#3b2519'; g.fillRect(0, 0, 1024, 256);
-    for (let i = 0; i < 160; i++) {
-        g.strokeStyle = `rgba(${i % 3 ? '20,10,5' : '90,55,35'},${.12 + (i * 37 % 10) / 50})`; g.lineWidth = 1 + i % 3;
-        g.beginPath(); const y = (i * 53) % 256;
-        for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x * .006 + i) * 6 + Math.sin(x * .021 + i * 3) * 2);
-        g.stroke();
+    // The desk: a dark walnut top on two end panels and a back panel. The walnut is a glued-up panel of
+    // three boards, baked in Blender (cad/blender/bake-desk-mat.py: worn along its edges, scratched, a ring, dents) to colour, roughness and normal maps,
+    // under a thin satin lacquer; the top's edges and corners are eased.
+    const wood = new T.MeshPhysicalMaterial({color: 0x3b2519, roughness: .42, clearcoat: .3, clearcoatRoughness: .3});
+    texture('textures/desk-walnut-color.jpg', map => { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; wood.map = map; wood.color.set(0xffffff); wood.needsUpdate = true; });
+    texture('textures/desk-walnut-roughness.jpg', map => { wood.roughnessMap = map; wood.roughness = 1; wood.needsUpdate = true; });
+    texture('textures/desk-walnut-normal.jpg', map => { wood.normalMap = map; wood.normalScale.setScalar(.5); wood.needsUpdate = true; });
+    {
+        const W = DESK.width, D = DESK.depth - DESK_BACK, ease = .003, r = .008, x = W / 2, z = D / 2, outline = new T.Shape();
+        outline.moveTo(-x + r, -z); outline.lineTo(x - r, -z); outline.quadraticCurveTo(x, -z, x, -z + r); outline.lineTo(x, z - r); outline.quadraticCurveTo(x, z, x - r, z);
+        outline.lineTo(-x + r, z); outline.quadraticCurveTo(-x, z, -x, z - r); outline.lineTo(-x, -z + r); outline.quadraticCurveTo(-x, -z, -x + r, -z);
+        const top = new T.ExtrudeGeometry(outline, {depth: .04 - 2 * ease, bevelThickness: ease, bevelSize: ease, bevelSegments: 3, curveSegments: 4}).rotateX(-Math.PI / 2).translate(0, ease, 0);
+        // The maps laid flat over the whole top, the grain along the desk.
+        const at = top.attributes.position, uv = top.attributes.uv;
+        for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / W + .5, .5 - at.getZ(i) / D);
+        add(top, wood, 0, DESK_TOP - .04, (DESK.depth + DESK_BACK) / 2);
     }
-    const woodMap = new T.CanvasTexture(grain); woodMap.colorSpace = T.SRGBColorSpace; woodMap.anisotropy = 8;
-    const wood = new T.MeshStandardMaterial({map: woodMap, roughness: .42});
-    add(new T.BoxGeometry(DESK.width, .04, DESK.depth - DESK_BACK), wood, 0, DESK_TOP - .02, (DESK.depth + DESK_BACK) / 2);
     for (const x of [-DESK.width / 2 + .02, DESK.width / 2 - .02]) add(new T.BoxGeometry(.04, DESK_TOP - .04, DESK.depth - .04), wood, x, (DESK_TOP - .04) / 2, DESK.depth / 2);
     // The modesty panel keeps clear of the floor (0.2 m) for the robots' backs under it.
     add(new T.BoxGeometry(DESK.width - .08, DESK_TOP - .25, .02), wood, 0, (DESK_TOP + .15) / 2, .04);
-    // A green cutting mat under the small projects, its grid in fine lines.
-    const grid = Object.assign(document.createElement('canvas'), {width: 512, height: 256});
-    const m = grid.getContext('2d');
-    m.fillStyle = '#21563a'; m.fillRect(0, 0, 512, 256);
-    for (let i = 0; i <= 64; i++) {
-        m.strokeStyle = i % 8 ? 'rgba(200,230,210,.18)' : 'rgba(220,240,225,.4)'; m.lineWidth = i % 8 ? 1 : 1.5;
-        m.beginPath(); m.moveTo(i * 8, 0); m.lineTo(i * 8, 256); m.stroke();
-        if (i <= 32) { m.beginPath(); m.moveTo(0, i * 8); m.lineTo(512, i * 8); m.stroke(); }
-    }
-    const matMap = new T.CanvasTexture(grid); matMap.colorSpace = T.SRGBColorSpace; matMap.anisotropy = 8;
-    add(new T.BoxGeometry(1.22, MAT, .46), new T.MeshStandardMaterial({map: matMap, roughness: .85}), -.04, DESK_TOP + MAT / 2, .35);
+    // A green cutting mat under the small projects, baked in Cycles with the desk (cad/blender/bake-desk-mat.py):
+    // its printed grid and rulers, knife cuts, flux stains and burns, its maps over its whole top.
+    const cutting = new T.MeshStandardMaterial({color: 0x21563a, roughness: .85}); surface(cutting, 'mat');
+    add(new T.BoxGeometry(1.22, MAT, .46), cutting, -.04, DESK_TOP + MAT / 2, .35);
 
     // A tall pre-war window in the middle of the wall, double-hung, looking out over Central Park
     // under the park's sky as it is now (nyc-window.js), with sheer curtains on rings.
@@ -347,9 +420,9 @@ export function room(scene) {
     // The desk lamp at the right end, its foot against the desk's edge, leaning over and shining
     // down on all the projects (deskLamp).
     // The lamp at the desk's back left (on the right it stood in front of the TrainUI), its foot (0.088 m
-    // round) to the desk's left edge and forward of the sheers, so it stands clear in front of them; it
-    // lights the cutting mat down its middle.
-    deskLamp(scene, new T.Vector3(-DESK.width / 2 + .088, DESK_TOP, .2), new T.Vector3(-.04, DESK_TOP + MAT, .35));
+    // round) to the desk's left edge and forward of the sheers, far enough that its shade (which leans back
+    // over the foot) clears their folds too; it lights the cutting mat down its middle.
+    deskLamp(scene, new T.Vector3(-DESK.width / 2 + .088, DESK_TOP, .27), new T.Vector3(-.04, DESK_TOP + MAT, .35));
     // The laptop at the desk's right end, off the mat and clear of the Mini's motors, square to the desk.
     const laptop = deskLaptop(scene, new T.Vector3(.724, DESK_TOP, .3), 0);
     // A soft warm fill so the walls and the desk's far end never fall to black, low enough that the
@@ -366,6 +439,8 @@ export function room(scene) {
     rightWall(scene, add, pics);
 
     pinBoard(scene, pics);
+    // The light bouncing round the room, baked (room-bake.js): laid on the shell as it is found.
+    roomBake(scene);
     return Object.assign(() => {}, {door, laptop, pics});
 }
 
@@ -388,22 +463,22 @@ const roundedRect = (w, h, r, shape = new T.Shape()) => {
 // The pin board over the Mini's shelf: a deep, round-cornered frame of pale oak round a field of woven
 // cane, the projects' photos pinned to it with wooden push pins, each a little askew, in loose rows.
 function pinBoard(scene, pics) {
-    const B = {x0: .22, x1: .9, y0: 1.08, y1: 1.66}, w = B.x1 - B.x0, h = B.y1 - B.y0, rim = .032;
+    // From x 0.3: the right sheer, hanging 0.12 m off the wall, reaches about 0.275 on it as the room's first view sees it.
+    const B = {x0: .3, x1: .94, y0: 1.08, y1: 1.66}, w = B.x1 - B.x0, h = B.y1 - B.y0, rim = .032;
     const board = new T.Group(); board.position.set((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, 0); scene.add(board);
     const oak = new T.MeshStandardMaterial({color: 0xbd8a57, roughness: .5});
     const ring = roundedRect(w, h, .07); ring.holes.push(roundedRect(w - 2 * rim, h - 2 * rim, .045, new T.Path()));
     const frame = new T.Mesh(new T.ExtrudeGeometry(ring, {depth: .016, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelSegments: 4, curveSegments: 14}), oak);
     frame.position.z = .008; frame.castShadow = frame.receiveShadow = true; board.add(frame);
-    // The cane: strands over and under in a fine grid, pale light showing through the gaps.
-    const S = 64, c = Object.assign(document.createElement('canvas'), {width: S, height: S}), g = c.getContext('2d');
-    g.fillStyle = '#efe2c8'; g.fillRect(0, 0, S, S);
-    for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) {
-        const x = k * 16, y = j * 16, over = (k + j) % 2;
-        g.fillStyle = over ? '#a8743f' : '#8f5e31'; g.fillRect(x + 1, y + 4, 14, 8);
-        g.fillStyle = over ? '#8f5e31' : '#b07c45'; g.fillRect(x + 4, y + 1, 8, 14);
-    }
-    const weave = new T.CanvasTexture(c); weave.colorSpace = T.SRGBColorSpace; weave.wrapS = weave.wrapT = T.RepeatWrapping; weave.repeat.set(1 / .016, 1 / .016); weave.anisotropy = 8;
-    const field = new T.Mesh(new T.ShapeGeometry(roundedRect(w - 2 * rim + .01, h - 2 * rim + .01, .05), 12), new T.MeshStandardMaterial({map: weave, roughness: .85}));
+    // The cane: open seven-step webbing in half-inch mesh, flat satin strands in pairs up and across and
+    // single along both diagonals, octagonal holes onto the dark backing, baked to a 76.8 mm tile
+    // (cad/blender/bake-cane.py). Its UVs are the board's metres.
+    const cane = new T.MeshStandardMaterial({color: 0xb08050, roughness: .6});
+    const tile = map => { map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(1 / .0768, 1 / .0768); map.anisotropy = 8; return map; };
+    texture('textures/cane-color.jpg', map => { map.colorSpace = T.SRGBColorSpace; cane.map = tile(map); cane.color.set(0xffffff); cane.needsUpdate = true; });
+    texture('textures/cane-roughness.jpg', map => { cane.roughnessMap = tile(map); cane.roughness = 1; cane.needsUpdate = true; });
+    texture('textures/cane-normal.jpg', map => { cane.normalMap = tile(map); cane.needsUpdate = true; });
+    const field = new T.Mesh(new T.ShapeGeometry(roundedRect(w - 2 * rim + .01, h - 2 * rim + .01, .05), 12), cane);
     field.position.z = .006; field.receiveShadow = true; board.add(field);
     const back = new T.Mesh(new T.ShapeGeometry(roundedRect(w, h, .07), 12), new T.MeshStandardMaterial({color: 0x6b4a2c, roughness: .9}));
     back.position.z = .001; board.add(back);
@@ -488,18 +563,16 @@ function garageDoor(scene, THICK) {
 // books and candles and a trailing plant on the left wall, framed project posters, a tall plant.
 function furnishRoom(scene, add) {
     const LEFT = -WALL / 2, mat = (color, more = {}) => new T.MeshStandardMaterial({color, roughness: .8, ...more});
-    // The rug: terracotta, a cream border and bands, fringed at its ends.
-    const weave = Object.assign(document.createElement('canvas'), {width: 512, height: 288});
-    const r = weave.getContext('2d');
-    r.fillStyle = '#9c4a32'; r.fillRect(0, 0, 512, 288);
-    r.strokeStyle = '#ecdcc0'; r.lineWidth = 10; r.strokeRect(18, 18, 476, 252);
-    r.lineWidth = 3; r.strokeRect(36, 36, 440, 216);
-    for (let i = 0; i < 7; i++) { r.fillStyle = i % 2 ? '#c8834e' : '#6e2f22'; r.fillRect(70 + i * 56, 60, 24, 168); }
-    for (let i = 0; i < 4000; i++) { r.fillStyle = `rgba(${i % 2 ? '255,230,200' : '40,10,5'},.06)`; r.fillRect((i * 7919) % 512, (i * 104729) % 288, 2, 1); }
-    const rugMap = new T.CanvasTexture(weave); rugMap.colorSpace = T.SRGBColorSpace; rugMap.anisotropy = 8;
-    const rug = add(new T.BoxGeometry(1.5, .006, .82), [mat(0x9c4a32), mat(0x9c4a32), new T.MeshStandardMaterial({map: rugMap, roughness: 1}), mat(0x9c4a32), mat(0x9c4a32), mat(0x9c4a32)], -.05, .003, 1.05);
-    rug.castShadow = false;
-    for (const end of [-1, 1]) add(new T.BoxGeometry(.015, .002, .8, 1, 1, 1), mat(0xecdcc0), -.05 + end * .76, .001, 1.05).castShadow = false;
+    // The rug: a terracotta shag, a cream border and bands, tasselled at its ends. Grown as hair and
+    // baked in Cycles (cad/blender/bake-rug.py) over 1.6 x 0.9 m: colour, the pile's ragged edge as
+    // alpha, its occlusion and a normal map from its height. The rug itself is 1.5 x 0.82 m.
+    const pile = new T.MeshPhysicalMaterial({color: 0x9c4a32, roughness: .95, sheen: .6, sheenRoughness: .7, sheenColor: 0xffd8c0,
+        aoMapIntensity: .7, normalScale: new T.Vector2(.7, .7), transparent: true, depthWrite: false});
+    for (const [name, slot] of [['color', 'map'], ['alpha', 'alphaMap'], ['ao', 'aoMap'], ['normal', 'normalMap']]) texture(`textures/rug-${name}.jpg`, map => {
+        if (slot === 'map') { map.colorSpace = T.SRGBColorSpace; pile.color.set(0xffffff); }
+        map.anisotropy = 8; pile[slot] = map; pile.needsUpdate = true;
+    });
+    add(new T.PlaneGeometry(1.6, .9).rotateX(-Math.PI / 2), pile, -.05, .004, 1.05).castShadow = false;
 
     // The floor lamp in the front left corner: a black stand, a linen drum shade lit from inside. It stands
     // well forward, by the view, so the whole desk's view (`overview`) never takes it in.
@@ -513,8 +586,22 @@ function furnishRoom(scene, add) {
 
     // Two floating shelves on the left wall (`hung`: put up DROP lower).
     const hung = (geometry, material, x, y, z, ry) => add(geometry, material, x, y - DROP, z, ry);
+    // The desk's walnut, plain (its own maps, baked with the desk's without its wear and marks), the grain along each board.
     const walnut = mat(0x4a2e1e, {roughness: .5}), along = 1.4;
-    for (const y of [1.2, 1.5]) hung(new T.BoxGeometry(.16, .025, .5), walnut, LEFT + .08, y - .0125, along);
+    for (const [name, slot] of [['color', 'map'], ['roughness', 'roughnessMap'], ['normal', 'normalMap']]) texture(`textures/shelf-walnut-${name}.jpg`, map => {
+        if (slot === 'map') { map.colorSpace = T.SRGBColorSpace; walnut.color.set(0xffffff); }
+        if (slot === 'roughnessMap') walnut.roughness = 1;
+        walnut[slot] = map; walnut.needsUpdate = true;
+    });
+    const board = k => {   // the desk's maps cover its 1.76 x 0.56 m top: each face takes a piece of them that size
+        const g = new T.BoxGeometry(.16, .025, .5), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+        for (let i = 0; i < p.count; i++) {
+            const [a, b] = Math.abs(n.getZ(i)) > .5 ? [p.getX(i), p.getY(i)] : [p.getZ(i), Math.abs(n.getY(i)) > .5 ? p.getX(i) : p.getY(i)];
+            uv.setXY(i, a / 1.76 + .25 + k * .4, b / .56 + .3 + k * .2);
+        }
+        return g;
+    };
+    for (const [k, y] of [1.2, 1.5].entries()) hung(board(k), walnut, LEFT + .08, y - .0125, along);
     // Lower: three cream candles, lit, and a stack of books lying flat.
     const wax = mat(0xf4ead8, {roughness: .6}), flame = new T.MeshBasicMaterial({color: 0xffc46a});
     for (const [z, h] of [[1.23, .09], [1.29, .06], [1.34, .12]]) {
@@ -524,27 +611,80 @@ function furnishRoom(scene, add) {
     const candles = new T.PointLight(0xffa452, .8, 1.4, 1.6);
     candles.position.set(LEFT + .2, 1.33 - DROP, 1.29); scene.add(candles);
     let y = 1.2;
-    for (const [h, w, colour] of [[.03, .2, 0x2f4a5f], [.025, .18, 0xb08d57], [.02, .16, 0x6b3a3a]]) { hung(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, y + h / 2, 1.52); y += h; }
+    // Bookcloth baked grey (bake-surfaces.py --piece books), each book its own colour through it: the spine
+    // whole on the face to the room, the cloth's weave on the boards, the page block's edges on the rest.
+    const leafEdges = mat(0xe6dcc6, {roughness: .95}); surface(leafEdges, 'pages');
+    const bound = (colour, h, w, flat) => {
+        const g = new T.BoxGeometry(.13, h, w), uv = g.attributes.uv, n = g.attributes.normal;
+        if (flat) for (let i = 0; i < uv.count; i++) if (n.getX(i) > .5) uv.setXY(i, uv.getY(i), uv.getX(i));   // the spine along the book
+        // The maps' grey is about .456 (linear): the book's colour carried through it.
+        const tint = new T.Color(colour).multiplyScalar(2.2), spine = mat(colour, {roughness: .8}), cloth = mat(colour, {roughness: .8});
+        surface(spine, 'spine', 1, tint); surface(cloth, 'cloth', 1, tint);
+        return [g, flat ? [spine, leafEdges, cloth, cloth, leafEdges, leafEdges] : [spine, leafEdges, leafEdges, leafEdges, cloth, cloth]];
+    };
+    for (const [h, w, colour] of [[.03, .2, 0x2f4a5f], [.025, .18, 0xb08d57], [.02, .16, 0x6b3a3a]]) { hung(...bound(colour, h, w, true), LEFT + .08, y + h / 2, 1.52); y += h; }
     // Upper: books standing, and a little pot of trailing ivy hanging over the edge.
     let z = 1.18;
     for (const [w, h, colour] of [[.025, .2, 0x3e5b45], [.02, .17, 0xc9b28a], [.03, .22, 0x7a3b2e], [.018, .16, 0x2f3b5f], [.024, .19, 0xd9cbb0]]) {
-        hung(new T.BoxGeometry(.13, h, w), mat(colour), LEFT + .08, 1.5 + h / 2, z + w / 2); z += w + .002;
+        hung(...bound(colour, h, w, false), LEFT + .08, 1.5 + h / 2, z + w / 2); z += w + .002;
     }
     hung(new T.CylinderGeometry(.045, .035, .08, 28), mat(0xd9cfc0, {roughness: .7}), LEFT + .08, 1.54, 1.55);
-    const ivy = mat(0x4f7a44, {roughness: .6});
-    for (let i = 0; i < 40; i++) {
-        const strand = i % 4, drop = (i / 4 | 0) * .03, a = strand * 1.6;
-        const leaf = hung(new T.SphereGeometry(.012, 8, 6), ivy, LEFT + .12 + Math.cos(a) * .03 + (strand % 2) * .02, 1.58 - drop, 1.55 + Math.sin(a) * .04 + Math.sin(drop * 9) * .01);
-        leaf.scale.set(1, .5, 1.2); leaf.rotation.set(i, i * 2, 0);
+    // Ivy trailing from the pot: four stems up out of the soil, over the rim and the shelf's front edge and down,
+    // leaves on short stalks along them turned out to the room at their own angles, and a crown of them in the
+    // pot. Glossy dark green, both sides, a little lit from within so leaves in shade stay green, not black.
+    const ivy = new T.MeshStandardMaterial({color: 0x2f5a2c, roughness: .32, side: T.DoubleSide, emissive: 0x0b1a0a});
+    const vine = mat(0x4b5a30, {roughness: .7});
+    // An ivy leaf, about 2.6 cm: three lobes on a 1 cm stalk, the stalk's end at the origin and the leaf up +y.
+    const lobes = new T.Shape().moveTo(0, -.012);
+    for (const [cx, cy, x, y] of [[.014, -.007, .012, .004], [.009, .006, .005, .006], [.004, .015, 0, .014], [-.004, .015, -.005, .006], [-.009, .006, -.012, .004], [-.014, -.007, 0, -.012]]) lobes.quadraticCurveTo(cx, cy, x, y);
+    const leafShape = mergeGeometries([new T.ShapeGeometry(lobes, 3).translate(0, .022, 0), new T.BoxGeometry(.0012, .01, .0006).translate(0, .005, 0)]);
+    let ivySeed = 7; const r = () => (ivySeed = ivySeed * 16807 % 2147483647) / 2147483647;
+    const pot = new T.Vector3(LEFT + .08, 1.54, 1.55), world = (x, y, z) => new T.Vector3(x, y - DROP, z);
+    const leafAt = (p, out, hang, size) => {   // a leaf on its stalk at p (as hung), facing along out
+        const leaf = hung(leafShape, ivy, p.x, p.y, p.z);
+        leaf.lookAt(world(p.x + out.x, p.y + out.y, p.z + out.z));
+        leaf.rotateZ(hang ? Math.PI + (r() - .5) * 1.4 : (r() - .5) * 1.2); leaf.rotateX(-.3 - r() * .6);
+        leaf.scale.setScalar(size); leaf.castShadow = false;
+    };
+    for (const [a, long] of [[-1, .16], [-.35, .24], [.3, .2], [.95, .12]]) {
+        const sa = Math.sin(a), ca = Math.cos(a), sway = (r() - .5) * .02;
+        const stem = new T.CatmullRomCurve3([
+            new T.Vector3(pot.x + .03 * ca, 1.575, pot.z + .03 * sa), new T.Vector3(pot.x + .048 * ca, 1.586, pot.z + .048 * sa),
+            new T.Vector3(LEFT + .15, 1.53, pot.z + .07 * sa), new T.Vector3(LEFT + .168, 1.493, pot.z + .085 * sa),
+            new T.Vector3(LEFT + .18 + sway, 1.5 - long * .6, pot.z + .09 * sa + sway), new T.Vector3(LEFT + .185, 1.5 - long, pot.z + .09 * sa - sway)]);
+        hung(new T.TubeGeometry(stem, 48, .0011, 5), vine, 0, 0, 0).castShadow = false;
+        const n = Math.round(stem.getLength() / .022);
+        for (let k = 1; k <= n; k++) {
+            const u = k / n, p = stem.getPointAt(Math.min(u, .99));
+            const out = new T.Vector3(1, (r() - .5) * .6, .5 * sa + (r() - .5) * .8).normalize();
+            leafAt(p, out, u > .25, (.65 + .35 * r()) * (1 - .35 * u));
+        }
+    }
+    for (let k = 0; k < 7; k++) {   // the crown, in the pot
+        const b = k / 7 * 2 * Math.PI + r() * .5, p = new T.Vector3(pot.x + .022 * Math.cos(b), 1.578, pot.z + .022 * Math.sin(b));
+        leafAt(p, new T.Vector3(Math.cos(b), .8 + r() * .6, Math.sin(b)).normalize(), false, .8 + .3 * r());
     }
 
-    // An old cast-iron radiator on the left wall, painted cream: a row of columns on two feet, its
-    // pipe down into the floor.
-    const iron = mat(0xe4d9c6, {roughness: .45, metalness: .35});
-    for (let i = 0; i < 16; i++) add(new T.BoxGeometry(.085, .56, .022), iron, LEFT + .07, .38, .2 + i * .03);
-    for (const y of [.11, .65]) add(new T.CylinderGeometry(.016, .016, .48, 14), iron, LEFT + .07, y, .425).rotation.x = Math.PI / 2;
-    for (const z of [.22, .63]) add(new T.BoxGeometry(.07, .1, .03), iron, LEFT + .07, .05, z);
-    add(new T.CylinderGeometry(.011, .011, .12, 12), mat(0x8a7a66, {roughness: .4, metalness: .6}), LEFT + .07, .06, .12);
+    // An old cast-iron radiator on the left wall: Terma's Oxford 710 with its valves and feet, from "Oxford
+    // cast iron radiator (larger version 710)" by termagroup on Sketchfab, CC BY 4.0
+    // (cad/models/desk-props/oxford-radiator.glb: 1K WebP maps, meshopt, 34k triangles). Scaled down to the
+    // old one's place, 0.47 m along the wall from z 0.2 and no taller than 0.67 m, and flattened to 8 cm deep
+    // to stand in the 10 cm between the wall and the desk's side, 1 cm off each, facing into the room.
+    settling.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/desk-props/oxford-radiator.glb').then(({scene: model}) => {
+        const shine = roomReflection();
+        model.rotation.y = Math.PI / 2;
+        model.traverse(node => {
+            if (!node.isMesh) return;
+            node.castShadow = node.receiveShadow = true;
+            if (node.material.metalness > 0 || node.material.metalnessMap) node.material.envMap = shine;
+        });
+        const size = new T.Box3().setFromObject(model).getSize(new T.Vector3());
+        const along = Math.min(.47 / size.z, .67 / size.y);
+        model.scale.set(along, along, .08 / size.x); // turned a quarter, its own z is the depth off the wall
+        const box = new T.Box3().setFromObject(model);
+        model.position.set(LEFT + .01 - box.min.x, -box.min.y, .2 - box.min.z);
+        scene.add(model);
+    }).catch(error => console.warn('No radiator', error)));
 
     // Framed posters of the projects on the left wall, over the desk.
     settling.push(fetch('../portfolio-data.json').then(response => response.json()).then(data => {
@@ -703,25 +843,27 @@ function shelf(scene, loader) {
     for (const dx of [-.12, .12]) add(new T.BoxGeometry(.012, .06, .07), iron, SHELF.x + dx, top - .048, .035);
 
     // Two textbooks lying flat, their spines to the room: An Introduction to Mechanical Engineering
-    // under Modern Communications Systems, each with its cover on top (assets/books/; until a cover's
-    // picture is there, the board shows its colour) and a cream page block a little inside the boards.
-    const pages = new T.MeshStandardMaterial({color: 0xe6dcc6, roughness: .95});
-    const book = (x, y, z, [w, d, h], turn, colour, picture) => {
+    // under Modern Communications Systems, each with its cover on top (its picture on laminated board, sheen,
+    // scuffs and rubbed white edges, from bake-surfaces.py --piece books; until it is there, the board shows
+    // its colour) and a cream page block a little inside the boards.
+    const pages = new T.MeshStandardMaterial({color: 0xe6dcc6, roughness: .95}); surface(pages, 'pages');
+    const book = (x, y, z, [w, d, h], turn, colour, cover) => {
         const group = new T.Group(), board = .0022, plain = new T.MeshStandardMaterial({color: colour, roughness: .55});
-        const front = new T.MeshStandardMaterial({color: colour, roughness: .45});
-        texture(picture, map => { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; front.map = map; front.color.set(0xffffff); front.needsUpdate = true; });
+        const spined = new T.MeshStandardMaterial({color: colour, roughness: .55}), tint = new T.Color(colour).multiplyScalar(2.2);
+        surface(plain, 'cloth', 1, tint); surface(spined, 'spine', 1, tint);   // bookcloth baked grey, in the book's colour
+        const front = new T.MeshStandardMaterial({color: colour, roughness: .45}); surface(front, cover);
         add(new T.BoxGeometry(w, h - 2 * board, d - .006), pages, .002, h / 2, 0, group);
         add(new T.BoxGeometry(w, board, d), plain, 0, board / 2, 0, group);
         // The cover's picture on the top board's upper face: its left edge at the spine (-x), its top at -z.
         add(new T.BoxGeometry(w, board, d), [plain, plain, front, plain, plain, plain], 0, h - board / 2, 0, group);
-        const spine = add(new T.CylinderGeometry(h / 2, h / 2, d, 24, 1, false, Math.PI, Math.PI), plain, -w / 2, h / 2, 0, group);
+        const spine = add(new T.CylinderGeometry(h / 2, h / 2, d, 24, 1, false, Math.PI, Math.PI), spined, -w / 2, h / 2, 0, group);
         spine.rotation.x = Math.PI / 2; spine.scale.set(.35, 1, 1);
         group.position.set(x, y, z); group.rotation.y = turn; scene.add(group);
         return y + h;
     };
     // Turned a quarter, so the spine (down the cover's height) runs along the shelf and faces the room.
-    const stack = book(SHELF.x + .02, top, middle, [.088, .11, .024], Math.PI / 2 + .04, 0x22327a, '../assets/books/intro-mechanical-engineering.jpg');
-    const onTop = book(SHELF.x + .022, stack, middle - .002, [.07, .098, .017], Math.PI / 2 - .06, 0x3a3060, '../assets/books/modern-communications-systems.jpg');
+    const stack = book(SHELF.x + .02, top, middle, [.088, .11, .024], Math.PI / 2 + .04, 0x22327a, 'cover-mech');
+    const onTop = book(SHELF.x + .022, stack, middle - .002, [.07, .098, .017], Math.PI / 2 - .06, 0x3a3060, 'cover-comms');
 
     // The planters: printed in blue with fine ribs twisting up them, on a white tray.
     const tray = new T.MeshStandardMaterial({color: 0xf4f4f2, roughness: .4});
@@ -831,79 +973,69 @@ function roomReflection() {
     return cube;
 }
 
-// A balanced-arm desk lamp in white enamel, standing at `base` and shining down on `aim`: a heavy
-// stepped round foot and a swivel collar; two arms, each a pair of flat bars pinned at both ends,
-// with a chrome tension spring between the bars; a knuckle at the head and a vented conical shade
-// rolled at its rim, a frosted bulb inside it. Built side-on (forward along z, up y, across x),
-// then turned to face what it lights. Returns its spot light.
+// What the robots under the desk reflect: the room gone dark, as it is round them, and the lamps as a
+// photo studio's softboxes (one overhead, a tall strip either side, a low one behind the camera), so
+// the blasted channel shows bright edges against dark ones instead of one even brown-grey.
+function robotReflection() {
+    const S = 128;
+    const face = (...boxes) => {
+        const c = Object.assign(document.createElement('canvas'), {width: S, height: S}), k = c.getContext('2d');
+        k.fillStyle = '#16120f'; k.fillRect(0, 0, S, S);
+        for (const [x, y, w, h, tone] of boxes) { k.fillStyle = tone; k.fillRect(x * S, y * S, w * S, h * S); }
+        return c;
+    };
+    const cube = new T.CubeTexture([
+        face([.4, .05, .14, .8, '#ffffff']),                          // +x: the desk lamp, a tall strip
+        face([.45, .1, .12, .75, '#d8d0c8']),                         // -x: the floor lamp
+        face([.15, .15, .7, .7, '#ffffff']),                          // +y: the softbox overhead
+        face([0, 0, 1, 1, '#0c0806']),                                // -y: the dark oak
+        face([.05, .55, .9, .12, '#bfb8b0']),                         // +z: the room behind the camera
+        face([.3, .12, .4, .45, '#5a5668'])]);                        // -z: the window
+    cube.colorSpace = T.SRGBColorSpace; cube.needsUpdate = true;
+    return cube;
+}
+
+// A Luxo Jr. desk lamp (cad/models/desk-props/luxo-jr.glb, from Aloe's STEP by cad/blender/luxo-jr.py): satin
+// grey paint, steel springs and rivets, a vented shade white inside and a warm bulb. Standing at `base`,
+// its foot the old lamp's 0.176 m across, turned so its shade faces `aim`, and lighting it from the bulb.
+// Returns its spot light.
 function deskLamp(scene, base, aim) {
-    const lamp = new T.Group();
-    const enamel = new T.MeshPhysicalMaterial({color: 0xf2f1ed, roughness: .2, clearcoat: 1, clearcoatRoughness: .06});
-    const chrome = new T.MeshStandardMaterial({color: 0xe9e9ec, metalness: 1, roughness: .12});
-    const dark = new T.MeshStandardMaterial({color: 0x2a2a2c, roughness: .6});
-    const inner = new T.MeshStandardMaterial({color: 0xfbf6ec, roughness: .55, emissive: 0xffe9c8, emissiveIntensity: .35, side: T.BackSide});
-    // The enamel and the springs reflect the room.
-    enamel.envMap = chrome.envMap = roomReflection();
-    const part = (geometry, material, at, turn) => {
-        const mesh = new T.Mesh(geometry, material);
-        mesh.position.copy(at); if (turn) mesh.quaternion.copy(turn);
-        mesh.castShadow = mesh.receiveShadow = true; lamp.add(mesh); return mesh;
-    };
-    const along = (a, b) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    const across = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 2);
-    const P = (forward, up, side = 0) => new T.Vector3(side, up, forward);
-    // The foot: cast and enamelled, stepped up to the collar.
-    const foot = [[0, 0], [.084, 0], [.088, .003], [.088, .011], [.083, .016], [.056, .02], [.046, .027], [.02, .031], [0, .031]];
-    part(new T.LatheGeometry(foot.map(([r, y]) => new T.Vector2(r, y)), 72), enamel, P(0, 0));
-    part(new T.CylinderGeometry(.013, .017, .05, 40), enamel, P(0, .055));
-    part(new T.CylinderGeometry(.019, .019, .006, 40), chrome, P(0, .081));
-    const pins = [P(0, .1), P(.1, .31), P(.27, .45)], gap = .013;
-    // A pin across both bars of an arm: a knuckle with a chrome cap at each end.
-    const pin = at => {
-        part(new T.CylinderGeometry(.01, .01, gap * 2 + .014, 24), enamel, at, across);
-        for (const side of [-1, 1]) part(new T.CylinderGeometry(.0055, .0055, .003, 20), chrome, at.clone().setX(side * (gap + .0075)), across);
-    };
-    const arm = (a, b) => {
-        for (const side of [-1, 1]) {
-            const A = a.clone().setX(side * gap), B = b.clone().setX(side * gap);
-            part(new T.BoxGeometry(.006, A.distanceTo(B) + .02, .02), enamel, A.clone().lerp(B, .5), along(A, B));
-        }
-        // The spring rides below the arm on two hooks, stretched over the middle of it.
-        const d = b.clone().sub(a), off = new T.Vector3(0, -d.z, d.y).normalize().multiplyScalar(-.017);
-        const s = a.clone().lerp(b, .2).add(off), e = a.clone().lerp(b, .74).add(off), length = s.distanceTo(e), turns = Math.round(length / .0021);
-        const coil = Array.from({length: turns * 14 + 1}, (_, i) => { const t = i / (turns * 14), a = t * turns * Math.PI * 2; return new T.Vector3(Math.cos(a) * .0052, t * length, Math.sin(a) * .0052); });
-        part(new T.TubeGeometry(new T.CatmullRomCurve3(coil), turns * 14, .00075, 6), chrome, s, along(s, e));
-        for (const [end, k] of [[s, .2], [e, .74]]) {
-            const on = a.clone().lerp(b, k);
-            part(new T.CylinderGeometry(.0008, .0008, end.distanceTo(on), 8), chrome, end.clone().lerp(on, .5), along(end, on));
-        }
-    };
-    pins.forEach(pin); arm(pins[0], pins[1]); arm(pins[1], pins[2]);
-    lamp.position.copy(base); lamp.rotation.y = Math.atan2(aim.x - base.x, aim.z - base.z);
-    scene.add(lamp); lamp.updateMatrixWorld(true);
-    // The head, pointing from its knuckle at what it lights.
-    const head = pins[2], down = lamp.worldToLocal(aim.clone()).sub(head).normalize(), turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), down);
-    const neck = head.clone().addScaledVector(down, .018);
-    part(new T.CylinderGeometry(.007, .007, .03, 20), enamel, head.clone().addScaledVector(down, .008), turn);
-    const shade = [[.001, 0], [.026, 0], [.033, -.008], [.037, -.022], [.04, -.04], [.047, -.06], [.058, -.08], [.071, -.098], [.083, -.114], [.091, -.127], [.094, -.133], [.0925, -.137]];
-    part(new T.LatheGeometry(shade.map(([r, y]) => new T.Vector2(r, y)), 72), enamel, neck, turn);
-    part(new T.LatheGeometry(shade.slice(0, -2).map(([r, y]) => new T.Vector2(r * .975, y - .001)), 72), inner, neck, turn).castShadow = false;
-    // The vents round the cap, dark slots through it.
-    for (let i = 0; i < 12; i++) {
-        const a = i / 12 * Math.PI * 2, slot = part(new T.BoxGeometry(.003, .009, .002), dark, new T.Vector3(), null);
-        slot.position.set(Math.cos(a) * .0335, -.014, Math.sin(a) * .0335).applyQuaternion(turn).add(neck);
-        slot.quaternion.copy(turn).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -a));
-    }
-    const bulb = part(new T.SphereGeometry(.027, 32, 20), new T.MeshBasicMaterial({color: 0xfff5e2}), neck.clone().addScaledVector(down, .07));
-    bulb.castShadow = false;
-    lamp.updateMatrixWorld(true);
     const light = new T.SpotLight(0xffe4c8, 7, 3.2, .72, .6, 1.4);
-    light.position.copy(lamp.localToWorld(neck.clone().addScaledVector(down, .1)));
+    light.position.copy(base).y += .3;
     light.target.position.copy(aim);
     light.castShadow = true; light.shadow.mapSize.setScalar(LITE ? 1024 : 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .002;
     // The shadow camera's default 0.5 m near plane would leave out the desk under the lamp, and its light would fall through to the floor.
     light.shadow.camera.near = .02; light.shadow.camera.far = 3.2;
     scene.add(light, light.target);
+    settling.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/desk-props/luxo-jr.glb').then(({scene: lamp}) => {
+        const shine = roomReflection();
+        lamp.traverse(node => {
+            if (!node.isMesh) return;
+            node.castShadow = node.receiveShadow = node.name !== 'bulb';
+            if (node.material.metalness > 0) node.material.envMap = shine;
+            // The bulb lights the inside of its shade, which the spot light (shining out of it) cannot.
+            if (node.material.name === 'shade-inside') node.material.emissive.set(0xeef2ff).multiplyScalar(.45);
+        });
+        lamp.scale.setScalar(.176 / .25);
+        // Its shade faces the model's -z.
+        lamp.position.copy(base); lamp.rotation.y = Math.atan2(aim.x - base.x, aim.z - base.z) + Math.PI;
+        scene.add(lamp);
+        // Its head (posed in luxo-jr.py, its -z the shade's axis) nods on its hinge, its x, until the shade
+        // looks at the aim from the bulb; a few passes, as the bulb moves with the nod.
+        const head = lamp.getObjectByName('head'), bulb = new T.Vector3(), hinge = new T.Vector3(), facing = new T.Vector3(), want = new T.Vector3();
+        for (let pass = 0; pass < 4; pass++) {
+            lamp.updateMatrixWorld(true);
+            new T.Box3().setFromObject(lamp.getObjectByName('bulb')).getCenter(bulb);
+            hinge.set(1, 0, 0).transformDirection(head.matrixWorld);
+            facing.set(0, 0, -1).transformDirection(head.matrixWorld).projectOnPlane(hinge).normalize();
+            want.copy(aim).sub(bulb).projectOnPlane(hinge).normalize();
+            head.rotateX(Math.atan2(hinge.dot(facing.clone().cross(want)), facing.dot(want)));
+        }
+        lamp.updateMatrixWorld(true);
+        // The light just in front of the bulb, so the bulb and its socket throw no shadow of their own.
+        new T.Box3().setFromObject(lamp.getObjectByName('bulb')).getCenter(bulb);
+        light.position.copy(bulb).addScaledVector(aim.clone().sub(bulb).normalize(), .03);
+    }).catch(error => console.warn('No lamp', error)));
     return light;
 }
 // A project from another viewer, standing on the desk where its own viewer puts it.
@@ -976,7 +1108,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const swerves = Promise.all(SWERVES.map(([id, file, zUp]) => loader.loadAsync(file.replace('$', revision))
         .then(g => ({id, model: g.scene, zUp, parser: slim(g.parser)}), () => null)));
     // The robots on the floor under the desk, building while the desk is dressed (the room adds them).
-    const reflection = roomReflection();
+    const reflection = robotReflection();
     const floor = import('./floor-robots.js').then(m => m.floorRobots(loader, revision, DESK, reflection));
     strip(scene);
 
@@ -1057,19 +1189,24 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     const pluggable = (id, lead, cable, made, react) => {
         const home = lead.position.clone(), out = new T.Vector3(0, -1, 0).applyQuaternion(lead.quaternion).multiplyScalar(mm(16));
         let plugged = true, told = 0, at = 0, from = 0, start = null;
+        const place = () => {
+            lead.position.copy(home).addScaledVector(out, at); lead.updateMatrixWorld(true);
+            made.removeFromParent(); made.geometry.dispose(); made = cable(); scene.add(made);
+        };
         ticks.push(time => {
             if (start === null) return;
             if (start < 0) start = time;
             const k = Math.min(1, (time - start) / 400);
             at = from + ((plugged ? 0 : 1) - from) * k * k * (3 - 2 * k);
-            lead.position.copy(home).addScaledVector(out, at); lead.updateMatrixWorld(true);
-            made.removeFromParent(); made.geometry.dispose(); made = cable(); scene.add(made);
+            place();
             if (k === 1) start = null;
         });
         plugs.push({id, lead, get cable() { return made; }, get plugged() { return plugged; }, toggle() {
             plugged = !plugged; from = at; start = -1;
             const now = ++told; react(plugged, fn => now === told && fn());
-        }});
+        },
+        // Out at once, untold (Star set back down off its lead, before it is plugged in again).
+        unplug() { plugged = false; at = from = 1; start = null; ++told; place(); }});
     };
     if (props['digital-camera']) {
         const camera = props['digital-camera'];
@@ -1079,7 +1216,46 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         if (lcd) {
             const canvas = Object.assign(document.createElement('canvas'), {width: 320, height: 240});
             const screen = cameraScreen(canvas), map = screenTexture(lcd, canvas); onTop(lcd.material);
-            ticks.push(time => { if (screen.update(time)) map.needsUpdate = true; });
+            // Held and in use (`holdCamera` in room3d), its firmware's own screen (camera-ui.js, 240 × 135) is
+            // shown instead, stretched over the screen as this one is.
+            let firmware = null;
+            const draw = canvas.getContext('2d');
+            ticks.push(time => {
+                if (firmware) { firmware.update(time); draw.drawImage(firmware.canvas, 0, 0, canvas.width, canvas.height); map.needsUpdate = true; }
+                else if (screen.update(time)) map.needsUpdate = true;
+            });
+            camera.userData.lcd = lcd;
+            camera.userData.firmware = ui => { firmware = ui; };
+            // Its five-way joystick, its stick pivoting in its collar (at 18.8, 33.2, 21.9 mm), tipped toward
+            // `tipTo` and pushed in until `pushUntil`; its black power button pressed in at `pressedAt`; the
+            // board's LED lit through its window while the firmware has it on.
+            const moving = [];
+            let power = null, led = null;
+            camera.traverse(node => {
+                if (node.isMesh && /^joystick_(cap|stick)/.test(node.name)) moving.push(node);
+                if (node.isMesh && /^button_right_stem/.test(node.name)) power = node;
+                if (node.isMesh && /^button_left_cap/.test(node.name)) led = node;
+            });
+            const stick = new T.Group(), controls = {stick, tipTo: new T.Vector2(), pushUntil: 0, pressedAt: -1e9};
+            stick.position.set(...JOYSTICK.map(mm)); camera.add(stick); camera.updateMatrixWorld(true);
+            for (const node of moving) stick.attach(node);
+            const powerHome = power?.position.clone(), tip = new T.Vector2();
+            if (led) { led.material = led.material.clone(); led.material.toneMapped = false; led.userData.off = led.material.color.clone(); }
+            let pushed = 0, lit = null;
+            ticks.push(() => {
+                const now = performance.now();
+                if (controls.flickUntil && now > controls.flickUntil) { controls.flickUntil = 0; controls.tipTo.set(0, 0); }
+                tip.lerp(controls.tipTo, .35); pushed += ((now < controls.pushUntil ? 1 : 0) - pushed) * .4;
+                stick.rotation.set(-tip.y * .32, -tip.x * .32, 0); // (the case's x runs to the screen's left) stick.position.z = mm(JOYSTICK[2] - .7 * pushed);
+                // (The button's node is turned a quarter round: in toward the case is up its own y.)
+                if (power) { power.position.copy(powerHome); power.position.y += mm(.6) * Math.max(0, 1 - (now - controls.pressedAt) / 180); }
+                const on = !!firmware?.ledOn?.();
+                if (led && on !== lit) {
+                    lit = on;
+                    led.material.color.copy(on ? new T.Color(0) : led.userData.off); led.material.emissive.set(on ? 0x7a1cff : 0); led.material.emissiveIntensity = on ? 1 : 0;
+                }
+            });
+            camera.userData.controls = controls;
             // Its firmware reads the battery: a step in it over 100 mV and it shows "--%" while it settles (3 s),
             // then its estimate, about 96% on USB and about 40% on the cell. Charging is the board's blue LED only.
             pluggable('digital-camera', lead, cable, made, (on, later) => { screen.settle(); setTimeout(() => later(() => screen.battery(on ? 96 : 40)), 3000); });
@@ -1097,6 +1273,10 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         const rest = star.worldToLocal(loop.getCenter(new T.Vector3())).sub(swing.position).normalize();
         for (const node of links) swing.attach(node);
         if (links.length) swing.quaternion.setFromUnitVectors(rest, new T.Vector3(0, 1, 0));
+        // Its gate is bare brushed aluminium, silver against the black anodised loop.
+        for (const node of links) if (/gate/i.test(node.name)) node.material = new T.MeshStandardMaterial({color: 0xd5d9de, metalness: 1, roughness: .28, envMap: roomReflection(), envMapIntensity: 1.1});
+        // Held in the hand, it swings free on its bend (`swingCarabiner`); hung up it points straight up.
+        if (links.length) star.userData.carabiner = {swing, rest, hung: swing.quaternion.clone()};
         stand(star, 'glowlings'); scene.add(star); star.updateMatrixWorld(true);
         const body = new T.Box3().setFromObject(star), turned = star.rotation.y, top = new T.Box3();
         for (const node of links) top.expandByObject(node);
@@ -1115,13 +1295,13 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         let eyes = null;
         if (face) import('./glowlings-face.js').then(m => {
             const canvas = Object.assign(document.createElement('canvas'), {width: 240, height: 240});
-            eyes = m.createStarFace(canvas); eyes.setCharging(true);
+            eyes = m.createStarFace(canvas); eyes.setCharging(true); star.userData.face = eyes;
             const map = screenTexture(face, canvas);
             ticks.push(time => { eyes.update(time); map.needsUpdate = true; });
         });
         const lead = plugIn(scene, star.localToWorld(new T.Vector3(mm(.1), mm(4.1), mm(3.25))), new T.Vector3(0, 1, 0).applyQuaternion(star.quaternion), 0x1b1b1f);
         const cable = () => tube(cablePath('glowlings', starDrop(tailOf(lead), holder)), mm(1.75), 0x1b1b1f), made = cable(); scene.add(made);
-        pluggable('glowlings', lead, cable, made, (on, later) => setTimeout(() => later(() => eyes?.setCharging(on)), 1000));
+        pluggable('glowlings', lead, cable, made, (on, later) => setTimeout(() => later(() => eyes?.setCharging(on, true)), 1000));
     }
     // Both MotionModules on the mat, turned 45° each way with their Pis' ends toward the wall, a
     // brushed gearmotor on each motor driver and two servos on the servo board.
@@ -1887,12 +2067,26 @@ function ownBox(object) {
     walk(object);
     return box;
 }
-// How far along the ray an item is met, or Infinity: one with its own shape (`hit`) only on it, the rest on their box.
+// How far along the ray an item is met, or Infinity: on its own meshes as drawn (`hit`, else its object's), never
+// the air in its box; the box only a cheap first test, and alone only for what has no model (the garage's doorway).
+// The walk skips what is hidden (a robot's merged copy once its parts are in), plugged in (`extra`) or a shell, as
+// its box and outline do: the raycaster alone would test every triangle of those too. Only hits inside the item's box
+// count: the TrainUI XL and the Mini are picked apart by their boxes on the one model holding both.
+const meshHits = [];
+function meshReach(ray, node, box) {
+    if (!node.visible || node.userData.extra || node.userData.shell) return Infinity;
+    let d = Infinity;
+    if (node.layers.test(ray.layers)) { meshHits.length = 0; node.raycast(ray, meshHits); for (const h of meshHits) if (box.containsPoint(h.point)) d = Math.min(d, h.distance); }
+    for (const child of node.children) d = Math.min(d, meshReach(ray, child, box));
+    return d;
+}
 const reachOf = (ray, item, at = new T.Vector3()) => item.hit ? ray.intersectObjects(item.hit, true)[0]?.distance ?? Infinity
-    : ray.ray.intersectBox(item.box, at) ? at.distanceTo(ray.ray.origin) : Infinity;
+    : !ray.ray.intersectBox(item.box, at) ? Infinity
+    : item.object ? (quick(item.object), meshReach(ray, item.object, item.box)) : at.distanceTo(ray.ray.origin);
 export function picked(ray, pick) {
     let best = null, nearest = Infinity;
     for (const item of pick) { const d = reachOf(ray, item); if (d < nearest) { nearest = d; best = item; } }
+    if (best) picked.distance = nearest;
     return best;
 }
 // What the first frames would do all at once, done before the view starts to move, while the
@@ -1947,6 +2141,7 @@ export function flight(item, camera, lift = false) {
         const rig = holder.userData.rig;
         trip.turned = [rig?.steer, rig?.wheel].filter(Boolean).map(part => [part.pivot, part.pivot.quaternion.clone()]);
         trip.carry = t => { holder.position.copy(from).addScaledVector(rise, t * t * (3 - 2 * t)); holder.updateMatrixWorld(true); };
+        trip.home = {p: from, q: holder.quaternion.clone()};
         // The modules run their viewer's simulation (`simulate`): the view holds still
         // while the module flies up into the simulation's opening pose in front of it.
         if (SIMULATED.includes(item.id)) {
@@ -1957,6 +2152,8 @@ export function flight(item, camera, lift = false) {
     return trip;
 }
 const SIMULATED = ['swerve', 'kiwi-pod', 'gobilda-swerve'];
+// The camera's joystick pivot in its model's frame, in mm.
+const JOYSTICK = [18.8, 33.2, 21.9];
 // Looked at, a second click brings these to the viewer and holds them there, as a pod is held, their card beside them.
 const HELD = ['glowlings', 'digital-camera'];
 // The viewers that are this room (viewer.js opens them with room3d).
@@ -1977,15 +2174,23 @@ export function carryOn(trip, canvas, camera, still = false) {
     if (trip.sim) return simulate(trip, canvas, camera, still);
     if (trip.back) {
         const left = Math.max(0, still ? 0 : 1 - (now - trip.back) / FLIGHT_MS);
+        if (trip.show) {
+            const e = 1 - left * left * (3 - 2 * left), {holder, putPose, home} = trip;
+            holder.position.lerpVectors(putPose.p, home.p, e); holder.quaternion.slerpQuaternions(putPose.q, home.q, e); holder.updateMatrixWorld(true);
+            const c = trip.carabiner;
+            if (c?.from) { c.swing.quaternion.slerpQuaternions(c.from, c.hung, e); c.swing.updateMatrixWorld(true); }
+            return left <= 0 ? 'end' : null;
+        }
         trip.carry(left);
         turnHeld(trip, trip.turn * left * left * (3 - 2 * left));
         if (trip.rig?.steer) trip.rig.steer.pivot.quaternion.setFromAxisAngle(trip.rig.steer.axis, trip.steer * left);
         return left <= 0 ? 'end' : null;
     }
+    if (trip.show) return showHeld(trip, now, still);
     trip.carry(t); unwind(trip, t);
     if (t >= 1) openHere(trip, canvas, camera);
-    // Scrolled, it turns round (`spin`, eased).
-    if (trip.held) { trip.spun += (trip.spin - trip.spun) * .2; turnHeld(trip, trip.turn + trip.spun); }
+    if (trip.show) return null;
+    if (trip.held) turnHeld(trip, trip.turn);
     // Held, it steers to and fro through most of a turn each way while its wheel runs.
     const {steer, wheel} = trip.rig || {};
     if (wheel) { const dt = Math.min(.05, (now - (trip.ran || now)) / 1000); trip.ran = now; wheel.pivot.rotateOnAxis(wheel.axle, dt * 9); }
@@ -2070,7 +2275,7 @@ export function handleModule(canvas, camera, pick, peekId, open) {
         if (!item) return null;
         const r = canvas.getBoundingClientRect();
         ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
-        return ray.ray.intersectsBox(item.box) ? item : null;
+        return reachOf(ray, item) < Infinity ? item : null;
     };
     const grab = (sim, piece, point) => grabber(canvas, camera, sim, piece, point);
     // A module whose simulation failed to load turns its wheel or its steering.
@@ -2101,7 +2306,7 @@ export function handleModule(canvas, camera, pick, peekId, open) {
         const dx = event.clientX - press.x, dy = event.clientY - press.y;
         if (!press.turn) {
             if (Math.hypot(dx, dy) < 6) return;
-            const sim = simOf(press.item.object), hit = sim ? press.hits.find(h => h.object.userData.piece) : press.hits[0];
+            const sim = simOf(press.item.object), hit = sim ? press.hits.find(h => h.object.userData.piece?.spinModule) || press.hits.find(h => h.object.userData.piece) : press.hits[0];
             press.turn = sim ? hit ? grab(sim, hit.object.userData.piece, hit.point) : grab(sim, {}, press.item.box.getCenter(new T.Vector3())) : turnRig(press.item, hit);
         }
         canvas.style.cursor = 'grabbing';
@@ -2282,48 +2487,359 @@ function rigPod(holder, id) {
     if (wheels.length) rig.wheel = {pivot: pivotAt(wheelBox.getCenter(new T.Vector3()), wheels, rig.steer?.pivot || holder), axle: shaft.length ? longWay(shaft) : thinWay(wheelBox)};
     return holder.userData.rig = rig;
 }
-// Lifted, a pod is held there in the desk's own view, as the camera and Star are picked up: a drag
-// turns it, it steers and its wheel runs, and a click off it sets it back down; Escape or the X as well, out to the first view. While it is held
-// the viewer under it hears none of the presses.
+// Lifted, a pod is held there in the desk's own view: a drag turns it, it steers and its wheel runs.
+// The camera and Star are shown off instead (`showHeld`). Only the X or Escape set either down, out to
+// the first view. While it is held the viewer under it hears none of the presses.
 function openHere(trip, canvas, camera) {
     if (trip.held) return;
     const holder = trip.holder, ray = new T.Raycaster(), at = new T.Vector2();
     trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) || HELD.includes(trip.id) ? {} : rigPod(holder, trip.id);
-    trip.spin = trip.spun = 0;
     trip.offset = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).sub(holder.position);
-    const over = event => {
+    if (HELD.includes(trip.id)) showStart(trip, camera);
+    outline(null);
+    const aim = event => {
         const r = canvas.getBoundingClientRect();
         ray.setFromCamera(at.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)), camera);
-        return ray.intersectObject(holder, true).length > 0;
+    };
+    const over = event => { aim(event); return ray.intersectObject(holder, true).length > 0; };
+    const partAt = event => { aim(event); return ray.intersectObject(holder, true)[0]?.object.name || ''; };
+    // Where on Star's round screen the pointer is, in the firmware's own pixels (0 to 240), or null.
+    const onScreen = event => {
+        if (!trip.screen) return null;
+        aim(event);
+        // (Its touch panel lies over the screen: the screen counts if it is met within 3 mm of the first thing.)
+        const first = ray.intersectObject(holder, true)[0], hit = ray.intersectObject(trip.screen, false)[0];
+        return hit?.uv && first && hit.distance - first.distance < .003 ? [hit.uv.x * 240, (1 - hit.uv.y) * 240] : null;
+    };
+    // Whether a press is near the joystick as seen: within 26 px (a mouse) or 40 (a finger).
+    const nearStick = event => {
+        const stick = trip.controls?.stick, r = canvas.getBoundingClientRect();
+        if (!stick) return false;
+        const p = stick.getWorldPosition(new T.Vector3()).project(camera);
+        const far = Math.hypot((p.x + 1) / 2 * r.width + r.left - event.clientX, (1 - p.y) / 2 * r.height + r.top - event.clientY);
+        return far < (event.pointerType === 'mouse' ? 26 : 40);
     };
     let down = null;
     const on = {
-        pointerdown: event => { down = {x: event.clientX, y: event.clientY, far: 0}; try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus(); },
-        pointermove: event => {
-            canvas.style.cursor = down ? 'grabbing' : over(event) ? 'grab' : '';
-            if (!down) return;
-            const dx = event.clientX - down.x;
-            trip.turn += dx * .01;
-            down.far += Math.abs(dx); down.x = event.clientX;
+        pointerdown: event => {
+            down = {x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, far: 0};
+            // Held up, a press on Star's screen is a finger on it (anywhere else, a drag turns it).
+            const spot = trip.face && onScreen(event);
+            if (spot) { down.touch = true; trip.pressing = trip.touched = true; trip.face.touch(...spot); }
+            // In use, a press on the camera's joystick takes hold of it, and one on its black button presses that.
+            // (A finger is wide and the stick small: a press within a fingertip of it takes the stick.)
+            if (trip.use) { const part = partAt(event); down.power = /^button_right/.test(part); down.joy = /^joystick/.test(part) || !down.power && nearStick(event); }
+            try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
         },
-        pointerup: event => { const click = down && down.far < 6 && Math.abs(event.clientY - down.y) < 6; down = null; if (click && !over(event)) put(); },
-        keydown: event => { if (event.key === 'Escape') { event.preventDefault(); window.cadBack?.(); } }
+        pointermove: event => {
+            outline(null);
+            const on = over(event);
+            canvas.style.cursor = down && !down.touch && !trip.use ? 'grabbing' : on ? 'pointer' : '';
+            // Held up and not yet worked, the pointer on it says a click works it.
+            trip.tip?.(on && !down && !trip.use && !trip.touched && (trip.ui || trip.face) ? trip.ui ? 'hoverUse' : 'hoverTouch' : null, event);
+            if (trip.show) { const r = canvas.getBoundingClientRect(); trip.pointer.set((event.clientX - r.left) / r.width * 2 - 1, -((event.clientY - r.top) / r.height * 2 - 1)); }
+            if (trip.face) {
+                // A finger held on its screen is dragged along it.
+                const spot = down?.touch && onScreen(event);
+                if (spot) trip.face.touch(...spot);
+            }
+            if (!down) return;
+            const dx = event.clientX - down.x, dy = event.clientY - down.y;
+            if (down.joy) {
+                // The joystick is tipped the way it is dragged (14 px or more) and sends that way once;
+                // brought back near the middle it is ready again.
+                const jx = event.clientX - down.x0, jy = down.y0 - event.clientY, far = Math.hypot(jx, jy);
+                if (far < 7) { down.way = null; trip.controls.tipTo.set(0, 0); }
+                else if (far > 14) {
+                    const way = Math.abs(jx) > Math.abs(jy) ? (jx > 0 ? 'right' : 'left') : (jy > 0 ? 'up' : 'down');
+                    if (way !== down.way) { down.way = way; trip.controls.tipTo.set(way === 'right' ? 1 : way === 'left' ? -1 : 0, way === 'up' ? 1 : way === 'down' ? -1 : 0); if (trip.powered) trip.ui?.press(way); }
+                }
+                down.far += Math.abs(dx) + Math.abs(dy); down.x = event.clientX; down.y = event.clientY;
+                return;
+            }
+            // Shown off, a drag turns it in the hand (Star's turns back once let go); in use, the camera is aimed.
+            if (trip.use) { trip.aim.x = T.MathUtils.clamp(trip.aim.x - dx * .004, -1.2, 1.2); trip.aim.y = T.MathUtils.clamp(trip.aim.y + dy * .003, -.6, .6); }
+            else if (down.touch) {}
+            else if (trip.show) { trip.drag.x += dx * .01; trip.drag.y += dy * .006; }
+            else trip.turn += dx * .01;
+            down.far += Math.abs(dx) + Math.abs(dy); down.x = event.clientX; down.y = event.clientY;
+        },
+        // A click on it, held up, takes it in hand (`hand`): the camera to be used, Star to be touched.
+        // In use, a click on the camera is its OK button. A click off it does nothing.
+        pointerup: event => {
+            if (down?.touch) { trip.face.release(); trip.pressing = false; }
+            else if (down?.joy) {
+                // Let go without tipping it, it was pushed in: the OK button.
+                trip.controls.tipTo.set(0, 0);
+                if (!down.way) { trip.controls.pushUntil = performance.now() + 160; if (trip.powered) trip.ui?.press('press'); }
+            }
+            else if (down?.power && down.far < 6) { trip.controls.pressedAt = performance.now(); powerCamera(trip); }
+            else if (down && down.far < 6) {
+                // A click on it starts working it (the camera used, Star touched); a click off it steps
+                // back one, to the first look, unless it is being worked: then only the X or Escape do.
+                if (over(event)) { if (trip.show && trip.ui) trip.use = true; else if (trip.face) trip.touched = true; }
+                else if (!trip.use && !trip.touched) { down = null; put(); trip.tip?.(null); return; }
+            }
+            down = null;
+        },
+        keydown: event => {
+            if (event.key === 'Escape') { event.preventDefault(); window.cadBack?.(); return; }
+            const key = trip.use && CAMERA_KEYS[event.key];
+            if (!key) return;
+            event.preventDefault();
+            // The joystick on the model moves as the keys work it.
+            const c = trip.controls;
+            if (key === 'press') c.pushUntil = performance.now() + 160;
+            else { c.tipTo.set(key === 'right' ? 1 : key === 'left' ? -1 : 0, key === 'up' ? 1 : key === 'down' ? -1 : 0); c.flickUntil = performance.now() + 160; }
+            if (trip.powered) trip.ui?.press(key);
+        }
     };
     const stop = event => { if (!trip.back) { event.stopImmediatePropagation(); on[event.type](event); } };
     for (const type in on) canvas.addEventListener(type, stop, true);
     function put() {
         if (trip.back) return;
-        trip.turn += trip.spun; trip.spin = trip.spun = 0;
+        // From however deep (in use, touched), it is set down, back to the first look.
         for (const type in on) canvas.removeEventListener(type, stop, true);
         canvas.style.cursor = '';
+        if (trip.show) showEnd(trip);
         trip.back = performance.now();
     }
     // The room's X and Escape (`cadBack` in room3d) set it down through this.
     trip.put = put;
 }
+const CAMERA_KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'press', ' ': 'press'};
+// The camera and Star held up are shown off as the card is scrolled (debrief.js `scrub`, `trip.p`):
+// floating, never quite still, leaning toward the pointer and turning, closing in and swinging out
+// through their keyframes (`SHOWS`: at p, the turn from facing the viewer, the tilt back, the roll,
+// how much of the way in it comes, and its shift across and up in its own sizes), the scroll followed
+// on a loose spring so it overshoots and rolls with the speed. Along the way Star is touched on its
+// face (`boop`) and charged, and all along its screen can be touched and its eyes follow the pointer
+// over it; its eyes feel it being turned (`spin` in glowlings-face.js), and its carabiner swings free
+// (`swingCarabiner`). A click takes the camera in hand (`hand`, the same values): turned to face the
+// viewer and brought close, its firmware (camera-ui.js) run on its screen, seeing the room through its lens.
+const TAU = Math.PI * 2;
+const SHOWS = {
+    glowlings: {keys: [[0, null, 0, 0, 0, 0, 0], [.14, -1.1, .3, .15, .06, .12, .06], [.3, 0, -.06, 0, .4, 0, -.02], [.47, Math.PI, -.32, -.18, .04, -.06, .14],
+        [.64, TAU - .45, .18, .22, .24, 0, 0], [.82, TAU + .7, .12, -.12, .1, .06, .02], [1, TAU, 0, 0, .06, 0, 0]],
+        boop: [.26, .36], charge: [.55, .8], face: /^TFT.screen/i},
+    'digital-camera': {keys: [[0, null, 0, 0, 0, 0, 0], [.45, -1.2, .3, .12, .12, 0, .05], [1, 0, -.04, 0, .2, 0, 0]],
+        hand: [0, -.04, 0, .32, 0, -.04], face: /^lcd_screen$/}
+};
+function showStart(trip, camera) {
+    const holder = trip.holder, show = SHOWS[trip.id], box = new T.Box3().setFromObject(holder);
+    let screen = null; holder.traverse(node => { if (!screen && node.isMesh && show.face.test(node.name)) screen = node; });
+    trip.show = show; trip.base = {p: holder.position.clone(), q: holder.quaternion.clone()};
+    trip.size = box.getSize(new T.Vector3()).length();
+    // Turned about the middle of its body: Star's carabiner, standing up off its top, left out.
+    const swing = holder.userData.carabiner?.swing;
+    swing?.removeFromParent(); trip.middle = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()); if (swing) holder.add(swing);
+    trip.core = holder.worldToLocal(trip.middle.clone()); trip.imuAt = trip.imuSpeed = null;
+    trip.far = camera.position.distanceTo(trip.middle);
+    trip.right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); trip.up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    trip.toward = new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+    trip.p = trip.sp = trip.sv = 0; trip.pointer = new T.Vector2(); trip.lean = new T.Vector2(); trip.drag = new T.Vector2(); trip.aim = new T.Vector2(); trip.inHand = 0;
+    trip.lastQ = holder.quaternion.clone();
+    // The way its screen faces (the screen's thinnest way, out from the middle), in the holder's own frame,
+    // and the turn about the upright that faces it to the viewer: the keyframes' turns are from there.
+    trip.facing = new T.Vector3(0, 0, 1);
+    if (screen) {
+        screen.geometry.computeBoundingBox();
+        const s = screen.geometry.boundingBox.getSize(new T.Vector3()).toArray(), n = new T.Vector3().setComponent(s.indexOf(Math.min(...s)), 1).transformDirection(screen.matrixWorld);
+        if (n.dot(new T.Box3().setFromObject(screen).getCenter(new T.Vector3()).sub(trip.middle)) < 0) n.negate();
+        trip.facing.copy(n).applyQuaternion(trip.base.q.clone().invert());
+    }
+    const n = trip.facing.clone().applyQuaternion(trip.base.q);
+    trip.faceTurn = Math.atan2(n.x * trip.toward.z - n.z * trip.toward.x, n.x * trip.toward.x + n.z * trip.toward.z);
+    trip.face = trip.id === 'glowlings' ? holder.userData.face : null;
+    trip.screen = trip.face ? screen : null;
+    trip.controls = holder.userData.controls || {tipTo: new T.Vector2()};
+    // Its screen's across and up in its own frame (its picture was laid on it square to the room, where it hung).
+    if (trip.face && trip.home) {
+        const hung = trip.home.q.clone().invert(), seen = trip.toward.clone().applyQuaternion(holder.quaternion.clone().invert());
+        const across = new T.Vector3(1, 0, 0).applyQuaternion(hung), up = new T.Vector3(0, 1, 0).applyQuaternion(hung);
+        trip.gaze = {across, up, x: seen.dot(across), y: seen.dot(up)};
+    }
+    trip.plug = trip.plugs?.find(p => p.id === trip.id);
+    // Lifted off its lead, Star stops charging; plugged back in on the way, it charges again.
+    trip.face?.setCharging(false);
+    // Its carabiner, let go of by the hook, starts to fall back (a nudge off straight up, where it balanced),
+    // to where it lies flopped back behind Star's head (`c.back`, in Star's own frame).
+    const c = trip.carabiner = holder.userData.carabiner;
+    if (c) {
+        c.behind = new T.Vector3(trip.facing.x, 0, trip.facing.z).normalize().negate();
+        c.back = new T.Vector3(0, Math.cos(FLOP), 0).addScaledVector(c.behind, Math.sin(FLOP));
+        c.tip = new T.Vector3(0, 1, 0).applyQuaternion(holder.quaternion);
+        c.spin = new T.Vector3(0, 1, 0).cross(c.behind).applyQuaternion(holder.quaternion).multiplyScalar(.8); c.at = null; c.speed = new T.Vector3();
+    }
+    if (trip.id === 'digital-camera') import('./camera-ui.js').then(m => {
+        const view = lensOf(trip), card = holder.userData.card ??= {photos: [], next: 0};
+        // Switched on it boots afresh, as the firmware does from cold, with the same card in it.
+        trip.boot = () => { const surface = document.createElement('canvas'); trip.ui = m.createCameraUI(surface, {view, card}); trip.ui.canvas = surface; };
+        trip.boot(); trip.powered = true;
+    }).catch(() => {});
+}
+// Off, the camera's screen is dark and its buttons do nothing but the power button.
+const DARK = {canvas: Object.assign(document.createElement('canvas'), {width: 240, height: 135}), update() {}};
+DARK.canvas.getContext('2d').fillRect(0, 0, 240, 135);
+function powerCamera(trip) {
+    trip.powered = !trip.powered;
+    if (trip.powered) trip.boot?.();
+    trip.holder.userData.firmware?.(trip.powered ? trip.ui : DARK);
+}
+function showEnd(trip) {
+    const holder = trip.holder;
+    trip.putPose = {p: holder.position.clone(), q: holder.quaternion.clone()};
+    if (trip.firmwareOn) holder.userData.firmware?.(null);
+    trip.use = trip.firmwareOn = trip.pressing = trip.touched = false;
+    // Set down off its lead: it charges only once the plug is in again (`restore` where it is picked up).
+    trip.face?.look(null); trip.face?.spin(0, 0); trip.face?.motion(null); trip.face?.setCharging(false);
+    if (trip.carabiner) trip.carabiner.from = trip.carabiner.swing.quaternion.clone();
+}
+// Where the keyframes put it at p: each value eased from the keyframe before to the one after.
+function keyed(trip, p) {
+    const keys = trip.show.keys;
+    let i = 1; while (i < keys.length - 1 && keys[i][0] < p) i++;
+    const a = keys[i - 1], b = keys[i], k = T.MathUtils.smootherstep(p, a[0], b[0]);
+    const turn = key => key[1] === null ? 0 : trip.faceTurn + key[1];
+    return [turn(a) + (turn(b) - turn(a)) * k, ...[2, 3, 4, 5, 6].map(j => a[j] + (b[j] - a[j]) * k)];
+}
+// The carabiner swings on its bend as a pendulum (about 4 cm long) under gravity and the hand's
+// moves, never into Star's body: it stops on a cone 100° round from straight out of its top, and
+// never comes round the front of its head (it keeps 10° behind). Its hinge is stiff enough that,
+// however it is shaken or turned, it drops back to lie flopped back (`FLOP` from straight up).
+const LIMIT = Math.cos(T.MathUtils.degToRad(100)), BEHIND = Math.sin(T.MathUtils.degToRad(10)), FLOP = T.MathUtils.degToRad(95), HINGE = 320;
+const qWorld = new T.Quaternion(), pull = new T.Vector3(), side = new T.Vector3(), backW = new T.Vector3(), behindW = new T.Vector3();
+// Holds `tip` to at least `min` along `axis` (both unit), onto the edge of that cap if it is past it.
+function keep(tip, axis, min) {
+    const along = tip.dot(axis);
+    if (along >= min) return false;
+    side.copy(tip).addScaledVector(axis, -along);
+    if (side.lengthSq() < 1e-9) side.set(1, 0, 0).addScaledVector(axis, -axis.x);
+    tip.copy(axis).multiplyScalar(min).addScaledVector(side.normalize(), Math.sqrt(1 - min * min));
+    return true;
+}
+function swingCarabiner(trip, dt) {
+    const c = trip.carabiner, holder = trip.holder;
+    if (!c || !dt) return;
+    holder.getWorldQuaternion(qWorld);
+    const out = new T.Vector3(0, 1, 0).applyQuaternion(qWorld), at = c.swing.getWorldPosition(new T.Vector3());
+    backW.copy(c.back).applyQuaternion(qWorld); behindW.copy(c.behind).applyQuaternion(qWorld);
+    // The bend's own acceleration, felt as gravity the other way (a jerk of the hand flings it).
+    const speed = c.at ? at.clone().sub(c.at).divideScalar(dt) : new T.Vector3();
+    const felt = speed.clone().sub(c.speed).divideScalar(dt).clampLength(0, 40);
+    c.at = at; c.speed.copy(speed);
+    const g = new T.Vector3(0, -9.8, 0).sub(felt), steps = 8, h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+        c.spin.addScaledVector(pull.crossVectors(c.tip, g), h / .04).addScaledVector(pull.crossVectors(c.tip, backW), h * HINGE).multiplyScalar(Math.exp(-2.4 * h));
+        c.spin.addScaledVector(c.tip, -c.spin.dot(c.tip));
+        const rate = c.spin.length();
+        if (rate > 1e-6) c.tip.applyAxisAngle(side.copy(c.spin).divideScalar(rate), rate * h).normalize();
+        // (Twice: putting it back inside one limit can take it a little past the other.)
+        let hit = false;
+        for (let j = 0; j < 2; j++) hit = keep(c.tip, out, LIMIT) | keep(c.tip, behindW, BEHIND) || hit;
+        if (hit) c.spin.multiplyScalar(.35);
+    }
+    c.swing.quaternion.setFromUnitVectors(c.rest, c.tip.clone().applyQuaternion(qWorld.invert()));
+    c.swing.updateMatrixWorld(true);
+}
+const qTurn = new T.Quaternion(), qTilt = new T.Quaternion(), qRoll = new T.Quaternion(), shift = new T.Vector3(), round = new T.Vector3(), qStep = new T.Quaternion();
+function showHeld(trip, now, still) {
+    const holder = trip.holder, dt = Math.min(.05, Math.max(0, (now - (trip.ran || now)) / 1000)), t = (now - trip.heldAt) / 1000;
+    trip.ran = now;
+    // The scroll followed on an under-damped spring: it runs past where it is let go and settles back.
+    if (still) { trip.sp = trip.p; trip.sv = 0; }
+    else { trip.sv += (90 * (trip.p - trip.sp) - 2 * .45 * Math.sqrt(90) * trip.sv) * dt; trip.sp += trip.sv * dt; }
+    let [turn, tilt, roll, near, x, y] = keyed(trip, T.MathUtils.clamp(trip.sp, 0, 1));
+    // Taken in hand (a click on it), it eases round to face the viewer, close; the scroll then only moves the card.
+    const hand = trip.use;
+    trip.inHand += ((hand ? 1 : 0) - trip.inHand) * Math.min(1, dt * 5);
+    if (trip.inHand > 1e-3) {
+        const k = trip.inHand, H = trip.show.hand, facing = trip.faceTurn + TAU * Math.round((turn - trip.faceTurn) / TAU);
+        [turn, tilt, roll, near, x, y] = [turn + (facing - turn) * k, ...[tilt, roll, near, x, y].map((v, i) => v + (H[i + 1] - v) * k)];
+    }
+    if (trip.use !== !!trip.firmwareOn) { trip.firmwareOn = trip.use; holder.userData.firmware?.(trip.use ? trip.powered ? trip.ui : DARK : null); }
+    const alive = still ? 0 : T.MathUtils.smoothstep(t, 0, 1.2) * (1 - .7 * trip.inHand);
+    trip.lean.lerp(trip.pointer, Math.min(1, dt * 4));
+    if (!trip.use) trip.drag.multiplyScalar(trip.id === 'glowlings' || hand ? Math.exp(-dt * 2.5) : 1);
+    const lean = 1 - trip.inHand, s = trip.size, aimed = trip.use ? trip.inHand : 0;
+    const yaw = turn + alive * (Math.sin(t * .71) * .16 + Math.sin(t * 1.73) * .05) + lean * trip.lean.x * .4 + trip.drag.x + trip.aim.x * aimed;
+    const pitch = tilt + alive * Math.sin(t * .93 + 1) * .1 - lean * trip.lean.y * .25 + trip.drag.y + trip.aim.y * aimed;
+    const spin = roll + alive * Math.sin(t * .57 + 2) * .09 + (still || hand ? 0 : T.MathUtils.clamp(trip.sv * .5, -.45, .45));
+    qTurn.setFromAxisAngle(UPRIGHT, yaw); qTilt.setFromAxisAngle(trip.right, pitch); qRoll.setFromAxisAngle(trip.toward, spin);
+    const turned = qRoll.multiply(qTilt).multiply(qTurn);
+    holder.quaternion.copy(turned).multiply(trip.base.q);
+    // Turned about its own middle, drifting on a slow uneven loop, and brought in toward the viewer.
+    round.copy(trip.middle).sub(trip.base.p);
+    shift.copy(round).sub(round.clone().applyQuaternion(turned))
+        .addScaledVector(trip.right, (x + alive * Math.sin(t * .43) * .07) * s)
+        .addScaledVector(trip.up, (y + alive * (Math.sin(t * 1.21) * .05 + Math.sin(t * .37) * .03)) * s)
+        .addScaledVector(trip.toward, near * trip.far + alive * Math.sin(t * .31 + .5) * .06 * s);
+    holder.position.copy(trip.base.p).add(shift); holder.updateMatrixWorld(true);
+    swingCarabiner(trip, dt);
+    const face = trip.face;
+    if (face) {
+        // How fast it is being turned, as its motion sensor would feel it: across the view and up it.
+        if (dt > 0) {
+            qStep.copy(holder.quaternion).multiply(trip.lastQ.invert());
+            const w = Math.min(1, Math.abs(qStep.w)), angle = 2 * Math.acos(w) * Math.sign(qStep.w || 1), axis = new T.Vector3(qStep.x, qStep.y, qStep.z);
+            if (axis.lengthSq() > 1e-12) axis.normalize().multiplyScalar(angle / dt); else axis.set(0, 0, 0);
+            const g = trip.gaze;
+            if (!g) face.spin(axis.dot(trip.up), axis.dot(trip.right));
+            else {
+                // Its IMU as the firmware reads it: on the screen's own across, up and out, the push it
+                // feels (its body's acceleration, plus 9.81 up against gravity) and its turn rate.
+                const at = holder.localToWorld(trip.core.clone());
+                const speed = trip.imuAt ? at.clone().sub(trip.imuAt).divideScalar(dt) : new T.Vector3();
+                const felt = trip.imuSpeed ? speed.clone().sub(trip.imuSpeed).divideScalar(dt).clampLength(0, 60) : new T.Vector3();
+                trip.imuAt = at; trip.imuSpeed = speed; felt.y += 9.81;
+                const axes = [g.across, g.up, g.across.clone().cross(g.up)].map(v => v.clone().applyQuaternion(holder.quaternion));
+                face.motion(axes.map(v => felt.dot(v)), axes.map(v => axis.dot(v)));
+            }
+        }
+        // Its eyes keep to where it was first held up from: turned away, they look back that way (the
+        // way to the viewer, on its screen's own across and up, less what it was as it came up).
+        const seen = trip.toward.clone().applyQuaternion(holder.quaternion.clone().invert()), gaze = trip.gaze;
+        if (gaze) face.look(120 + (seen.dot(gaze.across) - gaze.x) * 130, 120 - (seen.dot(gaze.up) - gaze.y) * 130);
+        // It is touched as it comes close (unless a finger is on it already) and charges on the way round.
+        const [from, to] = trip.show.boop, touching = !trip.pressing && trip.sp > from && trip.sp < to;
+        if (touching !== !!trip.booped) { trip.booped = touching; if (touching) face.touch(120, 120); else face.release(); }
+        face.setCharging(trip.sp > trip.show.charge[0] && trip.sp < trip.show.charge[1]);
+    }
+    trip.lastQ.copy(holder.quaternion);
+    return null;
+}
+// What the camera's lens sees: the room from where the camera is, the way its lens faces (away from its
+// screen), the camera itself left out. Drawn by the room's own renderer into a corner of its canvas
+// before the room's frame is (which clears it), read off at once, at most fifteen times a second.
+function lensOf(trip) {
+    const eye = new T.PerspectiveCamera(58, 240 / 135, .01, 30), shot = document.createElement('canvas'), size = new T.Vector2(), ahead = new T.Vector3();
+    eye.layers.enable(LENS_ONLY);
+    shot.width = 240; shot.height = 135;
+    let taken = -1e9;
+    return (c, w, h) => {
+        const {gl, scene, holder} = trip, now = performance.now();
+        if (!gl) return false;
+        if (now - taken > 66) {
+            taken = now;
+            const ratio = gl.getPixelRatio(), out = gl.domElement;
+            ahead.copy(trip.facing).applyQuaternion(holder.quaternion).negate();
+            new T.Box3().setFromObject(holder).getCenter(eye.position).addScaledVector(ahead, trip.size * .3);
+            eye.lookAt(eye.position.clone().add(ahead));
+            gl.getSize(size);
+            holder.visible = false; gl.setViewport(0, 0, 240 / ratio, 135 / ratio); gl.render(scene, eye); holder.visible = true;
+            shot.getContext('2d').drawImage(out, 0, out.height - 135, 240, 135, 0, 0, 240, 135);
+            gl.setViewport(0, 0, size.x, size.y);
+        }
+        c.drawImage(shot, 0, 0, w, h);
+        return true;
+    };
+}
 // The light room, for phones and in-app browsers (`site3dFit` in portfolio.js): the whole room held at once
 // took over a gigabyte, more than iOS lets a tab keep before it kills and reloads it.
 const LITE = new URLSearchParams(location.search).has('lite');
+// It takes the baked maps (cad/textures/) at half size, a quarter of their memory: each x.jpg there needs its
+// x-lite.jpg twin (`sips -Z <half its longer side> -s formatOptions 82 x.jpg --out x-lite.jpg`).
+if (LITE) T.DefaultLoadingManager.setURLModifier(url => /^textures\/[\w-]+\.jpg$/.test(url) ? url.replace(/\.jpg$/, '-lite.jpg') : url);
 export const FLIGHT_MS = 650;
 // TrainUI's viewer and the MotionModules': the desk, the view closing in from the whole of it on the
 // project's own pieces. A click on one looks at it alone, a click off it at the pieces together, then
@@ -2416,6 +2932,9 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const garageIn = () => garageLoad ??= import('./garage.js')
         .then(m => m.garage(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), revision))
         .then(async g => { g.arena.visible = true; await gl.compileAsync(g.scene, camera); theGarage = g; Object.assign(garageView, g.view(camera)); return g; });
+    // Asked for whole (`preload`, the site's #3d, which waits for the garage too): it loads alongside the desk's
+    // robots rather than only once they are in. (Not the light room's: it builds the garage only at the door.)
+    if (!LITE && new URLSearchParams(location.search).has('preload')) garageIn().catch(() => {});
     // A label by the pointer over the door (and the garage's doorway back), the white the view goes
     // through between the two, and the arrows beside the laptop while it is looked at.
     const tip = Object.assign(document.createElement('div'), {className: 'door-tip', hidden: true});
@@ -2517,10 +3036,14 @@ export async function room3d(entry, revision, words, peekAt = null) {
     window.cadBack = () => {
         if (passing || fading || sink) return true;
         const home = inGarage ? garageView : whole;
-        if (field) { field.back.spot = home; fromField(); return true; }
+        // A pinch in (`closer`) is let go first.
+        if (closer !== 1 && !trip && !field) { closer = 1; return true; }
+        // (From the field it goes back to where the robot was looked at, as a click off it used to.)
+        if (field) { fromField(); return true; }
         if (trip) {
             if (!(trip.shownAt || trip.held) || trip.back) return true;
-            trip.close?.(); trip.put?.();
+            // Only set down, still looked at, as a click off it used to do.
+            trip.close?.(); trip.put?.(); showTip(null); return true;
         } else if (spot === home && !hop || spot === start) return false;
         // Leaving the garage's printer, the print held out (or on its way) is chucked (hydra-print.js).
         if (inGarage) for (const item of theGarage.items) item.print?.leave();
@@ -2588,7 +3111,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const pickAny = () => {
         const box = picked(ray, desk.pick), robot = robots.hit(ray, floor);
         if (!box || !robot) return box || robot?.item;
-        return reachOf(ray, box) < robot.distance ? box : robot.item;
+        return picked.distance < robot.distance ? box : robot.item;
     };
     canvas.addEventListener('pointermove', event => {
         if (grabbed && drag !== null) { grabbed(event.clientX - downAt[0], event.clientY - downAt[1]); canvas.style.cursor = 'grabbing'; return; }
@@ -2597,6 +3120,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (drag !== null) { turn((drag - event.clientX) * .004); drag = event.clientX; return; }
         aimAt(event);
         showTip(null);
+        if (trip) { outline(null); return; }
         if (passing) { canvas.style.cursor = ''; outline(null); return; }
         if (field) { canvas.style.cursor = ''; return; }
         // In the garage: a robot under the pointer outlined, the doorway back labelled.
@@ -2635,14 +3159,13 @@ export async function room3d(entry, revision, words, peekAt = null) {
         grabbed = null;
         if (!downAt || Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 6) return;
         aimAt(event);
-        // On the field a click off the robot goes back to it on the floor.
         // Driving it, a click on the Swechanum rolls it over to its other drivetrain.
         if (field) {
             // Driving, a click on the laptop looks at its screen close, a second back over it to the field.
             const display = theGarage.laptop.userData.display.mesh;
             if (field.done && (spot.station || ray.intersectObject(display).length)) { spot = spot.station ? {...spot, ...driverView(field.item), station: false} : {...spot, ...screenView(display), seat: false, station: true}; return; }
-            if (!ray.ray.intersectsBox(field.item.box)) fromField();
-            else if (field.done && robots.hit(ray, [field.item]) && robots.flip(field.item)) cards.project(projectOf(field.item), driveHint(field.item));
+            // (Only the X or Escape leave the field: a click off the robot does nothing.)
+            if (field.done && robots.hit(ray, [field.item]) && robots.flip(field.item)) cards.project(projectOf(field.item), driveHint(field.item));
             return;
         }
         if (passing) return;
@@ -2697,16 +3220,25 @@ export async function room3d(entry, revision, words, peekAt = null) {
             else if (isPod(other.id) || ROOMS.includes(other.id)) trip = flight(other, camera, true);
             else if (HELD.includes(other.id)) {
                 trip = flight(other, camera, true);
+                Object.assign(trip, {gl, scene, plugs: desk.plugs, tip: (key, event) => showTip(key && window.cadName?.(other.about || other.id), event, key && words[key])}); outline(null);
                 // Its lead is left on the desk: hidden while it is held, back as it is set down.
                 const plug = desk.plugs.find(p => p.id === other.id), shown = [plug?.lead, plug?.cable].filter(Boolean);
                 for (const o of shown) o.visible = false;
-                trip.restore = () => { for (const o of shown) o.visible = true; };
+                trip.restore = () => {
+                    for (const o of shown) o.visible = true;
+                    // Star, set back on its stand, sits off its lead a moment, then the plug slides in and it charges.
+                    // (`wait` stays set until it has plugged in: lifted again first, it is still due to.)
+                    if (other.id !== 'glowlings' || !(plug?.plugged || plug?.wait)) return;
+                    plug.unplug(); clearTimeout(plug.wait);
+                    plug.wait = setTimeout(() => { if (!plug.lead.visible) return; plug.wait = 0; if (!plug.plugged) plug.toggle(); }, 700);
+                };
             }
             return;
         }
         // A click off everything goes all the way out to the whole desk; while the view still glides
         // what was under the pointer has moved, so a click that misses then is not one off everything.
-        if (spot !== whole && eye.distanceTo(goal) < .005) { spot = whole; yawTarget = 0; }
+        // (Something on its way up or down to be held is left to finish first.)
+        if (spot !== whole && !trip && eye.distanceTo(goal) < .005) { spot = whole; yawTarget = 0; }
     });
     canvas.addEventListener('keydown', event => {
         // Escape steps back as the X does; from the first view it is left for the page to close the viewer.
@@ -2997,6 +3529,33 @@ export async function room3d(entry, revision, words, peekAt = null) {
     // shadows and pictures already on the graphics card (`warm`), so nothing stalls once it is up.
     // The garage and its field too, waited for under the site's loading bar: built behind the first view
     // they held the page up for seconds just as the room came up.
+    // Under the site's loading screen (`preload`, the cursor crew in portfolio.js) the view waits a little further back
+    // than it rests, and glides in to it once the page has shown the room (`cadSettleIn`): the room arriving, ready.
+    let pulledBack = new URLSearchParams(location.search).has('preload') ? 1.14 : 1;
+    window.cadSettleIn = () => { pulledBack = 1; };
+    // Opened from a project's sheet (View 3D CAD, `visit` in portfolio.js's setupSite3d): once shown, on to that project
+    // as a click on it from the whole desk goes (a piece on the desk, a robot under it, or through the door to the garage's).
+    window.cadVisit = async id => {
+        if (trip || field) return;
+        if (id === 'trainui-xl') return go(pair);
+        const piece = desk.pick.find(p => p.id === id);
+        if (piece) { const f = flight(piece, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}); return go({middle: f.target, eye: f.eye, peek: piece.id, about: f.about}); }
+        await robotsIn;
+        const robot = floor.find(item => item.id === id);
+        if (robot) { go({...robots.closeUp(robot, camera), peek: robot.id, about: robot.about}); robots.settle(robot, revision); return; }
+        const there = (await garageIn().catch(() => null))?.items.find(item => item.id === id);
+        if (!there) return;
+        if (!inGarage) await toGarage();
+        if (inGarage) { spot = {...robots.closeUp(there, camera), peek: there.id, about: there.about}; if (there.floor) robots.settle(there, revision); }
+    };
+    // A pinch on the view (a trackpad's wheel turned with ctrl held, or Safari's gesture events) brings it in on what it
+    // looks at, up to twice as close, drawn again at the screen's own pixels instead of the page magnified (which
+    // blurred it); `frame` puts it back as it was on going anywhere else. Over a card's words the page still zooms.
+    let closer = 1, closerAt = null, pinchedFrom = 1;
+    const pinchTo = k => { closer = Math.min(1, Math.max(.5, k)); };
+    canvas.addEventListener('wheel', event => { if (event.ctrlKey && !event.defaultPrevented) { event.preventDefault(); pinchTo(closer * Math.exp(event.deltaY * .01)); } }, {passive: false});
+    canvas.addEventListener('gesturestart', event => { event.preventDefault(); pinchedFrom = closer; });
+    canvas.addEventListener('gesturechange', event => { event.preventDefault(); pinchTo(pinchedFrom / event.scale); });
     if (new URLSearchParams(location.search).has('preload')) {
         const first = Promise.all(floor.map(item => robots.settle(item, revision))).then(() => warm(gl, scene, camera)).then(async () => {
             // Not in a phone's light room (`LITE`): there the garage is built when its door is first used.
@@ -3067,6 +3626,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         else if (spot.eye) goal.copy(spot.eye);
         else goal.set(Math.sin(yaw) * Math.cos(spot.pitch), Math.sin(spot.pitch), Math.cos(yaw) * Math.cos(spot.pitch)).multiplyScalar(spot.close).add(spot.middle);
         if (deskCard && !trip && deskTurn) goal.sub(spot.middle).applyAxisAngle(UPRIGHT, deskTurn).add(spot.middle);
+        if (spot !== closerAt) { closerAt = spot; closer = 1; }
+        if ((pulledBack !== 1 || closer !== 1) && !trip) goal.sub(spot.middle).multiplyScalar(pulledBack * closer).add(spot.middle);
         glide(eye, eyeSpeed, goal, w, dt);
         if (swoop) {
             const k = T.MathUtils.smootherstep(Math.min(1, (performance.now() - swoop.start) / swoop.ms), 0, 1), {from, end} = swoop;
@@ -3107,10 +3668,10 @@ export async function room3d(entry, revision, words, peekAt = null) {
             else cards.project(projectOf({about: wantCard})).then(() => {
                 if (deskCard !== wantCard) return;
                 const holding = heldCard && trip;
-                let last = 0;
-                cards.scrub(8, p => {
+                // Star's showing takes a while to scroll through; the camera's is short, to get it into your hands.
+                cards.scrub({glowlings: 18, 'digital-camera': 4}[heldCard] || 8, p => {
                     cards.shown(p);
-                    if (holding) { holding.spin += (p - last) * 2 * Math.PI; last = p; }
+                    if (holding) holding.p = p;
                     else deskTurn = TURN * Math.sin(2 * Math.PI * p);
                 });
                 const item = !heldCard && spot.peek && desk.pick.find(p => (p.about || p.id) === wantCard);

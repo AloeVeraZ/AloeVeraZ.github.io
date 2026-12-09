@@ -19,18 +19,43 @@ const GOBILDA_STEEL = /(^| )(28|16|21)\d\d-\d{4}/;
 const GOBILDA_ALUMINIUM = /(^| )(1[0-5]|23)\d\d-\d{4}/;
 const VENDOR = /(^| )(rev-\d|am-\d|axon)/;
 // Every gear is silver: a colour on one is a highlight, never its finish.
-export const GEAR = /gear(?!box)|bevel|pinion|sprocket|kpl32|2303-4008-0024/i;
+// The goBILDA diff pod's left-hand gears are mirrors its CAD calls spacers.
+export const GEAR = /gear(?!box)|bevel|pinion|sprocket|kpl32|2303-4008-0024|^spacer ?(\(4\))?\(mirror\) \(1\)\(mirror\)/i;
 const MACHINED = /frame|plate|bracket|channel|tube|rail|chassis|cnc|gusset|extrusion|mount|motor|gearbox|housing/;
+// A bought part carries its maker's number: goBILDA 1120-0014-0360, REV-41-2714, am-5271, McMaster
+// 91772A537 or 9731N32, Molex 1719730003. A part with none was made for the robot: printed, unless
+// it is a fastener, or the sheet it was cut from (`SHEET`).
+const PART_NO = /\d{4}-\d{4}-\d{4}|rev-\d\d-\d{4}|am-\d{4}|(^|[^a-z\d])\d{4,5}[a-z]\d{2,4}([^a-z\d]|$)|\d{9,10}/;
+const FASTENER = /(flat|pan|round|button|socket) head|shcs|bhcs|fhcs|set ?screw|locknut/;
+// The belly pans and electronics plates cut from aluminium sheet, mill finish: Aloe's chassis plate
+// in its photos (assets/mecanum-chassis-prototype.webp) is brushed and a shade darker than the channel.
+const SHEET = /cnc plates|cut pa?l?a?tes|belly|(^| )pan( |$)/;
+// Grey in the CAD and printed all the same, in the lavender PLA of the chassis's battery and hub mount
+// (the same photo); the Swechanum's pocketed electronics panel is that print.
+const LAVENDER = new T.Color(0x8f72d8);
+const LAVENDER_PRINT = /pokected elec panel|battery holder|bolt cover|collar spacer|spacer for metal collar/;
+// Rods and shafts are steel, whatever assembly they sit in (a "Bevel shaft" or "Motor to 2 gear" group
+// said gear, and so aluminium): goBILDA's 21xx REX shafts and 16xx bearings, the A301's splines and REV's hex.
+const SHAFT = /(^| )21\d\d[- ]|(^| )16\d\d-\d{4}-\d{4}|spline|shaft|(^| )rev-21-4484|(^| )rev-41-6457/;
+// AndyMark's ratchet (one-way bearing) plate on the A301's output, and the CAD's stand-in for it on the corners.
+const RATCHET = /(^| )am-5271|placeholer for rev mount/;
 
 // What each finish is, in linear colour where it replaces the CAD's own.
 const FINISHES = {
-    // Bead-blasted, clear-anodized 6061: bright and soft, no mirror in it.
-    aluminium: m => ({ color: new T.Color(.78, .79, .8), metalness: 1, roughness: .42 }),
+    // Bead-blasted, clear-anodized 6061: bright and soft, no mirror in it (its pebble: `metalFace`).
+    aluminium: m => ({ color: new T.Color(.88, .9, .93), metalness: 1, roughness: .33 }),
+    // Sheet in its mill finish: cooler, darker and glossier than the blasted channel, streaked along its length.
+    sheet: () => ({ color: new T.Color(.55, .58, .62), metalness: 1, roughness: .22 }),
     // Dyed anodizing keeps the CAD's colour: the dye sits in the oxide over the metal, so part of it reads as paint.
     anodized: m => ({ color: m.color.clone(), metalness: .6, roughness: .36 }),
     blackAnodized: () => ({ color: new T.Color(.018, .018, .021), metalness: .85, roughness: .4 }),
-    steel: () => ({ color: new T.Color(.6, .61, .63), metalness: 1, roughness: .3 }),
+    // Zinc-plated and stainless hardware: darker and glossier than the channel round it, so each bolt reads.
+    steel: () => ({ color: new T.Color(.42, .43, .45), metalness: 1, roughness: .2 }),
     blackOxide: () => ({ color: new T.Color(.025, .025, .027), metalness: .8, roughness: .45 }),
+    // AndyMark's ratchet plate: black moulded/anodised, a satin sheen, not metal-bright.
+    satinBlack: () => ({ color: new T.Color(.02, .02, .022), metalness: .25, roughness: .42 }),
+    // A servo's moulded case: black plastic with a little gloss, apart from the charcoal print round it.
+    servo: () => ({ color: new T.Color(.012, .012, .013), metalness: 0, roughness: .38 }),
     rubber: m => ({ color: luma(m.color) > .3 ? new T.Color(.012, .012, .013) : m.color.clone(), metalness: 0, roughness: .86 }),
     tpu: m => ({ color: m.color.clone(), metalness: 0, roughness: .7 }),
     plastic: m => ({ color: m.color.clone(), metalness: 0, roughness: .48 }),
@@ -69,6 +94,43 @@ function instancedPei(material) {
     material.customProgramCacheKey = () => 'finish-' + key;
     return Object.assign(material, { metalness: 0 });
 }
+// The metal's own face, worked out where it is drawn in the part's own frame (`scale` undoes the
+// export's quantising, as for the prints' layers). Bead-blasted: a pebble a tenth of a millimetre
+// across that scatters the light, faded where it is under a pixel, and a mottle a few millimetres
+// across in shade and sheen that reads from any distance. Sheet: fine streaks along `along` (its
+// longest way), each a little brighter or duller than the next. The software renderer keeps plain metal.
+function metalFace(material, kind, scale, along) {
+    const grain = (.00012 / scale).toPrecision(4), mottle = (.005 / scale).toPrecision(4), streak = (.00006 / scale).toPrecision(4), run = (.03 / scale).toPrecision(4);
+    material.onBeforeCompile = shader => {
+        shader.uniforms.uAlong = {value: along};
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = position;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+                varying vec3 vFace;
+                uniform vec3 uAlong;
+                vec3 grain3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+                float soft3(vec3 p) { vec3 i = floor(p), f = smoothstep(0., 1., fract(p));
+                    return mix(mix(mix(grain3(i).x, grain3(i + vec3(1, 0, 0)).x, f.x), mix(grain3(i + vec3(0, 1, 0)).x, grain3(i + vec3(1, 1, 0)).x, f.x), f.y),
+                               mix(mix(grain3(i + vec3(0, 0, 1)).x, grain3(i + vec3(1, 0, 1)).x, f.x), mix(grain3(i + vec3(0, 1, 1)).x, grain3(i + 1.).x, f.x), f.y), f.z); }
+                float faceShade = 0.;`)
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                float px = length(fwidth(vFace));${kind === 'blast' ? `
+                float sharp = clamp(1. - px / ${grain} * 2., 0., 1.);
+                normal = normalize(normal + (grain3(floor(vFace / ${grain})) - .5) * .42 * sharp);
+                faceShade = soft3(vFace / ${mottle}) * .65 + soft3(vFace / ${mottle} * 3.7 + 9.) * .35 - .5;
+                diffuseColor.rgb *= 1. + faceShade * .16;` : `
+                float u = dot(vFace, uAlong); vec3 across = vFace - uAlong * u;
+                float line = grain3(floor(across / ${streak}) + uAlong * floor(u / ${run})).x;
+                float wide = soft3(across / (${streak} * 14.) + uAlong * (u / ${run}));
+                float seen = clamp(1. - px / ${streak} * .6, 0., 1.);
+                faceShade = mix(wide, line, seen * .6) - .5;
+                diffuseColor.rgb *= 1. + faceShade * .22;`}`)
+            .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+                roughnessFactor = clamp(roughnessFactor + faceShade * ${kind === 'blast' ? '.14' : '.2'}, .05, 1.);`);
+    };
+    material.customProgramCacheKey = () => `face-${kind}-${grain}`;
+    return material;
+}
 // OmniBot is printed all through but its STEP is flat grey (and "bearing side" reads as hardware):
 // its three panels, the electronics plate, the screen mount, the wheels with their hubs and the
 // rollers are printed: the body and wheels in one black filament, as built (assets/omnibot-assembled.webp),
@@ -76,7 +138,8 @@ function instancedPei(material) {
 // motors, servo and the Pi are not printed.
 const OMNIBOT_PRINTED = /(battery|screen|bearing) side|screen placement|compound( \d+)? electronics|omni wheel better|roller( \d+)? omni bot/;
 const BLACK = new T.Color(0x2b2b2e);   // a plain black filament, not the deepest
-const OMNIBOT_FILAMENT = {body: BLACK, wheel: BLACK, roller: new T.Color(0xe8e7e3)};
+// The body in a charcoal, lighter than the wheels' black, so the bought parts on it read apart from it.
+const OMNIBOT_FILAMENT = {body: new T.Color(0x5c5f66), wheel: BLACK, roller: new T.Color(0xe8e7e3)};
 const omnibotPrint = own => !OMNIBOT_PRINTED.test(own) || /placeholder/.test(own) ? null
     : /roller( \d+)? omni bot/.test(own) ? 'roller' : /omni wheel better/.test(own) ? 'wheel' : 'body';
 // Where two of OmniBot's body prints meet, a fine dark line along the joint, as two bolted-together
@@ -133,10 +196,15 @@ function kiwiV1Part(all, material) {
     const at = names.indexOf('compound');
     if (at < 0) return null;
     if (KIWI_V1.test(names[at + 1] ?? '')) return luma(material.color) > .5 ? 'acrylic' : 'pan';
+    // Each Kiwi module's top plate (V1 and V2 alike): clear acrylic, the belt and pulleys seen through it.
+    if (names[at + 1] === 'new moduel v1') return 'clear';
     return names[at + 1] === 'base' && KIWI_V1.test(names[at + 2] ?? '') ? 'box' : null;
 }
 const SMOKED = color => new T.MeshPhysicalMaterial({color, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04,
     transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide});
+const CLEAR = () => new T.MeshPhysicalMaterial({color: 0xeef4f6, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03,
+    transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide});
+const KIWI_ORANGE = new T.Color(0xf0600e);
 const luma = c =>.2126 * c.r + .7152 * c.g + .0722 * c.b;
 const hsl = {};
 
@@ -144,10 +212,22 @@ function finishOf(names, material) {
     const own = names.slice(0, 3).join(' '), all = names.join(' ');
     const { s, l } = material.color.getHSL(hsl, T.SRGBColorSpace);
     // A pulley's name says belt; it is metal (steel, as built), unless it is a printed one.
-    if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'steel';
+    // Pulleys are aluminium (goBILDA 3417, McMaster's GT pulleys), unless printed.
+    if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'aluminium';
+    // The Kiwis' pod rotation pulleys too (Aloe: the pulleys are aluminium).
+    if (/pod rotation pulley \(1\) v9/.test(own)) return 'aluminium';
+    if (RATCHET.test(own)) return 'satinBlack';
+    if (/(^| )2000-00\d\d-\d{4}/.test(own)) return 'servo';
     if (omnibotPrint(own)) return 'printed';
     // Scrappy's export names its finishes (cad/blender/scrappy.py): by colour white prints read as aluminium.
     if (NAMED.has(material.name)) return NAMED.get(material.name);
+    // Named as printed and with no maker's number: printed, before its name's "gear" (a wheel holder's gear side) says aluminium.
+    if ((PRINTED.test(all) || LAVENDER_PRINT.test(own)) && !PART_NO.test(own) && !HARDWARE.test(own) && !FASTENER.test(own)) return 'printed';
+    if (SHEET.test(own)) return 'sheet';
+    // The A301 pod's own plate (the grey body of its COMPOUND), cut from sheet like the belly pan.
+    if (/compound a301 ratchet swerve/.test(own) && l > .5 && l < .75) return 'sheet';
+    if (FASTENER.test(own)) return l < .3 ? 'blackOxide' : 'steel';
+    if (SHAFT.test(own) && !GEAR.test(names[1] ?? '')) return l < .3 ? 'blackOxide' : 'steel';
     if (GEAR.test(own)) return 'aluminium';
     if (RUBBER.test(own)) return /belt|roller|tire|tyre/.test(own) || l < .45 ? 'rubber' : 'tpu';
     // A Colson's hub is grey moulded plastic, its tread black rubber.
@@ -158,7 +238,8 @@ function finishOf(names, material) {
     if (VENDOR.test(all) && s > .25) return 'plastic';
     if (ELECTRONIC.test(own)) return 'plastic';
     if (PRINTED.test(all)) return 'printed';
-    if (s > .25 && l > .08 && l < .92) return MACHINED.test(own) ? 'anodized' : 'printed';
+    // Coloured and machined-sounding is dyed anodizing only on a bought part; one made for the robot was printed.
+    if (s > .25 && l > .08 && l < .92) return MACHINED.test(own) && PART_NO.test(all) ? 'anodized' : 'printed';
     if (l > .55) return 'aluminium';
     if (l > .3) return 'steel';
     return MACHINED.test(own) ? 'blackAnodized' : 'plastic';
@@ -167,8 +248,60 @@ function finishOf(names, material) {
 // Gives every glTF part under root the finish it would have in real life. Materials with a
 // picture or a glow of their own, or already given a finish, are left as they are. In a scene
 // without an environment map, envMap is what the metals reflect.
-export function realistic(root, { envMap = null } = {}) {
+// A part printed in `color`, laid on the bed with `front` (its own frame) up, its layers 0.4 mm
+// at its node's `scale`, for parts dressed after loading (the diff pod's gears, transmissions.js).
+export function printedIn(color, front, scale = 1) {
+    const material = instancedPei(pei({color, side: T.FrontSide}, front, {roughness: .62, layer: +(.0004 / scale).toPrecision(4), depth: .4}));
+    material.userData = {finish: 'printed'};
+    return material;
+}
+// The A301 corners' CAD carries a plain block where AndyMark's ratchet (one-way bearing) plate sits on
+// the motor's output. Drawn as the part is: a flat diamond, round in the middle and tapering to rounded
+// ends, a pair of holes in each end, and a round steel insert in the middle with the hex bore. Built in
+// the block's own frame from its box (thinnest way through, longest way along), so it lands where it was.
+const RATCHET_STANDIN = /^placeholer[ _]for[ _]rev[ _]mount/i;
+const ratchetMade = new Map();
+function ratchetPlates(root, envMap) {
+    const blocks = [];
+    root.traverse(node => { if (node.isMesh && RATCHET_STANDIN.test(node.parent?.name ?? '') && !node.userData.ratchet) blocks.push(node); });
+    for (const node of blocks) {
+        if (!ratchetMade.has(node.geometry)) {
+            const g = node.geometry; if (!g.boundingBox) g.computeBoundingBox();
+            const size = g.boundingBox.getSize(new T.Vector3()).toArray(), mid = g.boundingBox.getCenter(new T.Vector3());
+            const order = [0, 1, 2].sort((a, b) => size[a] - size[b]), [t, w, a] = order, L = size[a], W = size[w], D = size[t];
+            // The outline: the hull of a round middle (W/2) and two rounded ends.
+            const re = W * .27, ends = L / 2 - re, points = [];
+            for (const [cx, r] of [[0, W / 2], [ends, re], [-ends, re]]) for (let k = 0; k < 48; k++) points.push([cx + r * Math.cos(k * Math.PI / 24), r * Math.sin(k * Math.PI / 24)]);
+            points.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+            const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), hull = [];
+            for (const list of [points, [...points].reverse()]) { const half = []; for (const p of list) { while (half.length > 1 && cross(half.at(-2), half.at(-1), p) <= 0) half.pop(); half.push(p); } hull.push(...half.slice(0, -1)); }
+            const shape = new T.Shape(hull.map(([x, y]) => new T.Vector2(x, y)));
+            const hole = (x, y, r) => { const h = new T.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); shape.holes.push(h); };
+            for (const sx of [-1, 1]) for (const sy of [-1, 1]) hole(sx * ends, sy * W * .13, W * .055);
+            hole(0, 0, W * .27);
+            const insertShape = new T.Shape(); insertShape.absarc(0, 0, W * .265, 0, Math.PI * 2, false);
+            const hex = new T.Path(); for (let k = 0; k <= 6; k++) hex[k ? 'lineTo' : 'moveTo'](W * .125 * Math.cos(k * Math.PI / 3), W * .125 * Math.sin(k * Math.PI / 3)); insertShape.holes.push(hex);
+            // Extruded along z, then turned so x runs the block's long way, y its width and z its thickness.
+            const basis = new T.Matrix4().makeBasis(...[a, w, t].map(i => new T.Vector3().setComponent(i, 1)));
+            if (basis.determinant() < 0) basis.multiply(new T.Matrix4().makeScale(1, 1, -1));
+            const plate = new T.ExtrudeGeometry(shape, {depth: D, bevelEnabled: true, bevelThickness: D * .08, bevelSize: D * .08, bevelSegments: 2, curveSegments: 24})
+                .translate(0, 0, -D / 2).applyMatrix4(basis).translate(mid.x, mid.y, mid.z);
+            const insert = new T.ExtrudeGeometry(insertShape, {depth: D * 1.2, bevelEnabled: false, curveSegments: 32})
+                .translate(0, 0, -D * .6).applyMatrix4(basis).translate(mid.x, mid.y, mid.z);
+            ratchetMade.set(node.geometry, {plate, insert});
+        }
+        const {plate, insert} = ratchetMade.get(node.geometry);
+        node.geometry = plate; node.userData.ratchet = true;
+        const steel = Object.assign(new T.MeshStandardMaterial(FINISHES.steel()), {side: T.DoubleSide, envMap});
+        steel.userData = {finish: 'steel'};
+        const core = new T.Mesh(insert, steel);
+        core.name = 'Ratchet insert'; core.userData.ratchet = true;
+        node.add(core);
+    }
+}
+export function realistic(root, { envMap = null, software = false } = {}) {
     const made = new Map(), smoothed = new Set();
+    ratchetPlates(root, envMap);
     root.updateMatrixWorld(true);
     // OmniBot's rollers: most stand loose under the robot, the rest are shells inside each wheel's
     // mesh, split off here into meshes of their own.
@@ -203,16 +336,18 @@ export function realistic(root, { envMap = null } = {}) {
         if (kiwi) {
             const key = source.uuid + kiwi;
             if (!made.has(key)) {
-                const material = kiwi === 'acrylic' ? SMOKED(0xe2620f)
+                const material = kiwi === 'acrylic' ? SMOKED(0xe2620f) : kiwi === 'clear' ? CLEAR()
                     : kiwi === 'pan' ? Object.assign(source.clone(), FINISHES.aluminium(source), {roughness: .34})
-                    : instancedPei(pei({color: kiwi === 'mount' ? new T.Color(.035, .035, .038) : new T.Color(.86, .86, .84), side: source.side}, new T.Vector3(0, 1, 0),
-                        {roughness: .6, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .5}));
+                    // The V1's electronics box in saturated orange PLA, a soft satin sheen over its layers (Aloe's reference render).
+                    : instancedPei(pei({color: kiwi === 'mount' ? new T.Color(.035, .035, .038) : KIWI_ORANGE, side: source.side}, new T.Vector3(0, 1, 0),
+                        kiwi === 'box' ? {roughness: .5, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .6, satin: true}
+                            : {roughness: .6, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .5}));
                 if (envMap) material.envMap = envMap;
-                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : kiwi === 'acrylic' ? 'acrylic' : 'printed'};
+                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : kiwi === 'acrylic' || kiwi === 'clear' ? 'acrylic' : 'printed'};
                 made.set(key, material);
             }
             node.material = made.get(key);
-            if (kiwi === 'acrylic') node.userData.clear = true;
+            if (kiwi === 'acrylic' || kiwi === 'clear') node.userData.clear = true;
             if (!smoothed.has(node.geometry)) smoothNormals(node.geometry), smoothed.add(node.geometry);
             return;
         }
@@ -225,8 +360,19 @@ export function realistic(root, { envMap = null } = {}) {
         // they read as a fine even texture up every side, as on a good print, not as stripes. The
         // export stores positions quantized and scales them back in the node, so lengths are divided
         // by its scale.
-        let front = new T.Vector3(0, 0, 1), layer = .0002;
-        if (filament) {
+        let front = new T.Vector3(0, 0, 1), layer = .0002, along = null;
+        const scale = node.matrixWorld.getMaxScaleOnAxis();
+        // Any other print's layers 0.3 mm in its own frame; a print grey in the CAD is in lavender.
+        if (finish === 'printed' && !filament) {
+            layer = +(.0003 / scale).toPrecision(4);
+            if (source.color.getHSL(hsl, T.SRGBColorSpace).s < .12 && hsl.l > .3 && hsl.l < .85) filament = 'lavender';
+        }
+        if (finish === 'sheet' || finish === 'aluminium') {
+            if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+            const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray();
+            along = new T.Vector3().setComponent(size.indexOf(Math.max(...size)), 1);
+        }
+        if (filament && filament !== 'lavender') {
             if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
             const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray(), thin = size.indexOf(Math.min(...size)), scale = node.matrixWorld.getMaxScaleOnAxis();
             front = filament !== 'body' ? new T.Vector3().setComponent(thin, 1)
@@ -234,12 +380,13 @@ export function realistic(root, { envMap = null } = {}) {
             layer = +(.0004 / scale).toPrecision(4);
             if (filament === 'body') bodyPrints.push(node);
         }
-        const key = source.uuid + finish + filament + front.toArray() + layer;
+        const key = source.uuid + finish + filament + front.toArray() + layer + (along ? along.toArray() + scale.toPrecision(3) : '');
         if (!made.has(key)) {
             const material = finish === 'printed'
-                ? instancedPei(pei(filament ? {color: OMNIBOT_FILAMENT[filament], side: source.side} : source, front,
-                    filament ? { roughness: .68, layer, depth: .28, satin: true } : { roughness: .62 }))
+                ? instancedPei(pei(filament === 'lavender' ? {color: LAVENDER, side: source.side} : filament ? {color: OMNIBOT_FILAMENT[filament], side: source.side} : source, front,
+                    filament && filament !== 'lavender' ? { roughness: .68, layer, depth: .28, satin: true } : { roughness: .6, layer, depth: .5 }))
                 : Object.assign(source.clone(), FINISHES[finish](source));
+            if (along && !software) metalFace(material, finish === 'sheet' ? 'brushed' : 'blast', scale, along);
             if (envMap && material.metalness > .5) material.envMap = envMap;
             material.userData = { ...source.userData, finish };
             made.set(key, material);
@@ -259,12 +406,20 @@ export function studio(renderer) {
         const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(power, power, power * .98), side: T.DoubleSide }));
         panel.position.set(x, y, z); panel.lookAt(0, 0, 0); scene.add(panel);
     };
-    scene.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.MeshBasicMaterial({ color: new T.Color(.035, .035, .04), side: T.BackSide })));
+    // (Darker between the lights and the strips harder than at first: a KeyShot studio's contrast, each
+    // bend in the metal a bright edge against a dark one, not one even grey.)
+    scene.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.MeshBasicMaterial({ color: new T.Color(.018, .018, .022), side: T.BackSide })));
     light(10, 10, 4.5, 0, 8, 0);
-    light(2.2, 10, 7, -8, 2, 2);
-    light(2.2, 10, 2.4, 8, 2.5, -1.5);
-    light(12, 1.6, 1.6, 0, 1, 8);
-    light(30, 30, .05, 0, -6, 0);
+    // Its soft spill, wide enough that a top face seen from a 3/4 view (reflecting 30-40° up) still finds light.
+    light(24, 24, .9, 0, 8.1, 0);
+    light(1.6, 10, 9, -8, 2, 2);
+    light(1.6, 10, 3.2, 8, 2.5, -1.5);
+    light(12, 1, 1.8, 0, 1, 8);
+    light(30, 30, .03, 0, -6, 0);
+    // A soft band all round at the horizon, as a studio's grey cyclorama: the channel's sides catch it
+    // from any side they face, so they read bright silver, with the dark above and below it for edges.
+    const band = new T.Mesh(new T.CylinderGeometry(15, 15, 6, 48, 1, true), new T.MeshBasicMaterial({ color: new T.Color(.32, .32, .33), side: T.BackSide }));
+    band.position.y = .5; scene.add(band);
     const generator = new T.PMREMGenerator(renderer), texture = generator.fromScene(scene, .02).texture;
     generator.dispose();
     scene.traverse(node => { node.geometry?.dispose(); node.material?.dispose(); });

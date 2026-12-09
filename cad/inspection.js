@@ -2,7 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from './vendor/controls/OrbitControls.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
-import { createSimulation, solidGeometries } from './drivetrain.js';
+import { createSimulation, solidGeometries, podIsolation } from './drivetrain.js';
 
 import { createImportedSimulation } from './holonomic.js';
 import { debriefs } from './debrief.js';
@@ -267,7 +267,8 @@ export async function inspect(model, words, entry, revision) {
     renderer.shadowMap.enabled = !software;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
-    renderer.toneMapping = T.ACESFilmicToneMapping;
+    // Neutral keeps the printed parts' colours as they are; ACES washed the blue and lavender toward grey.
+    renderer.toneMapping = T.NeutralToneMapping;
     const canvas = renderer.domElement;
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', el('title').textContent + '. ' + words.keyboard);
@@ -295,8 +296,8 @@ export async function inspect(model, words, entry, revision) {
     ]);
     // A swerve module dressed as it lies on the desk (`dressSwerve`): its plates, hardware and finishes.
     if (['swerve','kiwi-pod','gobilda-swerve'].includes(model)) await (await import('./trainui-room.js')).dressSwerve(gltf.scene,model);
-    realistic(gltf.scene);
-    if (plate) realistic(plate.scene);
+    realistic(gltf.scene, {software});
+    if (plate) realistic(plate.scene, {software});
     const { root, parts, batches, followers } = readAssembly(gltf,entry,plate);
     if (model==='kiwi-pod') joints.splice(1);
     if (!batches.size) throw new Error('Empty CAD assembly');
@@ -379,7 +380,8 @@ export async function inspect(model, words, entry, revision) {
     if (entry.drive) floor.position.y=simulation.floorY;
     const restFloor=floor.position.clone();
     const plane = new T.Plane();
-    const ghostMaterial = new T.MeshBasicMaterial({color:0x70818b,transparent:true,opacity:.02,depthWrite:false});
+    // Nothing a shot isn't about is gone: it stays a faint outline of itself (floor-robots.js `GHOST`).
+    const ghostMaterial = new T.MeshBasicMaterial({color:0x70818b,transparent:true,opacity:.09,depthWrite:false});
     const chassisContext=new T.MeshBasicMaterial({color:0x70818b,transparent:true,opacity:.17,depthWrite:false});
     const podContext=new T.MeshLambertMaterial({color:0x42484e,transparent:true,opacity:model==='swechanum' ? .74 : .42,depthWrite:false});
     const materials = new Set([chassisContext,podContext,ghostMaterial,...Array.from(batches.values(),b=>b.material)]);
@@ -434,6 +436,7 @@ export async function inspect(model, words, entry, revision) {
                 scene.add(batch.ghost);
             }
             if(batch.context) batch.context.count=0;
+            if(batch.clear) batch.clear.count=0;
             batch.solid.count = 0;
             if (batch.ghost) {
                 batch.ghost.count=0;
@@ -448,7 +451,17 @@ export async function inspect(model, words, entry, revision) {
                 let mesh = ghost ? batch.ghost : batch.solid;
                 if (!selected && steeringPod && model==='swechanum' && piece.swervePod && piece.swervePod!==steeringPod)
                     mesh=batch.solid;
-                if (!selected && steeringPod && under(piece.part,steeringPod)) {
+                const isolated=!selected && steeringPod && ghost && under(piece.part,steeringPod) ? podIsolation(piece.part) : null;
+                if (isolated==='solid') mesh=batch.solid;
+                else if (isolated) {
+                    if(!batch.clear) {
+                        batch.clear=new T.InstancedMesh(batch.geometry,Object.assign(batch.solid.material.clone(),{transparent:true,opacity:.24,depthWrite:false}),batch.pieces.length);
+                        batch.clear.count=0;batch.clear.frustumCulled=false;batch.clear.userData.pieces=[];
+                        scene.add(batch.clear);
+                    }
+                    mesh=batch.clear;
+                }
+                else if (!selected && steeringPod && under(piece.part,steeringPod)) {
                     let plate=false;
                     // Plates and hardware that don't steer (screws, nuts, standoffs, collars, e-clips, hubs) go fully clear; the drive's motor, shafts and gears stay as context.
                     for(let part=piece.part;part;part=part.parent) if(/plates?|panel|^Hardware$|^28\d\d-|91390A|screw|bolt|\bnut\b|collar|e-clip|^2303-/i.test(part.name)) plate=true;
@@ -469,7 +482,7 @@ export async function inspect(model, words, entry, revision) {
                 mesh.userData.pieces[mesh.count] = piece;
                 mesh.setMatrixAt(mesh.count++,matrix);
             }
-            for (const mesh of [batch.solid,batch.ghost,batch.context]) if (mesh) {
+            for (const mesh of [batch.solid,batch.ghost,batch.context,batch.clear]) if (mesh) {
                 mesh.visible = mesh.count>0;
                 mesh.instanceMatrix.needsUpdate = true;
                 mesh.boundingSphere = null;
@@ -1065,15 +1078,38 @@ export async function inspect(model, words, entry, revision) {
         const box = canvas.getBoundingClientRect();
         ray.setFromCamera(new T.Vector2((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2),camera);
         const solids = Array.from(batches.values(),b=>b.solid).filter(mesh=>mesh.visible);
-        const hit = ray.intersectObjects(solids,false).find(h=>!clipped || plane.distanceToPoint(h.point)>=0);
-        if (hit) return {piece:hit.object.userData.pieces[hit.instanceId],point:hit.point};
+        const hits = ray.intersectObjects(solids,false).filter(h=>!clipped || plane.distanceToPoint(h.point)>=0);
+        // During a run a wheel anywhere under the pointer is the one grabbed, not the ring or frame before it.
+        const pieceOf = h=>h.object.userData.pieces[h.instanceId];
+        const hit = (playing && hits.find(h=>pieceOf(h)?.spinModule)) || hits[0];
+        if (hit) return {piece:pieceOf(hit),point:hit.point};
     }
     let drag = null, tap = null, completedTap=null, firstPart=null, picked=null, release=0;
     const showAll = () => { component.value=''; component.querySelector('[data-picked]')?.remove(); component.onchange(); };
     const touched = new Set();
     canvas.addEventListener('pointerdown',event=>{
         drag=tap=completedTap=null;
-        if (playing || !event.isPrimary || event.button!==0 || event.shiftKey || event.ctrlKey || event.metaKey) return;
+        if (!event.isPrimary || event.button!==0 || event.shiftKey || event.ctrlKey || event.metaKey) return;
+        // During a run, a module still whole (`free`, set by its simulation each frame) is worked by hand
+        // on top of the run (`byHand`): its wheel turned, its pod steered. Opened, it is left to the run.
+        if (playing) {
+            const hit=pick(event), piece=hit?.piece, m=piece && (piece.spinModule || piece.steerModule);
+            if (!m?.free) return;
+            const spin=!!piece.spinModule, joint=piece.dragJoint || (spin ? (m.axle || m.wheel) : (m.hinge || m.steer));
+            if (!joint || (!spin && m.hinge)) return;
+            // (The joints stand in the model's own frame; the run's `body` carries it about.)
+            const parent=joint.parent?.matrix || new T.Matrix4();
+            const origin=joint.origin.clone().applyMatrix4(parent).applyMatrix4(simulation.body), axis=joint.axis.clone().transformDirection(parent).transformDirection(simulation.body);
+            const tangent=axis.cross(hit.point.clone().sub(origin));
+            const a=hit.point.clone().project(camera), b=hit.point.clone().add(tangent).project(camera);
+            const gain=new T.Vector2((b.x-a.x)*canvas.clientWidth/2,(a.y-b.y)*canvas.clientHeight/2);
+            if (gain.length()<16) gain.set(60,0);
+            const hand=m.byHand ??= {spin:0,angle:0};
+            drag={id:event.pointerId,x:event.clientX,y:event.clientY,m,spin,live:true,gain:gain.multiplyScalar((spin ? piece.driveRatio ?? 1 : 1)/gain.lengthSq()),from:spin ? hand.spin : hand.angle};
+            event.stopImmediatePropagation();
+            try { canvas.setPointerCapture(event.pointerId); } catch {}
+            return;
+        }
         cancelReturn();
         const hit = pick(event);
         tap={id:event.pointerId,x:event.clientX,y:event.clientY,part:hit?.piece.part,piece:hit?.piece};
@@ -1108,6 +1144,11 @@ export async function inspect(model, words, entry, revision) {
         event.stopImmediatePropagation();
         if (tap) return;
         const delta=(event.clientX-drag.x)*drag.gain.x+(event.clientY-drag.y)*drag.gain.y;
+        if (drag.live) {
+            canvas.style.cursor='grabbing';
+            if (drag.m.free) (drag.m.byHand ??= {spin:0,angle:0})[drag.spin ? 'spin' : 'angle']=drag.from+delta;
+            return;
+        }
         if (drag.spin) drag.m.spin=drag.from+delta;
         else if (drag.m.hinge) drag.m.angle=T.MathUtils.clamp(drag.from+delta,0,T.MathUtils.degToRad(65));
         else drag.m.angle=drag.from+delta;
@@ -1140,20 +1181,7 @@ export async function inspect(model, words, entry, revision) {
         component.onchange();
     });
     canvas.addEventListener('pointercancel',()=>{drag=tap=completedTap=firstPart=null;},true);
-    // Over the desk, a click outside the module's box (where it stands now) sets it back on the desk.
-    if (document.documentElement.hasAttribute('data-in-room')) {
-        let pressed=null;
-        canvas.addEventListener('pointerdown',event=>{ pressed=[event.clientX,event.clientY]; },true);
-        canvas.addEventListener('pointerup',event=>{
-            const click=pressed && Math.hypot(event.clientX-pressed[0],event.clientY-pressed[1])<=5;
-            pressed=null;
-            // (While a body is isolated a click shows everything again instead.)
-            if (!click || selected) return;
-            const r=canvas.getBoundingClientRect();
-            ray.setFromCamera(new T.Vector2((event.clientX-r.left)/r.width*2-1,-((event.clientY-r.top)/r.height*2-1)),camera);
-            if (!ray.ray.intersectsBox(visibleBounds)) window.cadBack?.();
-        },true);
-    }
+    // Over the desk only the X or Escape set it back down: a click off it, its run going, does nothing.
     canvas.addEventListener('wheel',()=>{tap=completedTap=firstPart=null;},{capture:true,passive:true});
     inspectTools.addEventListener('input',cancelReturn);
     inspectTools.addEventListener('change',cancelReturn);

@@ -8,12 +8,17 @@
 // the textures as PNG). three.js's renderer keeps render() on each instance, so the scene is caught
 // as it updates its matrices.
 const T = await import('three');
-const update = T.Object3D.prototype.updateMatrixWorld;
-const caught = new Set();
-T.Object3D.prototype.updateMatrixWorld = function (force) { if (this.isScene) caught.add(this); return update.call(this, force); };
-await new Promise(r => setTimeout(r, 2000));
-T.Object3D.prototype.updateMatrixWorld = update;
-const scene = [...caught][0]; scene.updateMatrixWorld(true);
+const {bakeKey} = await import('/cad/room-bake.js');
+let scene = window.__room?.scene;   // a debugging hook, if the room has one: then the tab may be hidden
+if (!scene) {
+    const update = T.Object3D.prototype.updateMatrixWorld;
+    const caught = new Set();
+    T.Object3D.prototype.updateMatrixWorld = function (force) { if (this.isScene) caught.add(this); return update.call(this, force); };
+    await new Promise(r => setTimeout(r, 2000));
+    T.Object3D.prototype.updateMatrixWorld = update;
+    scene = [...caught][0];
+}
+scene.updateMatrixWorld(true);
 
 const parts = [], meshes = [], mats = new Map(), texs = new Map();
 let offset = 0;
@@ -55,15 +60,28 @@ scene.traverse(o => {
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     const groups = Array.isArray(o.material) && g.groups.length ? g.groups : [{start: 0, count: idx.length, materialIndex: 0}];
     const box = new T.Box3().setFromObject(o);
-    meshes.push({name: o.name || o.parent?.name || '', P: push(P), N: N && push(N), uv: uv && push(uv), col: col && push(col), idx: push(idx),
+    // For bake-room.py: the key the bake is found again by (room-bake.js), the layers it draws on (1 alone:
+    // the camera prop's lens only), whether it is a scene's own child (the room's fixed parts are), which of the
+    // scene's children it is in (`root`) and the names on the way up (`path`).
+    const path = []; let root = o; for (let a = o.parent; a && !a.isScene; a = a.parent) { path.push(a.name || a.type); root = a; }
+    meshes.push({key: bakeKey(o), layers: o.layers.mask, top: o.parent === scene, root: scene.children.indexOf(root), path, castShadow: o.castShadow,
+        name: o.name || o.parent?.name || '', P: push(P), N: N && push(N), uv: uv && push(uv), col: col && push(col), idx: push(idx),
         groups: groups.map(gr => ({start: gr.start, count: Math.min(gr.count, idx.length - gr.start), mat: matId(ms[gr.materialIndex] ?? ms[0])})),
         box: [box.min.toArray(), box.max.toArray()]});
+});
+// The lights, as three has them (intensity in candela, distance and decay as three falls them off).
+const lights = [];
+scene.traverse(l => {
+    if (!l.isLight || !l.visible) return;
+    const at = l.getWorldPosition(new T.Vector3()).toArray(), aim = l.target ? l.target.getWorldPosition(new T.Vector3()).toArray() : null;
+    lights.push({type: l.type, at, aim, color: l.color.toArray(), intensity: l.intensity, distance: l.distance, decay: l.decay,
+        angle: l.angle, penumbra: l.penumbra, ground: l.groundColor?.toArray(), castShadow: l.castShadow});
 });
 const texList = [...texs.values()];
 for (const t of texList) {
     const buf = await (await new Promise(r => t.canvas.toBlob(r, 'image/png'))).arrayBuffer();
     t.png = [offset, buf.byteLength]; parts.push(buf); offset += buf.byteLength; delete t.canvas;
 }
-await fetch('http://127.0.0.1:8899/room.json', {method: 'POST', body: JSON.stringify({meshes, mats: [...mats.values()], texs: texList})});
+await fetch('http://127.0.0.1:8899/room.json', {method: 'POST', body: JSON.stringify({meshes, mats: [...mats.values()], texs: texList, lights})});
 await fetch('http://127.0.0.1:8899/room.bin', {method: 'POST', body: new Blob(parts)});
 console.log(`room dumped: ${meshes.length} meshes, ${mats.size} materials, ${texList.length} textures`);

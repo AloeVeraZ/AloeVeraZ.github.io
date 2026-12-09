@@ -104,8 +104,8 @@
         "diffBoth": "One ring turning, the other held → the pod steers and the wheel drives at once",
         "kinematic": "Kinematic preview",
         "inspectHint": "Drag to orbit. Pinch to zoom. Double-click a part to isolate it. Click empty space to show all parts.",
-        "roomHint": "Drag sideways or use the left and right arrow keys to turn round the boards, up to 45° either way. Click either board to look at that one. Click off them or press Escape to step back to the whole desk, where a click on any project opens it.",
-        "deskHint": "Drag sideways or use the left and right arrow keys to turn round the modules, up to 45° either way. Click either one to look at it. Click off them or press Escape to step back to the whole desk, where a click on any project opens it.",
+        "roomHint": "Drag sideways or use the left and right arrow keys to turn round the boards, up to 45° either way. Click either board to look at that one. Press the X or Escape to step back to the whole desk, where a click on any project opens it.",
+        "deskHint": "Drag sideways or use the left and right arrow keys to turn round the modules, up to 45° either way. Click either one to look at it. Press the X or Escape to step back to the whole desk, where a click on any project opens it.",
         "deskTitle": "The desk",
         "deskBrief": "Everything on the desk, in one room. Click a project to look at it, and click it again to pick it up.",
         "deskWhole": "Click any project on the desk to look at it, and again to pick it up. Click off it or press Escape to step back to the whole desk. Picked up, a swerve module turns as you drag it and its wheel runs.",
@@ -129,7 +129,9 @@
         "garageDoor": "More models",
         "garageBack": "Back to the desk",
         "hoverLook": "Click for a closer look",
-        "hoverRun": "Click again to see it work",
+        "hoverRun": "Click again to see how it works",
+        "hoverUse": "Click to use it",
+        "hoverTouch": "Click to touch it",
         "hoverPlug": "Click to plug it in",
         "hoverUnplug": "Click to unplug it",
         "garageTitle": "The garage",
@@ -138,7 +140,7 @@
         "garageHint": "Click a robot to look at it; click it again to drive it on the field, and click it there to open its own viewer where it has one. Press Escape or the X to go back.",
         "previousSlide": "Previous slide",
         "nextSlide": "Next slide",
-        "driveHint": "Drive it: W A S D or the left stick to move, Q and E, the arrow keys or the right stick to turn. Click off it to leave the field.",
+        "driveHint": "Drive it: W A S D or the left stick to move, Q and E, the arrow keys or the right stick to turn. Press the X or Escape to leave the field.",
         "flipHint": "Click the robot to roll it over between mecanum and swerve.",
         "modeMecanum": "Mecanum mode",
         "modeSwerve": "Swerve mode",
@@ -281,7 +283,7 @@
                 "project": "glowlings",
                 "family": "Glowlings",
                 "label": "Glowlings star",
-                "brief": "The Glowlings star keychain on its carabiner, hung on a printed stand on the desk in TrainUI's room, its eyes always on, running as the firmware runs them. Click it to look at it, click it again to bring it to you, then drag or scroll to turn it round. Click off it or press Escape to hang it back up; do it again to step back to the whole desk, where a click on any project opens it. Click the USB-C cable to plug it in and charge it.",
+                "brief": "The Glowlings star keychain on its carabiner, hung on a printed stand on the desk in TrainUI's room, its eyes always on, running as the firmware runs them. Click it to look at it, click it again to bring it to you. Scroll to look it over as it turns, comes close and charges; its eyes look back to where it started as it turns, its carabiner swings, and a drag turns it in your hand (spin it fast and it gets dizzy). Click or drag on its screen to touch it (tap, hold or swipe) and its eyes follow your finger across it. A click off it hangs it back up, until you have touched it; then press the X or Escape; do it again to step back to the whole desk, where a click on any project opens it. Click the USB-C cable to plug it in and charge it.",
                 "poster": "stills/blender/glowlings.webp",
                 "imported": true,
                 "drive": false,
@@ -294,7 +296,7 @@
                 "project": "digital-camera",
                 "family": "Digital Camera",
                 "label": "Digital Camera",
-                "brief": "The camera case round the Freenove ESP32-S3 media kit that runs it, with the kit's screen, joystick and buttons showing through. Its TPU case is printed standing, its ABS body face down on a textured sheet. It sits on the desk in TrainUI's room: click it to look at it, click it again to bring it to you, then drag or scroll to turn it round. Click off it or press Escape to set it down; do it again to step back to the whole desk, where a click on any project opens it.",
+                "brief": "The camera case round the Freenove ESP32-S3 media kit that runs it, with the kit's screen, joystick and buttons showing through. Its TPU case is printed standing, its ABS body face down on a textured sheet. It sits on the desk in TrainUI's room: click it to look at it, click it again to bring it to you, and scroll to look it over. Click it a third time and it is yours to use: drag it to aim it round the room. Its joystick works as the real one does: drag it up, down, left or right (or use the arrow keys) to move through its menus, with up going home, and click it straight in (or press Enter) for OK. Shoot opens the camera and takes pictures; Playback shows what you took, left and right to go through them. The black button switches it off and on. A click off it sets it down before you use it; in use, only the X or Escape do; do it again to step back to the whole desk, where a click on any project opens it.",
                 "poster": "stills/blender/digital-camera.webp",
                 "imported": true,
                 "drive": false,
@@ -358,6 +360,11 @@
                 "quote": "it drives from that dashboard or a Bluetooth controller"
             },
             {
+                "model": "omnibot",
+                "phase": "returnHome",
+                "quote": "I programmed its drive code"
+            },
+            {
                 "model": "kiwi-v1",
                 "phase": "kiwiIntro",
                 "quote": "Dorito is a three module Kiwi swerve drivetrain I designed and built from general purpose parts"
@@ -371,11 +378,6 @@
                 "model": "kiwi-v1",
                 "phase": "kiwiEncoders",
                 "quote": "continuous rotation steering servos, absolute encoders"
-            },
-            {
-                "model": "kiwi-v1",
-                "phase": "kiwiPi",
-                "quote": "Python code on a Raspberry Pi"
             },
             {
                 "model": "kiwi-v1",
@@ -545,7 +547,7 @@
     },
     "view3d": {
         "open": "View site in 3D",
-        "loading": "Loading the 3D room…",
+        "loading": "Loading site",
         "slow": [
             "This is taking longer than expected…",
             "Still building the room: the robots take a while…",

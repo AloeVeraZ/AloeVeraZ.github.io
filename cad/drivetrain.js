@@ -205,6 +205,17 @@ function mecanumModule(part, pieces, frameCenter) {
     return module;
 }
 
+// A pod's parts in its pivot study, as isolating parts in a CAD program does: the bevel's drive shaft and
+// the spur on it stay solid ('solid'), the printed pulley carrying the metal gear, its housing and the
+// gears with them go see-through ('clear'); null leaves the part to the study's usual ghost or context.
+export function podIsolation(part) {
+    for (let p = part; p; p = p.parent) {
+        if (/^Bevel[ _]shaft/i.test(p.name)) return 'solid';
+        if (/^(Pulley[ _]tech|Always[ _]needed|2312-)/i.test(p.name)) return 'clear';
+    }
+    return null;
+}
+
 // Each cue has an absolute position in the tour. Slow frames can skip ahead
 // without accumulating errors in gear ratios, wheel travel or the final pose.
 // `ride`: the chassis itself travels the distance its wheels roll (on the field), not the floor under it.
@@ -318,15 +329,16 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
     // The run follows its project's card (`cadViewer.debriefs`), each beat what a stretch of its words is about.
     // The power study (the drive's close-up, then the steering's) plays at its own speed wherever it falls:
     // 7.5 s for the wheel drive and 7.5 s for the steering, the A301 on its own pivoting in 3.4 s, out and back,
-    // at a servo's pace (the Swechanum's pod spins its wheel in 3/5 of that and pivots 1.75 times as fast).
+    // at a servo's pace (the Swechanum's pod spins its wheel in 3/20 of that and pivots 3.5 times as fast: Aloe
+    // cut its drive to a quarter and its pivot to half what they were).
     // Only the A301 on its own opens on it (the lead, played in real time); elsewhere the rest of the run's
     // pace (`PACE`) is taken off it, so it still plays in real time.
     const PACE = full ? 1.83 : 1.22, real = pod ? 1 : PACE;
     let powerStart=0, powerEnd=0, cornerStart=0, cornerEnd=0;
     const study = () => {
         powerStart=duration;
-        cue(driveKey,(full ? 7.5*3/5 : 7.5)*real);
-        if (powered.steer) cue('swerveSteering',(pod ? 3.4 : full ? 7.5/1.75 : 7.5)*real);
+        cue(driveKey,(full ? 7.5*3/5/4 : 7.5)*real);
+        if (powered.steer) cue('swerveSteering',(pod ? 3.4 : full ? 7.5/1.75/2 : 7.5)*real);
         powerEnd=duration;
     };
     if (pod) {
@@ -351,7 +363,7 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         // swung out for service and its wheel slid off and on.
         cue('drive',3.4); study(); cue('strafe',4.2);
         cue('explode',2.0); cue('assemble',1.5);
-        cue('openArm',1.6); cue('closeArm',1.4); cue('slideOut',2.0); cue('slideIn',1.9);
+        cue('openArm',3.2); cue('closeArm',1.4); // (the corner pivoting out at half the pace it was, as Aloe asked) cue('slideOut',2.0); cue('slideIn',1.9);
     }
     // On the field (`ride`) it ends by driving back on its mecanum wheels to where it started.
     if (ride) cue('homeward',2.6);
@@ -534,9 +546,16 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
             }
             // The mecanum corner's wheel one turn out and back as it is studied.
             if (cornerStudy && m===service) m.spin=2*Math.PI*Math.sin(Math.PI*eased.mecanumPower)**2;
+            // Worked by hand during the run (inspection.js): its `byHand` turn and steer on top of the run's
+            // own while it is whole (`free`); once it is opened they are dropped and the run's pose holds.
+            m.free = !(explosion>0) && !(m===service && (travel>0 || access>0));
+            if (!m.free) m.byHand = null;
+            const h = m.free && m.byHand;
+            if (h) { m.spin += h.spin; m.angle += m.hinge ? 0 : h.angle; }
             if (explosion>0) explodedService(m,explosion);
             else if (m===service) servicePose(m,ramp(travel,.28,1),ramp(travel,0,.28),access,0);
             else servicePose(m,0,0,0,0);
+            if (h) { m.spin -= h.spin; m.angle -= m.hinge ? 0 : h.angle; }
         }
         shot.parts=null; shot.steeringPod=null;
         shot.underside=pod ? ramp(time,cueStart.withdrawScrews-.45,cueStart.dropWheel)*
@@ -588,14 +607,15 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
     }
     function reset() {
         for (const m of modules) {
-            m.spin = m.angle = 0;
+            m.spin = m.angle = 0; m.byHand = null;
             for (const j of m.joints) j.angle = j.slide = 0;
         }
         sample(0);
         grid.visible = false;
     }
     reset();
-    colorDrivetrain(batches,pod);
+    // Ridden in the room (`ride`), it is seen as built: its real finishes, not the tour's colours.
+    colorDrivetrain(batches,pod || ride);
     // After the lead the tour keeps the pace it always had (it used to squeeze a whole run into 19.5 s).
-    return {body, shot, duration, lead:pod ? powerEnd : 0, pace:PACE, sample, reset, manual, drive, modules, get explosion() { return explosion; }};
+    return {body, shot, duration, lead:pod ? powerEnd : 0, pace:PACE, cueStart, cueEnd, sample, reset, manual, drive, modules, get explosion() { return explosion; }};
 }

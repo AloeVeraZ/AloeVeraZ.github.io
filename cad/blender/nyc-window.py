@@ -194,10 +194,15 @@ def build_city(g):
     noise = g.node('ShaderNodeTexWhiteNoise', [g.vec(run, iv, g.m('MULTIPLY', bid, 937))], noise_dimensions='3D')
     r, (r2, r3, _) = noise.outputs['Value'], g.xyz(noise.outputs['Color'])
     on = g.m('MULTIPLY', g.m('LESS_THAN', r, lit), win)
-    kelvin = g.m('ADD', g.m('MULTIPLY_ADD', g.m('POWER', r2, 2), 2000, 2500), g.m('MULTIPLY', is_glass, 1300))
+    kelvin = g.m('ADD', g.m('MULTIPLY_ADD', g.m('POWER', r2, 2), 2000, 2500), g.m('MULTIPLY', is_glass, 700))
     light = g.node('ShaderNodeBlackbody', [kelvin]).outputs['Color']
     # Shades drawn in some: dimmer and warmer; a few TVs glow blue.
     strength = g.m('MULTIPLY', on, g.m('MULTIPLY_ADD', g.m('POWER', r3, 2), 2.2, .35))
+    # An office floor is not one flat band: each window of a run its own brightness (desks, blinds, a dark
+    # meeting room), the ceiling lights brighter at the top of the glass, and the whole floor dimmer than a flat.
+    pane = g.node('ShaderNodeTexWhiteNoise', [g.vec(iu, iv, g.m('MULTIPLY', bid, 311))], noise_dimensions='3D').outputs['Value']
+    office = g.m('MULTIPLY', g.m('MULTIPLY_ADD', pane, .7, .3), g.m('MULTIPLY_ADD', fv, .5, .35))
+    strength = g.m('MULTIPLY', strength, g.mix(1, office, is_glass))
     tv = g.m('MULTIPLY', on, g.m('GREATER_THAN', r3, .96))
     emit = g.v('ADD', g.v('SCALE', light, s=strength), g.v('SCALE', (.25, .45, 1.6), s=tv))
     # Street light washing up the lowest floors.
@@ -218,9 +223,18 @@ def build_street(g):
     lane = lambda c, step, half: g.m('LESS_THAN', g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', c, step)), .5)), half / step)
     ave, st = lane(g.m('ADD', px, 125), 250, 13), lane(g.m('ADD', py, 40), 80, 8)
     road = g.m('MAXIMUM', ave, st)
-    cars = g.node('ShaderNodeTexNoise', {'Vector': g.vec(g.m('MULTIPLY', px, .02), g.m('MULTIPLY', py, .15), 0), 'Scale': 1, 'Detail': 0})
-    traffic = g.m('MULTIPLY', ave, g.m('GREATER_THAN', cars.outputs['Fac'], .58))
-    glow = g.v('ADD', g.v('SCALE', (1, .55, .25), s=g.m('MULTIPLY', road, .3)), g.v('SCALE', (1.4, .25, .15), s=g.m('MULTIPLY', traffic, 3)))
+    # Cars in lanes 3.5 m wide along the avenues, each lane its own string of them. The avenues are one-way,
+    # every other one each way: tail lights deep red on those running away, white headlights on the rest.
+    avenue = g.m('FLOOR', g.m('DIVIDE', g.m('ADD', px, 125), 250))
+    lane_id = g.m('FLOOR', g.m('DIVIDE', px, 3.5))
+    # Seen from 35 floors up a car is a point of light: short, in the middle of its lane, on dark asphalt.
+    cars = g.node('ShaderNodeTexNoise', {'Vector': g.vec(g.m('MULTIPLY', lane_id, 7.3), g.m('MULTIPLY', py, .3), 0), 'Scale': 1, 'Detail': 0})
+    in_lane = g.m('LESS_THAN', g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', px, 3.5)), .5)), .18)
+    traffic = g.m('MULTIPLY', g.m('MULTIPLY', ave, in_lane), g.m('GREATER_THAN', cars.outputs['Fac'], .68))
+    away = g.m('GREATER_THAN', g.m('FRACT', g.m('DIVIDE', avenue, 2)), .25)
+    tail = g.v('SCALE', (1., .02, .01), s=g.m('MULTIPLY', traffic, g.m('MULTIPLY', away, 1.6)))
+    head = g.v('SCALE', (1., .86, .7), s=g.m('MULTIPLY', traffic, g.m('MULTIPLY', g.m('SUBTRACT', 1, away), .8)))
+    glow = g.v('ADD', g.v('SCALE', (1, .55, .25), s=g.m('MULTIPLY', road, .12)), g.v('ADD', tail, head))
     return haze(g, g.bsdf(Base_Color=(.02, .02, .022, 1), Roughness=.7, Emission_Color=glow, Emission_Strength=1))
 STREET = material('streets', build_street)
 
@@ -752,8 +766,9 @@ for name, (at, look, lens) in CAMERAS.items():
 
 scene.render.engine = 'CYCLES'
 prefs = bpy.context.preferences.addons['cycles'].preferences
-prefs.compute_device_type = 'METAL'; prefs.get_devices()
-for dev in prefs.devices: dev.use = dev.type == 'METAL'
+GPU = 'METAL' if sys.platform == 'darwin' else 'OPTIX'   # a Mac, or an NVIDIA card elsewhere
+prefs.compute_device_type = GPU; prefs.get_devices()
+for dev in prefs.devices: dev.use = dev.type == GPU
 scene.cycles.device = 'GPU'
 scene.cycles.samples = SAMPLES
 scene.cycles.adaptive_threshold = .01

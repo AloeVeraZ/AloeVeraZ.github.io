@@ -173,9 +173,13 @@ const VERT = `
 // The buildings, after build_city in nyc-window.py: punched windows in masonry or glazed curtain
 // walls, a storey 3.2-3.9 m and a bay by the building, 10-50% of them lit, warm 2500-4500 K, a few
 // TVs blue, street light washing up the lowest floors. A window too small to see is its average, so
-// the far city glows instead of sparkling.
+// the far city glows instead of sparkling. Near enough to see into, a lit window shows one of 32 rooms
+// rendered in Cycles (cad/blender/bake-windows.py, cad/textures/night-windows.jpg): flats behind the
+// masonry, offices behind the glass, each window its own.
 const BUILDING = SHADE + `
     uniform vec3 skyLow;
+    uniform sampler2D rooms;
+    uniform float roomsReady;
     varying vec3 vInfo;
     void main() {
         float bid = vInfo.x, lit_ = vInfo.y, glass = step(.5, vInfo.z) * step(vInfo.z, 1.5), steel = step(2.5, vInfo.z);
@@ -191,6 +195,13 @@ const BUILDING = SHADE + `
         float on = mix(step(r, share), share, far);
         vec3 lamp = mix(vec3(1., .5, .2), vec3(1., .8, .58), clamp(r2 * r2 + glass * .37, 0., 1.));
         vec3 emit = lamp * mix(r3 * r3 * 2.2 + .35, 1.1, far) + vec3(.25, .45, 1.6) * step(.96, r3) * (1. - far);
+        // The room behind it, picked per window: the window's part of its cell (as shape has it) laid over the tile.
+        vec2 lo = mix(vec2(.2, .3), vec2(.03, .08), glass), size = mix(vec2(.6, .56), vec2(.94, .89), glass);
+        vec2 wuv = clamp((f - lo) / size, .015, .985), dc = vec2(8., 4.) * size;
+        float tile = floor(hash(vec3(i, bid * 3.1)) * 16.), row = floor(tile / 8.) + 2. * glass;
+        vec2 tuv = vec2((mod(tile, 8.) + wuv.x) / 8., (3. - row + wuv.y) / 4.);
+        vec3 room = textureGrad(rooms, tuv, dFdx(c) / dc, dFdy(c) / dc).rgb * (r3 * 1.2 + .6) * 2.2;
+        emit = mix(emit, room, roomsReady * (1. - far));
         emit = emit * on * win * glow + vec3(1., .45, .18) * .15 * exp(-(vPos.y + 120.) / 14.) * (1. - roof) * (1. - steel) * glow;
         float tone = fract(bid * 13.7) * .1 + .03;
         vec3 wall = mix(vec3(tone * 1.05, tone, tone * .95), vec3(.08, .08, .085), steel) * mix(1., 3.5, day);
@@ -222,6 +233,13 @@ const TANK_FRAG = SHADE + `void main() { gl_FragColor = vec4(hazed(lit(vec3(.05,
 // The sky round it all: the live sky drawn on a canvas (stars, sun, moon, clouds, weather), looked
 // up by direction, 140° of azimuth to a third of the canvas and SKY_TOP° of altitude up its height,
 // with the city's warm glow on the haze at the horizon.
+// The same city baked in Cycles as it looks from inside the room (cad/blender/bake-city.py): a panorama of
+// every way the window can be looked through, by night (textures/city-night.jpg) and by day (city-day.jpg),
+// and where its buildings stand against the sky (city-mask.jpg), equirectangular over `az` (degrees east of
+// north) and `alt`, seen from `eye` (the room's metres). Once all three are in (`ready`) the pane shows them
+// instead of the live city, looked up by direction carried out to `reach` metres so a camera off the bake's
+// eye sees the bulk of the city where it should; if any is missing the live city stays.
+const CITY = {az: [-68, 64], alt: [-50, 34], eye: [0, .88, 1.1], reach: 600};
 const SKY_TOP = 58;
 const SKY_DOME = {
     vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.); }',
@@ -243,10 +261,11 @@ const SKY_DOME = {
 // flocks of birds cross, flapping. The weather lies over it all: cloud, fog, rain and snow take it out
 // (`life`), and the falling rain or snow is drawn over it.
 const PANE = `
-    uniform sampler2D city, fall;
+    uniform sampler2D city, fall, sky, night, day, mask;
     uniform vec4 vp;
+    uniform vec3 horizonGlow, fogCol;
     uniform vec2 size, centre, fallShift[2];
-    uniform float fallAlpha, fallScale, time, dayness, life;
+    uniform float fallAlpha, fallScale, time, dayness, life, ready, lights, dull, fogged, hazeFar;
     varying vec3 at;
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -309,17 +328,34 @@ const PANE = `
     void main() {
         vec3 dir = normalize(at - cameraPosition);
         if (dir.z > -.01) dir.z = -.01;
-        vec4 seen = texture2D(city, (gl_FragCoord.xy - vp.xy) / vp.zw);
-        vec3 c = seen.rgb;
         vec2 p = vec2(degrees(atan(dir.x, -dir.z)), degrees(asin(dir.y)));
+        // The live city's picture, or once the plates are in, the sky alone (the plates go over it below).
+        vec4 seen = ready > .5 ? vec4(texture2D(sky, vec2((1.5 + p.x / 140.) / 3., clamp(p.y / ${SKY_TOP}., .002, .998))).rgb + horizonGlow * exp(-max(p.y, 0.) / 5.), 0.)
+            : texture2D(city, (gl_FragCoord.xy - vp.xy) / vp.zw);
+        vec3 c = seen.rgb;
         if (seen.a < 1. && life > .01 && p.y > 0.) c = max(c + skyLife(p, max(length(fwidth(p)), 1e-4) ) * (1. - seen.a), 0.);
+        vec4 a = vec4(0.), b = vec4(0.);
         if (fallAlpha > 0.) {
-            vec4 a = texture2D(fall, onPlane(dir, 3.) * vec2(3., 1.) * fallScale * 1.6 + fallShift[0]);
-            vec4 b = texture2D(fall, onPlane(dir, .25) * vec2(3., 1.) * fallScale + fallShift[1]);
-            c = mix(c, a.rgb, a.a * fallAlpha * .6); c = mix(c, b.rgb, b.a * fallAlpha);
+            a = texture2D(fall, onPlane(dir, 3.) * vec2(3., 1.) * fallScale * 1.6 + fallShift[0]);
+            b = texture2D(fall, onPlane(dir, .25) * vec2(3., 1.) * fallScale + fallShift[1]);
         }
+        if (ready < .5) { c = mix(c, a.rgb, a.a * fallAlpha * .6); c = mix(c, b.rgb, b.a * fallAlpha); }
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
+        if (ready > .5) {
+            // The plates, already as Cycles' camera saw them (so after the tone mapping), over the sky.
+            vec3 o = cameraPosition - vec3(${CITY.eye.join(', ')});
+            float k = dot(o, dir);
+            vec3 d = normalize(o + dir * (sqrt(k * k - dot(o, o) + ${CITY.reach}. * ${CITY.reach}.) - k));
+            vec2 uv = (vec2(degrees(atan(d.x, -d.z)), degrees(asin(d.y))) - vec2(${CITY.az[0]}., ${CITY.alt[0]}.)) / vec2(${CITY.az[1] - CITY.az[0]}., ${CITY.alt[1] - CITY.alt[0]}.);
+            float m = texture2D(mask, uv).r * step(uv.y, 1.);
+            vec3 town = mix(texture2D(night, uv).rgb * (.55 + .45 * lights), texture2D(day, uv).rgb * (1. - dull * .35), dayness);
+            // Fog and falling weather swallow the far city: how far by how low it lies (the street 121 m down).
+            float far = min(121. / max(sin(radians(-p.y)), .04), 3000.);
+            town = mix(town, fogCol, fogged * (1. - exp(-far / hazeFar)));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, town, m);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, a.rgb, a.a * fallAlpha * .6); gl_FragColor.rgb = mix(gl_FragColor.rgb, b.rgb, b.a * fallAlpha);
+        }
         #include <colorspace_fragment>
     }`;
 
@@ -338,7 +374,9 @@ export function nycWindow(scene, add, W) {
     const {boxes, tanks, beacons, necklace} = plan();
     const unit = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0);
     unit.setIndex(Array.from(unit.index.array).filter((_, i) => i < 18 || i >= 24));   // no floor: nobody sees under a building
-    const blocks = new T.InstancedMesh(unit, material(BUILDING, {skyLow: {value: linear()}}), boxes.length);
+    const roomsReady = {value: 0}, rooms = new T.TextureLoader().load('textures/night-windows.jpg', () => { roomsReady.value = 1; version++; });
+    rooms.colorSpace = T.SRGBColorSpace; rooms.anisotropy = 4;
+    const blocks = new T.InstancedMesh(unit, material(BUILDING, {skyLow: {value: linear()}, rooms: {value: rooms}, roomsReady}), boxes.length);
     const info = new Float32Array(boxes.length * 3), m = new T.Matrix4();
     boxes.forEach(([x0, n0, x1, n1, top, bid, lit, kind], i) => {
         blocks.setMatrixAt(i, m.makeScale(x1 - x0, top, n1 - n0).setPosition((x0 + x1) / 2, GROUND, -(n0 + n1) / 2));
@@ -363,10 +401,24 @@ export function nycWindow(scene, add, W) {
     dome.renderOrder = -1;
     const red = points(beacons, new T.Color(3, .25, .15), 2.4), lace = points(necklace, new T.Color(2.2, 1.9, 1.5), 1.6);
     city.add(dome, ground, blocks, towers, red, lace);
+    // The baked plates: all three in, the live city stops being drawn; any missing, it stays.
+    let loaded = 0;
+    const ready = {value: 0}, plate = name => {
+        const map = new T.TextureLoader().load(`textures/${name}.jpg`, () => { ready.value = +(++loaded === 3); });
+        map.colorSpace = name === 'city-mask' ? T.NoColorSpace : T.SRGBColorSpace; map.anisotropy = 4;
+        // Mirrored past their edges: a view close in at the glass looks further down and round than the plates
+        // reach (as far as 60 degrees each way), and there sees more city, not their edge pixels smeared.
+        // Above their top is sky (the mask's `step` in the pane), never mirrored buildings.
+        map.wrapS = map.wrapT = T.MirroredRepeatWrapping;
+        return map;
+    };
+    const cityNight = plate('city-night'), cityDay = plate('city-day'), cityMask = plate('city-mask');
+    cityMask.format = T.RedFormat;   // one byte a pixel: only its coverage is read
     for (const o of city.children) o.frustumCulled = false;   // the instanced boxes span the whole city: one bounds test would only cost
 
     const shader = new T.ShaderMaterial({
-        uniforms: {city: {value: null}, vp: {value: new T.Vector4()}, fall: {value: rain}, size: {value: new T.Vector2(W.width, W.height)}, centre: {value: new T.Vector2(W.x, W.y)},
+        uniforms: {city: {value: null}, vp: {value: new T.Vector4()}, sky: {value: skyMap}, horizonGlow: {value: new T.Color()}, night: {value: cityNight}, day: {value: cityDay}, mask: {value: cityMask}, ready,
+            lights: {value: 1}, dull: {value: 0}, fogged: {value: 0}, hazeFar: {value: 5500}, fogCol: {value: new T.Color()}, fall: {value: rain}, size: {value: new T.Vector2(W.width, W.height)}, centre: {value: new T.Vector2(W.x, W.y)},
             fallShift: {value: [new T.Vector2(), new T.Vector2()]}, fallAlpha: {value: 0}, fallScale: {value: 1}, time: {value: 0}, dayness: {value: 0}, life: {value: 1}},
         vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: PANE});
@@ -512,6 +564,10 @@ export function nycWindow(scene, add, W) {
         s.fallAlpha.value = kind === 'snow' ? .85 : kind === 'rain' ? .35 + Math.min(weather.precip, 4) * .12 : 0;
         // The sky's life shows through as much as the weather leaves of the sky.
         s.dayness.value = day; s.life.value = (1 - fogged) * (1 - dull * .5);
+        // The plates' share: windows fewer late at night, fog and weather over the far city, the city's glow on the haze.
+        s.lights.value = when.hour >= 1 && when.hour < 5 ? .45 : 1;
+        s.dull.value = dull; s.fogged.value = fogged; s.hazeFar.value = u.hazeFar.value;
+        toLinear(fogColour, s.fogCol.value); s.horizonGlow.value.copy(cityGlow);
     }
 
     let drawnAt = -Infinity, fetchedAt = -Infinity;
@@ -524,7 +580,7 @@ export function nycWindow(scene, add, W) {
         u.time.value = s % 3600;
         u.fallShift.value[0].set(snowing ? Math.sin(s / 1.9) * .04 : 0, s * (snowing ? .05 : .9) % 1);
         u.fallShift.value[1].set(snowing ? Math.sin(s / 1.4) * .03 : 0, s * (snowing ? .14 : 1.9) % 1);
-        if (renderer) drawCity(renderer, camera);
+        if (renderer && !ready.value) drawCity(renderer, camera);
     }
     nycSky.draws.add(draw);
     nycSky.pane = shader.uniforms;   // the sky life's clock, day and weather, to read from the console
