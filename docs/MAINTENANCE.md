@@ -46,11 +46,11 @@ The homepage checks rendering support before starting a background. It starts co
 
 | Level | Backdrop |
 | --- | --- |
-| **None** | Solid black, no eye, galaxy, or cracks |
-| **Medium** | A WebGL character eye or a moving space scene |
-| **High** | The more detailed eye or galaxy, plus refraction on supported browsers |
+| **None** | Solid black, no eye |
+| **Medium** | A WebGL character eye |
+| **High** | The more detailed eye |
 
-Open **Display settings** in the footer to see the current tier, choose a preferred maximum, or restore automatic selection. A maximum of None keeps the background off for the tab. On Medium and High, double-clicking or double-tapping the range, or pressing Enter while it is focused, plays the same transition as clicking a background crack. With reduced motion the scene changes directly. The active backdrop survives tier changes between Medium and High.
+Open **Display settings** in the footer to see the current tier, choose a preferred maximum, or restore automatic selection. A maximum of None keeps the background off for the tab.
 
 ## Files
 
@@ -59,10 +59,9 @@ Open **Display settings** in the footer to see the current tier, choose a prefer
 | `index.html` | Page structure and the project sheet |
 | `portfolio-data.json` | Every word and link on the page |
 | `portfolio-template.json` | One example of each kind of object in the data, to copy |
-| `portfolio.js` | Renders the page from the data; runs the slider, still sky, transitions and frame monitor |
+| `portfolio.js` | Renders the page from the data; runs the eye's sleep and waking, the levels and the frame monitor |
 | `portfolio.css` | Layout, responsive rules, design tokens and effects |
-| `cosmos.js` | The living sky for Medium and High (never loaded in None) |
-| `glass.js` | The liquid glass on the bar, cards and buttons |
+| `iris.js`, `ego.js` | Medium's and High's eye, fetched only at that level |
 | `navbar.css` | The floating navigation bar |
 | `iris.*`, `ego.*` | Medium's and High's eyes, loaded only on demand |
 | `privacy.html`, `terms.html`, `updates.html`, `404.html` | Other pages, styled by `page.css` and `page.js` (`updates.html` lists the site's major versions) |
@@ -160,7 +159,7 @@ python tools/build-images.py      # source photos/GIFs -> WebP
 python tools/build-thumbnails.py  # 900px card versions of each image
 python tools/link-thumbnails.py   # write each card's srcset into the JSON
 python tools/build-icons.py       # subset Font Awesome to the icons in use
-python tools/build-fonts.py       # download and self-host Inter and Barlow Condensed
+python tools/build-fonts.py       # download and self-host Hubot Sans, Mona Sans and Martian Mono
 python tools/build-brand.py       # favicons and the social preview image
 ```
 
@@ -169,8 +168,7 @@ Run `build-icons.py` again after using a new `fa-` icon, or it shows as a blank 
 ## Caching
 
 - After changing a CSS or JS file, bump its `?v=` suffix in the HTML so returning visitors don't get a stale copy. A local pre-commit hook does this for `portfolio.css` and `portfolio.js` where it's installed.
-- `cosmos.js` is fetched with `portfolio.js`'s version, so a change to it alone needs that one bumped.
-- The hidden looks' files use `SKY_VERSION` in `portfolio.js`; bump it when one changes.
+- `iris.js`, `ego.js`, their CSS and `admin.js` are fetched with `portfolio.js`'s version, so a change to one alone needs that one bumped.
 - `portfolio-data.json` needs nothing: it's fetched with `cache: 'no-cache'`.
 
 ## Design system
@@ -205,7 +203,7 @@ Text blocks are leading-trimmed, so these are the gaps you actually see. To trim
 | `--type-meta` | 14px | dates, captions, nav links, fine print |
 | `--type-label` | 13px | buttons, tags and other controls |
 
-Letter spacing: `--tracking-display`, `--tracking-title`, `--tracking-eyebrow`, `--tracking-caps`. Colour: `--ink`, `--muted`, `--blue-light` (labels), `--blue-soft` (dates and tags).
+Letter spacing: `--tracking-display`, `--tracking-title`, `--tracking-eyebrow`, `--tracking-caps`. Colour: `--ink`, `--ink-soft`, `--muted` (labels, dates and tags), `--accent` (focus rings).
 
 </details>
 

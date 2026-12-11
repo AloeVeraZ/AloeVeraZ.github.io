@@ -93,6 +93,8 @@ export function diffyPodTour(m, shot) {
     const box = [...focus].reduce((b, piece) => b.union(piece.box), new T.Box3());
     const view = m.axleAxis.clone().add(up.clone().multiplyScalar(.75)).add(m.axis.clone().cross(m.axleAxis).multiplyScalar(.55)).normalize();
     const STEPS = [[0, 5, 'diffDrive'], [5, 9.5, 'diffSteer'], [9.5, 14, 'diffBoth'], [14, 15.4, 'diffBack']];
+    // (The view swings round the pod as the run goes, so scrolled through it the pod is seen from all round.)
+    const turned = new T.Vector3(), SWING = 1.6;
     function tour(t) {
         const [from, to, what] = STEPS.find(([, end]) => t < end) || STEPS[STEPS.length - 1];
         const u = T.MathUtils.clamp((t - from) / (to - from), 0, 1), e = ease(u);
@@ -106,7 +108,8 @@ export function diffyPodTour(m, shot) {
         // In on the gears, and back out to the whole pod at the end.
         shot.detail = ramp(t, 0, 1.3) * (1 - ramp(t, 13.8, 15.4));
         shot.wheel = 1; shot.overview = 0;
-        shot.underside = shot.detail; shot.direction = view;
+        shot.underside = shot.detail;
+        shot.direction = turned.copy(view).applyAxisAngle(m.axis, SWING * (t / STEPS[STEPS.length - 1][1] - .5)).normalize();
         shot.box = box;
         shot.parts = shot.detail > .45 ? focus : null;
         return {phase: what === 'diffBack' ? 'diffBoth' : what, open: 0};

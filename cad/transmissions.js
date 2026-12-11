@@ -76,7 +76,8 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
             radial.addScaledVector(m.axle.axis,-radial.dot(m.axle.axis));
             if (radial.length()<.0125) piece.joint=m.axle;
         }
-        if (piece.spinModule || name.startsWith('5000-0002-0001 body')) m.driveParts.add(piece.part);
+        // The whole drive motor stays in its close-up: its can, its encoder cap and the printed cap its power leads leave by.
+        if (piece.spinModule || /^(5000-0002-0001 (body|encoder cap)|\[?LS\]?[ _]Low[ _]Profile[ _]Encoder[ _]Cap)/i.test(name)) m.driveParts.add(piece.part);
         // Everything that turns with the pod (its bolts, bearings and e-clips too) stays in the steering close-up,
         // and so do the gears and the spindle down its middle; of the drive only its belt and pulleys go.
         if (piece.joint===servo || piece.joint===m.axle || piece.joint===m.steer || piece.joint===transfer ||
@@ -92,8 +93,8 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
     const stripe=new T.BoxGeometry(.0035,.00035,.0012);
     stripe.computeBoundingBox();
     const stripes={geometry:stripe,material:new T.MeshStandardMaterial({color:0xf1eed4}),pieces:[]};
-    batches.set(stripe.uuid,stripes);
-    // (Not on a robot seen as built: the real pulleys carry no stripe.)
+    // (Not on a robot seen as built: the real pulleys carry no stripe. Nor an empty batch: the viewer reads each one's first piece.)
+    if (!asBuilt) batches.set(stripe.uuid,stripes);
     if (!asBuilt) for (const {piece} of m.members) {
         const name=piece.part.name;
         const drive=name.startsWith('3764N102'), carrier=name.startsWith('Pod Rotation Pulley');
@@ -133,7 +134,7 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
     const lower=timingBelt({start:servoCenter,end:axis.clone().setY(servoCenter.y),radius:steeringPitch+.0011,pitchRadius:steeringPitch,
         // As built (in the room) the HTD5 belt is black rubber; the tour draws it orange.
         width:.006,part,mount:m.mount,batches,synthesize:true,tooth:{pitch:.005,height:.00206,base:.00305},color:asBuilt ? 0x161618 : undefined,
-        grooved:{piece:servoPiece,joint:servo,color:servoBatch.material.color}});
+        grooved:{piece:servoPiece,joint:servo,material:servoBatch.material}});
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
         // reverses the sign; the bevel pair changes from vertical to axle axis.

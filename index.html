@@ -51,9 +51,11 @@
 
     <!-- Fonts and icons are served from this origin, so the page makes no
          third-party request before a visitor asks for one. -->
-    <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/hubot-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
     <!-- The visual effects level, decided before anything is drawn so the
-         stylesheets paint the right backdrop and glass from the first frame
+         stylesheets paint the right backdrop from the first frame
          and the sky is never set up for a visitor who will not see it.
          Written to html[data-effects] (none, medium or high) with the reason
          in data-effects-reason; portfolio.js takes it from there.
@@ -92,10 +94,10 @@
         }
     })();
     </script>
-    <link rel="stylesheet" href="fonts.css?v=20261103a">
+    <link rel="stylesheet" href="fonts.css?v=20261211-flat3">
     <link rel="stylesheet" href="icons.css?v=20261103a">
-    <link rel="stylesheet" href="portfolio.css?v=20261208-visit">
-    <link rel="stylesheet" href="navbar.css?v=20261204-motion">
+    <link rel="stylesheet" href="portfolio.css?v=20261211-flat3">
+    <link rel="stylesheet" href="navbar.css?v=20261211-flat3">
     <!-- Set before the first paint, cleared once portfolio-data.json has been
          rendered: the sections below About wait for it (portfolio.css), so
          the cards arriving cannot push what a phone is already showing. Four
@@ -130,33 +132,12 @@
     <div class="slit-lids" aria-hidden="true"><i></i><i></i><b></b></div>
     <template id="background-effects">
         <div class="background-grid" aria-hidden="true"></div>
-        <div class="sky-life" aria-hidden="true" hidden>
-            <span class="sky-nebula-spin"></span>
-            <span class="sky-core-glow"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-glint"></span>
-            <span class="sky-shooting"></span>
-            <span class="sky-planet sky-ringed"></span>
-            <span class="sky-planet sky-mooned"><i class="sky-moon"></i></span>
-            <span class="sky-planet sky-orb"></span>
-        </div>
-        <canvas class="cosmos" aria-hidden="true" hidden></canvas>
     </template>
     <div class="page-scroll-progress" aria-hidden="true">
         <span class="page-scroll-track"><i class="page-scroll-fill"></i></span>
     </div>
 
-    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <a class="skip-link" href="#main-content" data-content="page.skipLink">Skip to main content</a>
 
     <nav class="navbar" aria-label="Main navigation">
         <div class="nav-content">
@@ -180,22 +161,19 @@
          by tools/check-data.py --fix. Edit the data, not this. -->
     <header id="hero" class="hero-section">
         <div class="hero-content">
-            <span class="badge hero-badge" data-content="profile.badge"><i class="fa-solid fa-gear" aria-hidden="true"></i> Mechanical Engineering &amp; Robotics</span>
             <h1 id="hero-name" class="hero-name" data-content="profile.name">Angelo Demetroulakos</h1>
+            <p class="hero-badge" data-content="profile.badge">Mechanical Engineering &amp; Robotics</p>
             <p id="hero-tagline" class="hero-tagline" data-content="profile.tagline" hidden></p>
-            <div class="social-links" id="hero-social">
-            </div>
             <div class="hero-buttons" id="hero-actions">
-                <a href="#projects" class="btn hero-action"><i class="fa-solid fa-cubes" aria-hidden="true"></i> Explore Projects</a>
-                <a href="#contact" class="btn hero-action"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Get in Touch</a>
+                <a href="#projects" class="btn hero-action" data-content="profile.actions.0.label"><i class="fa-solid fa-cubes" aria-hidden="true"></i> Explore Projects</a>
+                <a href="#contact" class="btn hero-action" data-content="profile.actions.1.label"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Write to Me</a>
             </div>
         </div>
     </header>
 
     <main id="main-content">
-        <section id="about" class="section glass-panel">
+        <section id="about" class="section panel">
             <div class="section-header">
-                <span class="section-label" data-content="sections.about.label">Overview</span>
                 <h2 class="section-title" data-content="sections.about.title">About Me</h2>
             </div>
             <p id="about-bio" class="bio-text" data-content="sections.about.summary">I’m Angelo, and I study Mechanical Engineering Technology at City Tech in New York City. I like designing and building robots and 3D printers from scratch.</p>
@@ -204,7 +182,6 @@
 
         <section id="skills" class="section">
             <div class="section-header">
-                <span class="section-label" data-content="sections.skills.label">Toolkit</span>
                 <h2 class="section-title" data-content="sections.skills.title">Skills &amp; Expertise</h2>
                 <p class="section-subtitle" data-content="sections.skills.summary" hidden></p>
             </div>
@@ -214,7 +191,6 @@
 
         <section id="projects" class="section">
             <div class="section-header">
-                <span class="section-label" data-content="sections.projects.label">Portfolio</span>
                 <h2 class="section-title" data-content="sections.projects.title">Opened Up</h2>
                 <p class="section-subtitle" data-content="sections.projects.summary">Open a project to see how I made it, piece by piece, and get its files.</p>
             </div>
@@ -223,7 +199,6 @@
             </div>
             <div class="project-library">
                 <div class="library-heading">
-                    <span class="section-label" data-content="sections.archive.label">Archive</span>
                     <h3 data-content="sections.archive.title">My Projects</h3>
                     <p data-content="sections.archive.summary">Open a category to explore my work, personal projects, research, and school projects.</p>
                 </div>
@@ -231,9 +206,8 @@
             </div>
         </section>
 
-        <section id="contact" class="section glass-panel contact-section">
+        <section id="contact" class="section panel contact-section">
             <div class="section-header">
-                <span class="section-label" data-content="sections.contact.label">Connect</span>
                 <h2 class="section-title" data-content="sections.contact.title">Contact &amp; Links</h2>
             </div>
             <p class="contact-desc" data-content="sections.contact.summary">Write if you are building a robot or a printer, or want to argue swerve against mecanum. My code and CAD files are below.</p>
@@ -243,7 +217,7 @@
     </main>
 
     <div id="project-modal" class="modal-overlay" aria-hidden="true" inert>
-        <div class="modal-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <button class="modal-close icon-control" id="modal-close" type="button" aria-label="Close project details"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             <div class="modal-scroll" tabindex="0" role="region" aria-label="Project content">
             <div class="modal-header">
@@ -252,7 +226,7 @@
             <div id="modal-image" class="modal-image"></div>
             <div class="modal-header-actions">
                 <span id="modal-category" class="tag">Category</span>
-                <a id="modal-quick-link" class="modal-quick-link" target="_blank" rel="noopener" hidden><i class="fa-brands fa-github" aria-hidden="true"></i> Full Project Breakdown</a>
+                <a id="modal-quick-link" class="modal-quick-link" target="_blank" rel="noopener" hidden><i class="fa-brands fa-github" aria-hidden="true"></i></a>
                 <a id="modal-cad-link" class="modal-quick-link" hidden><i class="fa-solid fa-cube" aria-hidden="true"></i><span></span></a>
             </div>
             <p id="modal-period" class="modal-period" hidden><i class="fa-regular fa-calendar" aria-hidden="true"></i><span></span></p>
@@ -260,26 +234,26 @@
             <p id="modal-summary" class="modal-summary"></p>
             <section class="modal-overview" id="modal-overview" aria-labelledby="modal-overview-title" hidden>
                 <div class="modal-section-heading">
-                    <span>Quick Overview</span>
-                    <h3 id="modal-overview-title">The Main Parts</h3>
+                    <h3 id="modal-overview-title"></h3>
                 </div>
                 <div class="modal-overview-grid" id="modal-overview-grid"></div>
             </section>
             <section class="modal-feature-video" id="modal-feature-video" aria-labelledby="modal-feature-video-title" hidden>
                 <div class="modal-section-heading">
-                    <span>Video</span>
-                    <h3 id="modal-feature-video-title">Watch It Run</h3>
+                    <h3 id="modal-feature-video-title" data-content="cadViewer.sheetVideo">Watch It Run</h3>
                 </div>
                 <div id="modal-feature-video-player" class="modal-feature-video-player"></div>
             </section>
             <div class="modal-section-heading modal-deep-dive-heading" id="modal-deep-dive-heading" hidden>
-                <span>More Details</span>
-                <h3 id="modal-deep-dive-title">How I Built It</h3>
+                <h3 id="modal-deep-dive-title"></h3>
             </div>
             <div id="modal-details" class="modal-details"></div>
             <div id="modal-media" class="modal-media" aria-label="Project media"></div>
+            <div id="modal-foot" class="project-foot">
             <div id="modal-tags" class="project-tags"></div>
             <div id="modal-links" class="project-action-links"></div>
+            <div id="modal-related" class="related-links"></div>
+            </div>
             </div>
         </div>
     </div>
@@ -297,8 +271,8 @@
 
     <footer>
         <div class="footer-content">
-            <p>&copy; <span id="current-year"></span> <span id="footer-name" data-content="profile.name">Angelo Demetroulakos</span>. Mechanical Engineering Portfolio.</p>
-            <nav class="footer-links" aria-label="Site policies">
+            <p>&copy; <span id="current-year"></span> <span id="footer-name" data-content="profile.name">Angelo Demetroulakos</span>. <span data-content="page.footerLine">Mechanical Engineering Portfolio.</span></p>
+            <nav class="footer-links" id="footer-links" aria-label="Site policies">
                 <a href="/privacy.html">Privacy</a>
                 <a href="/terms.html">Terms</a>
                 <a href="/updates.html">Updates</a>
@@ -313,34 +287,8 @@
     </div>
     <div class="visually-hidden" id="graphics-hint-announcement" role="status"></div>
 
-    <template id="rift-template">
-        <span class="vapor-rift" aria-hidden="true">
-            <i class="vapor-rift-wave"></i>
-            <i class="vapor-rift-wave"></i>
-            <span class="vapor-crack-void"></span>
-            <svg class="vapor-crack-svg" viewBox="0 0 120 120">
-                <defs>
-                    <linearGradient id="crack-gradient" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#c9b8ff"/>
-                        <stop offset="50%" stop-color="#ffffff"/>
-                        <stop offset="100%" stop-color="#9dccff"/>
-                    </linearGradient>
-                </defs>
-                <g class="vapor-crack-half is-left">
-                    <path class="vapor-crack-branch" pathLength="100" d="M59 44 L47 36 L40 39 M58 63 L42 66 L34 74 M61 81 L49 91"/>
-                    <path class="vapor-crack-edge" pathLength="100" stroke="url(#crack-gradient)" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
-                </g>
-                <g class="vapor-crack-half is-right">
-                    <path class="vapor-crack-branch" pathLength="100" d="M62 32 L75 26 L82 29 M61 52 L78 48 L87 41 M62 72 L76 79 L83 89"/>
-                    <path class="vapor-crack-edge" pathLength="100" stroke="url(#crack-gradient)" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
-                </g>
-                <path class="vapor-crack-seam" pathLength="100" d="M60 60 L57 47 L62 34 L58 21 L61 12 M60 60 L63 73 L57 86 L62 98 L59 108"/>
-            </svg>
-        </span>
-    </template>
     <span class="cursor-dot" aria-hidden="true"></span>
 
-    <script src="portfolio.js?v=20261208-visit4"></script>
-    <script src="glass.js?v=20261204-motion"></script>
+    <script src="portfolio.js?v=20261211-flat3"></script>
 </body>
 </html>

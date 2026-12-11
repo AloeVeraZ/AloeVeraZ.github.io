@@ -1,4 +1,4 @@
-// Browser port of the aloeZ mini mini camera's LVGL UI (Digital-Camera/mainCamera:
+// Browser port of the Aloez mini mini camera's LVGL UI (Digital-Camera/mainCamera:
 // main_ui, camera_ui + camera_view, picture_ui + gallery_navigation, ui_theme,
 // battery_status, storage_format). FNK0102A 1.14" ST7789, TFT_DIRECTION 1: 240x135 landscape.
 // No sensor here: the viewfinder is a procedural scene and photos live in memory, on a card that
@@ -172,7 +172,7 @@ export function createCameraUI(canvas, { view, card = { photos: [], next: 0 } } 
       label(name, x + cw / 2, 29 + ch - 5 - 16, TEXT, 'center');
     });
     statusBar(now);
-    footer('aloeZ mini mini  /  OK Select');
+    footer('Aloez mini mini  /  OK Select');
   }
   function drawCamera() {
     if (!saving) scene(lg, now / 1000);                            // preview frozen while the shot is written

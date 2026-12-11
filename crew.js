@@ -16,7 +16,7 @@ const PASSES = [26, 12, 6, 3, 0];
 const WHOLE = {x: 0, y: 0, w: 1, h: 1};
 // Build Crew's arrow (M4 2.5v17.2l4.6-4.3 3.3 6.9 3.2-1.5-3.2-6.8h6.4z) as points: some workers have no Path2D.
 const ARROW = [[4, 2.5], [4, 19.7], [8.6, 15.4], [11.9, 22.3], [15.1, 20.8], [11.9, 14], [18.3, 14]];
-const FAMILY = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const FAMILY = '"Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 // The pictures one after another, each handed on as it comes: a small one first for the coarse passes,
 // a sharp one after it for the fine.
@@ -103,12 +103,13 @@ function engine(canvas, {W, H, dpr, words, family, still, raf, post}) {
         const pad = textSize * .7, left = letters[0].x - pad, right = letters.end + ctx.measureText('...').width + pad;
         ctx.fillStyle = 'rgba(8,8,12,.72)';
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(left, textY - textSize * 1.25, right - left, textSize * 1.85, textSize); else ctx.rect(left, textY - textSize * 1.25, right - left, textSize * 1.85);
+        // The site's 8px corner, as every box on the page has (DESIGN.md).
+        if (ctx.roundRect) ctx.roundRect(left, textY - textSize * 1.25, right - left, textSize * 1.85, 8); else ctx.rect(left, textY - textSize * 1.25, right - left, textSize * 1.85);
         ctx.fill();
         for (const l of letters) {
             if (!l.shown) continue;
             const k = moving ? Math.min(1, (now - l.shown) / 180) : 1;
-            ctx.globalAlpha = k; ctx.fillStyle = '#f4f1ff';
+            ctx.globalAlpha = k; ctx.fillStyle = '#f7f4ed';
             ctx.fillText(l.ch, l.x, textY + (1 - k) * 6);
         }
         ctx.globalAlpha = 1;
@@ -290,7 +291,7 @@ export function crewLoading(stage, {words, pictures, reduced}) {
             worker.onmessage = event => heard(event.data);
             worker.onerror = () => { failed = true; onDone?.(); };
             worker.postMessage({start: {canvas: offscreen, ...dims(), words, still: false,
-                pictures: urls, font: new URL('assets/fonts/inter-latin.woff2', document.baseURI).href}}, [offscreen]);
+                pictures: urls, font: new URL('assets/fonts/mona-sans-latin.woff2', document.baseURI).href}}, [offscreen]);
         } catch { worker = null; }
     }
     if (!worker && canvas.getContext) {
@@ -332,7 +333,7 @@ if (typeof document === 'undefined' && typeof postMessage === 'function') {
             if (finishSoon) crew.finish();
             // The site's own font, if this worker can take one; the words measured again once it is in.
             try {
-                const face = new FontFace('Inter', `url(${font})`, {weight: '300 700'});
+                const face = new FontFace('Mona Sans', `url(${font})`, {weight: '400 600'});
                 face.load().then(() => { self.fonts?.add(face); crew.resize(dims.W, dims.H, dims.dpr); }, () => {});
             } catch {}
             loadAll(pictures, image => crew.picture(image));

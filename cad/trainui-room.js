@@ -388,7 +388,7 @@ export function room(scene) {
     }
 
     // The desk: a dark walnut top on two end panels and a back panel. The walnut is a glued-up panel of
-    // three boards, baked in Blender (cad/blender/bake-desk-mat.py: worn along its edges, scratched, a ring, dents) to colour, roughness and normal maps,
+    // three boards, baked in Blender (cad/blender/bake-desk-mat.py: worn along its edges, scratched, dented, no stains) to colour, roughness and normal maps,
     // under a thin satin lacquer; the top's edges and corners are eased.
     const wood = new T.MeshPhysicalMaterial({color: 0x3b2519, roughness: .42, clearcoat: .3, clearcoatRoughness: .3});
     texture('textures/desk-walnut-color.jpg', map => { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; wood.map = map; wood.color.set(0xffffff); wood.needsUpdate = true; });
@@ -408,7 +408,7 @@ export function room(scene) {
     // The modesty panel keeps clear of the floor (0.2 m) for the robots' backs under it.
     add(new T.BoxGeometry(DESK.width - .08, DESK_TOP - .25, .02), wood, 0, (DESK_TOP + .15) / 2, .04);
     // A green cutting mat under the small projects, baked in Cycles with the desk (cad/blender/bake-desk-mat.py):
-    // its printed grid and rulers, knife cuts, flux stains and burns, its maps over its whole top.
+    // its printed grid and rulers and knife cuts (no stains: Aloe found them dirty), its maps over its whole top.
     const cutting = new T.MeshStandardMaterial({color: 0x21563a, roughness: .85}); surface(cutting, 'mat');
     add(new T.BoxGeometry(1.22, MAT, .46), cutting, -.04, DESK_TOP + MAT / 2, .35);
 
@@ -433,7 +433,7 @@ export function room(scene) {
     scene.add(fill, new T.HemisphereLight(0xfff0e6, 0x2e1c12, .15));
     furnishRoom(scene, add);
     const door = garageDoor(scene, THICK);
-    // The projects' photos pinned up on a cane pin board beside the window, the certificates framed on
+    // The projects' photos pinned up on a cork board beside the window, the certificates framed on
     // the right wall. Each below PIC_HIGH can be looked at (`pics`).
     const pics = [];
     rightWall(scene, add, pics);
@@ -444,14 +444,15 @@ export function room(scene) {
     return Object.assign(() => {}, {door, laptop, pics});
 }
 
-// Pictures on the walls below this height (m) can be looked at: a click on one closes in on it square on. Those higher up are only to be seen.
+// Pictures on the walls below this height (m) can be looked at from the room: a click on one closes in on it
+// square on. Those higher up (`high`) are only to be seen, until one beside them is looked at: then a click on
+// any picture on the same wall steps to it.
 const PIC_HIGH = 1.5;
 // (`normal`: the way the wall it hangs on faces, in the room.)
 function hang(pics, object, about, normal) {
     object.updateWorldMatrix(true, true);
     const box = new T.Box3().setFromObject(object), middle = box.getCenter(new T.Vector3());
-    if (middle.y > PIC_HIGH) return;
-    pics.push({object, about, box, middle, normal});
+    pics.push({object, about, box, middle, normal, high: middle.y > PIC_HIGH});
 }
 // A rounded rectangle, centred.
 const roundedRect = (w, h, r, shape = new T.Shape()) => {
@@ -460,32 +461,36 @@ const roundedRect = (w, h, r, shape = new T.Shape()) => {
     shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); shape.lineTo(-w / 2, -h / 2 + r); shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
     return shape;
 };
-// The pin board over the Mini's shelf: a deep, round-cornered frame of pale oak round a field of woven
-// cane, the projects' photos pinned to it with wooden push pins, each a little askew, in loose rows.
+// The pin board over the Mini's shelf: a field of cork in a thin frame of pale oak, the projects' photos
+// pinned to it with small plastic push pins of every colour, each photo a little askew, in loose rows.
 function pinBoard(scene, pics) {
     // From x 0.3: the right sheer, hanging 0.12 m off the wall, reaches about 0.275 on it as the room's first view sees it.
-    const B = {x0: .3, x1: .94, y0: 1.08, y1: 1.66}, w = B.x1 - B.x0, h = B.y1 - B.y0, rim = .032;
+    const B = {x0: .3, x1: .94, y0: 1.08, y1: 1.66}, w = B.x1 - B.x0, h = B.y1 - B.y0, rim = .011;
     const board = new T.Group(); board.position.set((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, 0); scene.add(board);
-    const oak = new T.MeshStandardMaterial({color: 0xbd8a57, roughness: .5});
-    const ring = roundedRect(w, h, .07); ring.holes.push(roundedRect(w - 2 * rim, h - 2 * rim, .045, new T.Path()));
-    const frame = new T.Mesh(new T.ExtrudeGeometry(ring, {depth: .016, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelSegments: 4, curveSegments: 14}), oak);
-    frame.position.z = .008; frame.castShadow = frame.receiveShadow = true; board.add(frame);
-    // The cane: open seven-step webbing in half-inch mesh, flat satin strands in pairs up and across and
-    // single along both diagonals, octagonal holes onto the dark backing, baked to a 76.8 mm tile
-    // (cad/blender/bake-cane.py). Its UVs are the board's metres.
-    const cane = new T.MeshStandardMaterial({color: 0xb08050, roughness: .6});
-    const tile = map => { map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(1 / .0768, 1 / .0768); map.anisotropy = 8; return map; };
-    texture('textures/cane-color.jpg', map => { map.colorSpace = T.SRGBColorSpace; cane.map = tile(map); cane.color.set(0xffffff); cane.needsUpdate = true; });
-    texture('textures/cane-roughness.jpg', map => { cane.roughnessMap = tile(map); cane.roughness = 1; cane.needsUpdate = true; });
-    texture('textures/cane-normal.jpg', map => { cane.normalMap = tile(map); cane.needsUpdate = true; });
-    const field = new T.Mesh(new T.ShapeGeometry(roundedRect(w - 2 * rim + .01, h - 2 * rim + .01, .05), 12), cane);
-    field.position.z = .006; field.receiveShadow = true; board.add(field);
-    const back = new T.Mesh(new T.ShapeGeometry(roundedRect(w, h, .07), 12), new T.MeshStandardMaterial({color: 0x6b4a2c, roughness: .9}));
+    const oak = new T.MeshStandardMaterial({color: 0xc8996a, roughness: .5});
+    const ring = roundedRect(w, h, .006); ring.holes.push(roundedRect(w - 2 * rim, h - 2 * rim, .002, new T.Path()));
+    const frame = new T.Mesh(new T.ExtrudeGeometry(ring, {depth: .012, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 2, curveSegments: 6}), oak);
+    frame.position.z = .0015; frame.castShadow = frame.receiveShadow = true; board.add(frame);
+    // The cork: pressed granules of tan to brown, a few dark, some gaps open between them and small pores,
+    // made to an 80 mm tile (tools/cork-texture.py). Its UVs are the board's metres.
+    const cork = new T.MeshStandardMaterial({color: 0xb08a5e, roughness: .9});
+    const tile = map => { map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(1 / .08, 1 / .08); map.anisotropy = 8; return map; };
+    texture('textures/cork-color.jpg', map => { map.colorSpace = T.SRGBColorSpace; cork.map = tile(map); cork.color.set(0xffffff); cork.needsUpdate = true; });
+    texture('textures/cork-roughness.jpg', map => { cork.roughnessMap = tile(map); cork.roughness = 1; cork.needsUpdate = true; });
+    texture('textures/cork-normal.jpg', map => { cork.normalMap = tile(map); cork.normalScale.setScalar(.6); cork.needsUpdate = true; });
+    const field = new T.Mesh(new T.ShapeGeometry(roundedRect(w - 2 * rim + .002, h - 2 * rim + .002, .002), 4), cork);
+    field.position.z = .008; field.receiveShadow = true; board.add(field);
+    const back = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({color: 0x6b4a2c, roughness: .9}));
     back.position.z = .001; board.add(back);
-    // Loose rows of photos: five, four and four, nudged off the grid.
+    // Loose rows of photos: five, four and four, nudged off the grid, close enough that looking at one shows
+    // the edges of those round it.
     const SPOTS = [];
-    [[5, .19], [4, 0], [4, -.19]].forEach(([n, y], row) => { for (let k = 0; k < n; k++) SPOTS.push([(k - (n - 1) / 2) * (w - .14) / 5 + ((k * 37 + row * 11) % 7 - 3) * .004, y + ((k * 13 + row * 5) % 5 - 2) * .006]); });
-    const pin = new T.MeshStandardMaterial({color: 0xd8b07c, roughness: .45}), card = new T.MeshStandardMaterial({color: 0xf2efe8, roughness: .9});
+    [[5, .165], [4, 0], [4, -.165]].forEach(([n, y], row) => { for (let k = 0; k < n; k++) SPOTS.push([(k - (n - 1) / 2) * (w - .14) / 5 + ((k * 37 + row * 11) % 7 - 3) * .004, y + ((k * 13 + row * 5) % 5 - 2) * .006]); });
+    // A push pin, turned: a flat flange on the paper, a waisted grip, a wide cap; 7 mm across, 8.5 mm tall.
+    const pinShape = new T.LatheGeometry([[0, 0], [.0024, 0], [.0024, .0007], [.0016, .0013], [.0015, .0035], [.0017, .0058], [.0035, .0064], [.0035, .0076], [.0029, .0084], [0, .0085]].map(([x, y]) => new T.Vector2(x, y)), 20).rotateX(Math.PI / 2);
+    const PIN_COLOURS = [0xd8262e, 0x1f6fd1, 0xf2c230, 0x2a9d55, 0xf4f2ec, 0xf07c1e, 0x111214];
+    const pins = PIN_COLOURS.map(color => new T.MeshPhysicalMaterial({color, roughness: .25, clearcoat: .6, clearcoatRoughness: .15}));
+    const card = new T.MeshStandardMaterial({color: 0xf2efe8, roughness: .9});
     settling.push(fetch('../portfolio-data.json').then(r => r.json()).then(data => {
         const shown = data.projects.filter(p => p.image && !['Coursework', 'Awards & Certificates'].includes(p.category)).slice(0, SPOTS.length);
         shown.forEach((project, i) => texture('../' + project.image, map => {
@@ -494,11 +499,14 @@ function pinBoard(scene, pics) {
             const print = new T.Group(), [x, y] = SPOTS[i];
             const paper = new T.Mesh(new T.PlaneGeometry(pw + .012, ph + .016), card); paper.position.y = -.002;
             const photo = new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({map, roughness: .7})); photo.position.z = .0005;
-            const head = new T.Mesh(new T.CylinderGeometry(.0055, .0065, .008, 16).rotateX(Math.PI / 2), pin); head.position.set(0, ph / 2 - .002, .005);
-            print.add(paper, photo, head);
+            print.add(paper, photo);
+            // One pin near the top middle, each print's its own colour, a little off true.
+            const pin = new T.Mesh(pinShape, pins[(i * 3) % pins.length]);
+            pin.position.set(((i * 7) % 5 - 2) * .002, ph / 2 - .001, .0006); pin.rotation.set((i % 3 - 1) * .06, (i * 2 % 3 - 1) * .06, 0);
+            pin.castShadow = true; print.add(pin);
             // Each a little further out than the one before, so where two overlap one lies plainly on the other.
             print.position.set(x, y, .009 + i * .0016); print.rotation.z = ((i * 7919) % 9 - 4) * .015;
-            print.traverse(node => { if (node.isMesh) { node.receiveShadow = true; node.castShadow = node === head; } });
+            print.traverse(node => { if (node.isMesh) node.receiveShadow = true; });
             board.add(print);
             hang(pics, print, project.id, new T.Vector3(0, 0, 1));
         }));
@@ -996,7 +1004,8 @@ function robotReflection() {
 }
 
 // A Luxo Jr. desk lamp (cad/models/desk-props/luxo-jr.glb, from Aloe's STEP by cad/blender/luxo-jr.py): satin
-// grey paint, steel springs and rivets, a vented shade white inside and a warm bulb. Standing at `base`,
+// aluminium (its model's grey paint, made metal here at Aloe's word), steel springs and rivets, a vented shade
+// white inside and a warm bulb. Standing at `base`,
 // its foot the old lamp's 0.176 m across, turned so its shade faces `aim`, and lighting it from the bulb.
 // Returns its spot light.
 function deskLamp(scene, base, aim) {
@@ -1012,6 +1021,8 @@ function deskLamp(scene, base, aim) {
         lamp.traverse(node => {
             if (!node.isMesh) return;
             node.castShadow = node.receiveShadow = node.name !== 'bulb';
+            // Aluminium: its own reflectance (linear), brushed to a satin sheen.
+            if (node.material.name === 'satin-grey-paint') Object.assign(node.material, {metalness: 1, roughness: .3}).color.setRGB(.9, .91, .92);
             if (node.material.metalness > 0) node.material.envMap = shine;
             // The bulb lights the inside of its shade, which the spot light (shining out of it) cannot.
             if (node.material.name === 'shade-inside') node.material.emissive.set(0xeef2ff).multiplyScalar(.45);
@@ -1196,14 +1207,15 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         ticks.push(time => {
             if (start === null) return;
             if (start < 0) start = time;
-            const k = Math.min(1, (time - start) / 400);
+            const k = Math.min(1, (time - start) / PLUG_MS);
             at = from + ((plugged ? 0 : 1) - from) * k * k * (3 - 2 * k);
             place();
             if (k === 1) start = null;
         });
-        plugs.push({id, lead, get cable() { return made; }, get plugged() { return plugged; }, toggle() {
+        // (`quiet`: pulled out as it is picked up, the device is not told; it is in hand, showing off.)
+        plugs.push({id, lead, get cable() { return made; }, get plugged() { return plugged; }, toggle(quiet = false) {
             plugged = !plugged; from = at; start = -1;
-            const now = ++told; react(plugged, fn => now === told && fn());
+            const now = ++told; if (!quiet) react(plugged, fn => now === told && fn());
         },
         // Out at once, untold (Star set back down off its lead, before it is plugged in again).
         unplug() { plugged = false; at = from = 1; start = null; ++told; place(); }});
@@ -1314,7 +1326,9 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         lay(model, x, z, turn); scene.add(model);
         // The full module's servos lay across the Mini, so it has none out; the Mini's lies at 45°, in
         // from the desk's front edge (world x, z and the way its length points).
-        wireModule(model, loader, MOTORS[id], id === 'motion-module' ? [] : [['2004-0025-0002', [.45, .55, 45]]], id === 'motion-module' ? 0 : -53.3);
+        model.userData.wired = {id, motors: MOTORS[id].flatMap((pair, driver) => pair.map((spot, channel) => ({out: driver * 2 + channel, spot}))),
+            servos: id === 'motion-module' ? [] : [{channel: 0, file: '2004-0025-0002', spot: [.45, .55, 45]}]};
+        wireModule(model, loader, MOTORS[id], model.userData.wired.servos.map(s => [s.file, s.spot, s.channel]), id === 'motion-module' ? 0 : -53.3);
     }
 
     // The swerve modules in a row in the middle of the mat, each lying on its side with its wheel
@@ -1383,15 +1397,15 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         for (const tick of ticks) tick(time);
     };
     // What a click in the whole desk's view picks, and which viewer it opens.
-    // TrainUI is the XL and the Mini together: a pointer on either outlines both.
-    const trainui = [board, mini];
+    // TrainUI's XL and Mini open one viewer, but each is outlined on its own, as the MotionModule's are.
     // `about` is what the sidebar names while it is looked at: the Minis are their own.
-    const pick = [{id: 'trainui-xl', box: caseBox, object: trainui}, {id: 'trainui-xl', about: 'trainui-mini', box: new T.Box3().setFromObject(caseMesh), object: trainui}];
+    const pick = [{id: 'trainui-xl', box: caseBox, object: board}, {id: 'trainui-xl', about: 'trainui-mini', box: new T.Box3().setFromObject(caseMesh), object: mini}];
     for (const [id, model] of Object.entries(props)) pick.push({id: id === 'motion-module-mini' ? 'motion-module' : id, about: id === 'motion-module' ? 'motionmodule' : id, box: ownBox(model), object: model, hit: model.userData.hit});
-    return {board, box, mini, trainui, display, epaper, caseMesh, caseBox, props, pick, plugs, update, floor};
+    return {board, box, mini, display, epaper, caseMesh, caseBox, props, pick, plugs, update, floor};
 }
 // The swerve modules on the desk: viewer id, file ($ the revision), z-up, and where (x, z, turn).
-// Every project on the desk is first looked at where it lies, and opened on a second click; the
+// Every project on the desk is first looked at where it lies, and opened on a second click (the camera and
+// Star, `HELD`, rise to the view at the first); the
 // swerve pods, which have no room of their own, are picked up there and then (`openHere`).
 export const visitFirst = () => true;
 const isPod = id => SWERVES.some(s => s[0] === id);
@@ -1541,7 +1555,8 @@ export async function dressPod(model, id, reflection = null) {
     const named = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
     const motorMade = new Map();
     model.traverse(node => {
-        if (!node.isMesh || !named(node, /5203-|5000-000|5103[ _-]/i)) return;
+        // (Not the Kiwi pod's 5000-0002-0001: as built it is a grey can, not goBILDA yellow; finish.js `kiwiPod`.)
+        if (!node.isMesh || !named(node, /5203-|5103[ _-]/i)) return;
         let part = node;
         while (part && part !== model && !MOTOR_FINISH.some(([pattern]) => pattern.test(part.name))) part = part.parent;
         const finish = part && part !== model && MOTOR_FINISH.find(([pattern]) => pattern.test(part.name))?.[1];
@@ -1687,7 +1702,7 @@ const SWERVES = [['swerve', 'models/$/a301-swerve/assembly.glb', false, [-.27, .
 // under its label; a motor's red and black leads go straight into its M1 terminal. The servo
 // board's header (ground, power, signal at x 156.8, 159.3, 161.9 on the full one) takes the
 // servos' plugs: channel 0's is in the case's own CAD, channel 1's a copy of it.
-const DRIVERS = [[56, -1], [56, 1], [112, -1], [112, 1]]; // slot's low x, side (-1 the front wall at y -54.2, +1 the back at 46.3)
+export const DRIVERS = [[56, -1], [56, 1], [112, -1], [112, 1]]; // slot's low x, side (-1 the front wall at y -54.2, +1 the back at 46.3)
 // Where each driver's motor lies on the desk, scattered on the mat: its middle's x and z and the
 // way its shaft points (degrees round from +x toward the viewer), the full module's then the Mini's.
 // Two to a driver, on its M1 and M2.
@@ -1705,7 +1720,7 @@ const MOTOR_FINISH = [
     [/encoder/, new T.MeshStandardMaterial({color: 0x151517, roughness: .55})], [/shaft|Snap.Ring/i, metal(0xb9bdc3, .22)],
     [/Gearbox.(Base|Face|Barrel)/, metal(0xc9ccd1, .3, .9)]];
 // Each servo's file, the bottom of its case and the height of its lead's grommet in its own frame.
-const SERVOS = {'2004-0025-0001': [-20.2, -16], '2004-0025-0002': [-25.9, -21.5], '2000-0025-0003': [-27.2, -21.5]};
+export const SERVOS = {'2004-0025-0001': [-20.2, -16], '2004-0025-0002': [-25.9, -21.5], '2000-0025-0003': [-27.2, -21.5]};
 // A screw cut down to the head that shows: its thread is buried in the gearbox but was most of
 // the motor's triangles. The head is the wider end of its longest axis; it keeps that end's quarter
 // (in the file's own quantised units, so as a share of the screw's length).
@@ -1723,17 +1738,91 @@ function headOnly(geometry) {
     }
     geometry.setIndex(keep);
 }
+// Each motor driver's terminals' x along its slot (Vin, M2, M1 read from outside, so the front's run up x
+// and the back's down it), and the case's floor, its servo header and its end, in the module's own mm
+// (`shift` the Mini's header and end along x from the full one's).
+export const terminalX = (driver, name) => { const [low, side] = DRIVERS[driver]; return low + 16 + (side < 0 ? 1 : -1) * {Vin: -11, M2: 0, M1: 11}[name]; };
+export const HEADER = {floor: -8.3, pins: [156.8, 159.3, 161.9], top: 32.5, end: 196, row: ch => 5.6 - ch * 2.54};
+export const MODULE_METALS = {black: new T.MeshStandardMaterial({color: 0x161618, roughness: .4, metalness: .5}), silver: new T.MeshStandardMaterial({color: 0xc4c8ce, roughness: .3, metalness: .85})};
+const shade = (node, colour) => { node.castShadow = node.receiveShadow = true; node.material = colour; };
+// A 5203 in goBILDA's own parts, each in what it is made of (the bearings inside left out), centred on a pivot:
+// its file runs along its own y from the end cap (-14.8) to the shaft (116.4), the axis at x -37.2, z -11.1,
+// so on the pivot the axis runs along y from the end cap at -65.6 mm to the shaft's end at 65.6.
+export function deskMotor(loader = propLoader()) {
+    return vendorPart(loader, '5203-2402-0003').then(motor => {
+        motor.traverse(node => {
+            if (!node.isMesh) return;
+            let named = node;
+            while (named && !MOTOR_FINISH.some(([pattern]) => pattern.test(named.name)) && !/Bearing/.test(named.name)) named = named.parent;
+            const finish = named && MOTOR_FINISH.find(([pattern]) => pattern.test(named.name));
+            if (finish) shade(node, finish[1]); else node.visible = false;
+            if (/screw/i.test(named?.name)) headOnly(node.geometry);
+        });
+        const pivot = new T.Group();
+        motor.position.set(.0372, -.0508, .0111);
+        pivot.add(motor);
+        return pivot;
+    });
+}
+// A servo from its vendor's CAD, black with its metal parts silver.
+export function deskServo(loader = propLoader(), file) {
+    return vendorPart(loader, file).then(servo => {
+        servo.traverse(node => { if (node.isMesh) shade(node, /f7fbff|d9d9d9|f6f6f3/.test(node.material.color.getHexString()) ? MODULE_METALS.silver : MODULE_METALS.black); });
+        return servo;
+    });
+}
+let partLoader = null;
+const propLoader = () => partLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const vendor = {};
 function vendorPart(loader, file) {
     vendor[file] ??= loader.loadAsync(`models/desk-props/${file}.glb`).then(({scene}) => scene);
     return vendor[file].then(scene => scene.clone());
 }
-function wireModule(model, loader, motors, servos, shift) {
+// What each MotionModule has plugged in, on the desk and on its bench alike (`model.userData.wired`): its motors by
+// driver output (the driver times 2, plus 1 for M2) and its servos by channel, each with where it lies on the mat
+// (world x, z and the way it points, as `MOTORS`). Its bench (module-sandbox.js) changes it, and as the module is
+// set back down the desk is wired again from it (`rewire`), the drivers' boards left as they are.
+export function rewire(model) {
+    const loose = [];
+    model.traverse(node => { if (node.userData.loose) loose.push(node); });
+    for (const node of loose) node.removeFromParent();
+    unplugCopies(model);
+    const {id, motors, servos} = model.userData.wired, per = MOTORS[id].map(() => []);
+    for (const m of motors) if (m.spot) per[m.out >> 1][m.out & 1] = m.spot;
+    wireModule(model, propLoader(), per, servos.filter(s => s.spot).map(s => [s.file, s.spot, s.channel]), id === 'motion-module' ? 0 : -53.3, false);
+}
+// What is put with a model but is not the CAD's own (the bench's parts and leads, copies of its servo plug) is kept
+// out of it, its hierarchy never changed (its bounds, picking and walks as they were), in a group beside it
+// (`model.userData.beside`) that takes the model's place in the world whenever matrices are worked out: in it, a
+// thing's position is in the model's own frame.
+export function besideOf(model) {
+    let beside = model.userData.beside;
+    if (beside) return beside;
+    beside = model.userData.beside = new T.Group(); beside.matrixAutoUpdate = false;
+    const follow = () => { model.updateWorldMatrix(true, false); beside.matrixWorld.copy(model.matrixWorld); };
+    beside.updateMatrixWorld = () => { follow(); for (const child of beside.children) child.updateMatrixWorld(true); };
+    beside.updateWorldMatrix = (parents, children) => { follow(); if (children) for (const child of beside.children) child.updateWorldMatrix(false, true); };
+    model.parent.add(beside);
+    return beside;
+}
+// The case's own servo plug sits on channel 0; one on another channel is a copy of it, 2.54 mm on per channel.
+export function plugCopy(model, plug, channel) {
+    const beside = besideOf(model);
+    model.updateWorldMatrix(true, false); plug.updateWorldMatrix(true, false);
+    const copy = plug.clone();
+    copy.matrixAutoUpdate = false;
+    copy.matrix.copy(model.matrixWorld).invert().multiply(plug.matrixWorld).premultiply(new T.Matrix4().makeTranslation(0, -.00254 * channel, 0));
+    copy.userData.plugCopy = true; beside.add(copy); beside.updateMatrixWorld();
+    return copy;
+}
+export const unplugCopies = model => { for (const copy of [...model.userData.beside?.children || []]) if (copy.userData.plugCopy) copy.removeFromParent(); };
+// (`boards` false, the drivers' boards and terminals are there already.)
+function wireModule(model, loader, motors, servos, shift, boards = true) {
     const u = v => v / 1000;
     const wire = (points, colour, radius = .55) => {
         const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p.map(u))), false, 'centripetal');
         const mesh = new T.Mesh(new T.TubeGeometry(curve, 64, u(radius), 8, false), new T.MeshStandardMaterial({color: colour, roughness: .5}));
-        mesh.castShadow = true; mesh.userData.extra = true; model.add(mesh);
+        mesh.castShadow = true; mesh.userData.extra = mesh.userData.loose = true; model.add(mesh);
     };
     const box = (w, d, h, x, y, z, material) => {
         const mesh = new T.Mesh(new T.BoxGeometry(u(w), u(d), u(h)), material);
@@ -1741,17 +1830,16 @@ function wireModule(model, loader, motors, servos, shift) {
     };
     // A point of something lying at (x, y) turned by `turn`, from its own (a, b, h).
     const on = (x, y, turn, a, b, h) => [x + a * Math.cos(turn) - b * Math.sin(turn), y + a * Math.sin(turn) + b * Math.cos(turn), h];
-    const FLOOR = -8.3, shade = (node, colour) => { node.castShadow = node.receiveShadow = true; node.material = colour; };
-    const black = new T.MeshStandardMaterial({color: 0x161618, roughness: .4, metalness: .5}), silver = new T.MeshStandardMaterial({color: 0xc4c8ce, roughness: .3, metalness: .85});
+    const FLOOR = -8.3, {black, silver} = MODULE_METALS;
     const board = new T.MeshStandardMaterial({color: 0x121214, roughness: .5}), blue = new T.MeshStandardMaterial({color: 0x1f5fd0, roughness: .45}), dark = new T.MeshStandardMaterial({color: 0x050506});
     const terminal = new T.MeshStandardMaterial({color: 0x1b1b1d, roughness: .45});
     motors.forEach((pair, driver) => {
         const [low, side] = DRIVERS[driver], wall = side < 0 ? -54.2 : 46.3, inner = wall - side * 2.2, middle = low + 16;
         // The board behind the slot, its three terminals in a row along the wall: Vin, M2, M1 read
         // from outside, so the front's run up x and the back's down it.
-        box(34, 30, 1.6, middle, inner - side * 15, 3.2, board);
-        const at = name => middle + (side < 0 ? 1 : -1) * {Vin: -11, M2: 0, M1: 11}[name];
-        for (const name of ['Vin', 'M2', 'M1']) {
+        const at = name => terminalX(driver, name);
+        if (boards) box(34, 30, 1.6, middle, inner - side * 15, 3.2, board);
+        if (boards) for (const name of ['Vin', 'M2', 'M1']) {
             const x = at(name), y = inner - side * 3.9;
             box(10, 7.6, 8, x, y, 8, name === 'Vin' ? terminal : blue);
             for (const dx of [-2.5, 2.5]) {
@@ -1766,21 +1854,8 @@ function wireModule(model, loader, motors, servos, shift) {
         const spot = model.worldToLocal(new T.Vector3(wx, DESK_TOP, wz)).multiplyScalar(1000), a = T.MathUtils.degToRad(degrees);
         const way = new T.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(model.matrixWorld.clone().invert());
         const mx = spot.x, my = spot.y, axis = FLOOR + 18.7, spin = Math.atan2(way.y, way.x) - Math.PI / 2;
-        vendorPart(loader, '5203-2402-0003').then(motor => {
-            // goBILDA's own parts, each in what it is made of; the bearings inside are left out.
-            motor.traverse(node => {
-                if (!node.isMesh) return;
-                let named = node;
-                while (named && !MOTOR_FINISH.some(([pattern]) => pattern.test(named.name)) && !/Bearing/.test(named.name)) named = named.parent;
-                const finish = named && MOTOR_FINISH.find(([pattern]) => pattern.test(named.name));
-                if (finish) shade(node, finish[1]); else node.visible = false;
-                if (/screw/i.test(named?.name)) headOnly(node.geometry);
-            });
-            // Its file runs along its own y from the end cap (-14.8) to the shaft (116.4), the axis
-            // at x -37.2, z -11.1: centred on a pivot turned on the mat.
-            const pivot = new T.Group();
-            motor.position.set(u(37.2), u(-50.8), u(11.1));
-            pivot.add(motor); pivot.position.set(u(mx), u(my), u(axis)); pivot.rotation.z = spin; pivot.userData.extra = true; model.add(pivot);
+        deskMotor(loader).then(pivot => {
+            pivot.position.set(u(mx), u(my), u(axis)); pivot.rotation.z = spin; pivot.userData.extra = pivot.userData.loose = true; pivot.userData.out = driver * 2 + channel; model.add(pivot);
         });
         // Out of the slot, down to the mat, round the motor's side nearer the case (so not under
         // it) to behind its end cap, and in.
@@ -1800,17 +1875,13 @@ function wireModule(model, loader, motors, servos, shift) {
     const header = [156.8 + shift, 159.3 + shift, 161.9 + shift], end = 196 + shift;
     const plugged = [];
     model.traverse(node => { if (/^Futaba/.test(node.name) && !plugged.length) plugged.push(node); });
-    servos.forEach(([file, [wx, wz, degrees]], channel) => {
+    servos.forEach(([file, [wx, wz, degrees], channel]) => {
         const spot = model.worldToLocal(new T.Vector3(wx, DESK_TOP, wz)).multiplyScalar(1000), a = T.MathUtils.degToRad(degrees);
         const way = new T.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(model.matrixWorld.clone().invert());
         const y = 5.6 - channel * 2.54, [sx, sy, turn] = [spot.x, spot.y, Math.atan2(way.y, way.x)], [bottom, grommet] = SERVOS[file];
-        if (channel && plugged[0]) {
-            const plug = plugged[0].clone(), into = model.worldToLocal(plugged[0].getWorldPosition(new T.Vector3())).add(new T.Vector3(0, u(-2.54), 0));
-            plugged[0].parent.add(plug); plug.position.copy(plug.parent.worldToLocal(model.localToWorld(into)));
-        }
-        vendorPart(loader, file).then(servo => {
-            servo.traverse(node => { if (node.isMesh) shade(node, /f7fbff|d9d9d9|f6f6f3/.test(node.material.color.getHexString()) ? silver : black); });
-            servo.position.set(u(sx), u(sy), u(FLOOR - bottom)); servo.rotation.z = turn; servo.userData.extra = true; model.add(servo);
+        if (channel && plugged[0]) plugCopy(model, plugged[0], channel);
+        deskServo(loader, file).then(servo => {
+            servo.position.set(u(sx), u(sy), u(FLOOR - bottom)); servo.rotation.z = turn; servo.userData.extra = servo.userData.loose = true; model.add(servo);
         });
         // Black ground, red power, white signal, as Axon's leads are.
         for (const [i, colour] of [[0, 0x1b1b1d], [1, 0xc0392b], [2, 0xe8e6e0]]) {
@@ -2097,7 +2168,7 @@ export async function warm(gl, scene, camera) {
     // none popping in later (no more than 20 s is waited, for a file that never comes).
     const cap = new Promise(done => setTimeout(done, 20000));
     while (settling.length) await Promise.race([Promise.all(settling.splice(0)), cap]);
-    await gl.compileAsync(scene, camera);
+    await compiled(gl, scene, camera);
     const textures = new Set();
     scene.traverse(node => {
         for (const material of [node.material ?? []].flat()) for (const key in material) if (material[key]?.isTexture) textures.add(material[key]);
@@ -2106,11 +2177,15 @@ export async function warm(gl, scene, camera) {
     let since = performance.now();
     for (const texture of textures) {
         gl.initTexture(texture);
-        if (performance.now() - since > 25) { await new Promise(done => setTimeout(done)); since = performance.now(); }
+        if (performance.now() - since > 25) { await pause(); since = performance.now(); }
     }
     gl.shadowMap.needsUpdate = true;
     gl.render(scene, camera);
 }
+// Loading goes on in a background tab, where a timer waits a second or more (a minute, after five) and no frame
+// is drawn: there it neither pauses to let frames through nor polls on a timer for its shaders to be ready.
+const pause = () => document.hidden ? Promise.resolve() : new Promise(done => setTimeout(done));
+const compiled = (gl, ...args) => document.hidden ? Promise.resolve(gl.compile(...args)) : gl.compileAsync(...args);
 // The desk's view fades in from the stage as it first draws, rather than cutting in.
 export function fadeIn(canvas) {
     canvas.style.opacity = '0';
@@ -2129,13 +2204,14 @@ export function flight(item, camera, lift = false) {
     const trip = {id: item.id, about: item.about || item.id, target, eye, start: performance.now()};
     // Off to its own viewer from looking at it already: that look stood where this one would, so
     // the view held still the whole flight and then the page changed. It pushes in instead.
-    const held = isPod(item.id) || HELD.includes(item.id);
+    const held = isPod(item.id) || HELD.includes(item.id) || SANDBOX.includes(item.id);
     if (lift && !held) eye.sub(target).multiplyScalar(.6).add(target);
     if (lift && held && item.object?.isObject3D) {
         const holder = item.object, from = holder.position.clone();
         // (The camera and Star, small and looked at close already, come most of the way to the view.)
         const rise = camera.position.clone().sub(target).multiplyScalar(isPod(item.id) ? .35 : .6).add(new T.Vector3(0, size * .5, 0));
-        eye.sub(target).setLength(Math.max(.25, size * 2)).add(target).add(rise); target.add(rise);
+        // (A MotionModule stands back further: the motors and servos plugged into it on the bench spread round it.)
+        eye.sub(target).setLength(Math.max(.25, size * (SANDBOX.includes(item.id) ? 2.3 : 2))).add(target).add(rise); target.add(rise);
         trip.holder = holder;
         // Steered or its wheel turned by hand, it comes back straight as it rises (`unwind`), not at once.
         const rig = holder.userData.rig;
@@ -2154,8 +2230,21 @@ export function flight(item, camera, lift = false) {
 const SIMULATED = ['swerve', 'kiwi-pod', 'gobilda-swerve'];
 // The camera's joystick pivot in its model's frame, in mm.
 const JOYSTICK = [18.8, 33.2, 21.9];
-// Looked at, a second click brings these to the viewer and holds them there, as a pod is held, their card beside them.
+// A click brings these to the viewer and holds them there, as a pod is held, their card beside them.
 const HELD = ['glowlings', 'digital-camera'];
+// A second click lifts a MotionModule on to a bench of its own (module-sandbox.js): held up as these are, to have
+// motors and servos plugged in and driven. (Both modules are picked as 'motion-module': `about` tells them apart.)
+const SANDBOX = ['motion-module'];
+// The layer a MotionModule lifted on its bench is drawn again on, over the room darkened behind it (`veil`).
+const LIFTED = 5;
+// On the MotionModules' card, the key iterations (by their `version` in portfolio-data.json) about only one of
+// them, and which (`desk.props`): the view goes to that one while it is read. (Renamed there, it stays on both.)
+const ABOUT_ONE = {'The controller': 'motion-module', 'MotionModule Mini': 'motion-module-mini'};
+const MODULE_PARTS = {motionmodule: ABOUT_ONE, 'motion-module-mini': ABOUT_ONE};
+// How long the view takes toward one of these from further off before it starts to rise.
+const LOOK_MS = 500;
+// How long a plug takes to slide out of its socket or in: one picked up waits that long before it rises.
+const PLUG_MS = 400;
 // The viewers that are this room (viewer.js opens them with room3d).
 export const ROOMS = ['trainui-xl', 'motion-module'];
 const STRAIGHT = new T.Quaternion();
@@ -2169,7 +2258,7 @@ function unwind(trip, k) {
 // a trip into the other room (`ROOMS`) has arrived, 'end' when the trip is over, and null otherwise,
 // the room behind a viewer drawing on at thirty frames a second.
 export function carryOn(trip, canvas, camera, still = false) {
-    const now = performance.now(), t = still ? 1 : Math.min(1, (now - trip.start) / FLIGHT_MS);
+    const now = performance.now(), t = still ? 1 : Math.min(1, Math.max(0, (now - trip.start) / FLIGHT_MS));
     if (!trip.carry) return t >= 1 ? 'land' : null;
     if (trip.sim) return simulate(trip, canvas, camera, still);
     if (trip.back) {
@@ -2177,6 +2266,8 @@ export function carryOn(trip, canvas, camera, still = false) {
         if (trip.show) {
             const e = 1 - left * left * (3 - 2 * left), {holder, putPose, home} = trip;
             holder.position.lerpVectors(putPose.p, home.p, e); holder.quaternion.slerpQuaternions(putPose.q, home.q, e); holder.updateMatrixWorld(true);
+            // A MotionModule's bench parts go down to where they will lie on the mat as it is set down (module-sandbox.js `stop`).
+            if (trip.bench) { trip.bench.tick(now, Math.min(.05, Math.max(0, (now - (trip.ran || now)) / 1000))); trip.ran = now; }
             const c = trip.carabiner;
             if (c?.from) { c.swing.quaternion.slerpQuaternions(c.from, c.hung, e); c.swing.updateMatrixWorld(true); }
             return left <= 0 ? 'end' : null;
@@ -2358,6 +2449,8 @@ function simulate(trip, canvas, camera, still) {
     if (k >= 1 && !trip.shownAt) {
         trip.shownAt = now;
         trip.frame.style.opacity = '1'; trip.frame.style.pointerEvents = 'auto'; canvas.style.filter = 'brightness(.42) blur(3px)'; holder.visible = false;
+        // (Its own card names it: the room's name over the view stands aside meanwhile, `.stage[data-lifted]`.)
+        canvas.closest('.stage')?.toggleAttribute('data-lifted', true);
         trip.frame.contentWindow.postMessage({cad: 'start'}, location.origin); trip.frame.focus();
     }
     // The room behind the viewer keeps drawing (the rain, the Star's eyes), dimmed under it.
@@ -2394,6 +2487,7 @@ function overlay(trip, canvas) {
     url.searchParams.set('model', trip.id); url.searchParams.delete('part'); url.searchParams.delete('at');
     if (from) url.searchParams.set('from', from);
     url.searchParams.set('inRoom', '');
+    url.searchParams.delete('project'); if (trip.project) url.searchParams.set('project', trip.project);
     const frame = trip.frame = document.createElement('iframe');
     frame.title = trip.id; frame.src = url;
     frame.style.cssText = 'position:fixed;z-index:20;border:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .4s ease';
@@ -2408,7 +2502,7 @@ function overlay(trip, canvas) {
         if (said === 'ready') trip.pose = event.data.pose;
         else if (said === 'close' || said === 'failed') {
             removeEventListener('message', heard); removeEventListener('resize', place);
-            frame.style.opacity = '0'; frame.style.pointerEvents = 'none'; canvas.style.filter = ''; trip.holder.visible = true;
+            frame.style.opacity = '0'; frame.style.pointerEvents = 'none'; canvas.style.filter = ''; trip.holder.visible = true; canvas.closest('.stage')?.removeAttribute('data-lifted');
             setTimeout(() => frame.remove(), 450);
             if (said === 'failed' || !trip.goal) trip.failed = true; else trip.back = performance.now();
             canvas.focus();
@@ -2493,9 +2587,11 @@ function rigPod(holder, id) {
 function openHere(trip, canvas, camera) {
     if (trip.held) return;
     const holder = trip.holder, ray = new T.Raycaster(), at = new T.Vector2();
-    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) || HELD.includes(trip.id) ? {} : rigPod(holder, trip.id);
+    const bench = SANDBOX.includes(trip.id);
+    trip.held = true; trip.turn0 = holder.rotation.y; trip.turn = 0; trip.steer = 0; trip.heldAt = performance.now(); trip.rig = simOf(holder) || HELD.includes(trip.id) || bench ? {} : rigPod(holder, trip.id);
     trip.offset = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()).sub(holder.position);
-    if (HELD.includes(trip.id)) showStart(trip, camera);
+    if (HELD.includes(trip.id) || bench) showStart(trip, camera);
+    if (bench) import('./module-sandbox.js').then(m => { if (!trip.back) trip.bench = m.bench(trip); }).catch(error => console.warn('No bench for the MotionModule', error));
     outline(null);
     const aim = event => {
         const r = canvas.getBoundingClientRect();
@@ -2575,10 +2671,9 @@ function openHere(trip, canvas, camera) {
             }
             else if (down?.power && down.far < 6) { trip.controls.pressedAt = performance.now(); powerCamera(trip); }
             else if (down && down.far < 6) {
-                // A click on it starts working it (the camera used, Star touched); a click off it steps
-                // back one, to the first look, unless it is being worked: then only the X or Escape do.
+                // A click on it starts working it (the camera used, Star touched). Held, it is set down only
+                // by the X or Escape: a click off it does nothing.
                 if (over(event)) { if (trip.show && trip.ui) trip.use = true; else if (trip.face) trip.touched = true; }
-                else if (!trip.use && !trip.touched) { down = null; put(); trip.tip?.(null); return; }
             }
             down = null;
         },
@@ -2602,6 +2697,7 @@ function openHere(trip, canvas, camera) {
         for (const type in on) canvas.removeEventListener(type, stop, true);
         canvas.style.cursor = '';
         if (trip.show) showEnd(trip);
+        trip.bench?.stop();
         trip.back = performance.now();
     }
     // The room's X and Escape (`cadBack` in room3d) set it down through this.
@@ -2622,8 +2718,11 @@ const SHOWS = {
     glowlings: {keys: [[0, null, 0, 0, 0, 0, 0], [.14, -1.1, .3, .15, .06, .12, .06], [.3, 0, -.06, 0, .4, 0, -.02], [.47, Math.PI, -.32, -.18, .04, -.06, .14],
         [.64, TAU - .45, .18, .22, .24, 0, 0], [.82, TAU + .7, .12, -.12, .1, .06, .02], [1, TAU, 0, 0, .06, 0, 0]],
         boop: [.26, .36], charge: [.55, .8], face: /^TFT.screen/i},
-    'digital-camera': {keys: [[0, null, 0, 0, 0, 0, 0], [.45, -1.2, .3, .12, .12, 0, .05], [1, 0, -.04, 0, .2, 0, 0]],
-        hand: [0, -.04, 0, .32, 0, -.04], face: /^lcd_screen$/}
+    // (The camera drifts a little right as it turns one way, a little left as it turns back, and ends square in the middle.)
+    'digital-camera': {keys: [[0, null, 0, 0, 0, 0, 0], [.35, -1, .25, .1, .1, .12, .04], [.7, .7, .15, -.08, .14, -.12, .02], [1, 0, -.04, 0, .2, 0, 0]],
+        hand: [0, -.04, 0, .32, 0, -.04], face: /^lcd_screen$/},
+    // A MotionModule on its bench hangs still but for its drift, tipped back to show its top; it has no screen.
+    'motion-module': {keys: [[0, null, .4, 0, 0, 0, 0], [1, null, .4, 0, 0, 0, 0]], face: /(?!)/}
 };
 function showStart(trip, camera) {
     const holder = trip.holder, show = SHOWS[trip.id], box = new T.Box3().setFromObject(holder);
@@ -2634,9 +2733,12 @@ function showStart(trip, camera) {
     const swing = holder.userData.carabiner?.swing;
     swing?.removeFromParent(); trip.middle = new T.Box3().setFromObject(holder).getCenter(new T.Vector3()); if (swing) holder.add(swing);
     trip.core = holder.worldToLocal(trip.middle.clone()); trip.imuAt = trip.imuSpeed = null;
-    trip.far = camera.position.distanceTo(trip.middle);
-    trip.right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); trip.up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-    trip.toward = new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+    // Its across, up and toward are the view's where it comes to rest (`trip.eye` on `trip.target`), not where the view
+    // is now: lifted at the first click the view is still gliding in, and brought in along that it went off to one side.
+    const view = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(trip.eye, trip.target, UPRIGHT));
+    trip.far = trip.eye.distanceTo(trip.middle);
+    trip.right = new T.Vector3(1, 0, 0).applyQuaternion(view); trip.up = new T.Vector3(0, 1, 0).applyQuaternion(view);
+    trip.toward = new T.Vector3(0, 0, 1).applyQuaternion(view);
     trip.p = trip.sp = trip.sv = 0; trip.pointer = new T.Vector2(); trip.lean = new T.Vector2(); trip.drag = new T.Vector2(); trip.aim = new T.Vector2(); trip.inHand = 0;
     trip.lastQ = holder.quaternion.clone();
     // The way its screen faces (the screen's thinnest way, out from the middle), in the holder's own frame,
@@ -2761,19 +2863,32 @@ function showHeld(trip, now, still) {
     const alive = still ? 0 : T.MathUtils.smoothstep(t, 0, 1.2) * (1 - .7 * trip.inHand);
     trip.lean.lerp(trip.pointer, Math.min(1, dt * 4));
     if (!trip.use) trip.drag.multiplyScalar(trip.id === 'glowlings' || hand ? Math.exp(-dt * 2.5) : 1);
-    const lean = 1 - trip.inHand, s = trip.size, aimed = trip.use ? trip.inHand : 0;
-    const yaw = turn + alive * (Math.sin(t * .71) * .16 + Math.sin(t * 1.73) * .05) + lean * trip.lean.x * .4 + trip.drag.x + trip.aim.x * aimed;
-    const pitch = tilt + alive * Math.sin(t * .93 + 1) * .1 - lean * trip.lean.y * .25 + trip.drag.y + trip.aim.y * aimed;
-    const spin = roll + alive * Math.sin(t * .57 + 2) * .09 + (still || hand ? 0 : T.MathUtils.clamp(trip.sv * .5, -.45, .45));
+    // A MotionModule with motors or servos plugged in moves only a little, and slowly, so its leads never stretch,
+    // pass through anything or tangle: its sway and lean eased down, a drag held within a small turn and followed
+    // at a walk (`shown`). With nothing plugged in it moves as freely as anything held.
+    const plugged = !!trip.bench?.plugged?.();
+    trip.calm ??= 1; trip.calm += ((plugged ? .25 : 1) - trip.calm) * Math.min(1, dt * 3);
+    trip.shown ??= trip.drag.clone();
+    if (plugged) {
+        // (Spun round before, it comes back the short way: whole turns off both.)
+        const turns = TAU * Math.round(trip.shown.x / TAU); trip.shown.x -= turns; trip.drag.x -= turns;
+        trip.drag.x = T.MathUtils.clamp(trip.drag.x, -.45, .45); trip.drag.y = T.MathUtils.clamp(trip.drag.y, -.15, .15);
+    }
+    if (!plugged) trip.shown.copy(trip.drag);
+    else for (const k of ['x', 'y']) trip.shown[k] += T.MathUtils.clamp(trip.drag[k] - trip.shown[k], -.8 * dt, .8 * dt);
+    const lean = (1 - trip.inHand) * trip.calm, s = trip.size, aimed = trip.use ? trip.inHand : 0, sway = alive * trip.calm;
+    const yaw = turn + sway * (Math.sin(t * .71) * .16 + Math.sin(t * 1.73) * .05) + lean * trip.lean.x * .4 + trip.shown.x + trip.aim.x * aimed;
+    const pitch = tilt + sway * Math.sin(t * .93 + 1) * .1 - lean * trip.lean.y * .25 + trip.shown.y + trip.aim.y * aimed;
+    const spin = roll + sway * Math.sin(t * .57 + 2) * .09 + (still || hand ? 0 : T.MathUtils.clamp(trip.sv * .5, -.45, .45) * trip.calm);
     qTurn.setFromAxisAngle(UPRIGHT, yaw); qTilt.setFromAxisAngle(trip.right, pitch); qRoll.setFromAxisAngle(trip.toward, spin);
     const turned = qRoll.multiply(qTilt).multiply(qTurn);
     holder.quaternion.copy(turned).multiply(trip.base.q);
     // Turned about its own middle, drifting on a slow uneven loop, and brought in toward the viewer.
     round.copy(trip.middle).sub(trip.base.p);
     shift.copy(round).sub(round.clone().applyQuaternion(turned))
-        .addScaledVector(trip.right, (x + alive * Math.sin(t * .43) * .07) * s)
-        .addScaledVector(trip.up, (y + alive * (Math.sin(t * 1.21) * .05 + Math.sin(t * .37) * .03)) * s)
-        .addScaledVector(trip.toward, near * trip.far + alive * Math.sin(t * .31 + .5) * .06 * s);
+        .addScaledVector(trip.right, (x + sway * Math.sin(t * .43) * .07) * s)
+        .addScaledVector(trip.up, (y + sway * (Math.sin(t * 1.21) * .05 + Math.sin(t * .37) * .03)) * s)
+        .addScaledVector(trip.toward, near * trip.far + sway * Math.sin(t * .31 + .5) * .06 * s);
     holder.position.copy(trip.base.p).add(shift); holder.updateMatrixWorld(true);
     swingCarabiner(trip, dt);
     const face = trip.face;
@@ -2806,6 +2921,7 @@ function showHeld(trip, now, still) {
         face.setCharging(trip.sp > trip.show.charge[0] && trip.sp < trip.show.charge[1]);
     }
     trip.lastQ.copy(holder.quaternion);
+    trip.bench?.tick(now, dt);
     return null;
 }
 // What the camera's lens sees: the room from where the camera is, the way its lens faces (away from its
@@ -2917,7 +3033,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const robotsIn = desk.floor.then(async items => {
         if (!items.length) return;
         const group = new T.Group(); group.add(...items.map(item => item.object));
-        await gl.compileAsync(group, camera, scene);
+        await compiled(gl, group, camera, scene);
         for (const item of items) scene.add(item.object);
         floor = items; gl.shadowMap.needsUpdate = true;
         // Come from another viewer's room by a click on a robot: looked at where it stands.
@@ -2931,7 +3047,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const garageView = {middle: new T.Vector3(), eye: new T.Vector3(), about: 'garage'};
     const garageIn = () => garageLoad ??= import('./garage.js')
         .then(m => m.garage(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), revision))
-        .then(async g => { g.arena.visible = true; await gl.compileAsync(g.scene, camera); theGarage = g; Object.assign(garageView, g.view(camera)); return g; });
+        .then(async g => { g.arena.visible = true; await compiled(gl, g.scene, camera); theGarage = g; Object.assign(garageView, g.view(camera)); return g; });
     // Asked for whole (`preload`, the site's #3d, which waits for the garage too): it loads alongside the desk's
     // robots rather than only once they are in. (Not the light room's: it builds the garage only at the door.)
     if (!LITE && new URLSearchParams(location.search).has('preload')) garageIn().catch(() => {});
@@ -2940,16 +3056,47 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const tip = Object.assign(document.createElement('div'), {className: 'door-tip', hidden: true});
     const whiteOut = Object.assign(document.createElement('div'), {className: 'white-out'});
     stage.append(tip, whiteOut);
-    const showTip = (text, event, hint = '') => {
-        if (!text) { tip.hidden = true; return; }
+    // A label stands where the pointer came on to what it names and stays there while the pointer moves over it,
+    // moved only if it would run off the view; moved off, it waits a moment (`tipOff`), so a gap between a model's
+    // parts doesn't flash it.
+    // (`area`: the box of the model it names; while the pointer is anywhere over that on the screen, as in a gap between
+    // Star and its stand, it stays up.)
+    let tipKey = null, tipHide = 0, tipArea = null;
+    const showTip = (text, event, hint = '', area = null) => {
+        clearTimeout(tipHide); tipHide = 0;
+        tipArea = text ? area : null;
+        if (!text) { tip.hidden = true; tipKey = null; return; }
         const r = stage.getBoundingClientRect();
-        const x = event.clientX - r.left, y = event.clientY - r.top;
-        tip.replaceChildren(text); if (hint) tip.append(Object.assign(document.createElement('small'), {textContent: hint})); tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
+        const x = event.clientX - r.left, y = event.clientY - r.top, key = text + '\n' + hint;
         // Up and right of the pointer, flipped left where it would run off the right of the view and
         // under the pointer where it would run off the top.
-        const w = tip.offsetWidth, h = tip.offsetHeight, left = x + 14 + w > r.width - 8, below = y - h * 1.3 < 8;
-        tip.style.transform = `translate(${left ? `calc(-100% - 14px)` : '14px'}, ${below ? '22px' : '-130%'})`;
+        const place = () => {
+            tip.style.left = x + 'px'; tip.style.top = y + 'px';
+            const w = tip.offsetWidth, h = tip.offsetHeight, left = x + 14 + w > r.width - 8, below = y - h * 1.3 < 8;
+            tip.style.transform = `translate(${left ? `calc(-100% - 14px)` : '14px'}, ${below ? '22px' : '-130%'})`;
+        };
+        if (key !== tipKey || tip.hidden) {
+            tipKey = key;
+            tip.replaceChildren(text); if (hint) tip.append(Object.assign(document.createElement('small'), {textContent: hint}));
+            tip.hidden = false; place();
+            return;
+        }
+        const b = tip.getBoundingClientRect();
+        if (b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom) place();
     };
+    const corner = new T.Vector3();
+    const overArea = event => {
+        if (!tipArea) return false;
+        const r = canvas.getBoundingClientRect(), x = event.clientX - r.left, y = event.clientY - r.top, {min, max} = tipArea;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < 8; i++) {
+            corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera);
+            const cx = (corner.x + 1) / 2 * r.width, cy = (1 - corner.y) / 2 * r.height;
+            x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+        }
+        return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    };
+    const tipOff = event => { if (!tip.hidden && !tipHide && !overArea(event)) tipHide = setTimeout(() => showTip(null), 150); };
     const white = (to, ms) => { whiteOut.style.transition = `opacity ${ms}ms ease`; whiteOut.style.opacity = String(to); };
     const arrows = ['previousSlide', 'nextSlide'].map((key, i) => {
         const button = Object.assign(document.createElement('button'), {type: 'button', className: 'slide-arrow ' + (i ? 'next' : 'prev'), hidden: true});
@@ -2969,8 +3116,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
     entry = next;
     const ids = [entry.id, ...entry.companions];
     if (entry.id === 'trainui-xl') {
-        pieces = [{spot: {middle: new T.Box3().setFromObject(desk.display).getCenter(new T.Vector3()), close: CLOSE, pitch: 0, about: 'trainui-xl'}, box: desk.caseBox, object: desk.trainui},
-            {spot: {middle: desk.epaper.getWorldPosition(new T.Vector3()), close: MINI_CLOSE, pitch: .1, about: 'trainui-mini'}, box: new T.Box3().setFromObject(desk.caseMesh), object: desk.trainui}];
+        pieces = [{spot: {middle: new T.Box3().setFromObject(desk.display).getCenter(new T.Vector3()), close: CLOSE, pitch: 0, about: 'trainui-xl'}, box: desk.caseBox, object: desk.board},
+            {spot: {middle: desk.epaper.getWorldPosition(new T.Vector3()), close: MINI_CLOSE, pitch: .1, about: 'trainui-mini'}, box: new T.Box3().setFromObject(desk.caseMesh), object: desk.mini}];
         pair = sized(desk.caseBox.clone().union(pieces[1].box), .05);
         document.getElementById('dimensions').textContent = desk.box.getSize(new T.Vector3()).toArray().map(n => Math.round(n * 1000)).join(' × ') + ' mm';
     } else {
@@ -3009,7 +3156,22 @@ export async function room3d(entry, revision, words, peekAt = null) {
     new ResizeObserver(resize).observe(stage);
     // It opens on the whole desk and closes in on the pieces together.
     middle.copy(whole.middle); eye.copy(whole.eye);
-    let trip = null, hop = null, slid = null, deskCard = null, deskTurn = 0;
+    let trip = null, hop = null, slid = null, deskCard = null, deskTurn = 0, modulesBoth = null, swapTo = null;
+    const veil = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false}));
+    // (Drawn last, over everything; the module and its bench are drawn again on top of it, `LIFTED`.)
+    veil.material.depthTest = false;
+    Object.assign(veil, {renderOrder: 1000, frustumCulled: false, visible: false, far: 1}); scene.add(veil);
+    // On either MotionModule's card, a button to the other (debrief.js `extras`), named as the room names it: the one held is
+    // set down and the other picked up in its place (`swapTo`).
+    const otherModule = about => {
+        const to = desk.pick.find(p => SANDBOX.includes(p.id) && (p.about || p.id) !== about && MODULE_PARTS[p.about || p.id]);
+        if (!to || !MODULE_PARTS[about]) return [];
+        return [{label: window.cadName?.(to.about || to.id) || '', go: () => {
+            if (!trip) return openThing(to);
+            if (trip.back || !trip.held) return;
+            swapTo = to; trip.close?.(); trip.put?.(); showTip(null);
+        }}];
+    };
     const CARDED = ['glowlings', 'digital-camera', 'trainui-xl', 'trainui-mini', 'motionmodule', 'motion-module-mini'];
     // Sent to the desk (`at=desk`) it stays on the whole of it; otherwise (from its card, or from the
     // desk) it closes in on the pieces together where they stand, and a click looks at one alone.
@@ -3042,8 +3204,10 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (field) { fromField(); return true; }
         if (trip) {
             if (!(trip.shownAt || trip.held) || trip.back) return true;
-            // Only set down, still looked at, as a click off it used to do.
-            trip.close?.(); trip.put?.(); showTip(null); return true;
+            // Set down, and the view goes all the way back out with it: in a project or out on the whole desk, nothing between.
+            trip.close?.(); trip.put?.(); showTip(null);
+            if (!inGarage) { hop = null; spot = whole; yawTarget = 0; }
+            return true;
         } else if (spot === home && !hop || spot === start) return false;
         // Leaving the garage's printer, the print held out (or on its way) is chucked (hydra-print.js).
         if (inGarage) for (const item of theGarage.items) item.print?.leave();
@@ -3094,7 +3258,13 @@ export async function room3d(entry, revision, words, peekAt = null) {
     };
     const printOut = () => inGarage && theGarage.items.find(item => ['opening', 'bringing', 'closing', 'showing'].includes(item.print?.state));
     // A project under the pointer named by it, and what a click does: look closer, or, looked at already, set it going.
-    const tipOver = (about, id, event) => showTip(window.cadName?.(about), event, spot.about === about || (id && spot.peek === id) ? (pieces.some(p => p.spot === spot) ? '' : words.hoverRun) : words.hoverLook);
+    // (Its area all of what goes by that name: Star and its stand are picked apart, with air between them.)
+    const areaOf = (about, box) => desk.pick.filter(p => (p.about || p.id) === about && p.box).reduce((all, p) => {
+        all.union(p.box);
+        for (const hit of [p.hit].flat()) if (hit?.isObject3D) all.expandByObject(hit);
+        return all;
+    }, box ? box.clone() : new T.Box3());
+    const tipOver = (about, id, event, area) => showTip(window.cadName?.(about), event, spot.about === about || (id && spot.peek === id) ? (pieces.some(p => p.spot === spot) ? '' : SANDBOX.includes(id) ? words.hoverBench : words.hoverRun) : words.hoverLook, areaOf(about, area));
     // Closed in a first time, another project is gone to by way of the whole desk: out quickly, in
     // not quite as quickly (`hop`, worked in frame()). A click mid-way only changes where it ends.
     // One standing beside it (on the same surface, within 0.6 m) is slid across to instead (`slid`),
@@ -3119,8 +3289,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (drag !== null && inGarage && theGarage.items.some(item => item.print?.turnBy(event.movementX, event.movementY))) { canvas.style.cursor = 'grabbing'; return; }
         if (drag !== null) { turn((drag - event.clientX) * .004); drag = event.clientX; return; }
         aimAt(event);
-        showTip(null);
-        if (trip) { outline(null); return; }
+        tipOff(event);
+        if (trip) { outline(null); showTip(null); return; }
         if (passing) { canvas.style.cursor = ''; outline(null); return; }
         if (field) { canvas.style.cursor = ''; return; }
         // In the garage: a robot under the pointer outlined, the doorway back labelled.
@@ -3130,30 +3300,104 @@ export async function room3d(entry, revision, words, peekAt = null) {
             canvas.style.cursor = over ? 'pointer' : '';
             outline(over?.back ? theGarage.door.casing : over && spot.peek !== over.id ? over.object : null);
             if (over?.back) showTip(words.garageBack, event);
-            else if (over) tipOver(over.about || over.id, over.id, event);
+            else if (over) tipOver(over.about || over.id, over.id, event, over.box);
             return;
         }
         const plug = plugUnder();
         if (plug) { canvas.style.cursor = 'pointer'; outline(null); showTip(plug.plugged ? words.hoverUnplug : words.hoverPlug, event); return; }
         const robot = inHand();
-        if (robot && robots.wheelAt(robot, ray)) { canvas.style.cursor = 'grab'; outline(null); tipOver(robot.about || robot.id, robot.id, event); return; }
+        if (robot && robots.wheelAt(robot, ray)) { canvas.style.cursor = 'grab'; outline(null); tipOver(robot.about || robot.id, robot.id, event, robot.box); return; }
         if (field) { canvas.style.cursor = ''; return; }
-        if (robot && robots.hit(ray, [robot])) { canvas.style.cursor = 'pointer'; outline(null); tipOver(robot.about || robot.id, robot.id, event); return; }
+        if (robot && robots.hit(ray, [robot])) { canvas.style.cursor = 'pointer'; outline(null); tipOver(robot.about || robot.id, robot.id, event, robot.box); return; }
         const over = own() || (first() && pickAny());
         // The door to the garage, labelled where the pointer is; the laptop, to look at its slides.
         if (!over && first() && ray.ray.intersectsBox(door.box)) { canvas.style.cursor = 'pointer'; outline(door.casing); showTip(words.garageDoor, event); return; }
         if (!over && !spot.laptop && ray.ray.intersectsBox(laptopBox())) { canvas.style.cursor = 'pointer'; outline(first() ? laptop : null); return; }
         // A picture on the wall low enough to be looked at, outlined.
-        const pic = !over && first() && picked(ray, pics);
+        const pic = !over && first() && picked(ray, pickable());
         if (pic) { canvas.style.cursor = 'pointer'; outline(spot.pic === pic ? null : pic.object); return; }
         canvas.style.cursor = over ? 'pointer' : '';
-        if (over) { const about = over.i !== undefined ? pieces[over.i].spot.about : over.about || over.id; tipOver(about, over.id, event); }
+        if (over) { const about = over.i !== undefined ? pieces[over.i].spot.about : over.about || over.id; tipOver(about, over.id, event, over.box); }
         // On the whole desk and closed in a first time, what the pointer is over is outlined as well;
         // closed in on one alone, nothing is.
         outline(first() ? over?.object : null);
     });
     canvas.addEventListener('pointerleave', () => { outline(null); showTip(null); });
     handleModule(canvas, camera, () => desk.pick, () => trip ? null : spot.peek, item => { if (!trip) trip = flight(item, camera, true); });
+    // A click on something on the desk or the floor (or its project's button on another card, `cadOpenProject`): looked
+    // at first, then lifted, opened or driven.
+    const openThing = other => {
+        if (trip) return;
+        // A robot on the floor: looked at where it stands, then (a chassis) off to the field.
+        if (other.floor) {
+            if (spot.peek !== other.id && !(hop && !hop.in && hop.to.peek === other.id)) { go({...robots.closeUp(other, camera), peek: other.id, about: other.about}); outline(null); robots.settle(other, revision); }
+            else if (other.floor.entry.field) toField(other);
+            return;
+        }
+        const at = hop && !hop.in ? hop.to : spot, bench = SANDBOX.includes(other.id), held = HELD.includes(other.id) || bench;
+        // A swerve pod, a MotionModule, the camera and Star are picked up at the first click and brought to you
+        // (Aloe: "Because you're picking it up and bringing it to you"); the rest are looked at first.
+        // Its first look is the one a click on it from the whole desk gives, wherever the view is now:
+        // aimed from where the view stood on the way here, it came in at a slant and was put right after.
+        if (!held && !isPod(other.id) && visitFirst(other.id) && at.about !== (other.about || other.id)) { const f = flight(other, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}); go({middle: f.target, eye: f.eye, peek: other.id, about: f.about}); outline(null); }
+        else if (hop && !hop.in && !held && !isPod(other.id)) return;
+        // A pod flies up from where it lies into its viewer before the view, wherever the view stands, the room dimmed behind.
+        else if (isPod(other.id)) { hop = null; trip = flight(other, camera, true); outline(null); }
+        // A second click moves into TrainUI's room.
+        else if (ROOMS.includes(other.id) && !bench) trip = flight(other, camera, true);
+        else if (held) {
+            // The camera, Star and the MotionModules rise to the view at the first click: the view goes to their first look
+            // (`LOOK_MS`), and they rise toward it from there. Set down, that first look is where it stays.
+            const f = flight(other, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}), away = spot.about !== f.about;
+            hop = null; yawTarget = 0;
+            spot = {middle: f.target, eye: f.eye, peek: other.id, about: f.about};
+            trip = flight(other, {position: f.eye}, true);
+            if (away && !still) trip.start += LOOK_MS;
+            outline(null);
+            if (bench) lift(other); else hold(other);
+        }
+    };
+    // A MotionModule lifts on to its bench (`SANDBOX`), what is wired to it on the mat coming up with it;
+    // set down, what was plugged in on the bench is laid on the mat and wired (`rewire`). Nothing leaves the room.
+    const lift = other => {
+        const model = other.object, avoid = [laptopBox()];
+        // What it plugs in there is laid on the desk clear of everything else on it: the projects on the desk, the
+        // laptop, and what lies round the other module.
+        for (const p of desk.pick) if (p.object !== model && p.box.min.y < DESK_TOP + .1) avoid.push(p.box);
+        for (const id of ['motion-module', 'motion-module-mini']) if (desk.props[id] && desk.props[id] !== model) desk.props[id].traverse(node => { if (node.userData.loose) avoid.push(new T.Box3().setFromObject(node)); });
+        const bench = trip;
+        Object.assign(trip, {words, avoid, deskSize: DESK});
+        trip.restore = () => { bench.bench?.close(); rewire(model); };
+    };
+    const hold = other => {
+        Object.assign(trip, {gl, scene, plugs: desk.plugs, tip: (key, event) => showTip(key && window.cadName?.(other.about || other.id), event, key && words[key])});
+        // Plugged in, its plug slides out of its socket first (as a click on the lead pulls it), and only then
+        // does it rise; its lead is left on the desk, hidden while it is held and back as it is set down.
+        const plug = desk.plugs.find(p => p.id === other.id), shown = [plug?.lead, plug?.cable].filter(Boolean);
+        const due = !!(plug?.plugged || plug?.wait);
+        if (plug?.plugged) { plug.toggle(true); trip.start += PLUG_MS; }
+        const hide = setTimeout(() => { for (const o of shown) o.visible = false; }, trip.start - performance.now());
+        trip.restore = () => {
+            clearTimeout(hide);
+            for (const o of shown) o.visible = true;
+            // Set back down it sits off its lead a moment, then the plug slides in (and Star charges).
+            // (`wait` stays set until it has plugged in: lifted again first, it is still due to.)
+            if (!due) return;
+            plug.unplug(); clearTimeout(plug.wait);
+            plug.wait = setTimeout(() => { if (!plug.lead.visible) return; plug.wait = 0; if (!plug.plugged) plug.toggle(); }, 700);
+        };
+    };
+    // A card's button for a related project (debrief.js): the view goes to that project, as a click on it would;
+    // asked first (`ask`) whether the room has it at all. Nothing while something is held or the view is mid-way.
+    window.cadOpenProject = (id, ask) => {
+        const piece = pieces.find(p => projectOf({about: p.spot.about}) === id);
+        const thing = !piece && [...desk.pick, ...floor].find(o => projectOf(o) === id);
+        if (ask || !(piece || thing)) return !!(piece || thing);
+        if (inGarage || field || passing || fading || sink || trip) return false;
+        if (thing) { openThing(thing); return true; }
+        if (spot.peek) go(piece.spot); else if (hop && !hop.in) hop.to = piece.spot; else spot = piece.spot;
+        yawTarget = 0; outline(null); return true;
+    };
     canvas.addEventListener('pointerup', event => {
         drag = null; showTip(null);
         grabbed = null;
@@ -3193,52 +3437,24 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (!mine && first() && ray.ray.intersectsBox(door.box) && !pickAny()) { toGarage(); return; }
         // Looked at, a click on its screen goes on to the next slide (after the last, the first again).
         if (!mine && ray.ray.intersectsBox(laptopBox()) && !(first() && pickAny())) { if (!spot.laptop) lookAtLaptop(); else if (ray.intersectObject(slides.screen).length) slides.step(1); return; }
-        const pic = !mine && first() && !pickAny() && picked(ray, pics);
+        const pic = !mine && first() && !pickAny() && picked(ray, pickable());
         if (pic) { if (spot.pic !== pic) lookAtPicture(pic); return; }
-        // From the whole desk a first click closes in on the pieces together, a second on one alone.
+        // From the whole desk a first click closes in on the pieces together, a second on one alone; TrainUI's
+        // XL and Mini are gone to alone at once, their card beside them.
         if (mine) {
-            if (spot.peek) go(pair);
-            else if (hop && !hop.in) hop.to = pair;
-            else spot = spot === whole ? pair : pieces[mine.i].spot;
+            const to = entry.id === 'trainui-xl' || (spot !== whole && !spot.peek) ? pieces[mine.i].spot : pair;
+            if (spot.peek) go(to);
+            else if (hop && !hop.in) hop.to = to;
+            else spot = to;
             yawTarget = 0; outline(null); return;
         }
         const other = first() && pickAny();
-        if (other) {
-            if (trip) return;
-            // A robot on the floor: looked at where it stands, then (a chassis) off to the field.
-            if (other.floor) {
-                if (spot.peek !== other.id && !(hop && !hop.in && hop.to.peek === other.id)) { go({...robots.closeUp(other, camera), peek: other.id, about: other.about}); outline(null); robots.settle(other, revision); }
-                else if (other.floor.entry.field) toField(other);
-                return;
-            }
-            const at = hop && !hop.in ? hop.to : spot;
-            // Its first look is the one a click on it from the whole desk gives, wherever the view is now:
-            // aimed from where the view stood on the way here, it came in at a slant and was put right after.
-            if (visitFirst(other.id) && at.about !== (other.about || other.id)) { const f = flight(other, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}); go({middle: f.target, eye: f.eye, peek: other.id, about: f.about}); outline(null); }
-            else if (hop && !hop.in) return;
-            // A second click lifts a swerve pod or moves into the MotionModule's room; nothing leaves the room.
-            else if (isPod(other.id) || ROOMS.includes(other.id)) trip = flight(other, camera, true);
-            else if (HELD.includes(other.id)) {
-                trip = flight(other, camera, true);
-                Object.assign(trip, {gl, scene, plugs: desk.plugs, tip: (key, event) => showTip(key && window.cadName?.(other.about || other.id), event, key && words[key])}); outline(null);
-                // Its lead is left on the desk: hidden while it is held, back as it is set down.
-                const plug = desk.plugs.find(p => p.id === other.id), shown = [plug?.lead, plug?.cable].filter(Boolean);
-                for (const o of shown) o.visible = false;
-                trip.restore = () => {
-                    for (const o of shown) o.visible = true;
-                    // Star, set back on its stand, sits off its lead a moment, then the plug slides in and it charges.
-                    // (`wait` stays set until it has plugged in: lifted again first, it is still due to.)
-                    if (other.id !== 'glowlings' || !(plug?.plugged || plug?.wait)) return;
-                    plug.unplug(); clearTimeout(plug.wait);
-                    plug.wait = setTimeout(() => { if (!plug.lead.visible) return; plug.wait = 0; if (!plug.plugged) plug.toggle(); }, 700);
-                };
-            }
-            return;
-        }
-        // A click off everything goes all the way out to the whole desk; while the view still glides
-        // what was under the pointer has moved, so a click that misses then is not one off everything.
-        // (Something on its way up or down to be held is left to finish first.)
-        if (spot !== whole && !trip && eye.distanceTo(goal) < .005) { spot = whole; yawTarget = 0; }
+        if (other) { openThing(other); return; }
+        // A click off everything steps back out to the whole desk. What is worked by hand (a swerve pod's wheel and steering, a robot
+        // on the floor) is left only by the X or Escape, so a missed click does not throw it away. While the
+        // view still glides what was under the pointer has moved, so a click that misses then is not one off
+        // everything. (Something on its way up or down to be held is left to finish first.)
+        if (spot !== whole && !trip && !isPod(spot.peek) && !lookedAt() && eye.distanceTo(goal) < .005) { spot = whole; yawTarget = 0; }
     });
     canvas.addEventListener('keydown', event => {
         // Escape steps back as the X does; from the first view it is left for the page to close the viewer.
@@ -3315,7 +3531,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
         const g = await garageIn().catch(error => { console.warn('No garage', error); return null; });
         if (!g) { fading = false; return; }
         await robots.settle(item, revision);
-        await gl.compileAsync(item.object, camera, g.scene);
+        await compiled(gl, item.object, camera, g.scene);
         fading = false;
         const back = {parent: item.object.parent, p: item.object.position.clone(), q: item.object.quaternion.clone(), spot, garage: inGarage};
         // Where the driver stands: from the shelf, where the view is now; from the desk, where the whole garage
@@ -3461,10 +3677,24 @@ export async function room3d(entry, revision, words, peekAt = null) {
         spot = {middle, eye: middle.clone().addScaledVector(facing, away), laptop: true, about: null};
         outline(null); yawTarget = 0;
     }
-    // A picture on the wall looked at square on, filling most of the view, with no title over it.
+    // The pictures a click can look at: from the room those low enough; looking at one, any on its wall.
+    function pickable() { return spot.pic ? pics.filter(p => p.normal.equals(spot.pic.normal)) : pics.filter(p => !p.high); }
+    // A picture on the wall looked at square on, filling much of the view, with no title over it; the view held
+    // back far enough that a strip of the nearest picture above, below and to each side shows round it, to be
+    // clicked on to step to (each at most 2.2 times the picture's own size away, so it stays large).
     function lookAtPicture(pic) {
         const size = pic.box.getSize(new T.Vector3()), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-        const away = 1.5 * Math.max(size.y / 2 / reach, Math.max(size.x, size.z) / 2 / (reach * camera.aspect));
+        const across = new T.Vector3(0, 1, 0).cross(pic.normal), wide = v => Math.abs(v.dot(across));
+        const half = {x: wide(size) / 2 * 1.3, y: size.y / 2 * 1.3};
+        const near = {x: Infinity, y: Infinity}, other = new T.Vector3(), offset = new T.Vector3();
+        for (const p of pics) {
+            if (p === pic || !p.normal.equals(pic.normal)) continue;
+            p.box.getSize(other); offset.subVectors(p.middle, pic.middle);
+            const dx = wide(offset), dy = Math.abs(offset.y), k = dy > dx ? 'y' : 'x', edge = (k === 'y' ? dy - other.y / 2 : dx - wide(other) / 2) + .2 * (k === 'y' ? other.y : wide(other));
+            near[k] = Math.min(near[k], edge);
+        }
+        for (const k of ['x', 'y']) if (near[k] < Infinity) half[k] = Math.max(half[k], Math.min(near[k], half[k] * 2.2));
+        const away = Math.max(half.y / reach, half.x / (reach * camera.aspect));
         spot = {middle: pic.middle.clone(), eye: pic.middle.clone().addScaledVector(pic.normal, Math.max(.2, away)), peek: 'picture', pic, about: null};
         outline(null); yawTarget = 0;
     }
@@ -3534,19 +3764,52 @@ export async function room3d(entry, revision, words, peekAt = null) {
     let pulledBack = new URLSearchParams(location.search).has('preload') ? 1.14 : 1;
     window.cadSettleIn = () => { pulledBack = 1; };
     // Opened from a project's sheet (View 3D CAD, `visit` in portfolio.js's setupSite3d): once shown, on to that project
-    // as a click on it from the whole desk goes (a piece on the desk, a robot under it, or through the door to the garage's).
+    // as far as its card, as clicks on it from the whole desk go (a piece on the desk, a robot under it, or through the
+    // door to the garage's): a piece whose card comes only lifted (a pod, the camera, Star) lifted, a robot into its run.
+    // While the view is still there, `cadVisiting` says so: the page's X then goes straight back to the sheet.
+    let visiting = () => false;
+    window.cadVisiting = () => { try { return visiting(); } catch { return false; } };
     window.cadVisit = async id => {
         if (trip || field) return;
-        if (id === 'trainui-xl') return go(pair);
+        // (TrainUI's own look at the XL, as a click on it gives: its card stands there.)
+        const own = id === 'trainui-xl' && pieces.find(p => p.spot.about === 'trainui-xl');
+        if (id === 'trainui-xl') { const to = own?.spot || pair; go(to); visiting = () => !trip && !field && (spot === to || hop?.to === to); return; }
         const piece = desk.pick.find(p => p.id === id);
-        if (piece) { const f = flight(piece, {position: whole.eye, fov: camera.fov, aspect: camera.aspect}); return go({middle: f.target, eye: f.eye, peek: piece.id, about: f.about}); }
+        if (piece) {
+            // The sheet it came from: the project whose View 3D CAD opens this model. Lifted, the card is that project's,
+            // where the room files the model under another (the Kiwi pod, the Coaxial Swerve's View 3D CAD).
+            const sheet = fetch('../portfolio-data.json').then(r => r.json()).then(data => data.projects.find(p => (p.links || []).some(l => l.type === 'viewer' && new URL(l.url, location.href).searchParams.get('model') === id))?.id, () => null);
+            const about = piece.about || piece.id;
+            // Picked up at one click (a pod, a MotionModule, the camera, Star): picked up as that click picks it up.
+            if (isPod(piece.id) || SANDBOX.includes(piece.id) || HELD.includes(piece.id)) {
+                const project = await sheet;
+                if (trip || field) return;
+                openThing(piece);
+                const lifted = trip;
+                if (lifted && project && project !== projectOf({about})) lifted.project = project;
+                if (lifted) visiting = () => trip === lifted;
+                return;
+            }
+            const f = flight(piece, {position: whole.eye, fov: camera.fov, aspect: camera.aspect});
+            go({middle: f.target, eye: f.eye, peek: piece.id, about: f.about});
+            visiting = () => !trip && !field && (spot.peek === piece.id || hop?.to?.peek === piece.id);
+            if (CARDED.includes(about)) return;
+            const project = await sheet;
+            // (Lifted as a second click lifts it, once the view has come to it.)
+            for (let tries = 0; tries < 50 && !trip; tries++) { await new Promise(done => setTimeout(done, 100)); openThing(piece); }
+            const lifted = trip;
+            if (lifted && project && project !== projectOf({about}) && lifted.frame === undefined) lifted.project = project;
+            if (lifted) visiting = () => trip === lifted;
+            return;
+        }
         await robotsIn;
         const robot = floor.find(item => item.id === id);
-        if (robot) { go({...robots.closeUp(robot, camera), peek: robot.id, about: robot.about}); robots.settle(robot, revision); return; }
+        const run = item => { if (!item.floor?.entry.field) return; toField(item); visiting = () => field?.item === item; };
+        if (robot) { go({...robots.closeUp(robot, camera), peek: robot.id, about: robot.about}); robots.settle(robot, revision); visiting = () => !field && spot.peek === robot.id; run(robot); return; }
         const there = (await garageIn().catch(() => null))?.items.find(item => item.id === id);
         if (!there) return;
         if (!inGarage) await toGarage();
-        if (inGarage) { spot = {...robots.closeUp(there, camera), peek: there.id, about: there.about}; if (there.floor) robots.settle(there, revision); }
+        if (inGarage) { spot = {...robots.closeUp(there, camera), peek: there.id, about: there.about}; if (there.floor) robots.settle(there, revision); visiting = () => inGarage && !field && spot.peek === there.id; run(there); }
     };
     // A pinch on the view (a trackpad's wheel turned with ctrl held, or Safari's gesture events) brings it in on what it
     // looks at, up to twice as close, drawn again at the screen's own pixels instead of the page magnified (which
@@ -3621,8 +3884,11 @@ export async function room3d(entry, revision, words, peekAt = null) {
                 gl.setRenderTarget(station.feed.target); gl.render(theGarage.scene, station.feed.camera); gl.setRenderTarget(null);
             }
         }
-        glide(middle, middleSpeed, trip ? trip.target : spot.middle, w, dt);
-        if (trip) goal.copy(trip.eye);
+        // (A trip yet to start, a plug still sliding out before its device rises, leaves the view where it is.)
+        // (Being set down, the view leaves it to go back out at once.)
+        const going = trip && !trip.back && performance.now() >= trip.start;
+        glide(middle, middleSpeed, going ? trip.target : spot.middle, w, dt);
+        if (going) goal.copy(trip.eye);
         else if (spot.eye) goal.copy(spot.eye);
         else goal.set(Math.sin(yaw) * Math.cos(spot.pitch), Math.sin(spot.pitch), Math.cos(yaw) * Math.cos(spot.pitch)).multiplyScalar(spot.close).add(spot.middle);
         if (deskCard && !trip && deskTurn) goal.sub(spot.middle).applyAxisAngle(UPRIGHT, deskTurn).add(spot.middle);
@@ -3661,23 +3927,49 @@ export async function room3d(entry, revision, words, peekAt = null) {
         // right, the model framed in what it leaves free. Scrolled (debrief.js `scrub`), a TrainUI is turned
         // round, out to each side and back; the camera or Star in hand turns all the way round.
         const heldCard = trip?.held && !trip.back && HELD.includes(trip.id) ? trip.about : null;
-        const wantCard = heldCard || (!trip && !field && !inGarage && CARDED.includes(spot.about) && !HELD.includes(spot.about) && (spot.peek || pieces.some(p => p.spot === spot)) ? spot.about : null);
+        // A MotionModule on its bench: its controls in the card's place (module-sandbox.js).
+        const benchCard = trip?.held && !trip.back && trip.bench ? 'bench:' + trip.about : null;
+        const wantCard = heldCard || benchCard || (!trip && !field && !inGarage && CARDED.includes(spot.about) && !HELD.includes(spot.about) && (spot.peek || pieces.some(p => p.spot === spot)) ? spot.about : null);
         if (wantCard !== deskCard) {
             deskCard = wantCard; deskTurn = 0;
             if (!wantCard) { cards.hide(); cards.unscrub(); }
+            // A MotionModule on its bench: its card as it was, the bench's controls under everything on it (Aloe).
+            else if (benchCard) {
+                const {bench, about} = trip;
+                cards.unscrub();
+                cards.project(projectOf({about})).then(() => { if (deskCard === wantCard) cards.extras({versions: otherModule(about), below: bench.panel}); });
+            }
             else cards.project(projectOf({about: wantCard})).then(() => {
                 if (deskCard !== wantCard) return;
+                cards.extras({versions: otherModule(wantCard)});
                 const holding = heldCard && trip;
                 // Star's showing takes a while to scroll through; the camera's is short, to get it into your hands.
                 cards.scrub({glowlings: 18, 'digital-camera': 4}[heldCard] || 8, p => {
                     cards.shown(p);
                     if (holding) holding.p = p;
-                    else deskTurn = TURN * Math.sin(2 * Math.PI * p);
+                    // The MotionModules' card: the view closes in on the one the part being read is about, both together otherwise.
+                    else if (MODULE_PARTS[wantCard]) {
+                        const key = MODULE_PARTS[wantCard][cards.reading()], base = modulesBoth;
+                        if (!base || spot.about !== base.about) return;
+                        const item = key && desk.pick.find(o => o.object === desk.props[key]), f = item && flight(item, {position: whole.eye});
+                        const next = f ? {...base, middle: f.target, eye: f.eye} : base;
+                        if (!next.middle.equals(spot.middle) || !next.eye.equals(spot.eye)) spot = next;
+                    }
+                    // (The XL hangs between the window's blinds and its curtain: turned far either way, the view goes into
+                    // one of them, so it turns only a little.)
+                    else deskTurn = TURN * Math.sin(2 * Math.PI * p) * (wantCard === 'trainui-xl' ? .3 : 1);
                 });
                 const item = !heldCard && spot.peek && desk.pick.find(p => (p.about || p.id) === wantCard);
                 if (!item || spot.about !== wantCard) return;
                 const f = flight(item, {position: whole.eye, fov: camera.fov, aspect: camera.aspect});
                 spot = {...spot, middle: f.target, eye: f.eye};
+                // (The MotionModules' card opens on both of them, framed together.)
+                modulesBoth = null;
+                if (MODULE_PARTS[wantCard]) {
+                    const both = new T.Box3().setFromObject(desk.props['motion-module']).union(new T.Box3().setFromObject(desk.props['motion-module-mini']));
+                    const g = flight({...item, box: both}, {position: whole.eye, fov: camera.fov, aspect: camera.aspect});
+                    spot = modulesBoth = {...spot, middle: g.target, eye: g.eye};
+                }
             });
         }
         // The sidebar follows the view: the desk's own project, the one looked at, or the desk alone.
@@ -3685,9 +3977,29 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (about !== told) { told = about; window.cadProject?.(about); }
         if (Math.floor(time / 2000) !== shadowsAt) { shadowsAt = Math.floor(time / 2000); gl.shadowMap.needsUpdate = true; }
         const next = trip && carryOn(trip, canvas, camera, still);
+        // Behind a MotionModule on its bench the room goes dark, as it does behind a pod's viewer (`overlay`): a dark
+        // pane over the whole view, and the module and what is plugged into it drawn again over that.
+        const veiled = !!trip && SANDBOX.includes(trip.id) && !trip.back && !field && !inGarage && performance.now() >= trip.start;
+        if (veiled) veil.far = camera.position.distanceTo(trip.target) + .2;
+        veil.material.opacity += ((veiled ? .58 : 0) - veil.material.opacity) * (still ? 1 : Math.min(1, dt * 4));
+        veil.visible = veil.material.opacity > .005 && !field && !inGarage;
+        if (veil.visible) {
+            const far = veil.far, high = 2 * far * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * 2;
+            veil.position.set(0, 0, -far).applyQuaternion(camera.quaternion).add(camera.position);
+            veil.quaternion.copy(camera.quaternion); veil.scale.set(high * camera.aspect, high, 1);
+        }
         if (next === 'land') { switchTo(trip.id); trip = null; }
-        if (next === 'end') { trip.restore?.(); trip = null; }
+        if (next === 'end') { trip.restore?.(); trip = null; if (swapTo) { const to = swapTo; swapTo = null; openThing(to); } }
+        const lifted = veil.visible && trip?.holder ? [trip.holder, trip.holder.userData.beside].filter(Boolean) : null;
         gl.render(field || inGarage ? theGarage.scene : scene, camera);
+        if (lifted) {
+            if (!trip.layered) { trip.layered = true; scene.traverse(node => { if (node.isLight) node.layers.enable(LIFTED); }); }
+            for (const o of lifted) o.traverse(node => node.layers.enable(LIFTED));
+            const background = scene.background, auto = gl.autoClear, mask = camera.layers.mask;
+            scene.background = null; gl.autoClear = false; camera.layers.set(LIFTED);
+            gl.clearDepth(); gl.render(scene, camera);
+            scene.background = background; gl.autoClear = auto; camera.layers.mask = mask;
+        }
         shown();
     }
     requestAnimationFrame(frame);

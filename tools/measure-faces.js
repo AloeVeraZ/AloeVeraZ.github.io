@@ -1,5 +1,5 @@
 /*
- * Reads the vertical metrics of the two shipped typefaces, which is where the
+ * Reads the vertical metrics of the three shipped typefaces, which is where the
  * --face-* numbers at the top of portfolio.css and page.css come from.
  *
  * The leading trim needs three numbers per face, all in em:
@@ -24,8 +24,9 @@
     // 1000px, not 100: Chrome quantises the ink box, and at 100px the cap
     // height comes back as a flat .7 instead of the .7031 it really is.
     const faces = [
-        { token: 'display', css: '700 1000px "Barlow Condensed"' },
-        { token: 'text', css: '400 1000px Inter' }
+        { token: 'display', css: '800 1000px "Hubot Sans"' },
+        { token: 'text', css: '400 1000px "Mona Sans"' },
+        { token: 'label', css: '500 1000px "Martian Mono"' }
     ];
 
     const measure = css => {

@@ -5,8 +5,8 @@
 #
 #   walls    plaster   matte paint rolled over plaster: its stipple, the roller's laps, faint trowel waves (1 m tile)
 #   window   paint     the joinery's old gloss paint: orange peel, brush strokes along the wood (0.4 m tile)
-#            sill      the inside sill (stool), 0.86 x 0.13 m, whole (2048 x 320): the paint worn through along its front
-#                      edge, chipped, a little grime in its back corners (v = 0 at the front edge)
+#            sill      the inside sill (stool), 0.86 x 0.13 m, whole (2048 x 320): its paint whole, rubbed matte and a
+#                      little grey behind its front edge (v = 0 at the front edge)
 #            glass     a pane, whole: a few soft wipe arcs and a hand's prints low by the lifts, as roughness only
 #                      (the room scatters the lamps' highlights with it; clear glass elsewhere, so the city stays crisp)
 #   drapes   voile     the sheers' weave: thin and thick yarns (slubs) as a see-through mask, and its relief (0.1 m)
@@ -43,7 +43,9 @@ stage = lambda name: print('STAGE', name, 'ok', flush=True)
 PLASTER = dict(px=(1024, 1024), colour=(.863, .855, .814), mottle=.035, stipple=250, laps=5, waves=3, rough=(.86, .95), bump=.25)
 PAINT = dict(px=(1024, 1024), colour=(.879, .815, .716), peel=200, strokes=(2, 90), rough=(.22, .38), bump=.3)
 SILL = dict(px=(2048, 320), size=(.86, .13), wood=(.33, .2, .1), primer=(.62, .62, .6), grime=(.32, .27, .2),
-            chips=24, length=(.004, .014), cracks=2, seed=5)   # chips and cracks placed by hand's luck (`seed`), in metres
+            chips=0, length=(.004, .014), cracks=0, seed=5)   # chips and cracks placed by hand's luck (`seed`), in metres
+# The sill is whole: its chips (to grey primer and brown wood), cracks and grimy back corners read as dirt in the
+# room, and Aloe had them taken off. `chips` and `cracks` above bring them back (24 and 2 they were).
 GLASS = dict(px=(1024, 1024), clear=.06, smudged=.45, arcs=((.25, .95, .38), (.8, .7, .3), (.55, 1.25, .62)),
              pane=(.524, .43), lifts=(.176, .824), prints=(4, 3), seed=3)   # pane in metres; lifts' u; prints at each
 VOILE = dict(px=(512, 512), colour=(.716, .578, .445), open=.5, slubs=(3, 160), bump=.5)
@@ -198,7 +200,7 @@ def sill_marks(k):
 
 def sill(n, k):
     colour, rough, height = paint_body(n, PAINT, k['size'])
-    # A worn pre-war sill: whole paint with a scatter of chips, most along the front edge in its middle third
+    # A pre-war sill, its paint rubbed behind the front edge. With chips (SILL's `chips`, now none): a scatter, most along the front edge in its middle third
     # (where hands and pots rub) and at its two front corners; most only to the primer, greyer and flat, a few
     # to the wood, each with a faint grimy rim; a hairline crack or two along the grain; and the paint behind
     # the front edge rubbed matte and a little grey. v = 0 at the front edge.
@@ -225,12 +227,11 @@ def sill(n, k):
         off = n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', n.v, wander)), SY)
         crack = n.math('MAXIMUM', crack, n.math('MULTIPLY', n.math('MULTIPLY', n.ramp(off, .0005, .0001), along), n.ramp(ragged, -.15, 0.)))
     rub = n.math('MULTIPLY', n.math('MAXIMUM', middle, n.math('MULTIPLY', corners, .6)), near(.045))
-    corner = n.math('MULTIPLY', n.ramp(n.v, .7, 1), n.ramp(n.math('MULTIPLY', n.math('MINIMUM', n.u, n.math('SUBTRACT', 1, n.u)), SX), .05, 0))
     colour = n.mix(colour, darker(PAINT['colour'], .9), n.math('MULTIPLY', rub, .5))   # rubbed: greyed a little
     colour = n.mix(colour, k['grime'], n.math('MULTIPLY', n.math('SUBTRACT', rim, chip, clamp=True), .18))
     colour = n.mix(colour, k['primer'], chip)
     colour = n.mix(colour, k['wood'], wood)
-    colour = n.mix(colour, k['grime'], n.math('ADD', n.math('MULTIPLY', corner, .35), n.math('MULTIPLY', crack, .7), clamp=True))
+    colour = n.mix(colour, k['grime'], n.math('MULTIPLY', crack, .7))
     rough = n.math('MINIMUM', n.math('ADD', rough, n.math('ADD', n.math('MULTIPLY', rub, .35), n.math('MULTIPLY', n.math('MAXIMUM', chip, crack), .45))), .9)
     height = n.math('SUBTRACT', height, n.math('ADD', n.math('ADD', n.math('MULTIPLY', chip, .6), n.math('MULTIPLY', wood, .6)), n.math('MULTIPLY', crack, .5)))
     n.finish(colour, rough, height, .4, .001)

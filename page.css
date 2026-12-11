@@ -10,7 +10,7 @@
     --ink: #f7f4ed;
     --muted: #b4b1a9;
     --line: rgba(247, 244, 237, .16);
-    --blue: #7ba8d8;
+    --accent: #b49cff;
     --ease: cubic-bezier(.2, .75, .2, 1);
 
     --space-2: .5rem;
@@ -37,26 +37,36 @@
     --rhythm-block: var(--space-5);
     --rhythm-header: var(--space-7);
 
-    --face-display-ascent: 1;
-    --face-display-descent: .2;
-    --face-display-cap: .7031;
-    --face-text-ascent: .969;
-    --face-text-descent: .241;
-    --face-text-cap: .7344;
+    --face-display-ascent: 1.09;
+    --face-display-descent: .32;
+    --face-display-cap: .729;
+    --face-text-ascent: 1.09;
+    --face-text-descent: .32;
+    --face-text-cap: .729;
+    --face-label-ascent: 1;
+    --face-label-descent: .2;
+    --face-label-cap: .8;
 
+    /* The three faces and the leadings, as portfolio.css and DESIGN.md set them. */
+    --font-display: "Hubot Sans", "Hubot Sans Fallback", "Arial Narrow", sans-serif;
+    --font-text: "Mona Sans", "Mona Sans Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-label: "Martian Mono", "Martian Mono Fallback", ui-monospace, Menlo, monospace;
+    --leading-display: .84;
+    --leading-title: 1.1;
+    --leading-text: 1.5;
+    --radius-control: .5rem;
+    --control-size: 2.75rem;
     /* The body line-height, named so the trim below can do arithmetic on it. */
-    --lh-body: 1.65;
+    --lh-body: var(--leading-text);
 
     /* The type roles these pages share with the portfolio -- eyebrow, control
-       label, fine print -- and the lighter blue it sets its eyebrows in.
-       Copied from portfolio.css, which carries the whole scale. */
-    --blue-light: #9dccff;
-    --type-eyebrow: clamp(1rem, .875rem + .4vw, 1.25rem);
+       label, fine print. Copied from portfolio.css, which carries the whole scale. */
+    --type-eyebrow: clamp(.8125rem, .75rem + .25vw, .9375rem);
     --type-meta: .875rem;
     --type-label: .8125rem;
-    --tracking-display: -.035em;
-    --tracking-eyebrow: .14em;
-    --tracking-caps: .08em;
+    --tracking-display: -.01em;
+    --tracking-eyebrow: .06em;
+    --tracking-caps: .04em;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -68,16 +78,10 @@ body {
     min-height: 100svh;
     display: flex;
     flex-direction: column;
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-text);
     background: var(--bg);
     color: var(--ink);
     line-height: var(--lh-body);
-    /* A faint 48px lattice: the backdrop the portfolio had before its sky. */
-    background-image:
-        linear-gradient(rgba(255, 255, 255, .022) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, .022) 1px, transparent 1px);
-    background-size: 3rem 3rem;
-    background-attachment: fixed;
 }
 
 a { color: inherit; }
@@ -88,14 +92,14 @@ a { color: inherit; }
     top: 0;
     z-index: 1100;
     padding: var(--space-3) var(--space-4);
-    background: var(--blue);
+    background: var(--ink);
     color: #080808;
     font-weight: 700;
 }
 .skip-link:focus { left: var(--space-4); top: var(--space-4); }
 
 :focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
@@ -116,10 +120,10 @@ a { color: inherit; }
 /* Set the way the portfolio's own bar sets the name, so the mark in the
    corner is the same on every page of the site. */
 .page-logo {
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-text);
     font-size: .9375rem;
     font-weight: 550;
-    letter-spacing: -.015em;
+    letter-spacing: 0;
     text-decoration: none;
 }
 .page-back {
@@ -127,9 +131,10 @@ a { color: inherit; }
     align-items: center;
     gap: var(--space-2);
     color: var(--muted);
+    font-family: var(--font-label);
     font-size: var(--type-label);
-    font-weight: 700;
-    letter-spacing: var(--tracking-caps);
+    font-weight: 500;
+    letter-spacing: var(--tracking-eyebrow);
     text-transform: uppercase;
     text-decoration: none;
     transition: color .2s var(--ease);
@@ -147,21 +152,21 @@ a { color: inherit; }
 /* Set like the portfolio's section labels, in the display face -- so the trim
    at the end of this file lists it with the headings, not the body text. */
 .page-eyebrow {
-    --lh: 1.55;
+    --lh: var(--leading-text);
     display: block;
     margin-bottom: var(--rhythm-label);
-    color: var(--blue-light);
-    font-family: "Barlow Condensed", Inter, sans-serif;
+    color: var(--muted);
+    font-family: var(--font-label);
     font-size: var(--type-eyebrow);
-    font-weight: 700;
+    font-weight: 500;
     line-height: var(--lh);
     letter-spacing: var(--tracking-eyebrow);
     text-transform: uppercase;
 }
 
 .page-main h1 {
-    --lh: 1.02;
-    font-family: "Barlow Condensed", Inter, sans-serif;
+    --lh: var(--leading-display);
+    font-family: var(--font-display);
     font-size: clamp(2.3rem, 7vw, 3.4rem);
     font-weight: 700;
     line-height: var(--lh);
@@ -194,7 +199,7 @@ a { color: inherit; }
        space the trim has already taken out. Two margins here would collapse
        to the larger, and the trimmed one always loses. */
     margin: var(--rhythm-header) 0 0;
-    font-family: "Barlow Condensed", Inter, sans-serif;
+    font-family: var(--font-display);
     font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: .01em;
@@ -206,10 +211,10 @@ a { color: inherit; }
     display: block;
     width: 2rem;
     height: 2px;
-    /* The blue rule stands 12px clear of the capitals below it, so it carries
+    /* The rule stands 12px clear of the capitals below it, so it carries
        the heading's top trim as well as the gap. */
     margin-bottom: calc(var(--rhythm-label) - var(--trim-top));
-    background: var(--blue);
+    background: var(--line-strong, rgba(247, 244, 237, .42));
 }
 
 .page-main p, .page-main li, .page-main ul {
@@ -236,11 +241,11 @@ a { color: inherit; }
 .page-main strong { color: var(--ink); font-weight: 600; }
 
 .page-main a:not(.btn) {
-    color: var(--blue);
+    color: var(--ink);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
-.page-main a:not(.btn):hover { color: var(--ink); }
+.page-main a:not(.btn):hover { color: var(--muted); }
 
 .page-note {
     margin-top: var(--rhythm-header);
@@ -248,26 +253,28 @@ a { color: inherit; }
     border: 1px solid var(--line);
     background: var(--surface);
 }
-.page-note p { font-size: .9rem; }
+.page-note p { font-size: .9375rem; }
 
 /* --------------------------------------------------------------- controls */
 .btn {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-5);
+    min-height: var(--control-size);
+    padding: var(--space-2) var(--space-4);
     border: 1px solid var(--line);
-    font-size: var(--type-label);
-    font-weight: 700;
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
+    /* The portfolio's link cards: an icon and its word in a squared box with
+       the controls' 8px fillet, set as the name in the bar is (DESIGN.md). */
+    border-radius: var(--radius-control);
+    font-size: .9375rem;
+    font-weight: 550;
+    letter-spacing: 0;
     text-decoration: none;
     cursor: pointer;
     transition: transform .25s var(--ease), background .25s, color .25s, border-color .25s;
 }
-.btn:hover, .btn:focus-visible { transform: translateY(-3px); }
-.btn-primary { background: var(--blue); border-color: var(--blue); color: #080808; }
-.btn-primary:hover, .btn-primary:focus-visible { background: #c6e0f7; border-color: #c6e0f7; }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: #080808; }
+.btn-primary:hover, .btn-primary:focus-visible { background: var(--muted); border-color: var(--muted); }
 .btn-ghost { background: transparent; color: var(--ink); }
 .btn-ghost:hover, .btn-ghost:focus-visible { background: var(--surface-raised); }
 
@@ -284,13 +291,13 @@ a { color: inherit; }
 /* Scoped past `.page-main p`, which would otherwise hand this display
    numeral the body face's metrics and the body's line-height. */
 .page-main .error-code {
-    --lh: .85;
+    --lh: var(--leading-display);
     margin-bottom: var(--rhythm-block);
-    font-family: "Barlow Condensed", Inter, sans-serif;
+    font-family: var(--font-display);
     font-size: clamp(5rem, 22vw, 11rem);
     font-weight: 800;
     line-height: var(--lh);
-    letter-spacing: -.03em;
+    letter-spacing: var(--tracking-display);
     color: #24252a;
     -webkit-text-stroke: 1px rgba(157, 196, 234, .35);
 }
@@ -325,17 +332,24 @@ a { color: inherit; }
     gap: var(--space-5);
 }
 .page-footer a { text-decoration: none; transition: color .2s var(--ease); }
-.page-footer a:hover, .page-footer a:focus-visible { color: var(--blue); }
+.page-footer a:hover, .page-footer a:focus-visible { color: var(--muted); }
 
 /* ------------------------------------------------------------ leading trim
    The same measurement portfolio.css explains in full: each text block's box
    is pulled in to its own letters -- cap height above, baseline below -- so
    the gaps written above are the gaps you actually see. Set --lh to the
    block's line-height as a plain number and list it under its face. */
+.page-eyebrow {
+    --trim-top: calc((
+        (var(--lh) - var(--face-label-ascent) - var(--face-label-descent)) / 2
+        + var(--face-label-ascent) - var(--face-label-cap)) * 1em);
+    --trim-bottom: calc((
+        (var(--lh) - var(--face-label-ascent) - var(--face-label-descent)) / 2
+        + var(--face-label-descent)) * 1em);
+}
 .page-main h1,
 .page-main h2,
-.page-main .error-code,
-.page-eyebrow {
+.page-main .error-code {
     --trim-top: calc((
         (var(--lh) - var(--face-display-ascent) - var(--face-display-descent)) / 2
         + var(--face-display-ascent) - var(--face-display-cap)) * 1em);
@@ -404,3 +418,6 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+
+/* A host name or file in a sentence is set in the label face, a size down. */
+.page-main code { font-family: var(--font-label); font-size: .875em; }

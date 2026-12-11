@@ -1,47 +1,24 @@
 :root {
     --bg: #080808;
     --surface: #111111;
-    /* The one liquid glass the site is cut from, the navigation bar included
-       (glass.js), is a thin surface grey that the sky shows through, set for
-       each level under "Clear glass" below. This denser sheet is for the open
-       navigation menu, which lies over the hero's lettering (navbar.css).
-       Both go solid for anyone who asks their system for less transparency
-       or more contrast. */
-    --glass-surface-dense: rgba(26, 27, 30, .84);
-    /* The rim every sheet of glass wears, the navigation's included: a faint
-       ring all the way round, over it a hairline of light that is brightest
-       along the top-left edge and fades round the sides, and inside that two
-       more hairlines lighting the glass at its top and foot, which each level
-       sets for itself (--glass-edge-lights, below). Cards used to draw
-       themselves a brighter rim of their own, on the grounds that a card's
-       edge runs far longer between its corners than a button's; a sheet that
-       outlines itself more brightly than the sheet above it reads as a
-       different material, which is the one thing this rim is for. */
-    --glass-edge-ring: rgba(255, 255, 255, .08);
-    --glass-edge: linear-gradient(170deg,
-        rgba(255, 255, 255, .5),
-        rgba(255, 255, 255, .12) 26%,
-        rgba(255, 255, 255, .03) 60%,
-        rgba(255, 255, 255, .16));
-    /* A glass button lit by the cursor: the site's blue as a sheet of tinted
-       glass rather than paint -- half see-through, with a highlight where the
-       light comes in at its top, glowing faintly on the page beneath it. In
-       High FX the highlight follows the cursor across it, and each level sets
-       the blue and the glow for itself (Glass surfaces). */
-    --glass-lit: radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), var(--glass-lit-body);
     --ink: #f7f4ed;
     /* The one grey for secondary text, and the same one the policy pages
        use. It sat a step darker here, which read as dim over the backdrop. */
     --muted: #b4b1a9;
+    /* Between the two: a sentence read at length on the page itself (the
+       bio, a sheet's summary and copy), a touch softer than a heading. */
+    --ink-soft: #dedee0;
     --line: rgba(247, 244, 237, .16);
-    --blue: #7ba8d8;
-    /* Two quieter blues for text. The lighter one names things -- the label
-       over a heading, the numbered parts of a project -- and the softer one
-       carries small facts: dates, tags, roles. --blue itself stays the colour
-       of whatever answers the cursor. */
-    --blue-light: #9dccff;
-    --blue-soft: #b9d6f5;
-    --indicator-color: #cdb6ff;
+    /* The hairline under the cursor, and the fill of a control hovered and pressed. */
+    --line-strong: rgba(247, 244, 237, .42);
+    --surface-hover: #1b1b1b;
+    --surface-press: #262626;
+    /* The one accent, the eye's purple: the focus ring, the current or open thing,
+       and the eye itself. Never a fill, a glow or a gradient. 8.4:1 on --bg. */
+    --accent: #b49cff;
+    /* The eye's lilac, lighter: the small labels take it so the page carries a little of the art. */
+    --tint: #cdbcff;
+    --indicator-color: var(--ink);
     --ease: cubic-bezier(.2,.75,.2,1);
     /* Motion curves (Motion, at the end of the file). Slow in and slow out for a
        move between two places on screen, ease-in for a leave, a spring that
@@ -135,27 +112,29 @@
        with canvas TextMetrics (tools/measure-faces.js reproduces them).
        `ascent`/`descent` are the hhea box the line box is built from;
        `cap` is the top of a capital, which is where a heading looks like
-       it starts. Barlow Condensed carries the same metrics at every weight
-       the site loads, so one set covers all of them. */
-    --face-display-ascent: 1;
-    --face-display-descent: .2;
-    --face-display-cap: .7031;
-    --face-text-ascent: .969;
-    --face-text-descent: .241;
-    --face-text-cap: .7344;
+       it starts. Hubot Sans and Mona Sans are drawn on one set of metrics,
+       so display and text carry the same numbers. */
+    --face-display-ascent: 1.09;
+    --face-display-descent: .32;
+    --face-display-cap: .729;
+    --face-text-ascent: 1.09;
+    --face-text-descent: .32;
+    --face-text-cap: .729;
+    --face-label-ascent: 1;
+    --face-label-descent: .2;
+    --face-label-cap: .8;
 
     /* ---- Type ---------------------------------------------------------
        Every piece of text is one of these roles, named for what it does
        rather than where it sits, so a label or a card's name is set the same
-       way in every section and in the project sheet. Barlow Condensed, in
-       capitals, for anything read as a name; Inter for anything read as a
-       sentence.
+       way in every section and in the project sheet. Which face sets each
+       role is DESIGN.md's table (--font-display, --font-text, --font-label).
 
          --type-section        44-112px  a section's title
          --type-subsection     38-72px   a title inside a section: My Projects
-         --type-sheet-title    36-56px   a project's name in its sheet
+         --type-sheet-title    32-56px   a project's name in its sheet
          --type-sheet-heading  26-40px   a heading inside the sheet
-         --type-card-title     19-22px   the name on an About, Skills or sheet card
+         --type-card-title     26-32px   the name on an About, Skills or sheet card
          --type-eyebrow        16-20px   the label over a section title
          --type-eyebrow-sm     15px      the label over a card or sheet heading
          --type-intro          16-18px   the line that introduces a section
@@ -173,29 +152,42 @@
        condensed face below 14px, whose letters run small for their size.
        Those floors are for readers with weaker eyes, not decoration: every
        step here is in rem, so it follows the root size the page sets. */
-    --font-display: "Barlow Condensed", Impact, sans-serif;
-    --font-text: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* Three faces, one family of shapes (DESIGN.md): Hubot Sans condensed
+       for names, Mona Sans for sentences, Martian Mono for labels. A swap is
+       an edit here and in tools/build-fonts.py, nowhere else. */
+    --font-display: "Hubot Sans", "Hubot Sans Fallback", "Arial Narrow", sans-serif;
+    --font-text: "Mona Sans", "Mona Sans Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-label: "Martian Mono", "Martian Mono Fallback", ui-monospace, Menlo, monospace;
+    /* One leading per role. Every sentence on the page, in a card, a sheet
+       or the hero, is set at --leading-text, so the gap from one line to the
+       next is the same everywhere. */
+    --leading-display: .84;
+    --leading-title: 1.1;
+    --leading-text: 1.5;
+    --type-lead: clamp(1.125rem, .85rem + 1.25vw, 1.5rem);
     --type-section: clamp(2.75rem, 8vw, 7rem);
     --type-subsection: clamp(2.4rem, 6vw, 4.5rem);
-    --type-sheet-title: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+    --type-sheet-title: clamp(2rem, 1.5rem + 3vw, 3.5rem);
     --type-sheet-heading: clamp(1.625rem, 1.25rem + 1.6vw, 2.5rem);
-    --type-card-title: clamp(1.1875rem, 1rem + .45vw, 1.375rem);
-    --type-eyebrow: clamp(1rem, .875rem + .4vw, 1.25rem);
-    --type-eyebrow-sm: .9375rem;
+    /* A name, so well clear of the 15-18px sentences under it, never just a step up. */
+    --type-card-title: clamp(1.625rem, 1.3rem + .9vw, 2rem);
+    --type-eyebrow: clamp(.8125rem, .75rem + .25vw, .9375rem);
+    --type-eyebrow-sm: .8125rem;
     --type-intro: clamp(1rem, .95rem + .25vw, 1.125rem);
     --type-small: .9375rem;
     --type-meta: .875rem;
     --type-label: .8125rem;
     /* Capitals set large need less air between them than capitals set
        small, so tracking runs the opposite way to size. */
-    --tracking-display: -.035em;
-    --tracking-title: .01em;
-    --tracking-eyebrow: .14em;
-    --tracking-caps: .08em;
+    --tracking-display: -.01em;
+    --tracking-title: 0em;
+    --tracking-eyebrow: .06em;
+    --tracking-caps: .04em;
 
     /* One hover language: controls rise a little, cards rise more. */
-    --lift-control: -3px;
-    --lift-card: -6px;
+    /* Nothing lifts under the cursor: a hover changes a border or a fill. */
+    --lift-control: 0px;
+    --lift-card: 0px;
 
 }
 
@@ -205,7 +197,7 @@ html { min-width: 0; scroll-behavior: smooth; scrollbar-width: none; background-
 html[data-effects="none"]:not(:has(#projects:target)) { scroll-behavior: auto; }
 /* Trackpad swipes belong to this page. Keep vertical scrolling native. */
 html, body { overscroll-behavior-x: none; }
-body { position: relative; min-width: 0; isolation: isolate; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; overflow-x: hidden; -ms-overflow-style: none; transition: background-color .65s ease; }
+body { position: relative; min-width: 0; isolation: isolate; font-family: var(--font-text); background: var(--bg); color: var(--ink); line-height: var(--leading-text); overflow-x: hidden; -ms-overflow-style: none; transition: background-color .65s ease; }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar { display: none; }
 a { color: inherit; text-decoration: none; }
@@ -235,10 +227,10 @@ button { font: inherit; }
     pointer-events: none;
     border-radius: 50%;
     border: 0;
-    background: #a8d5ff;
-    box-shadow: 0 0 7px rgba(145,200,255,.9);
+    background: var(--ink);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .8);
     opacity: 0;
-    transition: width .12s var(--ease), height .12s var(--ease), opacity .12s ease, background .12s ease;
+    transition: scale .12s var(--ease), opacity .12s ease, background .12s ease;
     will-change: transform;
 }
 .cursor-dot::before {
@@ -250,15 +242,15 @@ button { font: inherit; }
 /* The dot no longer stands in for the system cursor: every level keeps the
    device's own. The sparks and ripples still follow it at High. */
 .cursor-dot.is-visible { opacity: 1; }
-.cursor-dot.is-interactive { width: .75rem; height: .75rem; background: #c6e5ff; }
-.cursor-dot.is-pressed { width: .375rem; height: .375rem; }
+.cursor-dot.is-interactive { scale: 1.5; }
+.cursor-dot.is-pressed { scale: .75; }
 .cursor-ripple {
     position: fixed;
     z-index: 2147483646;
     width: .625rem;
     height: .625rem;
     pointer-events: none;
-    border: 1px solid rgba(145,200,255,.75);
+    border: 1px solid rgba(247, 244, 237, .45);
     border-radius: 50%;
     animation: cursor-ring .42s var(--ease) forwards;
 }
@@ -269,8 +261,7 @@ button { font: inherit; }
     height: var(--spark-size, 2px);
     pointer-events: none;
     border-radius: 50%;
-    background: #91c8ff;
-    box-shadow: 0 0 5px rgba(145,200,255,.75);
+    background: var(--ink);
     animation: cursor-spark-out .58s cubic-bezier(.15,.7,.25,1) forwards;
 }
 @keyframes cursor-ring {
@@ -281,8 +272,6 @@ button { font: inherit; }
     from { opacity: .82; transform: translate(-50%, -50%); }
     to { opacity: 0; transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(.2); }
 }
-
-html.effects-background-idle body { background-color: #000; }
 
 .hero-section, main, footer { position: relative; z-index: 1; }
 .page-scroll-progress {
@@ -302,7 +291,7 @@ html.effects-background-idle body { background-color: #000; }
     left: 0;
     width: 15px;
     height: 1px;
-    background: rgba(123,168,216,.65);
+    background: rgba(247,244,237,.4);
 }
 .page-scroll-progress::before { top: 0; }
 .page-scroll-progress::after { bottom: 0; }
@@ -318,8 +307,7 @@ html.effects-background-idle body { background-color: #000; }
     position: absolute;
     inset: 0 -1px auto;
     height: 100%;
-    background: var(--blue);
-    box-shadow: 0 0 8px rgba(123,168,216,.28);
+    background: var(--ink);
     transform: scaleY(0);
     transform-origin: top;
     /* Its own layer, so the transform set on every scrolled frame
@@ -349,16 +337,15 @@ html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) body {
     background: #000 !important;
     transition: none;
 }
-html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) :is(.background-grid, .sky-life, .cosmos, .iris-eye,
-    .ego-scene, .switch-fx,
-    .vapor-rift, .rift-light, .cursor-dot, .cursor-spark, .cursor-ripple, .press-ripple),
+html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) :is(.background-grid, .iris-eye,
+    .ego-scene, .switch-fx, .cursor-dot, .cursor-spark, .cursor-ripple),
 html:is([data-no-fx], [data-effects]:not([data-effects-renderer])) body > p.visually-hidden[role="status"] {
     display: none !important;
 }
 
 .hero-section { display: grid; overflow: hidden; isolation: isolate; }
-.badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(21,22,25,.68); border: 1px solid var(--line); color: var(--blue); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.hero-tagline { --lh: 1.55; line-height: var(--lh); }
+.badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(21,22,25,.68); border: 1px solid var(--line); color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.hero-tagline { --lh: var(--leading-text); line-height: var(--lh); }
 .social-links { display: flex; gap: var(--space-3); }
 /* The icons arrive with portfolio-data.json. Their row stands at its full
    height from the first paint, so the hero's buttons do not drop by it when
@@ -377,11 +364,14 @@ html.awaiting-data footer { visibility: hidden; }
    a link or the name in a row of their own would otherwise outrank the
    hidden attribute. */
 [data-content][hidden] { display: none !important; }
-.social-links a { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); transition: transform .25s var(--ease), background .25s; }
-.resume-icon-unavailable { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); color: inherit; }
+.social-links a { border: 1px solid var(--line); transition: transform .25s var(--ease), background .25s; }
+.resume-icon-unavailable { border: 1px solid var(--line); }
 .hero-buttons { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; border: 1px solid var(--line); transition: transform .25s var(--ease), background .25s, color .25s; }
 .resume-unavailable { cursor: not-allowed; opacity: .65; }
+/* No words leave the box they are in (Aloe): a boxed label wraps, and a word too long for
+   its box breaks inside it, never running past the edge. */
+.btn, .link-btn, .tag, .project-category-badge, .modal-quick-link, .related-link, .about-highlight-cta, .collection-toggle, .view-3d-link { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 /* The page clips sideways at the body rather than at the window. Clipped at the
    window (body's overflow handed up to it), a phone still laid the page out as
    wide as its widest part and zoomed out to fit it: at High a section not yet
@@ -391,77 +381,52 @@ html.awaiting-data footer { visibility: hidden; }
     body { overflow-x: clip; }
 }
 main { width: min(var(--site-max-width), calc(100% - var(--page-inline-start) - var(--page-inline-end))); margin: auto; padding: 0; }
-.section { scroll-margin-top: var(--scroll-clearance); padding: var(--rhythm-section) 0; opacity: .72; transform: translateY(12px); transition: opacity .65s var(--ease), transform .65s var(--ease); content-visibility: auto; contain-intrinsic-size: auto 800px; }
-.section.in-view { opacity: 1; transform: translateY(0); }
+.section { scroll-margin-top: var(--scroll-clearance); padding: var(--rhythm-section) 0; content-visibility: auto; contain-intrinsic-size: auto 800px; }
 /* Measure the sections above the anchor before the browser chooses where to land. */
 main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visible; }
 /* Wide enough that every section title stands on one line. At 45rem Skills &
    Expertise and Featured Projects broke onto two and read as twice the size
    of About Me and Contact & Links. */
 .section-header { max-width: 60rem; margin-bottom: var(--rhythm-header); }
-.section-label { --lh: 1.55; line-height: var(--lh); display: block; margin-bottom: var(--rhythm-label); color: var(--blue-light); font-family: var(--font-display); font-size: var(--type-eyebrow); font-weight: 700; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.section-title { --lh: .8; font-size: var(--type-section); letter-spacing: var(--tracking-display); line-height: var(--lh); }
-.section-subtitle, .library-heading p, .contact-desc { --lh: 1.55; line-height: var(--lh); margin-top: var(--rhythm-heading); color: var(--muted); font-size: var(--type-intro); max-width: 38.125rem; }
-.glass-panel { border: 1px solid var(--line); padding: var(--pad-panel); }
+.section-title { --lh: var(--leading-display); font-size: var(--type-section); letter-spacing: var(--tracking-display); line-height: var(--lh); }
+.section-subtitle, .library-heading p, .contact-desc { --lh: var(--leading-text); line-height: var(--lh); margin-top: var(--rhythm-heading); color: var(--muted); font-size: var(--type-intro); max-width: 38.125rem; }
+.panel { border: 1px solid var(--line); padding: var(--pad-panel); }
 /* The opening line runs across two of the three columns and stops where the
    second card below it stops, instead of running ~115 characters to the far
    edge of the page. Once the cards go two-up the full width is a fair
    measure again. On the widest screens two columns are themselves ~100
    characters, so the line also stops at about 75 (40em of Inter). */
-.bio-text { --lh: 1.45; line-height: var(--lh); width: 100%; max-width: min(calc((100% - var(--gutter) * 2) / 3 * 2 + var(--gutter)), 40em); color: #dedee0; font-size: clamp(1.18rem, 2.3vw, 1.55rem); }
+.bio-text { --lh: var(--leading-text); line-height: var(--lh); width: 100%; max-width: min(calc((100% - var(--gutter) * 2) / 3 * 2 + var(--gutter)), 40em); color: var(--ink-soft); font-size: var(--type-lead); }
 @media (max-width: 1080px) { .bio-text { max-width: none; } }
 .about-highlights { margin-top: var(--rhythm-block); }
-.about-highlight p { --lh: 1.55; line-height: var(--lh); }
+.about-highlight p { --lh: var(--leading-text); line-height: var(--lh); }
 .about-highlight { display: flex; flex-direction: column; }
-/* A card's label is the section eyebrow one step down -- same face, same
-   tracking, same blue -- so a card reads as a small section of its own. */
-.about-highlight > .about-highlight-label { --lh: 1.55; line-height: var(--lh); display: block; margin-bottom: var(--rhythm-label); color: var(--blue-light); font-family: var(--font-display); font-size: var(--type-eyebrow-sm); font-weight: 700; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.about-highlight h3 { --lh: 1.05; margin-bottom: var(--rhythm-heading); font-size: var(--type-card-title); line-height: var(--lh); }
+/* A card's label is a plain line in the text face, muted, over its name. */
+.about-highlight > .about-highlight-label { --lh: var(--leading-text); line-height: var(--lh); display: block; margin-bottom: var(--rhythm-label); color: var(--muted); font-size: var(--type-meta); font-weight: 500; }
+.about-highlight h3 { --lh: var(--leading-title); margin-bottom: var(--rhythm-heading); font-size: var(--type-card-title); line-height: var(--lh); }
 .about-highlight p { color: var(--muted); font-size: var(--type-small); }
-.about-highlight .about-highlight-subline { --lh: 1.45; margin-top: var(--rhythm-heading); color: var(--ink); font-size: var(--type-meta); line-height: var(--lh); }
+.about-highlight .about-highlight-subline { --lh: var(--leading-text); margin-top: var(--rhythm-heading); color: var(--ink); font-size: var(--type-meta); line-height: var(--lh); }
 .about-highlight-role { margin-top: var(--rhythm-rule); padding-top: var(--rhythm-rule); border-top: 1px solid var(--line); }
 /* A second role in a card is a second name, not a lesser one, so it takes
    the card title's size. */
-.about-highlight-role h4 { --lh: 1.05; line-height: var(--lh); color: var(--ink); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
-.about-highlight-role p { --lh: 1.55; line-height: var(--lh); margin-top: var(--rhythm-heading); color: var(--blue-soft); font-size: var(--type-meta); font-weight: 600; }
+.about-highlight-role h4 { --lh: var(--leading-title); line-height: var(--lh); color: var(--ink); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+.about-highlight-role p { --lh: var(--leading-text); line-height: var(--lh); margin-top: var(--rhythm-heading); color: var(--muted); font-size: var(--type-meta); font-weight: 600; }
 .about-highlight-link { display: flex; color: inherit; text-decoration: none; cursor: pointer; }
-.about-highlight-cta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--rhythm-rule); color: var(--ink); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; transition: color .18s ease; }
-/* At rest the arrow points up and the row reads as ordinary text. Under the
-   cursor it turns blue and flips to point down at the collection it opens --
-   the glyph is a down arrow held upside down, so hovering rotates it back the
-   right way up rather than swapping it for a different icon.
-
-   The turn runs through a registered property rather than `transition:
-   transform`, and that is what stops About's cards leaving lines above them.
-   A transform transition puts the arrow on a compositor layer of its own while
-   it runs, and the card's rim, painted over the arrow, has to go on another:
-   three layers instead of one, for exactly the arrow's .18s. Those fold back
-   into the card while its .2s lift still has a little way to go, and on a
-   high-density screen the top row of the rim's layer was left on the glass
-   where it had last been drawn: a line above the card, one more for each pass.
-   Only these three cards have an arrow, so only these three did it. A
-   registered property turns on the page's thread and asks for no layer, so
-   the card stays one layer from start to finish, as a Skills card does. */
-@property --about-arrow-turn { syntax: "<angle>"; inherits: false; initial-value: 180deg; }
-.about-highlight-cta i { transform: rotate(var(--about-arrow-turn)); transition: --about-arrow-turn .18s var(--ease), color .18s ease; }
-.about-highlight-link:hover .about-highlight-cta,
-.about-highlight-link:focus-visible .about-highlight-cta { color: var(--blue); }
-.about-highlight-link:hover .about-highlight-cta i,
-.about-highlight-link:focus-visible .about-highlight-cta i { --about-arrow-turn: 360deg; }
+.about-highlight-cta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--rhythm-rule); color: var(--ink); font-size: var(--type-small); font-weight: 600; transition: color .18s ease; }
 #about > .section-header, #about > .bio-text, #contact > .contact-links { margin-left: 0; }
 
 .skill-group { display: flex; flex-direction: column; }
-.skill-group-title { --lh: 1.05; line-height: var(--lh); margin-bottom: var(--rhythm-heading); font-size: var(--type-card-title); }
+.skill-group-title { --lh: var(--leading-title); line-height: var(--lh); margin-bottom: var(--rhythm-heading); font-size: var(--type-card-title); }
 .skill-tags, .project-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* One chip everywhere -- Skills, the cards and the project sheet -- where it
    used to be re-coloured three more times further down the file. A chip is a
    single line, so it takes a label's leading rather than a paragraph's: at the
    body's 1.55 every row of chips stood 4px taller than its text needed. */
-.tag { padding: var(--space-1) var(--space-2); border: 1px solid rgba(123,168,216,.5); color: var(--blue-soft); font-size: var(--type-label); font-weight: 600; line-height: 1.25; }
+.tag { padding: var(--space-1) var(--space-2); border: 1px solid var(--line); color: var(--muted); font-size: var(--type-label); font-weight: 600; line-height: 1.25; }
 
 .featured-grid { margin-bottom: var(--rhythm-section); }
 .project-card { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
-.project-card[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.project-card[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .project-image-wrapper { position: relative; overflow: hidden; background: transparent; }
 .project-image { width: 100%; height: 100%; object-fit: contain; object-position: center; background: transparent; transition: transform .25s var(--ease); }
 .project-image.is-certificate-thumbnail { object-fit: cover; object-position: center top; transform: scale(1.35); transform-origin: center top; }
@@ -473,30 +438,29 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
 .project-heading { flex: 0 0 auto; }
 .project-copy { display: flex; flex: 1; min-height: 0; }
 .project-title { margin-bottom: var(--rhythm-heading); }
-.project-period { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--rhythm-heading); color: var(--blue-soft); font-size: var(--type-meta); font-weight: 600; }
-.project-summary { --lh: 1.55; color: var(--muted); font-size: 1rem; line-height: var(--lh); }
+.project-period { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--rhythm-heading); color: var(--muted); font-size: var(--type-meta); font-weight: 600; }
+.project-summary { --lh: var(--leading-text); color: var(--muted); font-size: 1rem; line-height: var(--lh); }
 .project-tags { margin-top: var(--rhythm-block); }
 .project-action-links { display: flex; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--rhythm-rule); margin-top: var(--rhythm-rule); border-top: 1px solid var(--line); }
 /* The project sheet's link buttons are the page's buttons: the same capitals,
-   the same outline, the same blue under the cursor. They were grey slabs in
-   lower case, the one set of controls on the site that answered in grey. */
+   the same outline, the same answer under the cursor. */
 .link-btn { display: inline-flex; align-items: center; gap: var(--space-2); background: transparent; border: 1px solid var(--line); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; transition: transform .25s var(--ease), background .25s, color .25s, border-color .25s; }
 
 .project-library { padding-top: var(--rhythm-section); }
 .library-heading { max-width: 42.5rem; margin-bottom: var(--rhythm-header); }
-.library-heading h3 { --lh: .8; font-size: var(--type-subsection); letter-spacing: var(--tracking-display); line-height: var(--lh); }
+.library-heading h3 { --lh: var(--leading-display); font-size: var(--type-subsection); letter-spacing: var(--tracking-display); line-height: var(--lh); }
 .project-collections { border-top: 1px solid var(--line); }
 .project-collection { border-bottom: 1px solid var(--line); scroll-margin-top: var(--scroll-clearance); }
 .collection-toggle { --collection-arrow-size: 2.5rem; width: 100%; display: grid; grid-template-columns: var(--space-7) 1fr var(--collection-arrow-size); gap: var(--gutter); padding: var(--space-5) 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; text-align: left; }
 @media (hover: hover) {
-    .collection-toggle:hover { color: #dfe4ea; }
+    .collection-toggle:hover { color: var(--ink-soft); }
 }
-.collection-index { color: var(--blue-light); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); }
+.collection-index { color: var(--muted); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); }
 .collection-copy { display: grid; min-width: 0; gap: var(--rhythm-heading); }
 /* A name that wraps -- Internship / Work Projects does on a phone -- keeps a
    heading's leading. At a paragraph's 1.55 its two lines stood a line apart. */
-.collection-copy strong { --lh: 1.05; line-height: var(--lh); font-family: var(--font-display); letter-spacing: var(--tracking-title); text-transform: uppercase; }
-.collection-copy small { --lh: 1.55; line-height: var(--lh); color: var(--muted); font-size: var(--type-small); }
+.collection-copy strong { --lh: var(--leading-title); line-height: var(--lh); font-family: var(--font-display); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+.collection-copy small { --lh: var(--leading-text); line-height: var(--lh); color: var(--muted); font-size: var(--type-small); }
 .collection-copy strong, .collection-copy small, .project-title, .project-summary, .modal-title { overflow-wrap: anywhere; }
 .collection-toggle > i { justify-self: end; }
 .collection-toggle[aria-expanded="true"] > i { transform: rotate(180deg); }
@@ -510,7 +474,7 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
 @keyframes collection-open { from { opacity: 0; } }
 .carousel-controls { display: flex; justify-content: space-between; align-items: center; padding-bottom: var(--rhythm-heading); color: var(--muted); font-size: var(--type-meta); }
 .carousel-controls > div { display: flex; }
-.carousel-arrow { --arrow-fill: var(--glass-surface); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: var(--arrow-fill); color: rgba(247, 244, 237, .82); cursor: pointer; transition: transform .2s var(--ease), background .2s, color .2s; }
+.carousel-arrow { --arrow-fill: var(--surface); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: var(--arrow-fill); color: rgba(247, 244, 237, .82); cursor: pointer; transition: transform .2s var(--ease), background .2s, color .2s; }
 .carousel-arrow.is-nudging { animation: nudge .32s ease; }
 @keyframes nudge { 50% { transform: scale(.85); } }
 .project-carousel .project-card { scroll-snap-align: start; }
@@ -527,36 +491,25 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
 .contact-links .btn { justify-content: center; text-align: center; }
 .contact-links .resume-unavailable { opacity: 1; cursor: default; }
 
-.modal-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; justify-content: center; align-items: center; padding: max(var(--space-4), var(--safe-area-top)) max(var(--space-4), var(--safe-area-right)) max(var(--space-4), var(--safe-area-bottom)) max(var(--space-4), var(--safe-area-left)); overflow-y: auto; background: rgba(5,6,8,.94); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+/* One above the site in 3D (.site-3d), so a sheet the room opens stands over it. */
+.modal-overlay { position: fixed; inset: 0; z-index: 2001; display: flex; justify-content: center; align-items: center; padding: max(var(--space-4), var(--safe-area-top)) max(var(--space-4), var(--safe-area-right)) max(var(--space-4), var(--safe-area-bottom)) max(var(--space-4), var(--safe-area-left)); overflow-y: auto; background: rgba(5,6,8,.94); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .modal-overlay.active { opacity: 1; pointer-events: auto; }
-/* The sheet rises into place as the dark comes up behind it, instead of
-   appearing already standing in the fade, and settles back a little faster
-   on the way out. Centred: it belongs to the window, not to the card that
-   opened it. */
-/* It grows out of the card that opened it and goes back into it (aimSheetAt in
-   portfolio.js writes where that card is). Across and up/down run on two curves,
-   so the path is an arc, and it comes in tipped back like a solid sheet. */
+/* The sheet grows out of the card that was pressed, 400ms easing out, and
+   shrinks back into the same slot, 300ms easing in (aimSheetAt in portfolio.js
+   writes where that card is). With no card on screen to come from (a related
+   project, a link, the sheet beside the 3D room) it only fades with the dark
+   behind it. Transform and opacity only. */
 .modal-overlay > .modal-card {
-    translate: var(--sheet-from-x, 0px) 0;
-    transform: translateY(var(--sheet-from-y, .75rem)) perspective(75rem) rotateX(var(--sheet-tilt, 0deg)) scale(var(--sheet-from-scale, .98));
-    transition: translate .26s var(--ease-in-out), transform .26s var(--ease-in);
+    transform: translate(var(--sheet-from-x, 0px), var(--sheet-from-y, 0px)) scale(var(--sheet-from-scale, 1));
+    transition: transform .3s var(--ease-in);
 }
 .modal-overlay.active > .modal-card {
-    translate: 0 0;
     transform: none;
-    transition: translate var(--sheet-time, .4s) var(--ease-in-out), transform var(--sheet-time, .4s) var(--ease-settle);
+    transition: transform .4s var(--ease);
 }
-/* Opened before this visit: quicker, as anything done often should be. */
-.modal-overlay.is-familiar { --sheet-time: .3s; --stagger: 20ms; }
 html[data-effects="none"] .modal-overlay,
 html[data-effects="none"] .modal-overlay > .modal-card {
     transition: none;
-    transform: none;
-    translate: none;
-}
-html[data-effects="none"] main .section {
-    transition: none;
-    opacity: 1;
     transform: none;
 }
 .modal-card { position: relative; width: min(var(--modal-max-width), 100%); max-height: min(calc(var(--visual-viewport-height) - max(var(--space-4), var(--safe-area-top)) - max(var(--space-4), var(--safe-area-bottom))), var(--modal-max-height)); overscroll-behavior: contain; background: var(--surface); color: var(--ink); }
@@ -564,16 +517,16 @@ html[data-effects="none"] main .section {
 .modal-header { display: block; min-height: 2.625rem; padding-right: var(--space-8); margin-bottom: var(--rhythm-block); }
 /* The sheet's title is one step below a section title, and its headings one
    step below that. On a phone all three used to land on 29px together. */
-.modal-title { --lh: .95; max-width: 37.5rem; font-size: var(--type-sheet-title); letter-spacing: var(--tracking-display); line-height: var(--lh); }
+.modal-title { --lh: var(--leading-display); max-width: 37.5rem; font-size: var(--type-sheet-title); letter-spacing: var(--tracking-display); line-height: var(--lh); }
 .modal-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: 0 0 var(--rhythm-block); }
 .modal-quick-link { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); border: 1px solid var(--line); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; transition: transform .25s var(--ease), background .25s, color .25s, border-color .25s; }
 @media (hover: hover) {
-    .modal-quick-link:hover { color: #080808; background: var(--blue); border-color: var(--blue); --control-lift: var(--lift-control); }
+    .modal-quick-link:hover { background: var(--surface-hover); border-color: var(--line-strong); }
 }
 .modal-quick-link[hidden] { display: none; }
-.modal-period { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--rhythm-heading); color: var(--blue-soft); font-size: var(--type-meta); font-weight: 600; }
+.modal-period { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--rhythm-heading); color: var(--muted); font-size: var(--type-meta); font-weight: 600; }
 .modal-period[hidden] { display: none; }
-.modal-program-summary { --lh: 1.6; margin: 0 0 var(--rhythm-block); max-width: 42.5rem; color: var(--muted); font-size: var(--type-small); line-height: var(--lh); }
+.modal-program-summary { --lh: var(--leading-text); margin: 0 0 var(--rhythm-block); max-width: 42.5rem; color: var(--muted); font-size: var(--type-small); line-height: var(--lh); }
 .modal-program-summary[hidden] { display: none; }
 /* A project's lead picture at its own shape: no band of another colour round a picture
    that is taller or wider than the frame, just the picture, centred on the sheet, with
@@ -584,44 +537,60 @@ html[data-effects="none"] main .section {
 .modal-image.has-motion-media { background: transparent; aspect-ratio: auto; max-height: none; }
 .modal-image.is-certificate img,
 .modal-image.has-motion-media img { width: auto; max-width: 100%; height: auto; max-height: min(410px, 52vh); object-fit: contain; }
-.modal-summary { --lh: 1.55; line-height: var(--lh); color: #dedee0; font-size: 1.125rem; font-weight: 600; }
+.modal-summary { --lh: var(--leading-text); line-height: var(--lh); color: var(--ink-soft); font-size: var(--type-intro); font-weight: 600; }
 .modal-overview[hidden], .modal-deep-dive-heading[hidden] { display: none; }
-.modal-overview { margin: var(--rhythm-header) 0; padding: var(--space-5); border: 1px solid rgba(85,168,255,.28); background: linear-gradient(145deg, rgba(85,168,255,.07), rgba(255,255,255,.018) 44%, transparent); }
+.modal-overview { margin: var(--rhythm-header) 0; }
+/* The overview's name stands a section's gap clear of the three names under it, so
+   the two levels don't read as one stack of headings. */
+.modal-overview > .modal-section-heading { margin-bottom: var(--rhythm-header); }
 .modal-section-heading { margin-bottom: var(--rhythm-block); }
-/* A heading in the sheet is built like one on the page: an eyebrow in the
-   page's face and blue, one step smaller, over a condensed title. */
-.modal-section-heading span { color: var(--blue-light); font-family: var(--font-display); font-size: var(--type-eyebrow-sm); font-weight: 700; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+/* A heading in the sheet is built like one on the page: a condensed title,
+   with no label over it saying the same thing again. */
 .modal-section-heading h3 { font-family: var(--font-display); font-size: var(--type-sheet-heading); letter-spacing: var(--tracking-display); text-transform: uppercase; }
 .modal-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); background: transparent; }
-.modal-overview-item { position: relative; min-width: 0; padding: var(--pad-card); overflow: hidden; border: 1px solid rgba(244,244,241,.11); background: linear-gradient(155deg, rgba(49,51,58,.96), rgba(29,30,35,.96)); box-shadow: 0 12px 28px rgba(0,0,0,.16); }
-.modal-overview-item::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: linear-gradient(to bottom, #b8dcff, var(--blue) 46%, rgba(85,168,255,.12)); }
+/* One level of box: the sheet is the panel, so its three parts are columns under a
+   hairline, not boxes of their own. */
+.modal-overview-item { position: relative; min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--line); }
 /* The numerals stay the loudest mark on a part but stop short of the sheet's
    title -- on a phone they used to stand taller than it. */
-.modal-overview-item > span { --lh: .82; line-height: var(--lh); display: block; margin-bottom: var(--rhythm-heading); color: var(--blue-light); font-family: var(--font-display); font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem); font-weight: 800; letter-spacing: -.045em; }
-.modal-overview-item h4 { --lh: 1.05; line-height: var(--lh); margin-bottom: var(--rhythm-heading); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
-.modal-overview-item p { color: #c7c7cb; font-size: var(--type-small); line-height: 1.6; }
+.modal-overview-item h4 { --lh: var(--leading-title); line-height: var(--lh); margin-bottom: var(--rhythm-heading); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+.modal-overview-item p { color: var(--ink-soft); font-size: var(--type-small); line-height: var(--leading-text); }
 .modal-feature-video { margin: 0 0 var(--rhythm-header); }
 .modal-feature-video[hidden] { display: none; }
 .modal-feature-video-player { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #191a1f; border: 1px solid var(--line); }
 .modal-feature-video-player iframe { width: 100%; height: 100%; display: block; border: 0; }
 .modal-deep-dive-heading { margin-top: var(--rhythm-header); margin-bottom: var(--rhythm-block); }
-/* Long-form copy, so a touch more leading than a card's -- but not the 1.75
-   it had, which loosened every paragraph in the sheet into separate lines. */
-.modal-details { margin: var(--rhythm-heading) 0 var(--rhythm-block); color: var(--muted); line-height: 1.65; }
-.modal-detail-section:has(.article-cad-figure) { display: flow-root; }
-.article-cad-figure { float: right; width: min(37%, 21rem); margin: 0 0 .75rem 1.25rem; }
-.article-cad-figure img { display: block; width: 100%; height: auto; border-radius: .55rem; }
+/* Long-form copy, at the one text leading like every other sentence. */
+.modal-details { margin: var(--rhythm-heading) 0 var(--rhythm-block); color: var(--muted); line-height: var(--leading-text); }
+.article-cad-figure { float: right; clear: right; width: min(37%, 21rem); margin: 0 0 var(--rhythm-heading) var(--rhythm-block); }
+.article-cad-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-control); }
 /* A project's pictures are only to look at: nothing to drag out, select or open. */
 .modal-image img, .modal-media-item img, .article-cad-figure img { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
-.article-cad-figure figcaption { color: var(--muted); font-size: var(--type-meta); line-height: 1.4; margin-top: .4rem; }
+.article-cad-figure figcaption { color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-text); margin-top: var(--space-2); }
 @media (max-width: 40rem) {
-    .modal-detail-section:has(.article-cad-figure) { display: flex; flex-direction: column; }
-    .article-cad-figure { order: 1; float: none; width: 100%; margin: .8rem 0 0; }
+    .article-cad-figure { float: none; width: 100%; margin: 0 0 var(--rhythm-heading); }
 }
 .modal-detail-section + .modal-detail-section { margin-top: var(--rhythm-block); }
 /* A heading's own leading. It inherited the copy's 1.75, which stood it
    nearly as far from its own paragraph as from the one before it. */
-.modal-detail-section h4 { margin-bottom: var(--rhythm-heading); color: var(--ink); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); line-height: 1.05; text-transform: uppercase; }
+.modal-detail-section h4 { margin-bottom: var(--rhythm-heading); color: var(--ink); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); line-height: var(--leading-title); text-transform: uppercase; }
+.modal-details { display: flow-root; }
+/* A case study (`caseStudy`): its parts under the sheet's own detail
+   headings; each iteration under a hairline, its lines labelled the way the
+   page labels everything (the text face, in ink), each label over its
+   words. Pictures are the sheet's .article-cad-figure, floated in the words
+   (setPicturesInWords); any with no room stand in a row at the end. The
+   hairline is drawn by the version's name, a box of its own, so it stops at
+   a picture instead of running under it. */
+.case-summary { margin-bottom: var(--rhythm-block); color: var(--ink-soft); font-size: var(--type-intro); }
+.case-version + .case-version { margin-top: var(--rhythm-block); }
+.case-version h5 { display: flow-root; margin-bottom: var(--rhythm-heading); padding-top: var(--rhythm-heading); border-top: 1px solid var(--line); color: var(--ink); font-family: var(--font-display); font-size: var(--type-intro); font-weight: 800; line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+.case-line + .case-line { margin-top: var(--rhythm-heading); }
+.case-line-label { display: block; margin-bottom: var(--space-2); color: var(--tint); font-size: 1.125rem; font-weight: 600; line-height: var(--leading-text); }
+.case-figure-row { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--gutter); margin-top: var(--rhythm-block); }
+.case-figure { margin: 0; }
+.case-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-control); user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.case-figure figcaption { margin-top: var(--space-2); color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-text); }
 .modal-media { display: grid; grid-template-columns: 1fr; gap: var(--gutter); margin: 0 0 var(--rhythm-block); align-items: start; }
 .modal-media-item { display: flex; width: 100%; min-height: 0; margin: 0; flex-direction: column; align-self: start; background: transparent; overflow: hidden; }
 .modal-media-item img { width: 100%; height: auto; display: block; object-fit: contain; object-position: center; }
@@ -631,17 +600,17 @@ html[data-effects="none"] main .section {
 .modal-media-item.is-motion-media img { height: auto; object-fit: contain; }
 /* The caption bar is lighter than the sheet, so the sheet's grey sat at only
    5.6:1 on it -- the faintest words on the site. This grey holds 9:1. */
-.modal-media-item figcaption { flex: 0 0 auto; padding: var(--space-3) var(--space-4); background: #34363d; color: #dedee0; font-size: var(--type-meta); font-weight: 600; }
+.modal-media-item figcaption { flex: 0 0 auto; padding: var(--space-3) var(--space-4); background: #34363d; color: var(--ink-soft); font-size: var(--type-meta); font-weight: 600; }
 .modal-video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; }
 .media-placeholder { display: grid; place-content: center; gap: var(--space-2); min-height: 100%; padding: var(--space-4); border: 1px dashed rgba(244,244,241,.28); color: var(--muted); text-align: center; }
-.media-placeholder i { font-size: 1.35rem; color: var(--blue-light); }
+.media-placeholder i { font-size: 1.35rem; color: var(--muted); }
 .media-placeholder span { color: var(--ink); font-size: var(--type-meta); font-weight: 700; }
 .media-placeholder small { max-width: 11.875rem; font-size: var(--type-meta); }
 .card-media-placeholder { height: 100%; color: #d6d7da; border-color: rgba(244,244,241,.25); }
 .card-media-placeholder i, .card-media-placeholder span { color: #f4f4f1; }
 .modal-card .project-action-links { border-color: var(--line); }
 
-footer { padding: var(--space-7) var(--page-inline-end) max(var(--space-7), var(--safe-area-bottom)) var(--page-inline-start); border-top: 1px solid var(--line); color: var(--muted); text-align: center; font-size: var(--type-meta); }
+footer { padding: var(--space-7) var(--page-inline-end) max(var(--space-7), var(--safe-area-bottom)) var(--page-inline-start); border-top: 1px solid var(--line); background: var(--bg); color: var(--muted); text-align: center; font-size: var(--type-meta); }
 
 @media (max-width: 900px) {
     .carousel-controls span { display: none; }
@@ -661,59 +630,49 @@ footer { padding: var(--space-7) var(--page-inline-end) max(var(--space-7), var(
         max(var(--page-inline-start), calc((100vw - var(--site-max-width)) / 2));
 }
 .hero-content { width: min(100%, var(--hero-content-max-width)); max-width: var(--hero-content-max-width); text-align: left; }
-/* The hero's eyebrow is the sections' eyebrow: the same size, face, tracking
-   and blue, one step up from where it was. */
-.hero-badge { color: var(--blue-light); background: transparent; border: 0; padding: 0; font-family: var(--font-display); font-size: var(--type-eyebrow); letter-spacing: var(--tracking-eyebrow); }
-.hero-name, .section-title, .library-heading h3, .modal-title { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; }
-.hero-name { --lh: .74; max-width: var(--hero-content-max-width); margin: 0; font-size: clamp(5rem, 13vw, 11.5rem); letter-spacing: -.055em; line-height: var(--lh); }
+/* The line under the hero name: what Aloe does, in plain words at the lead's size. */
+.hero-badge { display: block; margin-top: var(--rhythm-heading); color: var(--ink-soft); background: transparent; border: 0; padding: 0; font-size: var(--type-lead); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.hero-name, .section-title, .library-heading h3, .modal-title { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; }
+.hero-name { --lh: var(--leading-display); max-width: var(--hero-content-max-width); margin: 0; font-size: clamp(4.5rem, 11.5vw, 10.25rem); letter-spacing: var(--tracking-display); line-height: var(--lh); }
 .hero-tagline { max-width: 35rem; margin: var(--rhythm-heading) 0 0; color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.2rem); }
 .social-links { justify-content: flex-start; margin: var(--rhythm-block) 0; }
-.social-links a, .resume-icon-unavailable { background: var(--glass-surface); }
-.hero-buttons { justify-content: flex-start; }
-.secondary-btn { background: var(--glass-surface); }
-.section { transition-duration: .42s; }
-.glass-panel { background: rgba(17,17,17,.92); border-color: var(--line); }
+.social-links a, .resume-icon-unavailable { background: var(--surface); }
+.hero-buttons { justify-content: flex-start; margin-top: var(--rhythm-block); }
+.secondary-btn { background: var(--surface); }
+.panel { background: var(--surface); border-color: var(--line); }
 .about-highlight h3, .skill-group-title, .project-title { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: var(--tracking-title); }
 .projects-grid { border: 0; }
-.project-card { background: var(--glass-surface); border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s ease, background .2s ease; }
+.project-card { background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s ease, background .2s ease; }
 @media (hover: hover) {
-    .project-card:hover { border-color: var(--blue); box-shadow: none; --card-lift: var(--lift-card); }
-    .project-card:hover .project-image { transform: scale(1.035); }
+    .project-card:hover { border-color: var(--line-strong); }
     .project-card:hover .project-image.is-motion-active { object-fit: contain; transform: none; background: transparent; }
     /* A featured card's animation is its cover, so it keeps filling the frame. */
-    .project-card:hover .project-image.is-motion-active.is-motion-autoplay { object-fit: cover; transform: scale(1.035); }
+    .project-card:hover .project-image.is-motion-active.is-motion-autoplay { object-fit: cover; }
 }
 /* 14px, not 12.5: the condensed face is the hardest one on the page to read
    small, and this is the one place it sat below its floor. */
-.project-category-badge { top: auto; border: 0; background: var(--blue); color: #080808; font-family: var(--font-display); font-size: .875rem; letter-spacing: .08em; }
-.project-title { --lh: .94; font-size: clamp(1.85rem, 2.25vw, 2.15rem); line-height: var(--lh); }
+.project-category-badge { top: auto; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: var(--type-label); }
+.project-title { --lh: var(--leading-display); font-size: clamp(1.85rem, 2.25vw, 2.15rem); line-height: var(--lh); }
 .project-action-links { border-color: var(--line); }
 @media (hover: hover) {
-    .link-btn:hover { background: var(--blue); border-color: var(--blue); color: #080808; --control-lift: var(--lift-control); }
+    .link-btn:hover { background: var(--surface-hover); border-color: var(--line-strong); }
 }
-.project-library { border-top: 1px solid var(--blue); }
+.project-library { border-top: 1px solid var(--line); }
 .collection-toggle > .collection-index,
 .collection-toggle > .collection-copy { transition: transform .2s var(--ease); }
-@media (hover: hover) {
-    .collection-toggle:hover > .collection-index,
-    .collection-toggle:hover > .collection-copy { transform: translateX(var(--space-3)); }
-}
 .modal-card { border: 1px solid rgba(244,244,241,.2); box-shadow: none; }
-footer { background: transparent; }
 #about, #contact { background: transparent; border: 0; }
 #contact .contact-desc { margin-top: var(--rhythm-heading); }
 /* The heading above is centred, so its three buttons stand under it at a
    button's width instead of stretching to the page's edges. */
 #contact > .contact-links { max-width: 48rem; margin-inline: auto; }
-/* Class-strength, not an ID, so a lit glass button (Glass surfaces) can still
-   turn it blue under the cursor. */
+/* Class-strength, not an ID, so the hover rule in Surfaces can still reach it. */
 .contact-links > .resume-unavailable {
-    background: var(--glass-surface);
+    background: var(--surface);
     border-color: var(--line);
     color: var(--ink);
     opacity: 1;
 }
-.about-highlight:focus-within, .skill-group:focus-within { border-color: var(--blue); }
 @media (prefers-reduced-motion: reduce) {
     .cursor-spark, .cursor-ripple { display: none; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -722,8 +681,8 @@ footer { background: transparent; }
     .hero-section { padding: calc(var(--nav-bar-height) + var(--safe-area-top) + var(--space-7)) var(--page-inline-end) 0 var(--page-inline-start); }
     .hero-name {
         max-width: 100%;
-        font-size: clamp(2.9rem, 15.5vw, 5rem);
-        letter-spacing: -.06em;
+        font-size: clamp(2.4rem, 14vw, 5rem);
+        letter-spacing: var(--tracking-display);
         overflow-wrap: normal;
         word-break: normal;
     }
@@ -732,49 +691,76 @@ footer { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .section { opacity: 1; transform: none; transition: none; }
+    /* A crossfade: the sheet stands in place and only the dark fades. */
+    .modal-overlay > .modal-card { transform: none; transition: none; }
+    .modal-overlay { transition-duration: .2s !important; }
 }
 
-/* Both hero buttons are the same control. "Explore Projects" used to be blue
-   from the start and "Get in Touch" only on hover, which read as one real
-   action and one afterthought -- they are two ways into the same page. Blue is
-   the answer to a cursor everywhere else on the site (the nav, the contact
-   row, the carousel arrows, the social icons), so it is the answer here too:
-   both light the way every glass button does (Glass surfaces, below). */
+/* Both hero buttons are the same control: two ways into the same page. */
 .hero-buttons > .hero-action {
-    background: var(--glass-surface);
+    background: var(--surface);
     border-color: var(--line);
     color: var(--ink);
 }
 
+/* "Explore Projects" calls for a press until it gets one or Projects is reached
+   (portfolio.js sets html[data-explored]): every few seconds its edge lights and a
+   band of light passes across it. Opacity and transform only; no colour, no glow. */
+html:not([data-explored]) #hero-actions > a[href="#projects"] { position: relative; overflow: hidden; }
+/* The button itself swells a little with each beat, in time with its edge. `scale`, not
+   `transform`, so a press's own transform still works on top of it. */
 @media (prefers-reduced-motion: no-preference) {
-    /* It flashes every few seconds until it is pressed or Projects comes into view
-       (portfolio.js sets html[data-explored]). */
     html:not([data-explored]) #hero-actions > a[href="#projects"] {
-        animation: explore-projects-pulse 3.2s ease-in-out .65s infinite;
-    }
-    @keyframes explore-projects-pulse {
-        0%, 32%, 100% { scale: 1; filter: none; }
-        8%, 20% { scale: 1.045; filter: brightness(1.7) drop-shadow(0 0 14px rgba(168, 208, 255, .85)); }
-        14% { scale: 1.02; filter: brightness(1.15) drop-shadow(0 0 5px rgba(168, 208, 255, .35)); }
+        animation: explore-beat 4s cubic-bezier(.4, 0, .2, 1) 1s infinite;
     }
 }
-/* With reduced motion it does not move: one slow, soft glow every five seconds. The
-   !important answers the rule above that ends every animation at once. */
+@keyframes explore-beat {
+    0%, 30%, 100% { scale: 1; }
+    12% { scale: 1.06; }
+    20% { scale: .99; }
+}
+html:not([data-explored]) #hero-actions > a[href="#projects"]::before,
+html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+}
+html:not([data-explored]) #hero-actions > a[href="#projects"]::before {
+    /* Inside the button's own edge: its overflow, which holds the band in, would clip it outside. */
+    inset: 0;
+    border: 1px solid var(--ink);
+    border-radius: inherit;
+    animation: explore-edge 4s ease-in-out 1s infinite;
+}
+html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(247, 244, 237, .16), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+    animation: explore-sweep 4s cubic-bezier(.4, 0, .2, 1) 1s infinite;
+}
+@keyframes explore-edge {
+    0%, 45%, 100% { opacity: 0; }
+    15% { opacity: .7; }
+}
+@keyframes explore-sweep {
+    0% { opacity: 1; transform: translateX(-120%) skewX(-20deg); }
+    30%, 100% { opacity: 1; transform: translateX(320%) skewX(-20deg); }
+}
+/* Reduced motion: the edge still lights, slowly; nothing moves. The !important answers
+   the rule that ends every animation at once there. */
 @media (prefers-reduced-motion: reduce) {
-    html:not([data-explored]) #hero-actions > a[href="#projects"] {
-        animation: explore-projects-glow 5s ease-in-out .65s infinite;
+    html:not([data-explored]) #hero-actions > a[href="#projects"]::after { display: none; }
+    html:not([data-explored]) #hero-actions > a[href="#projects"]::before {
         animation-duration: 5s !important;
         animation-iteration-count: infinite !important;
     }
-    @keyframes explore-projects-glow {
-        0%, 40%, 100% { filter: none; }
-        20% { filter: brightness(1.3) drop-shadow(0 0 8px rgba(168, 208, 255, .5)); }
-    }
 }
 
+
 /* The About and Skills rows draw nothing of their own: the cards in them
-   are the glass, and they stand on the page grid (below). */
+   are the surfaces, and they stand on the page grid (below). */
 .about-highlights,
 .skills-categories {
     border: 0;
@@ -786,7 +772,7 @@ footer { background: transparent; }
     width: 100%;
     height: auto;
     padding: var(--pad-card);
-    background: var(--glass-surface);
+    background: var(--surface);
     border: 1px solid var(--line);
     transition:
         transform .2s var(--ease),
@@ -798,454 +784,48 @@ footer { background: transparent; }
 .skill-group + .skill-group {
     margin-left: 0;
 }
-/* A card answers the cursor at its rim alone (see Glass surfaces): the glass
-   keeps its tint, and Low FX no longer leaves a blue slab under its foot --
-   with both, the whole card went blue at once. */
+/* A card answers the cursor at its border alone (see Surfaces). */
 @media (hover: hover) {
     .about-highlight:hover,
     .skill-group:hover {
         z-index: 2;
-        background: var(--glass-surface);
+        background: var(--surface);
         --card-lift: var(--lift-card);
     }
 }
 
-/* --------------------------------------------------------------------------
-   Glass surfaces
-
-   The project, About and Skills cards, the hero, social and contact buttons
-   and the carousel arrows are all the navigation's glass, down to the last
-   layer: the same faint surface grey (--glass-surface, at the top of this
-   file) that the sky shows through, the same frost over it, the same light on
-   its face (--glass-sheen), the same rim (--glass-edge, --glass-edge-lights)
-   and the same bend at that rim. One sheet of glass, cut to different shapes.
-   Anything a card keeps to itself -- a denser tint, a brighter outline, a
-   shallower bend -- reads as a second material rather than the same glass in
-   another shape, and each of those was a card's own until now.
-
-   What the bar still keeps for itself is the shadow it throws: it floats over
-   the page, and the cards lie in it.
-
-   The denser sheet is still there (--glass-surface-dense) for the open
-   navigation menu, which lies over the hero's lettering.
-
-   In High FX, Chromium also bends what shows through at the edges: glass.js
-   builds each surface a displacement filter to its size, and the bend keeps
-   up while the surface moves -- turning on the ring, leaning toward the
-   cursor, sliding along a row. Safari and Firefox cannot run that filter on a
-   live backdrop, so there the glass only frosts. Below High FX the cards and
-   buttons neither frost nor bend (Clear glass, below). */
-html[data-glass] :is(.about-highlight, .skill-group, .project-card,
-    .hero-buttons > .btn,
-    .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-}
-/* The frost goes on first and the bend after it, so the rim magnifies the
-   frosted sky rather than smearing a sharp one. A surface frosts without
-   bending until glass.js has hung its filter on it. */
-html[data-glass="refract"] :is(.about-highlight, .skill-group, .project-card,
-    .hero-buttons > .btn,
-    .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    backdrop-filter: blur(var(--glass-blur)) var(--glass-filter,) saturate(1.4) brightness(var(--glass-brightness));
-}
-/* Glass nobody is looking at. A sheet costs the browser a copy of everything
-   behind it, filtered again every time the sky moves -- which is every frame
-   -- whether or not it is on screen, and with every collection open this page
-   carries ninety of them for the two dozen a reader can see. glass.js marks
-   the ones scrolled away and they cost nothing until they come back, far
-   enough ahead of the edge of the screen that none is ever seen arriving.
-   It marks two more the same way: the cards a ring has turned round the
-   back, and every sheet under an open project, whose overlay leaves a
-   twentieth of it to see. The frost goes with the bend, so this is a
-   saving in all three modes. */
-html[data-glass] .glass-offscreen {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-}
-
-/* The light on the face of the glass, as the bar catches it. It goes on as
-   background layers over the tint, which is the one place the surfaces can
-   take it: their glass is drawn by the element itself, where the bar's is
-   drawn by a pseudo-element of its own. */
-html :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
-    .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    background-image: var(--glass-sheen);
-}
-
-/* Every sheet of glass wears the navigation's rim in place of a border. It is
-   drawn the way navbar.css draws the bar's -- a masked gradient ring, so it
-   can catch the light along its length -- and over everything on the
-   surface: a card's picture, its spotlight, a press ripple. With the border
-   gone, the glass runs right out to the edge beneath it. */
-html :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
-    .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    border-width: 0;
-}
+/* ---- Surfaces -------------------------------------------------------------
+   Flat at every level: a solid near-black fill (--surface), a 1px hairline (--line)
+   and the one corner. Under the cursor the hairline brightens and a control's fill
+   lifts a step; a press darkens it at once; focus is the one purple (--accent).
+   Nothing shows through, nothing is blurred, and nothing throws a shadow. */
 :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
     .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    padding: var(--glass-edge-width, 1px);
-    border-radius: inherit;
-    background: var(--glass-edge-paint, var(--glass-edge), linear-gradient(var(--glass-edge-ring), var(--glass-edge-ring)));
-    mix-blend-mode: var(--glass-edge-blend, normal);
-    /* The bar's two inner hairlines ride along with the ring. A card's blue is
-       a shadow laid over the rim rather than a gradient in its place: a
-       shadow's colour can fade in, where a gradient can only swap, so the
-       blue leads the list and the hairlines follow it through every state. */
-    box-shadow: inset 0 0 0 1px rgba(123, 168, 216, 0), var(--glass-edge-lights);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-    transition: box-shadow .2s ease;
-}
-
-/* A card answers the cursor at its rim alone: the rim turns blue and the
-   glass inside stays as it is. Only where there is a cursor -- a phone keeps
-   the last thing it touched hovered, and would leave that card outlined. */
-@media (hover: hover) {
-    :is(.about-highlight, .skill-group, .project-card):hover::before {
-        box-shadow: inset 0 0 0 1px var(--blue), var(--glass-edge-lights);
-    }
-}
-:is(.about-highlight, .skill-group, .project-card):focus-visible::before,
-:is(.about-highlight, .skill-group):focus-within::before {
-    box-shadow: inset 0 0 0 1px var(--blue), var(--glass-edge-lights);
-}
-
-/* A button fills with blue glass instead (--glass-lit). In High FX that is
-   the site's blue half see-through, so the sky still shows through it -- all
-   but solid, it read as a flat blue shape laid over the glass -- and the label
-   stays light, as it is on the glass. Low FX shares the transparent blue but
-   keeps its highlight still. Either way the rim catches light round the
-   edge. The fill is a layer of its own, under the label, so it can fade in,
-   which a gradient cannot. On a phone, which keeps the last button it touched
-   hovered, the blue shows only while a finger is on the button. */
-:root { --glass-lit-ink: var(--ink); }
-html[data-effects="none"] {
-    --glass-lit-glow: 0 10px 26px -8px rgba(123, 168, 216, .55);
+    .contact-links > .btn, .carousel-arrow, .icon-control) {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: none;
 }
 :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
     .contact-links > .btn, .carousel-arrow, .icon-control) {
-    transition: transform .25s var(--ease), color .25s ease, box-shadow .25s ease;
+    transition: transform .1s ease-out, background-color .15s ease-out, border-color .15s ease-out;
 }
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: var(--glass-lit);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .25s ease;
-}
-@media (hover: hover) {
-    :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-        .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):hover {
-        color: var(--glass-lit-ink);
-        box-shadow: var(--glass-lit-glow);
-    }
-    :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-        .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):hover::after {
-        opacity: 1;
-    }
-    /* A press gives way to the hover's lift, so it still reads as pushed in. */
-    :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-        .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled, .is-pressed):hover {
-        --control-lift: var(--lift-control);
-    }
-}
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):is(:focus-visible, :active, .is-pressed) {
-    color: var(--glass-lit-ink);
-    box-shadow: var(--glass-lit-glow);
-}
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):is(:focus-visible, :active, .is-pressed)::after {
-    opacity: 1;
-}
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control).is-pressed::after {
-    transition-duration: .09s;
-}
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled, .is-pressed):focus-visible {
-    --control-lift: var(--lift-control);
-}
-/* In High FX a glass button leans toward the cursor the way the cards do
-   (setupPointerReactiveSurfaces), and once it is lit, the light on it slides
-   across to meet the cursor. How far a lean shows depends on the depth it is
-   drawn over as much as on its angle, so each shape takes its own. A round
-   button, a few dozen pixels across, leans over a short one, or its edges
-   would move less than a pixel and the lean would go unseen. A pill leans
-   over one in proportion to its own width, so the Contact buttons, twice as
-   wide as the hero's, turn just as gently: at one fixed depth, their end
-   nearest the cursor swung two dozen pixels out past the button. */
-:is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled).is-tilting {
-    transform:
-        perspective(var(--lean-depth, 18rem))
-        rotateX(var(--card-tilt-x, 0deg))
-        rotateY(var(--card-tilt-y, 0deg))
-        translateY(var(--control-lift, 0px))
-        scale(var(--control-press, 1));
-}
-:is(.social-links > a, .social-links > .resume-icon-unavailable, .carousel-arrow, .icon-control) {
-    --lean-depth: 5rem;
-}
-:is(.hero-buttons > .btn, .contact-links > .btn) {
-    --lean-depth: calc(var(--lean-width, 12rem) * 3);
-}
-html:is([data-effects="medium"], [data-effects="high"]) :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    --glass-lit: radial-gradient(120% 90% at var(--card-glow-x, 30%) 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), var(--glass-lit-body);
-}
-
-/* Every level fills a lit button with the same blue. Below High FX the only
-   frost is the bar's (navbar.css), and it brightens what shows through it a
-   touch; High FX sets a frost of its own (Clear glass, below). Low FX keeps
-   the static rim and sheen, without refraction or pointer-driven
-   reflections. */
-html[data-effects] {
-    --glass-brightness: 1.06;
-    --glass-lit-body: rgba(91, 157, 226, .42);
-}
-/* High FX blends the existing masked rim with the actual filtered backdrop.
-   Highlights inherit its colour and brighten with passing content instead
-   of painting an opaque white outline. No second backdrop filter, pixel
-   readback, or animation loop is needed. */
-html:is([data-effects="medium"], [data-effects="high"]) {
-    --glass-edge-blend: overlay;
-    --glass-edge-width: 1.5px;
-    --glass-edge-ring: rgba(225, 237, 255, .12);
-    --glass-edge: linear-gradient(135deg,
-        rgba(255, 255, 255, .76),
-        rgba(255, 255, 255, .24) 16%,
-        rgba(255, 255, 255, .035) 38%,
-        rgba(255, 255, 255, .025) 55%,
-        rgba(181, 215, 255, .32) 78%,
-        rgba(255, 255, 255, .62));
-    --glass-edge-lights:
-        inset 0 1px 1px rgba(255, 255, 255, .28),
-        inset 0 -1px 1px rgba(208, 231, 255, .16);
-    --glass-volume:
-        inset 2px 3px 7px rgba(255, 255, 255, .12),
-        inset -2px -3px 7px rgba(183, 216, 255, .09);
-    --glass-shadow: var(--glass-volume), 0 8px 24px rgba(0, 0, 0, .20);
-    --glass-lit-glow: var(--glass-volume), 0 10px 26px -8px rgba(123, 168, 216, .45);
-}
-/* Interaction always wins over the backdrop-dependent edge, so blue stays
-   blue even over a bright photograph. Apply the same cue to every control. */
 @media (hover: hover) {
     :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
         .social-links > a, .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):hover {
-        --glass-edge-paint: var(--blue);
-        --glass-edge-blend: normal;
+        border-color: var(--line-strong);
+    }
+    :is(.hero-buttons > .btn, .social-links > a, .contact-links > .btn,
+        .carousel-arrow, .icon-control):not(:disabled):hover {
+        background-color: var(--surface-hover);
     }
 }
-:is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
-    .social-links > a, .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):is(:focus-visible, :active, .is-pressed),
-:is(.about-highlight, .skill-group):focus-within {
-    --glass-edge-paint: var(--blue);
-    --glass-edge-blend: normal;
+:is(.hero-buttons > .btn, .social-links > a, .contact-links > .btn,
+    .carousel-arrow, .icon-control):not(:disabled):is(:active, .is-pressed) {
+    background-color: var(--surface-press);
+    transition-duration: 0s;
 }
-html:is([data-effects="medium"], [data-effects="high"]) :is(.about-highlight, .skill-group, .project-card,
-    .hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    box-shadow: var(--glass-shadow);
-}
-html:is([data-effects="medium"], [data-effects="high"]) .project-carousel .project-card.is-carousel-active {
-    box-shadow: var(--glass-volume), 0 22px 52px rgba(0, 0, 0, .34);
-}
-/* Preserve the blue hover/focus response while keeping the curved face. */
-@media (hover: hover) {
-    html:is([data-effects="medium"], [data-effects="high"]) :is(.hero-buttons > .btn, .social-links > a,
-        .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):hover {
-        box-shadow: var(--glass-lit-glow);
-    }
-}
-html:is([data-effects="medium"], [data-effects="high"]) :is(.hero-buttons > .btn, .social-links > a,
-    .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):is(:focus-visible, :active, .is-pressed) {
-    box-shadow: var(--glass-lit-glow);
-}
-/* The hero ends on its buttons, right at the edge its overflow clips to, so a
-   lit button's glow and a leaning button's foot were cut off along it. Room
-   below them, taken straight back out of the margin: nothing moves. */
-.hero-section {
-    padding-bottom: var(--rhythm-block);
-    margin-bottom: calc(-1 * var(--rhythm-block));
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    html[data-effects] {
-        --glass-edge-blend: normal;
-        --glass-volume: inset 0 0 0 0 transparent;
-        --glass-shadow: none;
-    }
-    /* Solid, so there is nothing behind them to frost. */
-    html[data-glass] :is(.about-highlight, .skill-group, .project-card,
-        .hero-buttons > .btn,
-        .social-links > a, .social-links > .resume-icon-unavailable,
-        .contact-links > .btn, .carousel-arrow, .icon-control) {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-    }
-}
-/* Low FX frosts nothing. Each sheet of frost is a blur the browser works out
-   again for every frame anything behind it moves -- every frame of a scroll,
-   for every card on the screen -- and on a computer drawing without graphics
-   acceleration that was a scroll dropping one frame in twelve and the cursor
-   crossing the cards one in three. The glass is clear instead (Clear glass,
-   below): nothing behind it is blurred, and the rim and the light on its
-   face say glass. */
-html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) :is(.about-highlight, .skill-group, .project-card,
-    .hero-buttons > .btn,
-    .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-/* Medium FX frosts nothing either: its glass is clear (Clear glass, below),
-   painted rather than worked out from what lies behind it. The frost and
-   the bend were nearly all of what Medium cost: every card re-blurring and
-   re-bending what lay behind it on every frame of a scroll, of a lean or of
-   a ring turning, which dropped a fifth of a scroll's frames on this laptop
-   and two in three of a hover's on a computer drawing without graphics
-   acceleration. The bar's rim keeps its light, but laid on plainly rather
-   than blended into the backdrop: a blend mode is another surface for the
-   browser to composite, and over a dark sky the blend only ever brightened
-   it this much. The cards' rims are hairlines (below). */
-html[data-effects="medium"] {
-    --glass-edge-blend: normal;
-    --glass-edge-ring: rgba(225, 237, 255, .05);
-    --glass-edge: linear-gradient(135deg,
-        rgba(255, 255, 255, .26),
-        rgba(255, 255, 255, .08) 16%,
-        rgba(255, 255, 255, .012) 38%,
-        rgba(255, 255, 255, .008) 55%,
-        rgba(181, 215, 255, .11) 78%,
-        rgba(255, 255, 255, .21));
-}
-/* Below High FX the rim is drawn as hairlines rather than cut out of a
-   gradient. The cut-out is a mask, and a masked layer is among the slowest
-   things the browser paints: every card brought one, painted again each
-   time a section scrolled into view, and taking the rims away halved the
-   page's main-thread time through a scroll in Low FX (cycle 22). Hard-edged
-   inner shadows paint the same light -- brightest along the top and left,
-   faint along the foot and right, a faint ring all round -- with no mask
-   and no blur. Hover, focus and a press still turn the ring blue: it is
-   whatever --glass-edge-paint says, transparent at rest. */
-html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) :is(.about-highlight, .skill-group, .project-card,
-    .hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control)::before {
-    padding: 0;
-    background: none;
-    mix-blend-mode: normal;
-    -webkit-mask: none;
-    mask: none;
-    box-shadow: inset 0 0 0 1px var(--glass-edge-paint, rgba(123, 168, 216, 0)), var(--glass-edge-lights);
-}
-/* ---- Clear glass --------------------------------------------------------
-   Every level wears the glass at its clearest, the way Apple's Liquid Glass
-   looks with its Clear setting: the sheet itself all but invisible, so what
-   lies behind shows straight through, and the glass told by its edges -- a
-   bright specular line where the light catches the top and left, a fainter
-   one where it comes back off the foot and right, a soft glow just inside
-   the rim that gives the sheet its thickness, and a band of light down
-   from the top of its face. High FX still frosts what is behind, now only
-   lightly, and still bends it at the rim; Low and Medium paint all of this
-   and work nothing out, so they cost what they did. */
-html[data-effects] {
-    --glass-surface: rgba(255, 255, 255, .025);
-    /* The light the glass catches on its face: a glow inside its top and
-       foot, and over it a glint the bar carries under the cursor (glass.js)
-       and the rest of the glass holds where the bar rests it. The glow and
-       the glint are measured in rem rather than as a share of the surface,
-       so a card four hundred pixels tall catches the same light as a bar
-       fifty-six pixels tall rather than a proportionally deeper one. The
-       glow is part of the face, not of the rim: the rim changes colour under
-       the cursor, and a soft shadow in it was painted again on every frame
-       of that fade. */
-    --glass-sheen:
-        radial-gradient(12rem 2.5rem at var(--glass-glint, 24%) 0%, rgba(255, 255, 255, .14), transparent 72%),
-        linear-gradient(180deg, rgba(255, 255, 255, .055), transparent .75rem, transparent calc(100% - .75rem), rgba(255, 255, 255, .03)),
-        linear-gradient(160deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .02) 24%, transparent 46%, transparent 72%, rgba(255, 255, 255, .035));
-}
-/* glass.js writes the glint on the bar, but a var() in a custom property is
-   settled where the property is declared, and on html there is no glint to
-   read: the bar's face stood still at 24%. The face is declared again on the
-   bar's own glass, which reads the glint where glass.js puts it. Only there:
-   the toggle in the bar, like every other sheet, keeps the glint where the
-   bar rests it. */
-html[data-effects] .navbar .nav-content::before {
-    --glass-sheen:
-        radial-gradient(12rem 2.5rem at var(--glass-glint, 24%) 0%, rgba(255, 255, 255, .14), transparent 72%),
-        linear-gradient(180deg, rgba(255, 255, 255, .055), transparent .75rem, transparent calc(100% - .75rem), rgba(255, 255, 255, .03)),
-        linear-gradient(160deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .02) 24%, transparent 46%, transparent 72%, rgba(255, 255, 255, .035));
-}
-html[data-effects="high"] {
-    /* A breath of shade under the frost, so grey text over the brightest
-       cluster the sky drifts behind a card still reads. */
-    --glass-surface: rgba(8, 10, 14, .1);
-    --glass-blur: 1.5px;
-    --glass-brightness: .97;
-}
-/* Two thicknesses of the one glass at High. The cards that carry writing and
-   pictures are cloudier, so what is on them reads over any part of the sky;
-   the bar and the buttons stay clear, so the prism bend at their rims
-   (glass.js) has something sharp behind it to split. The frost goes on before
-   the bend, and a heavy frost leaves the bend nothing to show. */
-html[data-effects="high"] :is(.about-highlight, .skill-group, .project-card) {
-    --glass-blur: 12px;
-    --glass-surface: rgba(8, 10, 14, .42);
-}
-html[data-effects="high"][data-ego] :is(.about-highlight, .skill-group, .project-card) {
-    --glass-blur: 14px;
-    --glass-surface: rgba(12, 7, 26, .68);
-    --y2k-pane: rgba(12, 7, 26, .68);
-}
-html[data-effects="high"] :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    --glass-blur: 3px;
-}
-html[data-effects="high"][data-ego] :is(.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable,
-    .contact-links > .btn, .carousel-arrow, .icon-control) {
-    --glass-surface: rgba(12, 7, 26, .34);
-    --y2k-pane: rgba(12, 7, 26, .34);
-}
-/* Increase Contrast keeps the glass (only Reduce Transparency makes it
-   solid) but thickens what lies under the writing. */
-@media (prefers-contrast: more) {
-    html[data-effects][data-glass][data-glass] :is(.about-highlight, .skill-group, .project-card) { --glass-surface: rgba(10, 8, 20, .86); --y2k-pane: rgba(10, 8, 20, .86); }
-}
-html:is([data-effects="none"], [data-effects="medium"], [data-effects-renderer="software"]) {
-    --glass-edge-lights:
-        inset 1px 1px 0 rgba(255, 255, 255, .36),
-        inset -1px -1px 0 rgba(255, 255, 255, .15),
-        inset 0 0 0 1px rgba(255, 255, 255, .07);
-}
-/* Still solid for anyone who asks for less transparency or more contrast,
-   whichever level they are on. Nothing is showing through, so there is no
-   light on the face to catch: the bar drops its own here too (navbar.css).
-   The rim stays, as the bar's does -- it is the edge of the panel now, not a
-   reflection off it. */
-@media (prefers-reduced-transparency: reduce) {
-    html[data-effects] { --glass-surface: var(--surface); --glass-sheen: none; }
-    html[data-effects] .navbar .nav-content::before { --glass-sheen: none; }
-}
+:is(.about-highlight, .skill-group):focus-within { border-color: var(--accent); }
 
 .collection-toggle { border-radius: var(--radius-control); }
 
@@ -1345,12 +925,7 @@ main > #contact { padding-bottom: var(--rhythm-section); }
         scale(var(--card-press, 1));
     transform-origin: center center;
     transform-style: preserve-3d;
-    transition: border-color .3s ease, box-shadow .3s ease, opacity .15s linear, var(--card-answer-transition);
-}
-/* The card a carousel is showing stands forward on a deeper shadow. Its rim
-   stays the glass's own until the cursor reaches it, like every other. */
-.project-carousel .project-card.is-carousel-active {
-    box-shadow: 0 22px 52px rgba(0,0,0,.34);
+    transition: border-color .3s ease, opacity .15s linear, var(--card-answer-transition);
 }
 /* A carousel only hands over the picture it is showing. A press on a card to
    either side of the centre is the start of a swipe, but the browser read it
@@ -1403,10 +978,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
         rotateX(var(--card-tilt-x, 0deg))
         rotateY(var(--card-tilt-y, 0deg))
         scale(calc(var(--carousel-ring-scale, 1) * var(--card-press, 1)));
-    transition: border-color .3s ease, box-shadow .3s ease, var(--card-answer-transition);
-}
-html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel .project-card.is-carousel-active {
-    box-shadow: 0 26px 64px rgba(0,0,0,.42);
+    transition: border-color .3s ease, var(--card-answer-transition);
 }
 html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel .project-info {
     padding: var(--pad-card);
@@ -1420,15 +992,13 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     cursor: grab;
 }
 .carousel-controls .carousel-arrow {
-    border-radius: 999px;
+    border-radius: var(--radius-control);
 }
-/* A spent arrow keeps its round fill, only dimmed, so the pair still reads as
+/* A spent arrow keeps its fill, only dimmed, so the pair still reads as
    a pair at either end of the row. */
 .carousel-controls .carousel-arrow:disabled {
     opacity: .38;
     color: var(--muted);
-    /* The tint only: as a shorthand this put out the light on the arrow's
-       face (--glass-sheen, Glass surfaces) along with everything else. */
     background-color: var(--arrow-fill);
     cursor: not-allowed;
     transform: none;
@@ -1451,7 +1021,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .carousel-controls > div {
     margin-left: auto;
 }
-/* An open collection's arrows sat right on the blue rule under its row,
+/* An open collection's arrows sat right on the rule under its row,
    touching it. They stand a block's gap clear of it, in both modes and at
    every width. */
 .collection-content > .carousel-controls {
@@ -1473,7 +1043,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     height: .625rem;
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--indicator-color) 68%, var(--bg));
-    border-radius: 50%;
+    border-radius: 0;
     /* Keep the ring legible when a bright star passes behind it. */
     background: var(--bg);
     box-shadow: 0 0 0 2px var(--bg);
@@ -1493,16 +1063,13 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     .carousel-indicators { --indicator-gap: var(--space-4); gap: var(--indicator-gap); min-height: var(--space-7); }
     .carousel-indicator::before { inset-block: -.75rem; }
 }
-@media (hover: hover) {
-    .carousel-indicator:hover { transform: scale(1.15); }
-}
 .carousel-indicator:focus-visible {
     transform: scale(1.15);
 }
 .carousel-indicator.is-active {
     border-color: var(--indicator-color);
     background: var(--indicator-color);
-    box-shadow: 0 0 0 2px var(--bg), 0 0 12px color-mix(in srgb, var(--indicator-color) 40%, transparent);
+    box-shadow: 0 0 0 2px var(--bg);
 }
 @media (forced-colors: active) {
     .carousel-indicator.is-active { background: Highlight; }
@@ -1522,7 +1089,7 @@ html[data-effects="none"] .featured-project-carousel .project-card {
    job by far in Low (cycle 37). Three steps instead of eighteen. That shadow only
    ever moves a pixel by 8/255, so each step is under 3/255, and nobody can tell. */
 html[data-effects="none"] .project-carousel .project-card {
-    transition: border-color .3s ease, box-shadow .3s steps(3), opacity .15s linear, var(--card-answer-transition);
+    transition: border-color .3s ease, opacity .15s linear, var(--card-answer-transition);
 }
 /* A ring that lies flat places nothing (updateCardDepth), and whatever a level
    above left on its cards is not for here: every card answers the pointer, and
@@ -1594,275 +1161,22 @@ html:is([data-effects="medium"], [data-effects="high"]) .project-carousel.is-dra
 }
 
 /* ---- The backdrop ----------------------------------------------------------
-   Every level lays down a still sky (setupStillSky, portfolio.js) on one fixed
-   layer painted once: a scroll moves the page over it and never paints it
-   again. portfolio.js sets data-look on it to the level. Medium and High draw
-   the living sky over it (.cosmos, cosmos.js). The cursor's dot and sparks
-   belong to High. */
-/* Deep space, for the moment before the galaxy's picture arrives. */
+   One fixed layer under the page; Medium's and High's eyes put their canvas after it
+   (iris.js, ego.js). The cursor's dot and sparks belong to High. */
+/* Near black, for the moment before the eye arrives. */
 .background-grid[data-look] {
     display: block;
-    background: radial-gradient(ellipse 75% 65% at 76% 50%, #08080c, #030305 45%, #000000);
+    background: var(--bg);
     opacity: 1;
 }
 html:is([data-effects="none"], [data-effects="medium"]) :is(.cursor-dot, .cursor-spark, .cursor-ripple) {
     display: none !important;
 }
-/* The still sky: deep space, nebulae, a band of stars and thousands more,
-   drawn once by setupStillSky (portfolio.js) and handed over as --still-sky.
-   It is part of the layer's one painting, so a scroll moves the page over it
-   without drawing it again. It fades in once the picture is ready (data-sky);
-   a new picture taking the place of another -- a change of level, or of the
-   window's shape -- fades in over it, the old one held on ::after as it goes. */
-.background-grid::before,
-.background-grid::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--still-sky, none) center / cover no-repeat;
-    opacity: 0;
-    transition: opacity .6s ease;
-}
-.background-grid::after {
-    background-image: var(--still-sky-old, none);
-    transition: none;
-}
-/* Up, the sky stands at --sky-shown: all of it, or a little dimmer at Low
-   (below). The picture going in a swap starts from the same, or the sky
-   flashed brighter for a moment every time it was drawn again. */
-.background-grid[data-look][data-sky]::before {
-    opacity: var(--sky-shown, 1);
-}
-.background-grid[data-swap]::after { animation: sky-swap .8s ease both; }
-@keyframes sky-swap { from { opacity: var(--sky-shown, 1); } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-    .background-grid::before { transition-duration: 0s; }
-    .background-grid[data-swap]::after { animation: none; }
-}
 /* High's eye brings a backdrop of its own and wants nothing under it. */
 html[data-effects="high"][data-ego] .background-grid { display: none; }
 
-/* Left alone, the whole backdrop goes to black together: a few seconds after
-   anyone last moved (portfolio.js, IDLE_DARK_MS), and when the tab goes away. Every layer fades on exactly the same curve
-   and the same clock -- one of them lagging behind is what makes the page
-   look like a stack of effects rather than a single view that is settling --
-   and they come back together, a little quicker, when someone moves. */
-html.effects-background-idle :is(.background-grid, .sky-life, .cosmos) {
-    opacity: 0;
-    transition-duration: 1.4s;
-    transition-timing-function: cubic-bezier(.16, .85, .3, 1);
-}
-/* ---- What moves on the still sky (Low FX) ----------------------------------------
-   setupStillSky (portfolio.js) draws the sky once into the layer above; these are the
-   few things on it that move at Low, all of them the compositor's: four stars brighten
-   and fade over half a minute, a step at a time, and a slow shooting star comes by
-   seldom. Medium and High have the living sky over it instead (.cosmos, cosmos.js). */
-.sky-life {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    pointer-events: none;
-}
-.sky-life[hidden],
-html:is([data-iris], [data-ego]) .sky-life { display: none; }
-.sky-nebula-spin,
-.sky-core-glow {
-    position: absolute;
-    left: var(--sky-spot-x, 58%);
-    top: var(--sky-spot-y, 46%);
-    display: none;
-    pointer-events: none;
-    will-change: transform, opacity;
-}
-.sky-core-glow {
-    width: 34vmax;
-    height: 34vmax;
-    margin: -17vmax 0 0 -17vmax;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 198, 138, .24) 0, rgba(168, 128, 255, .14) 36%, transparent 72%);
-}
-.sky-nebula-spin {
-    width: 56vmax;
-    height: 56vmax;
-    margin: -28vmax 0 0 -28vmax;
-    border-radius: 50%;
-    background: conic-gradient(from 0deg, transparent 0 42deg, rgba(155, 185, 255, .09) 78deg, transparent 125deg, transparent 215deg, rgba(210, 170, 255, .09) 256deg, transparent 310deg);
-    -webkit-mask-image: radial-gradient(circle, transparent 8%, #000 28%, transparent 70%);
-    mask-image: radial-gradient(circle, transparent 8%, #000 28%, transparent 70%);
-}
-/* Each planet carries its own light, ring or moon as it moves. The star field is painted once. */
-.sky-planet {
-    display: none;
-    position: absolute;
-    border-radius: 50%;
-    width: 6vmin;
-    height: 6vmin;
-    isolation: isolate;
-    animation: sky-world-drift var(--wander, 32s) ease-in-out var(--phase, -7s) infinite;
-}
-.sky-planet::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--planet-surface, radial-gradient(circle at 20% 26%, #a29a92, #5d5452 18%, #292831 42%, #090a10 74%));
-    box-shadow: inset 1px 1px 1px #b4aaaa66;
-}
-html[data-cosmos-fallback]:is([data-effects="medium"], [data-effects="high"]) .sky-planet { display: block; }
-html[data-effects="medium"] .sky-planet.sky-orb { display: none; }
-.sky-ringed {
-    left: 74%;
-    top: 62%;
-}
-.sky-ringed::after {
-    content: "";
-    position: absolute;
-    inset: 30% -48%;
-    border: .35vmin double #948d84;
-    border-top-color: transparent;
-    border-radius: 50%;
-    transform: rotate(-22deg);
-}
-.sky-mooned {
-    left: 17%;
-    top: 36%;
-    width: 4.8vmin;
-    height: 4.8vmin;
-    --wander: 27s;
-    --phase: -16s;
-    --planet-surface: radial-gradient(circle at 80% 42%, #979fac, #444a57 27%, #13151c 57%, #06070c 82%);
-}
-.sky-moon {
-    position: absolute;
-    left: 38%;
-    top: 38%;
-    width: 24%;
-    height: 24%;
-    border-radius: 50%;
-    background: radial-gradient(circle at 73% 32%, #aaa8a4, #48484a 42%, #14151a 80%);
-    transform: translateX(390%);
-    animation: sky-moon-orbit 20s linear -4s infinite;
-}
-.sky-orb {
-    left: 42%;
-    top: 78%;
-    width: 3.6vmin;
-    height: 3.6vmin;
-    --wander: 15s;
-    --phase: -3s;
-}
-@keyframes sky-world-drift {
-    0%, 100% { transform: translate(70%, -22%); }
-    25% { transform: translate(12%, 48%); }
-    50% { transform: translate(-70%, 22%); }
-    75% { transform: translate(-12%, -48%); }
-}
-@keyframes sky-moon-orbit {
-    0%, 100% { transform: translate(390%, 0) scale(1); z-index: 0; }
-    25% { transform: translate(0, 120%) scale(1.08); z-index: 1; }
-    50% { transform: translate(-390%, 0) scale(1); z-index: 0; }
-    75% { transform: translate(0, -120%) scale(.92); z-index: -1; }
-}
-html[data-effects="medium"][data-cosmos-fallback] .sky-core-glow {
-    display: block;
-    animation: sky-core-pulse 9s ease-in-out infinite;
-}
-html[data-effects="high"][data-cosmos-fallback] .sky-core-glow {
-    display: block;
-    background: radial-gradient(circle, rgba(255, 214, 160, .32) 0, rgba(190, 145, 255, .2) 38%, transparent 74%);
-    animation: sky-core-pulse 6.5s ease-in-out infinite;
-}
-html[data-effects="high"][data-cosmos-fallback] .sky-nebula-spin {
-    display: block;
-    animation: sky-nebula-turn 42s linear infinite;
-}
-.sky-glint {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    width: 1.25rem;
-    height: 1.25rem;
-    margin: -.625rem 0 0 -.625rem;
-    background:
-        radial-gradient(circle, #ffffff 0 7%, rgba(196, 214, 255, .55) 14%, transparent 40%),
-        linear-gradient(transparent 47%, rgba(214, 228, 255, .8) 50%, transparent 53%),
-        linear-gradient(90deg, transparent 47%, rgba(214, 228, 255, .8) 50%, transparent 53%);
-    -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
-    mask-image: radial-gradient(circle, #000 18%, transparent 68%);
-    opacity: .45;
-    transform: scale(.5);
-    will-change: transform, opacity;
-}
-/* At Low, only four, and those slow: up over six seconds in twelve steps, held, and down
-   again the same way. When cosmos.js falls back, Medium gets 8 and High gets 12 smoothly. */
-html[data-effects="medium"][data-cosmos-fallback] .sky-glint:nth-of-type(n + 9) { display: none; }
-html[data-effects="medium"][data-cosmos-fallback] .sky-glint { animation: sky-twinkle calc(var(--slow, 22s) * .78) var(--delay, 0s) infinite ease-in-out; }
-html[data-effects="high"][data-cosmos-fallback] .sky-glint { animation: sky-twinkle calc(var(--slow, 22s) * .56) var(--delay, 0s) infinite ease-in-out; }
-/* Keep CPU compositing available for the page while its sky is moving. */
-html[data-effects-renderer="software"][data-cosmos-fallback] :is(.sky-core-glow, .sky-nebula-spin) {
-    animation: none;
-    will-change: auto;
-}
-html[data-effects-renderer="software"][data-cosmos-fallback] :is(.sky-planet, .sky-moon, .sky-glint) {
-    animation-timing-function: steps(12, end);
-}
-@keyframes sky-twinkle {
-    0%, 50%, 100% { opacity: .18; transform: scale(.45); }
-    68% { opacity: .92; transform: scale(1); }
-    84% { opacity: .42; transform: scale(.64); }
-}
-@keyframes sky-core-pulse {
-    0%, 100% { opacity: .65; transform: scale(.96); }
-    50% { opacity: 1; transform: scale(1.06); }
-}
-@keyframes sky-nebula-turn {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-.sky-shooting {
-    position: absolute;
-    left: calc(var(--from-x, 80vw) - 14rem);
-    top: var(--from-y, 10vh);
-    width: 14rem;
-    height: 2px;
-    margin-top: -1px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(190, 210, 255, .45) 70%, #ffffff);
-    opacity: 0;
-    transform-origin: 100% 50%;
-    transform: rotate(var(--angle, 150deg));
-}
-.sky-shooting.is-shooting { animation: sky-shoot 2.6s cubic-bezier(.25, .1, .4, 1) both; }
-@keyframes sky-shoot {
-    0% { opacity: 0; transform: rotate(var(--angle, 150deg)) translateX(0) scaleX(.2); }
-    15% { opacity: 1; }
-    100% { opacity: 0; transform: rotate(var(--angle, 150deg)) translateX(var(--travel, 30vmax)) scaleX(1); }
-}
-/* Medium's and High's stars move in cosmos.js when WebGL 2 is available. */
-html:is([data-effects="medium"], [data-effects="high"]):not([data-cosmos-fallback]) .sky-life { display: none; }
-.sky-life.is-handling-input *,
-.sky-life.is-resting *,
-html.effects-background-idle .sky-life * { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-    .sky-life * { animation: none !important; }
-    .sky-shooting { display: none; }
-}
-.cosmos {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    transition: opacity .9s cubic-bezier(.16, .85, .3, 1);
-}
-.cosmos[hidden],
-html:is([data-iris], [data-ego]) .cosmos { display: none; }
-/* Between the stars and the eye (portfolio.js, warp): the canvas the burst, the
-   blocks and the light pouring into an eye are drawn on, over the backdrop and under
-   the page, there only while one plays; and at Low, where the old backdrop went. */
+/* The canvas a waking's ripple and the light pouring into an eye are drawn on (fx in
+   portfolio.js), over the backdrop and under the page, there only while one plays. */
 .switch-fx {
     position: fixed;
     inset: 0;
@@ -1870,167 +1184,6 @@ html:is([data-iris], [data-ego]) .cosmos { display: none; }
     width: 100%;
     height: 100%;
     pointer-events: none;
-}
-/* Random world-crack in the background: small hairline fracture that forms progressively;
-   clicking it opens the tear and shuffles between Eye and Space. */
-.vapor-rift {
-    position: fixed;
-    z-index: 0;
-    width: 96px;
-    height: 96px;
-    margin: -48px 0 0 -48px;
-    pointer-events: none;
-    opacity: .88;
-    transform: rotate(var(--crack-angle, -14deg)) scale(calc(var(--crack-flip, 1) * var(--crack-scale, 1)), var(--crack-scale, 1));
-    transition: opacity .45s ease;
-}
-.rift-light {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background: white;
-    pointer-events: none;
-    animation: rift-spread .43s ease-in .24s both;
-}
-.rift-light.is-clearing { animation: rift-clear .22s ease-out forwards; }
-@keyframes rift-spread {
-    from { clip-path: circle(0 at var(--rift-origin)); }
-    to { clip-path: circle(150vmax at var(--rift-origin)); }
-}
-@keyframes rift-clear { to { opacity: 0; } }
-.vapor-rift.is-fading { opacity: 0; }
-.vapor-rift-wave {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 108px;
-    height: 108px;
-    margin: -54px 0 0 -54px;
-    border: 1px solid rgba(214, 198, 255, .2);
-    border-radius: 50%;
-    box-shadow: none;
-    opacity: 0;
-    animation: vapor-rift-pulse 3.4s cubic-bezier(.18, .72, .32, 1) .55s infinite;
-    will-change: transform, opacity;
-}
-.vapor-rift-wave:nth-child(2) {
-    border-color: rgba(157, 204, 255, .2);
-    animation-delay: 2.25s;
-}
-.vapor-crack-void {
-    position: absolute;
-    left: 50%;
-    top: 10px;
-    bottom: 10px;
-    width: 1.4px;
-    margin-left: -.7px;
-    opacity: 0;
-    clip-path: polygon(45% 0%, 62% 14%, 36% 26%, 60% 38%, 34% 50%, 64% 62%, 38% 74%, 60% 88%, 48% 100%, 40% 88%, 54% 74%, 30% 62%, 56% 50%, 30% 38%, 54% 26%, 32% 14%);
-    background: linear-gradient(180deg, rgba(16, 10, 32, .9), #c9b8ff 24%, #ffffff 50%, #9dccff 76%, rgba(16, 10, 32, .9));
-    box-shadow: 0 0 6px rgba(157, 204, 255, .42), 0 0 12px rgba(190, 150, 255, .3);
-    animation: vapor-crack-void-form .7s ease .55s both;
-    transition: width .22s ease, margin-left .22s ease, opacity .22s ease;
-}
-.vapor-crack-svg {
-    position: relative;
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    filter: drop-shadow(0 0 1.5px rgba(190, 150, 255, .45));
-    animation: vapor-crack-flicker 2.4s steps(1, end) 1.1s infinite;
-}
-.vapor-crack-edge,
-.vapor-crack-branch,
-.vapor-crack-seam {
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: bevel;
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-}
-.vapor-crack-edge {
-    stroke-width: .72;
-    opacity: .9;
-    animation: vapor-crack-draw .82s cubic-bezier(.22, .68, .3, 1) forwards;
-}
-.vapor-crack-branch {
-    stroke: rgba(235, 224, 255, .58);
-    stroke-width: .45;
-    animation: vapor-crack-draw .72s cubic-bezier(.22, .68, .3, 1) .36s forwards;
-}
-.vapor-crack-seam {
-    stroke: rgba(255, 255, 255, .88);
-    stroke-width: .55;
-    animation: vapor-crack-draw .82s cubic-bezier(.22, .68, .3, 1) forwards;
-    transition: opacity .15s ease;
-}
-@keyframes vapor-crack-draw {
-    0% { stroke-dashoffset: 100; }
-    35% { stroke-dashoffset: 56; }
-    60% { stroke-dashoffset: 48; }
-    100% { stroke-dashoffset: 0; }
-}
-@keyframes vapor-crack-void-form {
-    from { opacity: 0; transform: scaleY(.15); }
-    to { opacity: .68; transform: scaleY(1); }
-}
-.vapor-crack-half {
-    transition: transform .22s cubic-bezier(.22, .8, .3, 1);
-    transform-origin: center;
-}
-html[data-vapor-rift-hover] body { cursor: pointer; }
-html[data-vapor-rift-hover] .vapor-crack-half.is-left { transform: translateX(-2px); }
-html[data-vapor-rift-hover] .vapor-crack-half.is-right { transform: translateX(2px); }
-html[data-vapor-rift-hover] .vapor-crack-void {
-    width: 8px;
-    margin-left: -4px;
-    opacity: .95;
-}
-html[data-vapor-rift-hover] .vapor-crack-svg {
-    filter: drop-shadow(0 0 5px rgba(190, 150, 255, .85)) drop-shadow(0 0 12px rgba(157, 204, 255, .72));
-}
-.vapor-rift.is-opening .vapor-rift-wave {
-    opacity: 0;
-    transition: opacity .15s ease;
-}
-.vapor-rift.is-opening .vapor-crack-seam { opacity: 0; }
-.vapor-rift.is-opening .vapor-crack-half.is-left {
-    animation: vapor-crack-split-left .56s cubic-bezier(.16, .88, .28, 1) forwards;
-}
-.vapor-rift.is-opening .vapor-crack-half.is-right {
-    animation: vapor-crack-split-right .56s cubic-bezier(.16, .88, .28, 1) forwards;
-}
-.vapor-rift.is-opening .vapor-crack-void {
-    opacity: 1;
-    animation: vapor-crack-tear-open .56s cubic-bezier(.16, .88, .28, 1) forwards;
-}
-@keyframes vapor-rift-pulse {
-    0% { transform: scale(.24); opacity: 0; }
-    18% { opacity: .62; }
-    100% { transform: scale(1.18); opacity: 0; }
-}
-@keyframes vapor-crack-flicker {
-    0%, 100% { opacity: .9; transform: translate(0, 0); }
-    27% { opacity: 1; transform: translate(-1px, .5px); }
-    31% { opacity: .82; transform: translate(1.5px, -.5px); }
-    64% { opacity: .96; transform: translate(-.5px, 0); }
-    68% { opacity: .75; transform: translate(1px, 0); }
-}
-@keyframes vapor-crack-split-left {
-    0% { transform: translateX(0); }
-    45% { transform: translate(-22px, -3px) rotate(-3deg); }
-    100% { transform: translate(-110px, -12px) rotate(-7deg) scale(1.25); opacity: 0; }
-}
-@keyframes vapor-crack-split-right {
-    0% { transform: translateX(0); }
-    45% { transform: translate(22px, 3px) rotate(3deg); }
-    100% { transform: translate(110px, 12px) rotate(7deg) scale(1.25); opacity: 0; }
-}
-@keyframes vapor-crack-tear-open {
-    0% { width: 4px; margin-left: -2px; transform: scaleY(1); filter: brightness(1); }
-    45% { width: 64px; margin-left: -32px; transform: scaleY(1.65); filter: brightness(1.4); }
-    100% { width: 96px; margin-left: -48px; transform: scaleY(2); background: white; }
 }
 /* While the eye the page starts with sleeps, the colour behind it is out; it comes up as it
    is roused. */
@@ -2106,6 +1259,7 @@ html[data-eye-asleep] .background-grid[data-look] { opacity: 0 !important; trans
            needs 304 at the phone size. 40px keeps it on one line and still
            well under the hero name. */
         --type-section: 2.5rem;
+        --type-sheet-title: 1.625rem; /* "MOTIONMODULE" beside the close button */
     }
     .hero-name { font-size: clamp(2.55rem, 15vw, 3.25rem); }
     .hero-buttons > .btn { flex: 1 1 100%; justify-content: center; }
@@ -2189,7 +1343,7 @@ html[data-eye-asleep] .background-grid[data-look] { opacity: 0 !important; trans
 
    A project card is never taller than the room between the floating bar and
    the foot of the window: scrolled into place, its top sits just under the
-   glass and its foot just above the window's edge -- at any window size and
+   bar and its foot just above the window's edge -- at any window size and
    any zoom, since both are measured in the same CSS pixels. The tier heights
    above (--project-card-height, --project-card-height-mobile) are the most a
    card grows to on a tall screen, and within that room a card also grows to
@@ -2276,7 +1430,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 @media (max-height: 820px) {
     .project-title { font-size: clamp(1.6rem, 2vw, 1.9rem); }
     .project-period { margin-bottom: var(--space-3); }
-    .project-summary { --lh: 1.5; font-size: .9375rem; }
+    .project-summary { font-size: var(--type-small); }
     .project-tags { margin-top: var(--space-4); }
 }
 /* A window this short -- a phone on its side -- leaves a card too little
@@ -2451,7 +1605,7 @@ html[data-primary-input="touch"] .nav-toggle {
     top: 0;
     z-index: 1200;
     padding: var(--space-3) var(--space-4);
-    background: var(--blue);
+    background: var(--ink);
     color: #080808;
     font-size: var(--type-label);
     font-weight: 700;
@@ -2508,7 +1662,7 @@ html[data-primary-input="touch"] .nav-toggle {
 a:focus-visible,
 button:focus-visible,
 [tabindex]:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
@@ -2527,14 +1681,12 @@ button:focus-visible,
 }
 .footer-links a {
     color: var(--muted);
-    font-size: var(--type-label);
-    font-weight: 700;
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
+    font-size: var(--type-meta);
+    font-weight: 500;
     transition: color .2s var(--ease);
 }
 .footer-links a:hover,
-.footer-links a:focus-visible { color: var(--blue); }
+.footer-links a:focus-visible { color: var(--ink); }
 /* The words stay where they are; a finger gets a 44px row to land on. */
 @media (pointer: coarse) {
     .footer-links { row-gap: 0; }
@@ -2559,7 +1711,7 @@ button:focus-visible,
     position: absolute;
     width: 18px;
     height: 2px;
-    border-radius: 1px;
+    border-radius: 0;
     background: currentColor;
     transition: transform .28s var(--ease), background .18s linear;
 }
@@ -2599,7 +1751,7 @@ button:focus-visible,
 
 /* Shown in place of the project grid when portfolio-data.json cannot be read. */
 .data-error { grid-column: 1 / -1; padding: var(--space-7) var(--space-5); }
-.data-error a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.data-error a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .data-error a:hover { color: var(--ink); }
 
 /* ==========================================================================
@@ -2683,51 +1835,7 @@ button:focus-visible,
 .resume-icon-unavailable {
     transform: translateY(var(--control-lift, 0px)) scale(calc(var(--control-press, 1) * var(--squash-x, 1)), calc(var(--control-press, 1) * var(--squash-y, 1)));
 }
-/* With a mouse, the lift follows .is-raised (setupSteadyLift) rather than
-   :hover, which let a card met from below rise off the cursor, drop back
-   onto it and rise again, flickering along its foot. A press still wins. */
-@media (hover: hover) and (pointer: fine) {
-    html :is(.project-card, .about-highlight, .skill-group):hover:not(.is-raised, .is-pressed) {
-        --card-lift: 0px;
-    }
-    html :is(.project-card, .about-highlight, .skill-group).is-raised:not(.is-pressed) {
-        --card-lift: var(--lift-card);
-    }
-    html :is(.btn, .link-btn, .modal-quick-link, .carousel-arrow, .icon-control, .social-links a, .resume-icon-unavailable):hover:not(.is-raised, .is-pressed, :focus-visible) {
-        --control-lift: 0px;
-    }
-    html :is(.btn, .link-btn, .modal-quick-link, .carousel-arrow, .icon-control, .social-links a, .resume-icon-unavailable).is-raised:not(:disabled, .is-pressed) {
-        --control-lift: var(--lift-control);
-    }
-    /* A raised surface moves on a layer of its own, from the moment it rises
-       until a second after it has landed (setupSteadyLift), so it is never
-       folded back into the page mid-move: that left a copy of a card's lit
-       top edge hanging above it once the cursor had gone. Specific enough to
-       outrank Low FX's flattened carousels, which take their cards off the
-       layers a turning ring keeps them on. */
-    html[data-effects] :is(.project-card, .about-highlight, .skill-group, .btn, .link-btn, .modal-quick-link,
-        .carousel-arrow, .icon-control, .social-links a, .resume-icon-unavailable).is-steady {
-        will-change: transform;
-    }
-}
 
-/* Scoped to a card standing in a plain grid. A carousel folds the same tilt
-   into the placement it already owns, so this rule has to stay out of its way
-   -- and `.project-carousel .project-card` alone would not, being the same
-   specificity and further up the file. The About and Skills cards never stand
-   in a carousel -- their sliders are plain scrolling rows -- so they lean
-   through this rule wherever they are, eased by their own .2s transform
-   transition just like a grid project card. */
-:not(.project-carousel) > .project-card.is-tilting,
-.about-highlight.is-tilting,
-.skill-group.is-tilting {
-    transform:
-        perspective(62.5rem)
-        rotateX(var(--card-tilt-x, 0deg))
-        rotateY(var(--card-tilt-y, 0deg))
-        translateY(var(--card-lift, 0px))
-        scale(var(--card-press, 1));
-}
 
 /* Contact: down and slightly smaller, and the hover lift gives way to it, so a
    pressed control reads as being pushed into the page rather than hovering
@@ -2736,7 +1844,6 @@ button:focus-visible,
 .about-highlight.is-pressed,
 .skill-group.is-pressed {
     --card-press: .985;
-    --card-lift: -2px;
 }
 .btn.is-pressed,
 .link-btn.is-pressed,
@@ -2744,7 +1851,6 @@ button:focus-visible,
 .icon-control.is-pressed,
 .social-links a.is-pressed {
     --control-press: .965;
-    --control-lift: -1px;
 }
 /* Faster in than out: the press should feel instant and the release should
    settle. Named surface by surface rather than as a bare `.is-pressed`, which
@@ -2759,7 +1865,12 @@ button:focus-visible,
 .icon-control.is-pressed,
 .social-links a.is-pressed { transition-duration: .09s; }
 
-/* The ripple and the spotlight both need a clip and a containing block. */
+/* Pressed, at once: a card or a folder row darkens and its border comes up, a
+   text link or a mark dims. Within 100ms on every control (setupPressFeedback). */
+html :is(.project-card, .about-highlight-link, .collection-toggle).is-pressed { background-color: var(--surface-press); border-color: var(--line-strong); transition-duration: 0s; }
+html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicator).is-pressed { opacity: .6; transition: opacity 0s; }
+
+/* A clip and a containing block for what a card holds. */
 .project-card,
 .about-highlight,
 .skill-group,
@@ -2772,74 +1883,6 @@ button:focus-visible,
     overflow: hidden;
 }
 
-.press-ripple {
-    position: absolute;
-    z-index: 4;
-    width: var(--ripple-size, 8rem);
-    aspect-ratio: 1;
-    pointer-events: none;
-    border-radius: 50%;
-    /* currentColor, so one rule covers both directions: a cream bloom on a dark
-       card, and a dark one on a control that has turned blue under the cursor. */
-    background: radial-gradient(circle, currentColor 0%, transparent 68%);
-    transform: translate(-50%, -50%) scale(.2);
-    animation: press-ripple-out .52s var(--ease) forwards;
-}
-@keyframes press-ripple-out {
-    from { opacity: .34; transform: translate(-50%, -50%) scale(.2); }
-    to { opacity: 0; transform: translate(-50%, -50%) scale(1); }
-}
-
-/* High FX reflection, positioned by the existing pointer tracking. Normal
-   alpha compositing avoids a separate screen-blend surface for each card. */
-html:is([data-effects="medium"], [data-effects="high"]) .project-card::after,
-html:is([data-effects="medium"], [data-effects="high"]) .about-highlight::after,
-html:is([data-effects="medium"], [data-effects="high"]) .skill-group::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 3;
-    pointer-events: none;
-    opacity: var(--card-glow, 0);
-    /* The light is an ellipse of its own size, slid to the cursor. Drawn as
-       a gradient across the whole card and moved by its centre, it had the
-       card painted again -- picture, text and all -- on every move of the
-       mouse; slid, it is only moved. */
-    width: calc(var(--card-glow-size, 15rem) * 2);
-    height: calc(var(--card-glow-size, 15rem) * 1.3);
-    transform: translate(calc(var(--card-glow-x, 50%) - 50%), calc(var(--card-glow-y, 50%) - 50%));
-    background: radial-gradient(
-        var(--card-glow-size, 15rem) calc(var(--card-glow-size, 15rem) * .65) at 50% 50%,
-        rgba(255, 255, 255, .18),
-        rgba(200, 226, 255, .09) 20%,
-        rgba(123, 168, 216, .065) 45%,
-        transparent 72%);
-    /* A translucent reflection needs no separate screen-blend surface. */
-    mix-blend-mode: normal;
-    transition: opacity .2s ease;
-}
-/* Its own layer while the cursor is on the card, so a move is a move. */
-@media (hover: hover) {
-    html:is([data-effects="medium"], [data-effects="high"]) :is(.project-card, .about-highlight, .skill-group):hover::after {
-        will-change: transform;
-    }
-}
-/* A card is only as wide as its column, so the light is sized to the smaller
-   surfaces rather than washing the whole card at once. */
-.about-highlight,
-.skill-group {
-    --card-glow-size: 12rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .press-ripple { display: none; }
-    :not(.project-carousel) > .project-card.is-tilting,
-    .about-highlight.is-tilting,
-    .skill-group.is-tilting {
-        transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
-    }
-}
 
 /* --------------------------------------------------------------------------
    Responsive About / Skills sliders and centered Contact links
@@ -2857,6 +1900,16 @@ html:is([data-effects="medium"], [data-effects="high"]) .skill-group::after {
 }
 .responsive-card-slider-indicators.is-active {
     display: flex;
+}
+/* The dots belong to the cards above them: they stand one --space-4 under
+   the cards, as tall as a dot, so the section's gap is measured from them
+   (DESIGN.md, Spacing). The 44px a thumb needs is the dot's own hit area. */
+.responsive-card-slider-indicators.is-active {
+    min-height: 0;
+    margin-top: calc(var(--space-4) - var(--rhythm-block));
+}
+.responsive-card-slider-indicators .carousel-indicator::before {
+    inset-block: -1.0625rem; /* a 10px dot and 17px either side: 44px */
 }
 /* Touch keeps the browser's own horizontal swipe, with its momentum and snap.
    The padding is the same room the featured slider keeps: a scroller clips on
@@ -2943,11 +1996,7 @@ html:is([data-effects="medium"], [data-effects="high"]) .skill-group::after {
    Projects collections. The responsive slider's flattening rule used to win
    the cascade and suppress only this part of the shared High FX treatment.
 
-   Like the ring, the tilt stays in the transform whether or not the card is
-   leaning, and only its angles move. A slider card has no transform
-   transition, so gating the rotation on .is-tilting eased the lean in and then
-   dropped it flat the moment the cursor left; the registered --card-tilt-*
-   transitions carry it both ways instead. */
+   The tilt terms stay at zero: nothing leans under the cursor any more. */
 html:is([data-effects="medium"], [data-effects="high"]) .featured-project-carousel.is-responsive-carousel .project-card {
     transform:
         perspective(62.5rem)
@@ -3004,19 +2053,13 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .section-title,
 .library-heading h3,
 .modal-title,
-.section-label,
 .project-title,
 .about-highlight h3,
 .skill-group-title,
 .collection-copy strong,
-.collection-cue,
-.modal-overview-item > span,
 .modal-overview-item h4,
 .about-highlight-role h4,
-.modal-section-heading > h3,
-.about-highlight > .about-highlight-label,
-.modal-section-heading > span,
-.hero-badge {
+.modal-section-heading > h3 {
     --trim-top: calc((
         (var(--lh) - var(--face-display-ascent) - var(--face-display-descent)) / 2
         + var(--face-display-ascent) - var(--face-display-cap)) * 1em);
@@ -3025,6 +2068,9 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
         + var(--face-display-descent)) * 1em);
 }
 .about-highlight p,
+.collection-cue,
+.about-highlight > .about-highlight-label,
+.hero-badge,
 .project-summary,
 .modal-summary,
 .modal-program-summary,
@@ -3049,14 +2095,12 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .section-title::before,
 .library-heading h3::before,
 .modal-title::before,
-.section-label::before,
 .project-title::before,
 .about-highlight h3::before,
 .skill-group-title::before,
 .collection-copy strong::before,
 .collection-copy small::before,
 .collection-cue::before,
-.modal-overview-item > span::before,
 .modal-overview-item h4::before,
 .about-highlight-role h4::before,
 .about-highlight > .about-highlight-label::before,
@@ -3069,7 +2113,6 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .library-heading p::before,
 .contact-desc::before,
 .bio-text::before,
-.modal-section-heading > span::before,
 .modal-section-heading > h3::before {
     content: "";
     display: table;
@@ -3079,14 +2122,12 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .section-title::after,
 .library-heading h3::after,
 .modal-title::after,
-.section-label::after,
 .project-title::after,
 .about-highlight h3::after,
 .skill-group-title::after,
 .collection-copy strong::after,
 .collection-copy small::after,
 .collection-cue::after,
-.modal-overview-item > span::after,
 .modal-overview-item h4::after,
 .about-highlight-role h4::after,
 .about-highlight > .about-highlight-label::after,
@@ -3099,7 +2140,6 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .library-heading p::after,
 .contact-desc::after,
 .bio-text::after,
-.modal-section-heading > span::after,
 .modal-section-heading > h3::after {
     content: "";
     display: table;
@@ -3110,46 +2150,34 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
    a flex item and open a gap of its own -- so its trim is folded into the
    margin instead. Nothing stacks above it, so only the bottom is in play. */
 .hero-badge {
-    --lh: 1;
+    --lh: var(--leading-text);
     line-height: var(--lh);
     margin-bottom: calc(var(--rhythm-label) - var(--trim-bottom));
 }
 
 /* ==========================================================================
-   Concentric corners
+   Corners
 
-   Apple's rule (SwiftUI, Edge.Corner.Style.concentric): a corner nested inside
-   a container takes the container's radius less the distance between the two
-   corners, and never less than a floor -- concentric(minimum:). Every curve
-   then shares its centre with the curve around it, instead of each surface
-   picking a number of its own.
-
-   The surfaces on the page -- project, About and Skills cards -- share one
-   radius, and everything inside a card is derived from it: a card's padding is
-   wider than its radius, so the chips inside land on the floor. The project
-   sheet runs the rule outward from the one control in its corner. The close
-   button is a 44px circle 16px in from the top and the side, so the sheet's
-   corner is the circle's 22px plus those 16px: both curves share a centre and
-   the gap between them is 16px all the way round. Buttons standing on the page
-   are capsules and icon buttons are circles, the two shapes that stay
-   concentric wherever they are placed.
+   One corner for the whole page: 8px on every card, control, chip, picture and
+   the project sheet itself. One size reads as one hand; a set of nested radii
+   read as a design system demo.
    ========================================================================== */
 :root {
     --control-size: 2.75rem;
-    --radius-surface: 1.25rem;
-    --radius-sheet: calc(var(--control-size) / 2 + var(--space-4));
     --radius-floor: .5rem;
-    --radius-card: var(--radius-surface);
+    --radius-surface: var(--radius-floor);
+    --radius-sheet: var(--radius-floor);
+    --radius-card: var(--radius-floor);
     --radius-control: var(--radius-floor);
-    --radius-in-card: max(var(--radius-floor), calc(var(--radius-surface) - var(--pad-card)));
-    --radius-in-sheet: max(calc(var(--radius-floor) * 1.5), calc(var(--radius-sheet) - var(--pad-panel)));
+    --radius-in-card: var(--radius-floor);
+    --radius-in-sheet: var(--radius-floor);
 }
 .project-card,
 .circular-project-carousel .project-card,
 .featured-project-carousel .project-card,
 .about-highlight,
 .skill-group,
-.glass-panel {
+.panel {
     border-radius: var(--radius-surface);
 }
 .modal-card { border-radius: var(--radius-sheet); }
@@ -3162,28 +2190,29 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 .media-placeholder {
     border-radius: var(--radius-in-sheet);
 }
-/* The overview's numbered parts stand a further 24px inside the overview box,
-   deeper than its 12px corner reaches, so they take the floor. */
-.modal-overview-item { border-radius: var(--radius-floor); }
 /* A placeholder standing in for a card's picture fills the top of the card,
    where the card's own corners already round it. */
 .project-card .media-placeholder { border-radius: 0; }
 .tag,
 .project-category-badge { border-radius: var(--radius-in-card); }
+/* No pills and no circles: every control is a box with the small fillet of the
+   archive's chevron box, and every bar (the carousel's marks, the 3D loading
+   bar, the menu icon's lines) is square-ended. Only the background art is round. */
 .btn,
 .link-btn,
 .modal-quick-link,
-.badge { border-radius: 999px; }
+.badge,
 .social-links a,
 .resume-icon-unavailable,
 .carousel-arrow,
 .modal-close,
-.nav-toggle { border-radius: 50%; }
+.nav-toggle { border-radius: var(--radius-control); }
 /* The category chip stands on the same left edge as the title and the
    description under it, one step up from the picture's foot. */
 .project-category-badge {
     left: var(--pad-card);
     bottom: var(--space-3);
+    max-width: calc(100% - var(--pad-card) * 2);
 }
 
 /* Circular controls share the arrows' face, rim and pointer response. Keep
@@ -3192,11 +2221,11 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     padding: 0;
     isolation: isolate;
     overflow: hidden;
-    background-color: var(--glass-surface);
+    background-color: var(--surface);
     color: rgba(247, 244, 237, .82);
 }
 .icon-control:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--accent);
     outline-offset: 4px;
 }
 
@@ -3226,10 +2255,8 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 
    Everything a visitor presses stands 44px tall -- Apple's minimum target,
    which touch screens were already given -- so rows of controls line up with
-   each other: the hero's icon circles are exactly as tall as the buttons under
-   them, a circle's radius is a capsule's end, and the Contact buttons match
-   the hero's. A capsule holds its label as far from each end as the end is
-   round, and every row of controls keeps its members 12px apart.
+   each other: the hero's links are exactly as tall as the buttons under
+   them, and the Contact buttons match the hero's.
    ========================================================================== */
 .btn,
 .contact-links .btn,
@@ -3239,8 +2266,6 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     padding-block: 0;
     padding-inline: calc(var(--control-size) / 2);
 }
-.social-links a,
-.resume-icon-unavailable,
 .carousel-arrow,
 .modal-close,
 .nav-toggle {
@@ -3264,18 +2289,10 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
 html:has(.modal-overlay.active),
 body:has(.modal-overlay.active) { overflow: hidden; }
 
-/* A heading in the sheet is built like one on the page: its label 12px above
-   its title, both on the left edge. It used to put the label at the left and
-   the title at the right -- the one heading on the site that did. */
+/* A heading in the sheet sits on the left edge, as the page's do. */
 .modal-section-heading { display: block; }
-.modal-section-heading > span {
-    --lh: 1.55;
-    display: block;
-    line-height: var(--lh);
-    margin-bottom: var(--rhythm-label);
-}
 .modal-section-heading > h3 {
-    --lh: .95;
+    --lh: var(--leading-display);
     line-height: var(--lh);
 }
 
@@ -3309,7 +2326,7 @@ body:has(.modal-overlay.active) { overflow: hidden; }
    invitation -- "View 8 projects", which is the instruction and the reason to
    follow it in one phrase, and which turns over to "Hide" once the row is
    open. The arrow is drawn as a control rather than set as a glyph, and fills
-   with the site's blue the moment the row is live. And hover, keyboard focus
+   the moment the row is live. And hover, keyboard focus
    and the open state all light the row end to end -- a tint across the band
    and a rule drawn along its foot -- so what answers the cursor is plainly
    the whole row rather than the few characters under the pointer.
@@ -3325,36 +2342,17 @@ body:has(.modal-overlay.active) { overflow: hidden; }
 /* The tint fills the row between its two dividers rather than boxing in the
    text, so the target the cursor is being shown is the target it can hit. */
 @media (hover: hover) {
-    .collection-toggle:hover { background-color: rgba(123, 168, 216, .07); }
+    .collection-toggle:hover { background-color: rgba(247, 244, 237, .05); }
 }
 .collection-toggle:focus-visible,
 .collection-toggle[aria-expanded="true"] {
-    background-color: rgba(123, 168, 216, .07);
+    background-color: rgba(247, 244, 237, .05);
 }
 /* The rule along the foot, over the hairline already there. It is scaled from
    the left rather than grown in width, so it costs one transform and starts
    from the end of the row the eye reads from. On an open row it stays drawn:
    the same mark that answers the cursor also says which row is the open one. */
-.collection-toggle::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 2px;
-    background: var(--blue);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform .3s var(--ease);
-}
-@media (hover: hover) {
-    .collection-toggle:hover::after { transform: scaleX(1); }
-}
-.collection-toggle:focus-visible::after,
-.collection-toggle[aria-expanded="true"]::after {
-    transform: scaleX(1);
-}
-/* The arrow becomes the row's button: the outline, the corner and the blue
-   fill under the cursor that every other control on the page wears. */
+/* The arrow becomes the row's button: the outline and the corner every other control wears. */
 .collection-toggle > i {
     justify-content: center;
     width: var(--collection-arrow-size);
@@ -3363,15 +2361,13 @@ body:has(.modal-overlay.active) { overflow: hidden; }
        back up by half the difference and keeps the centring on the name's
        capitals that the number on the other side of the row has. */
     margin-block-start: calc((var(--collection-name-size) * var(--face-display-cap) - var(--collection-arrow-size)) / 2);
-    /* Solid white with a dark arrow and a black ring round it, so it stands
-       clear of any backdrop: a lilac outline vanished into the eye's lilac
-       characters, which fill the whole page behind these rows. */
-    border: 1px solid #ffffff;
-    /* A rounded square, the same in every look and at every level. */
+    /* The page's own control: a solid surface and a hairline, which stand
+       clear of the eye's characters without a glow. */
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-control);
-    background-color: #ffffff;
-    color: #0b0614;
-    box-shadow: 0 0 0 4px rgba(0, 0, 0, .78), 0 0 18px 6px rgba(0, 0, 0, .55);
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: none;
     transition:
         transform .38s var(--ease-anticipate),
         background-color .25s var(--ease),
@@ -3380,31 +2376,26 @@ body:has(.modal-overlay.active) { overflow: hidden; }
 }
 @media (hover: hover) {
     .collection-toggle:hover > i {
-        background-color: var(--blue);
-        border-color: var(--blue);
+        background-color: var(--muted);
+        border-color: var(--muted);
         color: #080808;
     }
 }
 .collection-toggle:focus-visible > i,
 .collection-toggle[aria-expanded="true"] > i {
-    background-color: var(--blue);
-    border-color: var(--blue);
+    background-color: var(--muted);
+    border-color: var(--muted);
     color: #080808;
 }
-/* The cue is the section's eyebrow one step down: the same face, the same
-   capitals, the same blue that names things elsewhere on the page. It holds
-   its colour while the row lights, because the band, the rule and the arrow
-   are already saying it -- a fourth thing changing at once reads as flicker. */
+/* The cue is a plain sentence in the text face. It holds its colour while the row
+   lights: the band and the arrow already say it. */
 .collection-cue {
-    --lh: 1.55;
+    --lh: var(--leading-text);
     justify-self: start;
     line-height: var(--lh);
-    color: var(--blue-light);
-    font-family: var(--font-display);
-    font-size: var(--type-label);
-    font-weight: 700;
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
+    color: var(--muted);
+    font-size: var(--type-meta);
+    font-weight: 500;
 }
 
 /* ==========================================================================
@@ -3416,7 +2407,7 @@ body:has(.modal-overlay.active) { overflow: hidden; }
 .cad-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
 /* The site in 3D (#3d): the room's frame over everything, its loading bar on black until it is built. */
 .site-3d { position: fixed; inset: 0; z-index: 2000; background: #000; }
-html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
+html[data-site3d] body > :not(#site-3d, #project-modal, script) { visibility: hidden; }
 .site-3d > .cad-frame { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; }
 .site-3d.is-ready > .cad-frame { opacity: 1; }
 .site-3d-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: var(--space-4); color: var(--muted); font-size: var(--type-small); transition: opacity .4s ease; pointer-events: none; }
@@ -3431,8 +2422,8 @@ html[data-site3d] body > :not(#site-3d, script) { visibility: hidden; }
 .site-3d-slow { min-height: 1.4em; font-size: .85em; opacity: .7; }
 /* Filled over how long the room took to build last time (`--load`, setupSite3d), held at 95% until it is up;
    a transform, so it keeps moving while the room's building holds the page's thread for seconds at a time. */
-.site-3d-bar { width: min(16rem, 60vw); height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.site-3d-bar > span { display: block; height: 100%; background: var(--blue-light); transform-origin: left; transform: scaleX(0); animation: site-3d-fill var(--load, 20s) linear forwards; }
+.site-3d-bar { width: min(16rem, 60vw); height: 3px; border-radius: 0; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.site-3d-bar > span { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); animation: site-3d-fill var(--load, 20s) linear forwards; }
 .site-3d.is-ready .site-3d-bar > span { animation: none; transform: scaleX(1); }
 @keyframes site-3d-fill { to { transform: scaleX(.95); } }
 .site-3d > .site-3d-close { position: absolute; z-index: 3; top: max(var(--space-4), var(--safe-area-top)); left: max(var(--space-4), var(--safe-area-left)); display: grid; place-items: center; }
@@ -3465,56 +2456,72 @@ html.slit-reveal .slit-lids { display: block; position: fixed; inset: 0; z-index
 html[data-effects="none"] .slit-lids { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .slit-lids { display: none !important; } }
 
-/* At High each section comes up out of the depth as it scrolls in, tipped
-   back and low, and settles flat into the page. Medium keeps its light rise. */
-@media (prefers-reduced-motion: no-preference) {
-    html[data-effects="high"] main > .section { transform-origin: 50% 0; transition: opacity .9s var(--ease), transform 1.15s cubic-bezier(.16,1,.3,1); }
-    html[data-effects="high"] main > .section:not(.in-view) { opacity: .3; transform: perspective(1400px) translateY(64px) rotateX(10deg) scale(.965); }
-    /* none interpolates as the identity of the list above, and leaves no 3D layer behind. */
-    html[data-effects="high"] main > .section.in-view { transform: none; }
-}
 
 /* ==========================================================================
-   Buttons take Superlocal's shape: a pill whose padding is half its type size
-   on every side, so the round ends hug the label, at 1rem semibold in
-   sentence case with tight tracking, bunched 3px apart in their row. The
-   fill and the hover stay each look's own (the glass above, or None's flat
-   dark). Touch screens keep the 44px target; the pill is only its own
-   2.3em where a mouse points.
+   Link cards
+
+   The buttons and the hero's links are one control: an icon and its word in
+   a squared box, the About cards' surface and border cut small, with the small
+   fillet every control has. The words are set as the name in the bar is,
+   in sentence case, and stand at the box's left edge as a card's do.
    ========================================================================== */
 .btn,
 .contact-links .btn,
 .link-btn,
-.modal-quick-link {
-    border: 0;
-    padding: .5em;
-    font-size: 1rem;
-    font-weight: 600;
+.modal-quick-link,
+.social-links a,
+.resume-icon-unavailable {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: var(--control-size);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: .9375rem;
+    font-weight: 550;
     line-height: 1.3;
-    letter-spacing: -.05em;
+    letter-spacing: 0;
+    text-align: left;
     text-transform: none;
 }
+/* Each icon stands in a slot of its own width (Font Awesome's fa-fw), so a
+   card is the same size before the icon font lands as after, and the row of
+   links does not rewrap under the reader. */
+:is(.btn, .link-btn, .modal-quick-link, .social-links a, .resume-icon-unavailable) > :is(i, svg) {
+    flex: none;
+    width: 1.25em;
+    text-align: center;
+}
+.social-links { flex-wrap: wrap; }
 .hero-buttons,
+.social-links { gap: var(--space-3); }
+.contact-links { gap: var(--gutter); }
 .project-action-links,
-.contact-links,
-.modal-header-actions { gap: 3px; }
-@media (hover: hover) and (pointer: fine) {
-    .btn,
-    .contact-links .btn,
-    .link-btn,
-    .modal-quick-link { min-height: 2.3em; }
+.modal-header-actions { gap: var(--space-2); }
+.contact-links .btn { justify-content: flex-start; }
+/* On a phone the hero's three links share one row down to a 375px screen,
+   each widening to fill it. */
+@media (max-width: 639px) {
+    .hero-buttons,
+    .social-links { gap: var(--space-2); }
+    .social-links > *, .hero-buttons > .btn { flex: 1 1 auto; gap: var(--space-2); padding-inline: var(--space-3); }
+    /* The profile links join the row when the data arrives; hold its three
+       rows open until then so About does not drop.
+       shortcut: assumes the five controls of today's data, re-measure if links are added. */
+    html.awaiting-data .hero-buttons { min-height: calc(var(--control-size) * 3 + var(--space-2) * 2); align-content: flex-start; }
 }
 
 /* ==========================================================================
    Motion
 
-   One-shot motion on a press or an arrival, never idle, so Medium's glass is
-   not blurred again for nothing. Every answer to a press starts within the
-   frame and is done inside 400ms (the Doherty threshold); the sheet's parts
-   coming in one after another run a little past that, after the sheet itself
-   has answered. None keeps the squash and the spring (a transform on one
-   control) and drops the rest, as it drops the sections' rise; reduced
-   motion drops all of it through the rule further up.
+   One-shot motion on a press or an arrival, never idle (DESIGN.md, Motion).
+   Every answer to a press starts within the frame and is done inside 400ms.
+   None keeps the squash and the spring (a transform on one control); reduced
+   motion drops all of it through the rule further up, the press included
+   only in duration.
    ========================================================================== */
 
 /* Squash and stretch, exaggerated a little: a pressed button gives wider and
@@ -3530,75 +2537,104 @@ html[data-effects="none"] .slit-lids { display: none !important; }
     transition-timing-function: var(--ease-spring);
 }
 
-/* Secondary action and anticipation: a button's icon leans the way it is
-   going under the cursor, draws back as the button is pressed, and springs
-   forward when it is let go. */
-:is(.btn, .link-btn, .modal-quick-link) > i { transition: translate .32s var(--ease-spring); }
-@media (hover: hover) {
-    :is(.btn, .link-btn, .modal-quick-link):hover > i { translate: 2px -1px; }
-}
-:is(.btn, .link-btn, .modal-quick-link).is-pressed > i { translate: -2px 1px; transition-duration: .09s; }
 
-/* The sheet's close turns a quarter under the cursor, and turns in as the sheet
-   arrives. */
-.modal-close { transition: transform .2s var(--ease-spring), background .2s, rotate .3s var(--ease-spring); }
-@media (hover: hover) {
-    .modal-close:hover { rotate: 90deg; }
-}
 
-@keyframes motion-rise { from { opacity: 0; translate: 0 14px; } }
-@keyframes motion-turn-in { from { opacity: 0; rotate: -90deg; } }
-@keyframes motion-land {
-    0% { scale: .965; }
-    55% { scale: 1.015; }
-    100% { scale: 1; }
-}
-@keyframes motion-drop-in { from { opacity: 0; translate: 10px -8px; } }
+/* ==========================================================================
+   Labels
 
+   Martian Mono in capitals is for labels and nothing else: a tag, a date, a
+   card's category, a folder's number. Never an eyebrow over a heading, never a
+   sentence, never a link (DESIGN.md). One face, one weight, one tracking.
+   ========================================================================== */
+.collection-index,
+.tag,
+.project-category-badge,
+.project-period,
+.modal-period {
+    font-family: var(--font-label);
+    font-weight: 500;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+}
+:is(.collection-index, .tag, .project-period, .modal-period, .hero-badge, .project-category-badge) { color: var(--tint); }
+.picture-slot { display: block; }
+
+
+/* A button to another version of the same build (`related`: the Mini and the XL, the
+   Kiwi and its Coaxial pod, the A301 family) stands in a column of its own, a third of
+   the width, to the right of the tags and links and as tall as both together, and beats
+   like "Explore Projects" so it is hard to miss. In the links' own colours. */
+.project-foot.has-related {
+    display: grid;
+    /* portfolio.js sets --foot-left to the widest row of tags or links; the gap is a tag's. */
+    grid-template-columns: var(--foot-left, minmax(0, 2fr)) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: var(--space-2);
+    align-items: start;
+    margin-top: var(--rhythm-block);
+}
+.project-foot.has-related > #modal-tags { margin-top: 0; }
+.project-foot.has-related > #modal-tags { grid-column: 1; grid-row: 1; }
+.project-foot.has-related > #modal-links { grid-column: 1; grid-row: 2; }
+.project-foot.has-related > .related-links {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+.project-foot:not(.has-related) > .related-links { display: none; }
+.related-link {
+    position: relative;
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: .75rem 1rem;
+    text-align: center;
+    font-size: 1.25rem;
+}
+.related-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid currentColor;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
-    /* Staggering: the cards of a section come in one after another as it
-       scrolls into view, 60ms apart, all of them in under a third of a second.
-       Opacity and translate only, so the hover lift and the tilt (transform)
-       and their transitions are left alone. Not the carousels: the ring owns
-       its cards. */
-    html:not([data-effects="none"]) .section.in-view :is(.about-highlights, .skills-categories, .contact-links, .featured-grid:not(.project-carousel)) > * {
-        animation: motion-rise .5s var(--ease) backwards;
-        animation-delay: calc(var(--i, 5) * 60ms);
-    }
-    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(1) { --i: 0; }
-    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(2) { --i: 1; }
-    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(3) { --i: 2; }
-    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(4) { --i: 3; }
-    :is(.about-highlights, .skills-categories, .contact-links, .featured-grid) > :nth-child(5) { --i: 4; }
-
-    /* The sheet's parts follow it in, one after another. */
-    html:not([data-effects="none"]) .modal-overlay.active .modal-scroll > * {
-        animation: motion-rise .32s var(--ease) backwards;
-        animation-delay: calc(80ms + var(--part, 7) * var(--stagger, 35ms));
-    }
-    .modal-scroll > :nth-child(1) { --part: 0; }
-    .modal-scroll > :nth-child(2) { --part: 1; }
-    .modal-scroll > :nth-child(3) { --part: 2; }
-    .modal-scroll > :nth-child(4) { --part: 3; }
-    .modal-scroll > :nth-child(5) { --part: 4; }
-    .modal-scroll > :nth-child(6) { --part: 5; }
-    .modal-scroll > :nth-child(7) { --part: 6; }
-    html:not([data-effects="none"]) .modal-overlay.active > .modal-card > .modal-close {
-        animation: motion-turn-in .4s var(--ease-spring) .12s backwards;
-    }
-
-    /* Peak-end: the visit with a project ends with the sheet going back into
-       its card and the card taking it, a give and a settle (portfolio.js). */
-    html:not([data-effects="none"]) .is-landing { animation: motion-land .45s var(--ease) .16s; }
-
-    /* The phone menu's rows drop in from the toggle that opened them, one
-       after another (origin awareness). */
-    @media (max-width: 900px) {
-        html:not([data-effects="none"]) .navbar[data-nav-open] .nav-links > li {
-            animation: motion-drop-in .26s var(--ease) calc(var(--i, 0) * 35ms) backwards;
-        }
-        .navbar .nav-links > li:nth-child(2) { --i: 1; }
-        .navbar .nav-links > li:nth-child(3) { --i: 2; }
-        .navbar .nav-links > li:nth-child(4) { --i: 3; }
-    }
+    .related-link { animation: related-beat 4s cubic-bezier(.4, 0, .2, 1) 1s infinite; }
+    .related-link::before { animation: related-edge 4s ease-in-out 1s infinite; }
+    .related-link:is(:hover, :focus-visible) { animation: none; }
 }
+@keyframes related-beat {
+    0%, 30%, 100% { scale: 1; }
+    12% { scale: 1.03; }
+    20% { scale: .995; }
+}
+@keyframes related-edge {
+    0%, 45%, 100% { opacity: 0; }
+    15% { opacity: .8; }
+}
+/* On a narrow screen the column goes under the links, full width. */
+@media (max-width: 560px) {
+    .project-foot.has-related { grid-template-columns: minmax(0, 1fr); }
+    .project-foot.has-related > .related-links { grid-column: 1; grid-row: 3; margin-top: .75rem; }
+}
+
+/* "View site in 3D" asks to be pressed: the 3D room is the site at its best. It takes
+   the eye's lilac, a soft aura of it breathes round the words, and every few seconds
+   they catch the light. Reduced motion keeps the aura still. */
+.view-3d-link { color: var(--tint); text-shadow: 0 0 .6em rgba(180, 156, 255, .45); }
+@media (prefers-reduced-motion: no-preference) {
+    .view-3d-link { animation: view3d-aura 4s ease-in-out infinite; }
+    .view-3d-link:is(:hover, :focus-visible) { animation: none; color: var(--ink); text-shadow: 0 0 .8em rgba(205, 188, 255, .8); }
+}
+@keyframes view3d-aura {
+    0%, 100% { color: var(--tint); text-shadow: 0 0 .5em rgba(180, 156, 255, .35); }
+    45% { color: var(--tint); text-shadow: 0 0 .9em rgba(180, 156, 255, .7); }
+    52% { color: #ffffff; text-shadow: 0 0 .4em rgba(255, 255, 255, .8), 0 0 1.1em rgba(205, 188, 255, .85); }
+    60% { color: var(--tint); text-shadow: 0 0 .9em rgba(180, 156, 255, .7); }
+}
+

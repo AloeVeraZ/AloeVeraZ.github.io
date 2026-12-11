@@ -93,7 +93,7 @@ $audit = @'
       }
     }
   }
-  const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('#project-modal, .cosmos, .cursor-dot, script, style, svg *, .skip-link, .visually-hidden'));
+  const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('#project-modal, .cursor-dot, script, style, svg *, .skip-link, .visually-hidden'));
   for (const e of all) {
     if (!visible(e)) continue;
     const r = e.getBoundingClientRect();

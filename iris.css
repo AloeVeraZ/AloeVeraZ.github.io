@@ -1,47 +1,9 @@
-/* The eye's look on the page at Medium (iris.js has the eye itself): High's
-   (ego.css), rule for rule. The colour behind everything is a few gradients on the backdrop's
-   own fixed layer, painted once. Not fetched until a visitor asks for it, and every rule
-   answers only to html[data-effects="medium"][data-iris]. The lean, the lift, the light under
-   the cursor and the rings are the page's own and keep working as they do. */
-html[data-effects="medium"][data-iris] {
-    --bg: #040209;
-    /* Everything that can be seen through is seen through by exactly this much. */
-    --iris-pane: rgba(12, 7, 26, .84);
-    --iris-bar: rgba(78, 44, 200, .84);
-    --surface: var(--iris-pane);
-    --ink: #f4f0ff;
-    --muted: #c3b8df;
-    --line: rgba(190, 165, 255, .28);
-    --blue: #c4a8ff;
-    --blue-light: #cdb6ff;
-    --blue-soft: #e3b3ff;
-    --glass-surface: var(--iris-pane);
-    --glass-surface-dense: rgba(16, 10, 32, .96);
-    --glass-edge-paint: transparent;
-    --glass-edge-lights: inset 0 0 0 0 transparent;
-    --glass-sheen: none;
-    --glass-shadow: none;
-    --glass-lit-body: #5a3bd0;
-    --glass-lit: linear-gradient(#7c5cf0 0, #4a2bc0 48%, #38209c 52%, #5c3cd8 100%);
-    --glass-lit-glow: none;
-    --glass-lit-ink: #ffffff;
-    /* A wet gel button with a light inside it. */
-    --iris-gel: linear-gradient(#49397e 0, #2a1f58 47%, #1c1340 53%, #33255f 100%);
-    --iris-gel-lit: linear-gradient(#8a6cff 0, #5533d0 47%, #3f22a8 53%, #6a48e6 100%);
-    --iris-gel-shine: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -1px 1px rgba(200, 170, 255, .22);
-    --iris-aura: 0 0 16px rgba(130, 84, 255, .26);
-    --iris-aura-lit: 0 0 26px rgba(150, 100, 255, .55);
-    background-color: var(--bg);
-}
-html[data-effects="medium"][data-iris] body { background: var(--bg); }
-
-/* Nothing behind the eye: its characters are all the light there is, so no aura under
-   them gives its shape away. */
-html[data-effects="medium"][data-iris] .background-grid[data-look] {
-    background: var(--bg);
-    opacity: 1;
-}
-html[data-effects="medium"][data-iris] .background-grid::before { display: none; }
+/* The page over Medium's eye (iris-eye's script draws the eye itself). Not fetched until a
+   visitor's level asks for it; every rule but the eye's own canvas answers only to
+   html[data-effects="medium"][data-iris]. The page itself looks as it does at None -- flat panels,
+   the same greys, the one purple -- so all this adds is the eye behind it, the black it
+   stands in, and a dark halo round the words that lie straight over its characters so
+   they still read. Kept rule for rule with ego.css. */
 .iris-eye {
     position: fixed;
     inset: 0;
@@ -51,167 +13,35 @@ html[data-effects="medium"][data-iris] .background-grid::before { display: none;
     height: 100%;
     pointer-events: none;
 }
-
-/* The big lettering gives off light. Painted once with the rest of the page. */
-html[data-effects="medium"][data-iris] :is(.hero-name, .section-title, .library-heading h3) {
-    color: #faf7ff;
-    text-shadow: 0 0 .16em rgba(176, 130, 255, .72), 0 0 .5em rgba(110, 60, 255, .4);
+html[data-effects="medium"][data-iris] {
+    --bg: #040209;
+    background-color: var(--bg);
 }
-html[data-effects="medium"][data-iris] :is(.hero-badge, .section-label) {
-    color: #e2d4ff;
-    text-shadow: 0 0 .25em rgba(4, 2, 9, .98), 0 0 .7em rgba(4, 2, 9, .9);
+html[data-effects="medium"][data-iris] body { background: var(--bg); }
+/* Nothing behind the eye: its characters are all the light there is, so nothing under
+   them gives its shape away. */
+html[data-effects="medium"][data-iris] .background-grid[data-look] {
+    background: var(--bg);
+    opacity: 1;
 }
-html[data-effects="medium"][data-iris] :is(.navbar .logo, .navbar .nav-links > li > a) {
-    text-shadow: 0 0 .25em rgba(4, 2, 9, .98), 0 0 .7em rgba(4, 2, 9, .9);
-}
-html[data-effects="medium"][data-iris] :is(.hero-tagline, .bio-text, .section-subtitle, .library-heading p, .contact-desc) {
-    color: #f2eeff;
+/* Words straight over the eye, with no panel under them: a dark halo, never a colour. */
+html[data-effects="medium"][data-iris] :is(.hero-badge, .hero-tagline, .section-subtitle,
+    .bio-text, .library-heading p, .contact-desc,
+    .navbar .logo, .navbar .view-3d-link, .navbar .nav-links > li > a) {
     text-shadow: 0 0 .2em rgba(4, 2, 9, .98), 0 0 .6em rgba(4, 2, 9, .92);
 }
-html[data-effects="medium"][data-iris] .collection-toggle:hover { color: #ffffff; }
-html[data-effects="medium"][data-iris] .project-library { border-top-color: rgba(190, 165, 255, .3); }
-
-/* The cards: dialogs of the period, in dark glass with a soft light in the corner
-   and a glow around them. */
-html[data-effects="medium"][data-iris] :is(.about-highlight, .skill-group, .project-card) {
-    background: var(--iris-pane);
-    border: 1px solid rgba(196, 172, 255, .34);
-    border-radius: var(--radius-card);
-    box-shadow: var(--iris-aura);
+/* A halo alone left the smaller words hard to read over the eye's brightest characters, so
+   they sit on a patch of the page's black, its edge feathered out into the eye. */
+html[data-effects="medium"][data-iris] :is(.hero-badge, .hero-tagline, .section-subtitle, .bio-text,
+    .library-heading p, .contact-desc, .collection-toggle) {
+    background: rgba(4, 2, 9, .86);
+    box-shadow: 0 0 24px 16px rgba(4, 2, 9, .86);
 }
-html[data-effects="medium"][data-iris] :is(.about-highlight, .skill-group, .project-card):hover {
-    background: var(--iris-pane);
-    border-color: rgba(214, 196, 255, .8);
-    box-shadow: var(--iris-aura-lit);
+html[data-effects="medium"][data-iris] .hero-badge { width: fit-content; }
+/* The big names take theirs as one shadow under the whole block: a text-shadow is drawn
+   line by line, and the second line's spilled over the foot of the first. */
+html[data-effects="medium"][data-iris] :is(.hero-name, .section-title, .library-heading h3) {
+    filter: drop-shadow(0 0 .12em rgba(4, 2, 9, .95)) drop-shadow(0 0 .35em rgba(4, 2, 9, .85));
 }
-html[data-effects="medium"][data-iris] :is(.about-highlight, .skill-group, .project-card)::before { box-shadow: none; }
-
-/* A title bar made of what each card already holds, with no window controls. */
-html[data-effects="medium"][data-iris] :is(.about-highlight > .about-highlight-label, .skill-group-title, .project-category-badge) {
-    background-color: transparent;
-    background-image: linear-gradient(var(--iris-bar), var(--iris-bar));
-    color: #ffffff;
-    text-align: left;
-    text-shadow: 0 0 .7em rgba(214, 190, 255, .7);
-    border-bottom: 1px solid rgba(214, 196, 255, .34);
-}
-/* A label's box grows up into the card's padding and out to its sides, and gives
-   back below what it took, so the words under it stay where they were. */
-html[data-effects="medium"][data-iris] .about-highlight > .about-highlight-label {
-    --iris-bar-height: 1.875rem;
-    margin: calc(var(--pad-card) * -1) calc(var(--pad-card) * -1) max(var(--rhythm-label), calc(var(--rhythm-label) + var(--pad-card) + 1.55 * var(--type-eyebrow-sm) - var(--iris-bar-height)));
-    padding: 0 var(--pad-card);
-    min-height: var(--iris-bar-height);
-    display: flex;
-    align-items: center;
-    font-size: var(--type-eyebrow-sm);
-    line-height: 1.1;
-    border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-}
-html[data-effects="medium"][data-iris] .skill-group-title {
-    margin: calc(var(--pad-card) * -1) calc(var(--pad-card) * -1) auto;
-    padding: 0 var(--pad-card);
-    min-height: 1.875rem;
-    display: flex;
-    align-items: center;
-    font-size: var(--type-eyebrow-sm);
-    line-height: 1.1;
-    border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-}
-html[data-effects="medium"][data-iris] .skill-group .skill-tags {
-    margin-block: auto;
-    padding-top: var(--rhythm-heading);
-}
-html[data-effects="medium"][data-iris] .project-category-badge {
-    top: 0;
-    right: 0;
-    bottom: auto;
-    left: 0;
-    padding: .34rem var(--pad-card);
-    font-family: var(--font-display);
-    font-size: .875rem;
-    font-weight: 700;
-    letter-spacing: .08em;
-    border-radius: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-html[data-effects="medium"][data-iris] :is(.project-image-wrapper, .project-image) { background: transparent; }
-html[data-effects="medium"][data-iris] .project-card:hover .project-image.is-motion-active { background: transparent; }
-html[data-effects="medium"][data-iris] .project-image-wrapper { border-bottom: 1px solid rgba(196, 172, 255, .24); }
-
-/* Tags are the lit readouts of a media player; every control is a wet gel button. */
-html[data-effects="medium"][data-iris] .tag {
-    background: var(--iris-pane);
-    border: 1px solid rgba(196, 172, 255, .3);
-    color: #e2d6ff;
-}
-html[data-effects="medium"][data-iris] :is(.hero-buttons > .btn, .contact-links > .btn, .social-links > a, .social-links > .resume-icon-unavailable, .link-btn, .carousel-arrow, .icon-control, .modal-quick-link, .modal-close) {
-    background: var(--iris-gel);
-    border: 1px solid rgba(214, 196, 255, .46);
-    border-radius: 999px;
-    color: #ffffff;
-    box-shadow: var(--iris-gel-shine), var(--iris-aura);
-}
-html[data-effects="medium"][data-iris] :is(.hero-buttons > .btn, .contact-links > .btn, .social-links > a, .link-btn, .carousel-arrow, .icon-control, .modal-quick-link, .modal-close):hover {
-    background: var(--iris-gel-lit);
-    color: #ffffff;
-    border-color: rgba(235, 225, 255, .85);
-    box-shadow: var(--iris-gel-shine), var(--iris-aura-lit);
-}
-html[data-effects="medium"][data-iris] :is(.hero-buttons > .btn, .contact-links > .btn, .social-links > a, .link-btn, .carousel-arrow, .icon-control, .modal-quick-link, .modal-close):active {
-    background: linear-gradient(#2a1a70, #3f22a8);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6);
-}
-html[data-effects="medium"][data-iris] :is(.hero-buttons > .btn, .contact-links > .btn, .social-links > a, .social-links > .resume-icon-unavailable, .carousel-arrow, .icon-control)::before {
-    box-shadow: none;
-}
-
-/* The bar: the same pane as the cards, with its links lit up under the cursor. */
-html[data-effects="medium"][data-iris] .navbar { --nav-muted: #f4f0ff; }
-html[data-effects="medium"][data-iris] .has-scrolled .navbar { --nav-muted: #f4f0ff; }
-html[data-effects="medium"][data-iris] .navbar .nav-content::before {
-    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(16, 10, 32, .12) 48%), rgba(12, 7, 26, .22);
-    border: 1px solid rgba(196, 172, 255, .3);
-    border-radius: var(--radius-surface);
-    box-shadow: inset 0 1px 0 rgba(235, 225, 255, .26), 0 0 22px rgba(120, 80, 255, .2);
-}
-html[data-effects="medium"][data-iris] .navbar[data-nav-open] .nav-content::before {
-    background: rgba(14, 9, 28, .72);
-}
-html[data-effects="medium"][data-iris] .navbar .nav-content { border-radius: var(--radius-surface); }
-html[data-effects="medium"][data-iris] .navbar .nav-content::after { display: none; }
-html[data-effects="medium"][data-iris] .has-scrolled .navbar .logo,
-html[data-effects="medium"][data-iris] .has-scrolled .navbar .nav-links > li > a { text-shadow: none; }
-html[data-effects="medium"][data-iris] .navbar .logo:hover,
-html[data-effects="medium"][data-iris] .navbar .nav-links > li > a:hover { color: #d9c8ff; text-shadow: 0 0 .8em rgba(190, 150, 255, .95); }
-
-/* The scroll indicator: an LCD's level meter. */
-html[data-effects="medium"][data-iris] .page-scroll-track { background: rgba(196, 172, 255, .18); }
-html[data-effects="medium"][data-iris] .page-scroll-fill { background: #d3bdff; }
-html[data-effects="medium"][data-iris] .page-scroll-progress::before,
-html[data-effects="medium"][data-iris] .page-scroll-progress::after { background: rgba(214, 196, 255, .55); }
-
-/* A project's sheet: one big dialog. */
+html[data-effects="medium"][data-iris] :is(.has-scrolled .navbar, .navbar[data-nav-open]) :is(.logo, .view-3d-link, .nav-links > li > a) { text-shadow: none; }
 html[data-effects="medium"][data-iris] .modal-overlay { background: rgba(4, 2, 9, .95); }
-html[data-effects="medium"][data-iris] .modal-card {
-    background: var(--iris-pane);
-    border: 1px solid rgba(196, 172, 255, .36);
-    border-radius: var(--radius-sheet);
-    box-shadow: 0 0 44px rgba(120, 80, 255, .3);
-}
-html[data-effects="medium"][data-iris] .modal-overview {
-    background: var(--iris-pane);
-    border: 1px solid rgba(196, 172, 255, .26);
-}
-html[data-effects="medium"][data-iris] .modal-overview-item {
-    background: var(--iris-pane);
-    border: 1px solid rgba(196, 172, 255, .24);
-    border-radius: var(--radius-floor);
-    box-shadow: none;
-}
-html[data-effects="medium"][data-iris] :is(.modal-image, .modal-image.is-certificate, .modal-image.has-motion-media, .modal-media-item, .modal-media-item.media-contain, .modal-media-item.is-motion-media) {
-    background: transparent;
-}
-html[data-effects="medium"][data-iris] .modal-media-item figcaption { background: var(--iris-pane); color: var(--ink); }

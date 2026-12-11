@@ -24,7 +24,9 @@ export const FLOOR = [
 // decoded copy for as long as the room was open (tens of megabytes a robot).
 const slim = parser => ({associations: parser.associations, json: parser.json});
 const END = .045, UNDER = .335;
-const breath = () => new Promise(done => setTimeout(done));
+// A pause that lets a frame through. In a background tab a timer waits a second or more and no frame is drawn,
+// so it goes straight on: the room keeps loading while the visitor is in another tab.
+const breath = () => document.hidden ? Promise.resolve() : new Promise(done => setTimeout(done));
 
 // A model's meshes merged into one per material, in the model's own frame: the floor shows each robot
 // in a few dozen draws instead of the thousand parts of its CAD. Its parts move only once it is looked

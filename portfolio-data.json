@@ -107,8 +107,8 @@
         "roomHint": "Drag sideways or use the left and right arrow keys to turn round the boards, up to 45° either way. Click either board to look at that one. Press the X or Escape to step back to the whole desk, where a click on any project opens it.",
         "deskHint": "Drag sideways or use the left and right arrow keys to turn round the modules, up to 45° either way. Click either one to look at it. Press the X or Escape to step back to the whole desk, where a click on any project opens it.",
         "deskTitle": "The desk",
-        "deskBrief": "Everything on the desk, in one room. Click a project to look at it, and click it again to pick it up.",
-        "deskWhole": "Click any project on the desk to look at it, and again to pick it up. Click off it or press Escape to step back to the whole desk. Picked up, a swerve module turns as you drag it and its wheel runs.",
+        "deskBrief": "Everything on the desk, in one room. Click a project to look at it, and click it again to pick it up. The camera, Star and the two TrainUIs open with their write-up at the first click.",
+        "deskWhole": "Click any project on the desk to look at it, and again to pick it up; the camera, Star and the TrainUIs open at the first click. Click off it or press Escape to step back to the whole desk. Picked up, a swerve module turns as you drag it and its wheel runs.",
         "productCompanion": "Mini",
         "cots": "COTS parts",
         "printed": "3D printed parts",
@@ -145,6 +145,60 @@
         "modeMecanum": "Mecanum mode",
         "modeSwerve": "Swerve mode",
         "scrollHint": "Scroll or drag the bar to run it, back up to go back",
+        "caseConstraints": "Constraints",
+        "caseProblem": "Problem and goal",
+        "caseRole": "Role",
+        "caseBrief": "The brief",
+        "caseTeamRole": "My part",
+        "caseIterations": "Key iterations",
+        "caseBuilt": "",
+        "caseFixed": "What it fixed",
+        "caseProblems": "What went wrong",
+        "caseRisks": "What could go wrong",
+        "caseNext": "Next steps",
+        "caseResults": "Results",
+        "caseLessons": "What it taught me",
+        "hoverBench": "Click again to lift it and wire it up",
+        "benchBrief": "Hovering on the bench. Add motors and servos: their leads plug into the drivers and the servo board. Drive them below, and drag the module to turn it and swing the leads.",
+        "benchImu": "IMU",
+        "benchHeading": "HEADING",
+        "benchPitch": "PITCH",
+        "benchRoll": "ROLL",
+        "benchRate": "RATE",
+        "benchAccel": "ACCELEROMETER, g (includes gravity)",
+        "benchGyro": "GYROSCOPE, °/s",
+        "benchMotors": "Motors",
+        "benchServos": "Servos",
+        "benchAddMotor": "Add a motor",
+        "benchAddServo": "Add a servo",
+        "benchFull": "Every output is in use",
+        "benchMotor": "Driver {driver} / {output}",
+        "benchServo": "Channel {channel}",
+        "benchPower": "Power",
+        "benchAngle": "Angle",
+        "benchPercent": "{value}%",
+        "benchRpm": "{rpm} rpm at the shaft",
+        "benchDegrees": "{angle}°",
+        "benchStop": "Stop all outputs",
+        "benchEmpty": "Nothing plugged in yet.",
+        "benchRemove": "Unplug",
+        "sheetOverview": "The Main Parts",
+        "sheetOverviewCourse": "What I Did in Class",
+        "sheetVideo": "Watch It Run",
+        "sheetDetails": "How I Built It",
+        "sheetQuickLink": "Full Project Breakdown",
+        "sheetMoreHeading": "Want to see more?",
+        "sheetMoreBody": "The class README on GitHub has more details and all of the work I saved from the class.",
+        "sheetOverviewHeadings": [
+            "Why I Made It",
+            "What I Did",
+            "How It Turned Out"
+        ],
+        "sheetOverviewHeadingsCourse": [
+            "What I Needed to Learn",
+            "What I Worked On",
+            "What I Took From It"
+        ],
         "models": [
             {
                 "id": "swechanum",
@@ -202,7 +256,7 @@
                 "id": "kiwi-v2",
                 "project": "kiwi-swerve-drivetrain",
                 "family": "Kiwi Swerve",
-                "label": "Kiwi V2 · Odometry",
+                "label": "Kiwi V2, Odometry",
                 "brief": "Each steering assembly mounts directly in a bearing bore in the pocketed chassis deck. Two spring-loaded wheels track travel. Inspect the 10:24 drive gears or run the 14:20 gearing study.",
                 "poster": "stills/blender/kiwi-v2.webp",
                 "imported": true,
@@ -267,7 +321,7 @@
                 "id": "motion-module",
                 "project": "motionmodule",
                 "family": "MotionModule",
-                "label": "MotionModule · Full and Mini",
+                "label": "MotionModule, Full and Mini",
                 "brief": "The full MotionModule and the Mini on the cutting mat, each a black printed case with its labels printed in blue round a Raspberry Pi 5 and its servo drivers, each Pi powered over USB-C from the surge protector at the back of the desk.",
                 "poster": "stills/blender/motion-module.webp",
                 "imported": true,
@@ -322,77 +376,77 @@
             {
                 "model": "kiwi-pod",
                 "phase": "steer",
-                "quote": "Dorito is a three module Kiwi swerve drivetrain"
+                "quote": "a triangular chassis with three matching modules 120 degrees apart"
             },
             {
                 "model": "kiwi-pod",
                 "phase": "kiwiPower",
-                "quote": "I designed and built from general purpose parts"
+                "quote": "I built Dorito as a complete chassis from general purpose parts"
             },
             {
                 "model": "kiwi-pod",
                 "phase": "kiwiSteering",
-                "quote": "continuous rotation steering servos, absolute encoders"
+                "quote": "corrects each servo against its encoder"
             },
             {
                 "model": "omnibot",
                 "phase": "omniPower",
-                "quote": "OmniBot is a three omni wheel teaching robot we built for the City Tech AI & Automation Club"
+                "quote": "OmniBot is the club robot I wish we had when I was first learning coding"
             },
             {
                 "model": "omnibot",
                 "phase": "omniPrinted",
-                "quote": "with parts under $100 and a mostly printed structure"
+                "quote": "Almost every structural part is printed"
             },
             {
                 "model": "omnibot",
                 "phase": "sideways",
-                "quote": "I programmed its drive code"
+                "quote": "the drive math mixes forward, strafe and rotation into a power for each motor"
             },
             {
                 "model": "omnibot",
                 "phase": "omniDashboard",
-                "quote": "its Wi-Fi dashboard"
+                "quote": "the Wi-Fi dashboard"
             },
             {
                 "model": "omnibot",
                 "phase": "turn",
-                "quote": "it drives from that dashboard or a Bluetooth controller"
+                "quote": "OmniBot drives, strafes and rotates from either the controller or the dashboard"
             },
             {
                 "model": "omnibot",
                 "phase": "returnHome",
-                "quote": "I programmed its drive code"
+                "quote": "I wrote the drive code"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "kiwiIntro",
-                "quote": "Dorito is a three module Kiwi swerve drivetrain I designed and built from general purpose parts"
+                "quote": "I built Dorito as a complete chassis from general purpose parts"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "kiwiSteering",
-                "quote": "continuous rotation steering servos"
+                "quote": "Each pod steers with a continuous rotation servo"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "kiwiEncoders",
-                "quote": "continuous rotation steering servos, absolute encoders"
+                "quote": "a 12 bit encoder reads the pod's angle"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "forward",
-                "quote": "Three modules instead of four cut the cost and parts count of a normal swerve drive while keeping full movement in any direction"
+                "quote": "which removes a quarter of the actuators, drivers, and gearing"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "kiwiV1Power",
-                "quote": "On the first robot the belts slipped and the drive shaft bearings broke under high load"
+                "quote": "The belts slipped, and the drive shaft bearings broke under high load"
             },
             {
                 "model": "kiwi-v1",
                 "phase": "sideways",
-                "quote": "It drives sideways"
+                "quote": "The first prototype drives sideways"
             },
             {
                 "model": "kiwi-v1",
@@ -402,87 +456,87 @@
             {
                 "model": "swechanum",
                 "phase": "intro",
-                "quote": "Swechanum is a test robot I designed and built during my internship that combines a mecanum chassis"
+                "quote": "Keeping the original mecanum system"
             },
             {
                 "model": "swechanum",
                 "phase": "explode",
-                "quote": "Swechanum is a test robot I designed and built during my internship that combines a mecanum chassis and four A301 swerve modules on one frame"
+                "quote": "I rebuilt it in goBILDA metal channel, plates, and hardware and mounted the four swerve modules"
             },
             {
                 "model": "swechanum",
                 "phase": "assemble",
-                "quote": "Swechanum is a test robot I designed and built during my internship that combines a mecanum chassis and four A301 swerve modules on one frame"
+                "quote": "I rebuilt it in goBILDA metal channel, plates, and hardware and mounted the four swerve modules"
             },
             {
                 "model": "swechanum",
                 "phase": "sideways",
-                "quote": "students can learn mecanum"
+                "quote": "Students start with fixed mecanum wheels"
             },
             {
                 "model": "swechanum",
                 "phase": "orient",
-                "quote": "then move up to swerve on the same robot"
+                "quote": "then move to modules where each wheel also controls its own steering angle"
             },
             {
                 "model": "swechanum",
                 "phase": "drive",
-                "quote": "All eight motors went into the swerve modules, so the mecanum wheels roll free for now"
+                "quote": "all eight went into the swerve modules and the mecanum wheels became passive supports"
             },
             {
                 "model": "swechanum",
                 "phase": "strafe",
-                "quote": "the robot drives and steers on all four pods at a lower speed than planned"
+                "quote": "Swerve drives and steers on all four pods"
             },
             {
                 "model": "mecanum",
                 "phase": "drive",
-                "quote": "mecanum chassis was the first robot of my internship"
+                "quote": "as the first development platform for the larger Swechanum project"
             },
             {
                 "model": "mecanum",
                 "phase": "mecanumPower",
-                "quote": "so the team could test the new A301 motors and Systemcore hardware"
+                "quote": "so the team could start testing motors, electronics, software, and component placement immediately"
             },
             {
                 "model": "mecanum",
                 "phase": "strafe",
-                "quote": "It later stayed on as the Swechanum drivetrain so students can learn on it before swerve."
+                "quote": "became the lower half of Swechanum, where students can learn on it before moving to swerve"
             },
             {
                 "model": "mecanum",
                 "phase": "explode",
-                "quote": "The layout kept changing as we learned how much room the electronics and wiring really needed."
+                "quote": "the electronics and wiring needed more room than the first layout allowed"
             },
             {
                 "model": "mecanum",
                 "phase": "assemble",
-                "quote": "I reworked the layout"
+                "quote": "I kept revising the plywood version as the rest of the robot developed"
             },
             {
                 "model": "mecanum",
                 "phase": "openArm",
-                "quote": "designed each motor and wheel assembly to pivot out for service"
+                "quote": "each motor and wheel assembly pivots outward from the chassis"
             },
             {
                 "model": "mecanum",
                 "phase": "closeArm",
-                "quote": "designed each motor and wheel assembly to pivot out for service"
+                "quote": "each motor and wheel assembly pivots outward from the chassis"
             },
             {
                 "model": "mecanum",
                 "phase": "slideOut",
-                "quote": "designed each motor and wheel assembly to pivot out for service"
+                "quote": "each motor and wheel assembly pivots outward from the chassis"
             },
             {
                 "model": "mecanum",
                 "phase": "slideIn",
-                "quote": "designed each motor and wheel assembly to pivot out for service"
+                "quote": "each motor and wheel assembly pivots outward from the chassis"
             },
             {
                 "model": "mecanum",
                 "phase": "homeward",
-                "quote": "in the final week I CNCed the belly pan out of aluminum to complete the build"
+                "quote": "In the final week the chassis was cut and assembled in metal"
             },
             {
                 "model": "swerve",
@@ -497,47 +551,47 @@
             {
                 "model": "swerve",
                 "phase": "spin",
-                "quote": "The robot needed a compact module that could drive and steer on its own"
+                "quote": "Each pod had to drive and steer independently on two A301 motors while staying compact"
             },
             {
                 "model": "swerve",
                 "phase": "steer",
-                "quote": "The robot needed a compact module that could drive and steer on its own"
+                "quote": "Each pod had to drive and steer independently on two A301 motors while staying compact"
             },
             {
                 "model": "swerve",
                 "phase": "unscrew",
-                "quote": "stay open enough for students to see how it works"
+                "quote": "The first CNC machined version"
             },
             {
                 "model": "swerve",
                 "phase": "withdrawScrews",
-                "quote": "stay open enough for students to see how it works"
+                "quote": "The first CNC machined version"
             },
             {
                 "model": "swerve",
                 "phase": "dropWheel",
-                "quote": "four machined pods with the steering motor on the rotation axis and a 3.1:1 drive"
+                "quote": "The drive motor sends power through two 1:1 spur stages to a 3.1:1 offset bevel at the wheel"
             },
             {
                 "model": "swerve",
                 "phase": "explode",
-                "quote": "four machined pods with the steering motor on the rotation axis and a 3.1:1 drive"
+                "quote": "The steering motor sits right over the center of rotation and turns the lower assembly one to one"
             },
             {
                 "model": "swerve",
                 "phase": "seatWheel",
-                "quote": "The first machined version had a bearing bore too tight to turn smoothly"
+                "quote": "The main bearing bore came out too tight"
             },
             {
                 "model": "swerve",
                 "phase": "insertScrews",
-                "quote": "so I corrected the tolerance in V3.1"
+                "quote": "V3.1 corrects the one fit problem found in V3"
             },
             {
                 "model": "swerve",
                 "phase": "tighten",
-                "quote": "without changing anything else in the layout"
+                "quote": "The V3 package and drivetrain unchanged"
             }
         ]
     },
@@ -556,34 +610,56 @@
         ],
         "close": "Back to the 2D site"
     },
+    "page": {
+        "skipLink": "Skip to main content",
+        "footerLine": "Mechanical Engineering Portfolio.",
+        "folderCue": "View {count}",
+        "footerLinks": [
+            {
+                "type": "link",
+                "label": "Privacy",
+                "url": "/privacy.html"
+            },
+            {
+                "type": "link",
+                "label": "Terms",
+                "url": "/terms.html"
+            },
+            {
+                "type": "link",
+                "label": "Updates",
+                "url": "/updates.html"
+            },
+            {
+                "type": "github",
+                "label": "Source",
+                "url": "https://github.com/AloeVeraZ/AloeVeraZ.github.io"
+            }
+        ]
+    },
     "sections": {
         "about": {
             "menu": "About",
-            "label": "Overview",
             "title": "About Me",
             "summary": "I’m Angelo, and I study Mechanical Engineering Technology at City Tech in New York City. I like designing and building robots and 3D printers from scratch."
         },
         "skills": {
             "menu": "Skills",
-            "label": "Toolkit",
             "title": "Skills & Expertise",
             "summary": ""
         },
         "projects": {
             "menu": "Projects",
-            "label": "Portfolio",
             "title": "Opened Up",
             "summary": "Open a project to see how I made it, piece by piece, and get its files."
         },
         "archive": {
             "menu": "",
-            "label": "Archive",
             "title": "My Projects",
             "summary": "Open a category to explore my work, personal projects, research, and school projects."
         },
         "contact": {
             "menu": "Contact",
-            "label": "Connect",
             "title": "Contact & Links",
             "summary": "Write if you are building a robot or a printer, or want to argue swerve against mecanum. My code and CAD files are below."
         }
@@ -612,7 +688,7 @@
                     "period": "2026 to 2028"
                 }
             ],
-            "subline": "FTC Team 9384, 2022 to 2024 • FRC Team 333, 2021 to 2024 • FTC captain in 2022 to 2023 and co captain in 2023 to 2024",
+            "subline": "FTC Team 9384, 2022 to 2024. FRC Team 333, 2021 to 2024. FTC captain in 2022 to 2023 and co captain in 2023 to 2024",
             "link": {
                 "type": "section",
                 "label": "View internship and work projects",
@@ -793,7 +869,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/kiwi-v2.webp",
-                            "caption": "Kiwi V2 drivetrain · Blender render",
+                            "caption": "Kiwi V2 drivetrain, Blender render",
                             "alt": "The pocketed chassis deck carries the Control Hub between three swerve modules.",
                             "width": 1440,
                             "height": 900
@@ -806,7 +882,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/kiwi-v1.webp",
-                            "caption": "Kiwi V1 drivetrain · Blender render",
+                            "caption": "Kiwi V1 drivetrain, Blender render",
                             "alt": "The first three-wheel drivetrain with its original electronics layout.",
                             "width": 1440,
                             "height": 900
@@ -826,14 +902,14 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/kiwi-control-hub.webp",
-                            "caption": "Kiwi V2 Control Hub · Blender render",
+                            "caption": "Kiwi V2 Control Hub, Blender render",
                             "alt": "Motor power, encoder and battery connectors installed on the REV Control Hub.",
                             "width": 1440,
                             "height": 900
                         },
                         {
                             "src": "cad/stills/blender/kiwi-pinpoint.webp",
-                            "caption": "Pinpoint X and Y encoder inputs and I²C link to the Control Hub · Blender render",
+                            "caption": "Pinpoint X and Y encoder inputs and I²C link to the Control Hub, Blender render",
                             "alt": "The two pod cables enter X and Y. The rightmost I²C cable leads to the REV Control Hub.",
                             "width": 1440,
                             "height": 900
@@ -841,7 +917,7 @@
                         {
                             "src": "assets/project-figures/kiwi-swerve-drivetrain.webp",
                             "caption": "The V1 electronics enclosure and the V2 pocketed chassis plate with its three exposed wheel stations.",
-                            "alt": "Two generations of Kiwi. V1 · Original electronics and V2 · Odometry chassis.",
+                            "alt": "Two generations of Kiwi. V1, Original electronics and V2, Odometry chassis.",
                             "width": 1600,
                             "height": 870
                         },
@@ -860,7 +936,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/kiwi-pod.webp",
-                            "caption": "Kiwi V2 steering pod · Blender render",
+                            "caption": "Kiwi V2 steering pod, Blender render",
                             "alt": "The standalone module with its steering belt, drive wheel and motor harness.",
                             "width": 1440,
                             "height": 900
@@ -923,7 +999,22 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/Dorito-Swerve"
                 }
-            ]
+            ],
+            "related": [
+                "coaxial-swerve-drive"
+            ],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "a-eye-animatronic-chatbot",
@@ -977,7 +1068,7 @@
                         {
                             "src": "assets/project-figures/a-eye-animatronic-chatbot.webp",
                             "caption": "Servo placement in the eye assembly alongside the printed mechanism on its mount.",
-                            "alt": "Inside the animatronic eye. CAD · Servo linkages and Assembled eye.",
+                            "alt": "Inside the animatronic eye. CAD, Servo linkages and Assembled eye.",
                             "width": 1280,
                             "height": 768
                         }
@@ -1006,7 +1097,20 @@
                     "label": "View",
                     "url": "https://github.com/AloeVeraZ/eye_bot"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "coaxial-swerve-drive",
@@ -1089,7 +1193,46 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/coax-swerve-FTC"
                 }
-            ]
+            ],
+            "related": [
+                "kiwi-swerve-drivetrain"
+            ],
+            "caseStudy": {
+                "title": "Coaxial swerve pod: FTC swerve in a four inch cube",
+                "summary": "A coaxial swerve pod for FTC that fits a full drive and steering module in a four inch cube, with one motor for the wheel and one servo for steering.",
+                "constraints": "Small enough to package in an 18 inch FTC chassis, cheap enough that a team could buy four, and mountable on goBILDA, REV and AndyMark robots without custom adapters.",
+                "problem": "I wanted to sell a compact swerve pod FTC teams could bolt on without designing their own. Swerve keeps full pushing force by steering normal rubber wheels, but it's usually expensive and hard to fit.",
+                "role": "I designed and built both versions.",
+                "iterations": [
+                    {
+                        "version": "V1: the L shaped housing",
+                        "built": "Coaxial bevel gears, thrust bearings and two shafts packed into an L shaped housing. Drive power passes through the center of the rotating module, so the wheel steers without fighting the drive.",
+                        "fixed": "",
+                        "problems": "It worked on the bench, but custom turned shafts, the complicated printed housing and specialized hardware brought one module to nearly $400. Four of those was unrealistic for most teams.",
+                        "risks": "",
+                        "figures": [
+                            "assets/project-figures/coaxial-swerve-drive.webp"
+                        ]
+                    },
+                    {
+                        "version": "V2: off the shelf",
+                        "built": "A simpler rectangular module under about 4.25 inches tall, built around off the shelf gears, bearings and shafts, with goBILDA 16mm, REV 8mm and AndyMark mounting patterns.",
+                        "fixed": "Far fewer custom parts, so it was easier to make and to replace parts, and teams on any of those systems could mount it.",
+                        "problems": "During V2, FTC announced a move away from the brushed DC motors and standalone servos the pod was built around.",
+                        "risks": "",
+                        "figures": []
+                    }
+                ],
+                "nextSteps": "",
+                "results": "V2 was far more practical than V1 but never became a product. I stopped the commercial version, carried the pods into Dorito, my three module Kiwi swerve, and made the CAD and notes public.",
+                "lessons": "Working wasn't enough: V1 worked and was still unrealistic at nearly $400 a module.",
+                "captions": [
+                    {
+                        "src": "assets/project-figures/coaxial-swerve-drive.webp",
+                        "caption": "The first and second prototype pods side by side, from the L shaped housing to the simpler rectangular module."
+                    }
+                ]
+            }
         },
         {
             "id": "simple-swerve-drive",
@@ -1143,7 +1286,7 @@
                         {
                             "src": "assets/project-figures/simple-swerve-drive.webp",
                             "caption": "The V1 module and its paired motor and gear layout.",
-                            "alt": "Differential swerve module. V1 · Module assembly and V1 · Internal layout.",
+                            "alt": "Differential swerve module. V1, Module assembly and V1, Internal layout.",
                             "width": 1280,
                             "height": 768
                         }
@@ -1177,7 +1320,52 @@
                     "label": "View",
                     "url": "https://github.com/AloeVeraZ/diffy-swerve"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "Simple Swerve: differential swerve inside FTC's 18 inches",
+                "summary": "A differential swerve drivetrain for FTC, where the same two motors in each pod both drive and steer the wheel.",
+                "constraints": "It had to fit inside FTC's 18 inch limit and cost less than a full four module swerve.",
+                "problem": "Right after the 2023 to 2024 NYC FTC Championship I wanted hands on experience with swerve. A four module swerve is expensive and hard to fit in 18 inches; in a differential pod the two motors share driving and steering, so it takes less hardware.",
+                "role": "I designed and built it, starting from FTC 11115's differential design.",
+                "iterations": [
+                    {
+                        "version": "First prototype",
+                        "built": "Built and filmed on March 4, 2024. I rebuilt the gear stack around M3x45 bolts with ball bearings inside the printed gears, so there are no D bores at all.",
+                        "fixed": "Differential gearboxes usually need a lot of machining, and set screws on D shafts tend to slip. The bolts and bearings got rid of both.",
+                        "problems": "The first complete layout came out 18.25 inches wide, a quarter inch over the limit, so it wouldn't pass inspection.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "V1",
+                        "built": "The motors turned 90 degrees through REV Ultra 90 gearboxes, with two powered pods and passive omni wheels at the four corners.",
+                        "fixed": "That brought it inside 18 inches, and it was running on video by March 20, 2024.",
+                        "problems": "The right angle gearboxes add a bevel stage, which isn't as efficient as an inline motor.",
+                        "risks": "",
+                        "figures": [
+                            "assets/project-figures/simple-swerve-drive.webp"
+                        ]
+                    },
+                    {
+                        "version": "V2",
+                        "built": "Back to inline motors with no bevel stage, in versions for REV UltraPlanetary and goBILDA Yellow Jacket motors.",
+                        "fixed": "A more efficient drive than V1's right angle gearboxes.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": []
+                    }
+                ],
+                "nextSteps": "",
+                "results": "It met the goal. The FTC sized version ran by March 20, 2024, and the project closed after four CAD releases, all kept in the repository.",
+                "lessons": "Proving the differential on a prototype first meant the width problem was only packaging, not the idea.",
+                "captions": [
+                    {
+                        "src": "assets/project-figures/simple-swerve-drive.webp",
+                        "caption": "The V1 module assembled and opened up, showing how its two motors pair up through the gears to drive and steer one wheel."
+                    }
+                ]
+            }
         },
         {
             "id": "ftc-9384-eggwuuhh",
@@ -1241,7 +1429,7 @@
                         {
                             "src": "assets/project-figures/ftc-9384-eggwuuhh.webp",
                             "caption": "Opposite views of the intake assembly from the team’s published CAD.",
-                            "alt": "EggWUUUHH intake. Intake · Drive side and Intake · Roller side.",
+                            "alt": "EggWUUUHH intake. Intake, Drive side and Intake, Roller side.",
                             "width": 1280,
                             "height": 768
                         }
@@ -1270,7 +1458,20 @@
                     "label": "View Robot",
                     "url": "https://github.com/AloeVeraZ/FTC9384-2024-Robot"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "tubba-odometry",
@@ -1370,7 +1571,20 @@
                     "label": "CAD & Documentation",
                     "url": "https://github.com/AloeVeraZ/tubba-odometry-"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "ftc-9384-crabby",
@@ -1453,7 +1667,20 @@
                     "label": "View",
                     "url": "https://github.com/AloeVeraZ/FTC9384-2023-Robot-Crabby"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "omnibot",
@@ -1506,14 +1733,14 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/omnibot.webp",
-                            "caption": "OmniBot drivetrain · Blender render",
+                            "caption": "OmniBot drivetrain, Blender render",
                             "alt": "Three geared drive motors sit behind the omni wheels on the printed chassis.",
                             "width": 1440,
                             "height": 900
                         },
                         {
                             "src": "cad/stills/blender/omnibot-wiring.webp",
-                            "caption": "OmniBot motor wiring with the covers removed · Blender render",
+                            "caption": "OmniBot motor wiring with the covers removed, Blender render",
                             "alt": "The three geared motors, motor controllers and wiring under the OmniBot deck.",
                             "width": 1440,
                             "height": 900
@@ -1638,7 +1865,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/CityTechClubProjects/tree/main/OmniBot"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "digital-camera",
@@ -1650,10 +1890,10 @@
             "featured": false,
             "featuredOrder": 0,
             "summary": "I wanted a camera I built myself that didn't need a phone or computer to see what I took.",
-            "cardSummary": "aloeZ mini mini is a small ESP32-S3 camera I designed with a live viewfinder, a photo gallery, and a printed case. My first version took photos but had no screen, so V2 moved to a Freenove Media Kit to frame and review shots on the camera itself. The hard part was the battery, since the connector polarity was reversed and the reading jumped from 96% on USB to about 40% the moment I unplugged. I logged and analyzed the readings and changed the display to a filtered live estimate marked with a ~, which is still only an estimate.",
+            "cardSummary": "Aloez mini mini is a small ESP32-S3 camera I designed with a live viewfinder, a photo gallery, and a printed case. My first version took photos but had no screen, so V2 moved to a Freenove Media Kit to frame and review shots on the camera itself. The hard part was the battery, since the connector polarity was reversed and the reading jumped from 96% on USB to about 40% the moment I unplugged. I logged and analyzed the readings and changed the display to a filtered live estimate marked with a ~, which is still only an estimate.",
             "programSummary": "",
             "image": "assets/digital-camera-enclosure.webp",
-            "imageAlt": "The assembled aloeZ mini mini camera in its printed case.",
+            "imageAlt": "The assembled Aloez mini mini camera in its printed case.",
             "imageSrcset": "assets/digital-camera-enclosure-900.webp 900w, assets/digital-camera-enclosure.webp 1600w",
             "imagePresentation": "photo",
             "motionImage": "",
@@ -1766,7 +2006,59 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/Digital-Camera"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "Digital Camera: a pocket camera that doesn't need a phone",
+                "summary": "Aloez mini mini is a small camera I built around an ESP32-S3. It has its own screen for framing and looking back at shots, saves photos to a microSD card, and runs on a 1500 mAh battery in a case I designed in Fusion 360.",
+                "constraints": "Pocket sized, on its own battery, and usable without a phone or computer.",
+                "problem": "My first camera took photos, but I could only see them by connecting from my phone, and at that point I might as well use the phone's camera. I wanted one that works by itself.",
+                "role": "I built all of it: hardware, soldering, firmware and case.",
+                "iterations": [
+                    {
+                        "version": "V1: XIAO ESP32S3 Sense",
+                        "built": "A Seeed Studio XIAO ESP32S3 Sense with a shutter button and an LED soldered on, all as one piece. Photos came off through a Wi-Fi download page.",
+                        "fixed": "",
+                        "problems": "No screen, so every photo meant pulling out my phone. No way to check the battery's voltage or current. And the code lived on the same SD card as the photos, so taking the card out to get pictures could corrupt the code.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "V2: Freenove ESP32-S3 Media Kit",
+                        "built": "A media dev kit board with a 1.14 inch screen, speakers, a microphone and a microSD slot already on it, plus a five way button (up, down, left, right, press) and a power button.",
+                        "fixed": "The screen works as a viewfinder and a gallery, so the phone isn't needed. Only photos go on the SD card now, so it can come out any time. The board's battery port gives a battery percentage.",
+                        "problems": "The percentage is rough. Above 80% it can't tell 80 from 100, but at 80% and under it's decently good. It also reads about 96% on USB and drops to around 40% the moment it's unplugged, so the screen marks it as an estimate with a ~. The battery's connector also came with its polarity reversed for this board and had to be swapped.",
+                        "risks": "",
+                        "figures": [
+                            "assets/digital-camera-enclosure.webp",
+                            "assets/project-figures/digital-camera.webp",
+                            "assets/digital-camera-viewfinder.webp",
+                            "assets/digital-camera-playback.webp"
+                        ]
+                    }
+                ],
+                "nextSteps": "A higher resolution sensor, and a better or bigger screen.",
+                "results": "",
+                "lessons": "Picking a board that already had the screen, controls and storage saved more work than adding parts to a bare one. I also learned to keep a device's code away from the user's files, and to show a battery reading as an estimate when that's all it is.",
+                "captions": [
+                    {
+                        "src": "assets/digital-camera-enclosure.webp",
+                        "caption": "The finished V2 camera in the printed case I designed around the board, screen, buttons and 1500 mAh battery."
+                    },
+                    {
+                        "src": "assets/project-figures/digital-camera.webp",
+                        "caption": "The enclosure CAD cut in half next to the assembled camera, showing where the board and battery sit."
+                    },
+                    {
+                        "src": "assets/digital-camera-viewfinder.webp",
+                        "caption": "The live viewfinder on the 1.14 inch screen, with framing guides for lining up a shot."
+                    },
+                    {
+                        "src": "assets/digital-camera-playback.webp",
+                        "caption": "Photo playback, which opens on the newest photo and can switch to a grid of eight."
+                    }
+                ]
+            }
         },
         {
             "id": "trainui",
@@ -1859,7 +2151,42 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/TrainUI/tree/main/Train%20UI%20XL"
                 }
-            ]
+            ],
+            "related": [
+                "trainui-mini"
+            ],
+            "caseStudy": {
+                "title": "TrainUI XL: a subway departure board for my wall",
+                "summary": "A NYC subway departure board: a Raspberry Pi Zero W running Linux behind a separate 10.1 inch screen, in a 3D printed frame. It shows live MTA arrivals, alerts, weather and the Pi's health.",
+                "constraints": "It had to look like an appliance, start on its own when powered on, and run all day untouched.",
+                "problem": "Checking the trains and the weather meant opening an app on my phone. I wanted to do that with something on my wall.",
+                "role": "I built all of it: wiring, software and case.",
+                "iterations": [
+                    {
+                        "version": "",
+                        "built": "Most of the work was finding the right screen and figuring out how to wire everything. The case is three printed layers bolted together. The first holds the screen. The second presses against the first to friction fit the screen so it can't wobble or come out, and its back holds the Pi, the rest of the electronics and the wires. The third mounts it to the wall. Power comes in through a USB-C female port on a small board bolted to the frame, wired to the Pi's 5V and ground pins. Because it's a board and not a bare cable, it handles the USB-C side, so the Pi gets a steady 5V and as much current as it asks for.",
+                        "fixed": "",
+                        "problems": "",
+                        "risks": "The port's wires are soldered to the Pi's pins. If a joint breaks, everything has to be re-soldered, which is a hassle.",
+                        "figures": [
+                            "assets/project-figures/trainui.webp"
+                        ]
+                    }
+                ],
+                "nextSteps": "An integrated computer with the screen and microcontroller built in, so there's no separate screen to wire and no power to solder.",
+                "results": "",
+                "lessons": "Most of a build like this happens around the code: picking parts that fit together and getting power in so it stays connected.",
+                "captions": [
+                    {
+                        "src": "assets/trainui-xl-display.webp",
+                        "caption": "TrainUI XL showing live subway arrivals both ways, a service alert, the weather and the Pi's health."
+                    },
+                    {
+                        "src": "assets/project-figures/trainui.webp",
+                        "caption": "The case cut in half, and the wiring inside before the back plate goes on."
+                    }
+                ]
+            }
         },
         {
             "id": "zerog-hydra-3d-printer",
@@ -1942,7 +2269,20 @@
                     "label": "Build Docs",
                     "url": "https://github.com/AloeVeraZ/3DPrinters/tree/main/ZeroG"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "self-balancing-robot",
@@ -2043,7 +2383,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/CityTechClubProjects/tree/main/self-balancing-robot"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "crab-crawler",
@@ -2126,7 +2479,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/CityTechClubProjects/tree/main/crab-crawler"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "trainui-mini",
@@ -2214,7 +2580,42 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/TrainUI/tree/main/Train%20UI%20Mini"
                 }
-            ]
+            ],
+            "related": [
+                "trainui"
+            ],
+            "caseStudy": {
+                "title": "TrainUI Mini: an e-paper train display to teach with",
+                "summary": "A smaller, cheaper TrainUI: one ESP32-S3 board with a built in 2.13 inch e-paper screen, in a 3D printed case. It shows live MTA arrivals, alerts, temperature and time, and the City Tech club can build it as a project.",
+                "constraints": "Cheap and simple enough to hand out as a club project, with no separate computer or monitor.",
+                "problem": "I wanted to teach how e-ink displays work, including what happens when you unplug one: the picture stays, because e-ink only uses power to change it. I also wanted each lesson to build toward something people would actually use.",
+                "role": "I built all of it: case, code and the club project.",
+                "iterations": [
+                    {
+                        "version": "",
+                        "built": "A 3D printed case around an Elecrow ESP32-S3 board with its 2.13 inch e-paper screen built in. The first version was almost exactly what I needed, so I kept it.",
+                        "fixed": "",
+                        "problems": "",
+                        "risks": "E-paper leaves faint ghosts of old images if it only ever does fast partial refreshes, so every tenth update is a full one. And if the Wi-Fi or the MTA feed goes down mid-lesson, an offline mode with sample arrivals keeps the lesson going.",
+                        "figures": [
+                            "assets/project-figures/trainui-mini.webp"
+                        ]
+                    }
+                ],
+                "nextSteps": "A different or better display, to make a really small TrainUI.",
+                "results": "",
+                "lessons": "Design around what the display can do. E-paper is slow to redraw, so the layout only shows things that change every few minutes.",
+                "captions": [
+                    {
+                        "src": "assets/train-ui-mini-desk.webp",
+                        "caption": "TrainUI Mini on a desk, showing the next trains each way, alerts, temperature and time."
+                    },
+                    {
+                        "src": "assets/project-figures/trainui-mini.webp",
+                        "caption": "The Mini next to its refresh schedule: arrivals every minute, alerts every five, weather every ten."
+                    }
+                ]
+            }
         },
         {
             "id": "autocad-i",
@@ -2292,7 +2693,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/autocad/autocad-i/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "autocad-ii",
@@ -2377,7 +2791,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/autocad/autocad-ii/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "mastercam-coursework",
@@ -2481,7 +2908,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/mastercam/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "matlab-coursework",
@@ -2564,7 +3004,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/matlab/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "mech-1101-machine-shop",
@@ -2647,7 +3100,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/mech-1101-machine-shop/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "autodesk-inventor",
@@ -2730,7 +3196,20 @@
                     "label": "Class README",
                     "url": "https://github.com/AloeVeraZ/CollegeClasses-Projects/blob/main/coursework/inventor/README.md"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "cuny-geopolymer-research",
@@ -2836,7 +3315,20 @@
                     "label": "Video",
                     "url": "https://www.youtube.com/watch?v=IKa7OI-kLgc"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "city-tech-nyu-summer-camp",
@@ -2937,7 +3429,20 @@
                     "label": "Video",
                     "url": "https://www.youtube.com/watch?v=S01YHTue9bU"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "research-project-03",
@@ -3025,7 +3530,20 @@
                     "label": "Mentoring Project on GitHub",
                     "url": "https://github.com/AloeVeraZ/CityTechClubProjects/tree/main/stem-research-academy"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "research-project-04",
@@ -3094,7 +3612,7 @@
                         {
                             "src": "assets/project-figures/research-project-04.webp",
                             "caption": "The V3 drivetrain and the revised bearing opening in the CAD-only V3.1 design.",
-                            "alt": "A301 bearing revision. V3 · Machined pod and V3.1 · Bearing revision.",
+                            "alt": "A301 bearing revision. V3, Machined pod and V3.1, Bearing revision.",
                             "width": 1280,
                             "height": 768
                         }
@@ -3113,7 +3631,20 @@
                     "label": "CAD & Build History",
                     "url": "https://github.com/NYC-FIRST/SystemcoreTesting/tree/Revlib4-testing/CAD%20Models"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "internship-project-01",
@@ -3167,7 +3698,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/swechanum.webp",
-                            "caption": "A301 Swechanum chassis · Blender render",
+                            "caption": "A301 Swechanum chassis, Blender render",
                             "alt": "Four upper swerve modules surround the electronics on the mecanum chassis.",
                             "width": 1440,
                             "height": 900
@@ -3265,7 +3796,23 @@
                     "label": "Code & Full Project",
                     "url": "https://github.com/NYC-FIRST/SystemcoreTesting/tree/Revlib4-testing"
                 }
-            ]
+            ],
+            "related": [
+                "internship-project-02",
+                "internship-project-04"
+            ],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "internship-project-02",
@@ -3319,7 +3866,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/swerve.webp",
-                            "caption": "A301 swerve module · Blender render",
+                            "caption": "A301 swerve module, Blender render",
                             "alt": "The assembled steering pod with its A301 motor, wheel and bevel gears.",
                             "width": 1440,
                             "height": 900
@@ -3441,7 +3988,99 @@
                     "label": "Code & Full Project",
                     "url": "https://github.com/NYC-FIRST/SystemcoreTesting/tree/Revlib4-testing"
                 }
-            ]
+            ],
+            "related": [
+                "internship-project-01",
+                "internship-project-04"
+            ],
+            "caseStudy": {
+                "title": "A301 swerve module: two motor swerve for a teaching robot",
+                "summary": "A two motor A301 swerve module for the Swechanum robot: one motor drives the wheel and the other steers the whole pod, through a 3.1:1 drive.",
+                "constraints": "Each pod had to drive and steer on its own from two A301 motors, stay compact, and stay open enough for students to follow. It went from first print to machined pods in about four weeks.",
+                "problem": "The Swechanum test robot needed a swerve drive to test the new A301 motors on, and since it was also for teaching, the mechanism had to be easy to see and understand.",
+                "role": "I designed it from scratch, printed the prototypes and machined the final pods. My supervisor and coworkers reviewed each mechanical revision.",
+                "iterations": [
+                    {
+                        "version": "V1",
+                        "built": "A printed pod steering through a belt and pulleys.",
+                        "fixed": "",
+                        "problems": "The extra belt, pulleys and tensioning hardware added complexity without enough benefit.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "V2 to V2.5",
+                        "built": "Steering through a direct bolted center shaft, and a 2.8:1 Axon bevel at the wheel.",
+                        "fixed": "No steering belt to route or tension.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "V3",
+                        "built": "The first CNC machined version. The steering motor sits right over the center of rotation and turns the lower assembly one to one. The drive motor sends power through two 1:1 spur stages to a 3.1:1 offset bevel at the wheel, which made the pod slimmer.",
+                        "fixed": "",
+                        "problems": "Its fits weren't toleranced for machining. The main bearing bore came out too tight, and pressing the bearing in squeezed it so the pod wouldn't rotate smoothly.",
+                        "risks": "",
+                        "figures": [
+                            "cad/stills/blender/swerve.webp",
+                            "cad/stills/2026-12-04/swerve-paths.webp",
+                            "assets/project-figures/internship-project-02.webp"
+                        ]
+                    },
+                    {
+                        "version": "V3.1",
+                        "built": "The V3 package and drivetrain unchanged, with only the bearing hole's fit changed, in the CAD. The pods on the robot are still the machined V3s.",
+                        "fixed": "The bearing has the clearance to seat, so the pod turns smoothly.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": [
+                            "cad/figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp"
+                        ]
+                    }
+                ],
+                "nextSteps": "Fit the ratchet, which couldn't be ordered in time. Its mounting holes are already in place.",
+                "results": "Four machined V3 pods drive and steer together on the complete robot, which was the goal.",
+                "lessons": "A fit that works in a print doesn't carry over to a machined part. Tolerance it for how the part will be made.",
+                "captions": [
+                    {
+                        "src": "cad/stills/blender/swerve.webp",
+                        "caption": "The assembled V3 pod: the A301 drive motor up top, the steering motor over the center, and the bevel gears at the wheel."
+                    },
+                    {
+                        "src": "assets/project-figures/internship-project-02.webp",
+                        "caption": "The pod with its wheel in, and in the service position with the axle and wheel slid out."
+                    },
+                    {
+                        "src": "cad/stills/2026-12-04/swerve-paths.webp",
+                        "caption": "The two power paths traced on their own: the drive motor geared down to the wheel, and the steering motor turning the fork directly."
+                    },
+                    {
+                        "src": "cad/figures/2026-12-04/a301-04-v3-to-v3-1-bearing-opening.webp",
+                        "caption": "The bearing opening in V3 beside the V3.1 revision, the one change made after the first machined pods."
+                    },
+                    {
+                        "src": "cad/drawings/a301-holder-gear.svg",
+                        "caption": "Reference drawing of the gear side wheel holder, made from the STEP model."
+                    },
+                    {
+                        "src": "cad/drawings/a301-holder-opposite.svg",
+                        "caption": "Reference drawing of the wheel holder on the other side, made from the STEP model."
+                    },
+                    {
+                        "src": "assets/a301-swerve-module-gearing.webp",
+                        "caption": "The module's gearing up close on a test chassis, with a handwritten revision label taped to the frame."
+                    },
+                    {
+                        "src": "assets/a301-swerve-wheel-assembly.webp",
+                        "caption": "The wheel assembly held up on its own, showing the drive and the wheel."
+                    },
+                    {
+                        "src": "assets/a301-ratchet-swerve-75mm-inc-v6.webp",
+                        "caption": "The ratchet version of the module in its test frame, in CAD."
+                    }
+                ]
+            }
         },
         {
             "id": "internship-project-03",
@@ -3562,7 +4201,20 @@
                     "label": "Code & Full Write Up",
                     "url": "https://github.com/AloeVeraZ/CityTechClubProjects/tree/main/stem-research-academy"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "internship-project-04",
@@ -3616,7 +4268,7 @@
                     "figures": [
                         {
                             "src": "cad/stills/blender/mecanum.webp",
-                            "caption": "A301 mecanum chassis · Blender render",
+                            "caption": "A301 mecanum chassis, Blender render",
                             "alt": "The assembled four-wheel chassis with its pivot mounts and controller wiring.",
                             "width": 1440,
                             "height": 900
@@ -3730,7 +4382,23 @@
                     "label": "Code & Full Project",
                     "url": "https://github.com/NYC-FIRST/SystemcoreTesting/tree/Revlib4-testing"
                 }
-            ]
+            ],
+            "related": [
+                "internship-project-01",
+                "internship-project-02"
+            ],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "glowlings",
@@ -3838,7 +4506,54 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/Glowlings"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "Glowlings: making a battery keychain watertight",
+                "summary": "Star is the first Glowling, an ESP32-S3 keychain with a round touch screen and animated eyes that react to being held, touched and charged. The board and battery stayed the same through every version. Only the case changed.",
+                "constraints": "Small enough for a keychain, with Bluetooth so it can send data to another Glowling nearby and several can interact. It also had to know its battery percentage, take touch input on its screen, and have an accelerometer for motion input.",
+                "problem": "With a lithium battery inside, water getting in could be catastrophic. Sealing it was the one real problem.",
+                "role": "I built all of it: firmware and case.",
+                "iterations": [
+                    {
+                        "version": "V1: three parts pressed together",
+                        "built": "Three printed parts pressed together with no gaskets: a cover the PCB fits into, a center plate, and a battery holder.",
+                        "fixed": "",
+                        "problems": "Nothing sealed the seams between the parts, so water could work its way in to the battery and the PCB.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "V2: TPU gaskets and eight screws",
+                        "built": "Gaskets printed in TPU, a soft rubbery filament. The three printed parts that were pressed together are now held by eight screws from the back plate into the front plate, compressing the TPU gaskets.",
+                        "fixed": "Screwed together that tightly, the three printed shells squeeze the TPU rings until the seams between the parts are watertight, protecting the PCB and the battery. One ring presses on the screen's edges, one runs round the inside between the front face and the middle plate, and one sits behind the center plate where the battery is.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": []
+                    }
+                ],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "A gasket only seals where it's pressed, so how the screws spread the force matters as much as the gasket. Keeping the electronics the same meant I could judge each version on the seal alone.",
+                "captions": [
+                    {
+                        "src": "assets/glowlings-star.webp",
+                        "caption": "Star plugged into USB, its eyes turned green while it charges."
+                    },
+                    {
+                        "src": "assets/project-figures/glowlings.webp",
+                        "caption": "Two of Star's faces from the firmware: its neutral look and its low battery look."
+                    },
+                    {
+                        "src": "assets/glowlings-star-neutral.webp",
+                        "caption": "Star in its black star shaped case with its usual purple eyes, the face it shows when nothing is going on."
+                    },
+                    {
+                        "src": "assets/glowlings-star-low-battery.webp",
+                        "caption": "Star's low battery face, with red eyes and drooping lids."
+                    }
+                ]
+            }
         },
         {
             "id": "torque-robot-controller",
@@ -4009,7 +4724,20 @@
                     "label": "Download",
                     "url": "https://github.com/AloeVeraZ/Torque-RobotController/releases/latest"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "motionmodule",
@@ -4141,7 +4869,88 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/MotionModule"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "MotionModule: a robot controller anyone can build",
+                "summary": "An open source Raspberry Pi 5 controller that replaces a REV Control Hub and Expansion Hub: eight brushed motors, sixteen servos and an IMU in one printed box, run from a browser dashboard.",
+                "constraints": "Only regular parts anyone can buy, and it had to run any robot, mecanum, tank or walking, with each robot needing nothing but its own Python folder.",
+                "problem": "The REV hubs cost a lot and can't be opened up to see how they work. I wanted anyone to be able to build their own controller from open code, a wiring guide, a parts list and CAD. The Mini exists because a four wheel robot like my mecanum test robot only drives four motors, so the full build's eight outputs were more than it needed.",
+                "role": "I built all of it: the wiring, the enclosure and battery box, and the software.",
+                "iterations": [
+                    {
+                        "version": "The controller",
+                        "built": "A Raspberry Pi 5 wired to four dual H-bridge boards, a PCA9685 servo board and an MPU6500 IMU, in a printed enclosure. One 12 V battery runs everything, stepped down to 5 V for the Pi and a separate servo rail, and the battery box hides the buck converters and fits REV Slim and goBILDA NiMH packs. The dashboard opens at motionmodule.local, and the robot makes its own hotspot if it can't find a saved network.",
+                        "fixed": "",
+                        "problems": "",
+                        "risks": "",
+                        "figures": [
+                            "assets/motionmodule-internals.webp",
+                            "assets/motionmodule-wiring.webp",
+                            "assets/project-figures/motionmodule.webp",
+                            "assets/motionmodule-cad.webp",
+                            "assets/motionmodule-battery-box.webp"
+                        ]
+                    },
+                    {
+                        "version": "MotionModule Mini",
+                        "built": "The same controller with two motor drivers instead of four: four motor outputs, all sixteen servo outputs and the same IMU, on the same runtime, dashboard and Driver Station.",
+                        "fixed": "A four motor robot doesn't carry drivers it never uses, so there are fewer parts to buy and wire, and its code runs on either build unchanged.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "First IMU autonomous",
+                        "built": "An autonomous for my mecanum test robot that turns to 90, 180, 270 and back to the start, holding its heading with the IMU.",
+                        "fixed": "",
+                        "problems": "On the real robot the heading correction pushed the wrong way. Positive rotation from the mecanum mixer made the IMU heading go down, and my simulation assumed they matched, so it hid the mistake.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "Sign flipped",
+                        "built": "The correction's sign flipped for the stock mixer, leaving manual driving, motor inversion and wiring as they were.",
+                        "fixed": "The correction now pushes toward the target.",
+                        "problems": "The turns overshot and hunted around each target, and tuning it harder made it worse.",
+                        "risks": "",
+                        "figures": []
+                    },
+                    {
+                        "version": "PID turns",
+                        "built": "PID correction with power capped over the last 25 degrees, the turn rate dropping toward the target and a slower recovery after any overshoot. A turn only finishes once the heading holds within 3 degrees.",
+                        "fixed": "No more hunting: on October 19, 2026 it finished all four turns in 3.4 to 3.7 seconds across five runs.",
+                        "problems": "",
+                        "risks": "",
+                        "figures": []
+                    }
+                ],
+                "nextSteps": "",
+                "results": "It runs my mecanum test robot in teleop and in the IMU autonomous. It's still in development.",
+                "lessons": "A simulation only checks what you tell it. Mine assumed the IMU and the mixer agreed, and only the real robot showed they didn't.",
+                "captions": [
+                    {
+                        "src": "assets/project-figures/motionmodule.webp",
+                        "caption": "A section through the printed enclosure beside the electronics it holds, the Pi, motor drivers and servo board."
+                    },
+                    {
+                        "src": "assets/motionmodule-internals.webp",
+                        "caption": "The module with its cover off: the Raspberry Pi, the four motor drivers and the PCA9685 servo board."
+                    },
+                    {
+                        "src": "assets/motionmodule-battery-box.webp",
+                        "caption": "The battery box on the mecanum test chassis, with the rocker switch that powers the whole robot."
+                    },
+                    {
+                        "src": "assets/motionmodule-cad.webp",
+                        "caption": "The controller enclosure in CAD, the same files anyone can print to build their own."
+                    },
+                    {
+                        "src": "assets/motionmodule-wiring.webp",
+                        "caption": "The wiring diagram the build follows: the Pi, four motor drivers, the servo board, the IMU and the power rails."
+                    }
+                ]
+            }
         },
         {
             "id": "pushbot",
@@ -4229,7 +5038,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/PushBot"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "pi-camera-dashboard",
@@ -4283,7 +5105,7 @@
                         {
                             "src": "assets/project-figures/pi-camera-dashboard.webp",
                             "caption": "A 63 °C example rendered in the dashboard UI, alongside the documented fan thresholds.",
-                            "alt": "Automatic fan control. Fan panel · Example reading and Temperature thresholds.",
+                            "alt": "Automatic fan control. Fan panel, Example reading and Temperature thresholds.",
                             "width": 1280,
                             "height": 768
                         }
@@ -4312,7 +5134,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/Pi_cam_test"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "promptagotchi",
@@ -4422,7 +5257,20 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/AloeVeraZ/promptagotchi"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         },
         {
             "id": "protospark-advanced-cnc",
@@ -4536,7 +5384,20 @@
                     "label": "Course Flyer",
                     "url": "https://www.instagram.com/protospark_llc/p/Db9JwRghU6k/"
                 }
-            ]
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
         }
     ]
 }

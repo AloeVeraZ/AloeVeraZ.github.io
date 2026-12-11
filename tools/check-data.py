@@ -30,7 +30,7 @@ SECTION_IDS = ['about', 'skills', 'projects', 'archive', 'contact']
 # A kind is 'str', 'int', 'bool', ['str'] (a list of strings), another format's
 # name, or a list holding one name (a list of those).
 FORMATS = {
-    'data': [('profile', 'profile'), ('cadViewer', 'cadViewer'), ('graphicsHint', 'graphicsHint'), ('view3d', 'view3d'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
+    'data': [('profile', 'profile'), ('cadViewer', 'cadViewer'), ('graphicsHint', 'graphicsHint'), ('view3d', 'view3d'), ('page', 'page'), ('sections', 'sections'), ('about', ['about']), ('skills', ['skill']),
              ('collections', ['collection']), ('projects', ['project'])],
     'link': [('type', 'str'), ('label', 'str'), ('url', 'str')],
     'cadViewer': [(key, 'str') for key in (
@@ -39,7 +39,11 @@ FORMATS = {
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
         'forward sideways turn mecanumPower swervePower swerveSteering omniPower kiwiV1Power kiwiPower kiwiSteering '
         'kiwiOdometry alignPods returnHome diffDrive diffSteer diffBoth kinematic inspectHint roomHint deskHint deskTitle deskBrief deskWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
-        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint').split()] +
+        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint '
+        'caseConstraints caseProblem caseRole caseBrief caseTeamRole caseIterations caseBuilt caseFixed caseProblems caseRisks caseNext caseResults caseLessons '
+        'hoverBench benchBrief benchImu benchHeading benchPitch benchRoll benchRate benchAccel benchGyro benchMotors benchServos benchAddMotor benchAddServo benchFull benchMotor benchServo benchPower benchAngle benchPercent benchRpm benchDegrees benchStop benchEmpty benchRemove '
+        'sheetOverview sheetOverviewCourse sheetVideo sheetDetails sheetQuickLink sheetMoreHeading sheetMoreBody').split()] +
+        [('sheetOverviewHeadings', ['str']), ('sheetOverviewHeadingsCourse', ['str'])] +
         [('models', ['viewerModel']), ('debriefs', ['debrief'])],
     # A card shown while a robot's run plays a phase: `model` is a viewer model's id, or "" for any.
     'debrief': [('model', 'str'), ('phase', 'str'), ('quote', 'str')],
@@ -48,8 +52,10 @@ FORMATS = {
                 ('actions', ['link']), ('links', ['link'])],
     'graphicsHint': [('message', 'str'), ('dismiss', 'str')],
     'view3d': [('open', 'str'), ('loading', 'str'), ('slow', ['str']), ('close', 'str')],
+    # Words of the page's own furniture: the skip link, the footer, an archive folder's cue.
+    'page': [('skipLink', 'str'), ('footerLine', 'str'), ('folderCue', 'str'), ('footerLinks', ['link'])],
     'sections': [(name, 'section') for name in SECTION_IDS],
-    'section': [('menu', 'str'), ('label', 'str'), ('title', 'str'), ('summary', 'str')],
+    'section': [('menu', 'str'), ('title', 'str'), ('summary', 'str')],
     'about': [('label', 'str'), ('title', 'str'), ('summary', 'str'), ('roles', ['role']),
               ('subline', 'str'), ('link', 'link')],
     'role': [('title', 'str'), ('position', 'str'), ('period', 'str')],
@@ -62,7 +68,12 @@ FORMATS = {
                 ('image', 'str'), ('imageAlt', 'str'), ('imageSrcset', 'str'), ('imagePresentation', 'str'),
                 ('motionImage', 'str'), ('motionImageAlt', 'str'), ('tags', ['str']),
                 ('quickLink', 'link'), ('featureVideo', 'video'), ('overview', 'overview'), ('detailsHeading', 'str'),
-                ('sections', ['part']), ('media', ['media']), ('links', ['link'])],
+                ('sections', ['part']), ('media', ['media']), ('links', ['link']), ('related', ['str']), ('caseStudy', 'caseStudy')],
+    # The 3D room's card for a project (cad/debrief.js), not shown on the 2D page; every caption is for one of the project's pictures, by its src.
+    'caseStudy': [(k, 'str') for k in 'title summary constraints problem role'.split()] + [('iterations', ['iteration'])] +
+                 [(k, 'str') for k in 'nextSteps results lessons'.split()] + [('captions', ['caption'])],
+    'iteration': [(k, 'str') for k in 'version built fixed problems risks'.split()] + [('figures', ['str'])],
+    'caption': [('src', 'str'), ('caption', 'str')],
     'video': [('src', 'str'), ('label', 'str')],
     'overview': [('headings', ['str']), ('problem', 'str'), ('method', 'str'), ('result', 'str')],
     'part': [('heading', 'str'), ('body', 'str'), ('figures', ['articleFigure'])],
@@ -184,6 +195,9 @@ def listed(value):
 profile = data.get('profile') if isinstance(data.get('profile'), dict) else {}
 for i, link in enumerate(listed(profile.get('actions'))):
     check_link(link, 'profile.actions[%d]' % i)
+page_words = data.get('page') if isinstance(data.get('page'), dict) else {}
+for i, link in enumerate(listed(page_words.get('footerLinks'))):
+    check_link(link, 'page.footerLinks[%d]' % i)
 for i, link in enumerate(listed(profile.get('links'))):
     check_link(link, 'profile.links[%d]' % i)
     if isinstance(link, dict) and link.get('type') == 'email' and isinstance(link.get('url'), str) \
@@ -266,6 +280,15 @@ for i, project in enumerate(listed(data.get('projects'))):
     check_link(project.get('quickLink'), where + '.quickLink')
     for j, link in enumerate(listed(project.get('links'))):
         check_link(link, '%s.links[%d]' % (where, j))
+    study = project.get('caseStudy') if isinstance(project.get('caseStudy'), dict) else {}
+    pictures = {c.get('src') for c in listed(study.get('captions')) if isinstance(c, dict)}
+    for j, step in enumerate(listed(study.get('iterations'))):
+        for src in listed(step.get('figures') if isinstance(step, dict) else None):
+            if src not in pictures:
+                problem('%s.caseStudy.iterations[%d].figures' % (where, j), '%r is not one of the case study\'s captions' % src)
+    for other in listed(project.get('related')):
+        if other not in [p.get('id') for p in listed(data.get('projects')) if isinstance(p, dict)] or other == project.get('id'):
+            problem(where + '.related', '%r is not the id of another project' % other)
     video = project.get('featureVideo') if isinstance(project.get('featureVideo'), dict) else {}
     if isinstance(video.get('src'), str) and video['src'] and not re.match(r'^https://(www\.)?(youtube(-nocookie)?\.com|youtu\.be)/', video['src']):
         problem(where + '.featureVideo', 'src should be a YouTube link')
@@ -299,7 +322,10 @@ ELEMENT = re.compile(r'<(\w+)([^>]*?\sdata-content="([^"]+)"[^>]*)>((?:\s*<i\b[^
 def field(path):
     value = data
     for key in path.split('.'):
-        value = value.get(key) if isinstance(value, dict) else None
+        if isinstance(value, list) and key.isdigit():  # profile.actions.1.label
+            value = value[int(key)] if int(key) < len(value) else None
+        else:
+            value = value.get(key) if isinstance(value, dict) else None
     return value
 def copy(match):
     tag, attributes, path, icons, inner = match.groups()

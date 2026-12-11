@@ -533,9 +533,12 @@ export async function inspect(model, words, entry, revision) {
     let queued = false, playing = false, started = null, lastPhase = '';
     // A card per phase of the run beside the model (debrief.js), the run scrubbed by scrolling (`want`, its
     // clock eased after it); the project's own card once it ends.
-    const cards = debriefs(el('stage'), words, () => resize());
-    cards.project(entry.project);
-    let clock = 0, tick = 0, want = 0;
+    // Lifted in the room from a project's sheet (`project`, trainui-room.js `cadVisit`): that project's card, though the room
+    // files the model under another (the Kiwi pod is the Coaxial Swerve's too).
+    const asked = new URLSearchParams(location.search).get('project'), project = asked || entry.project;
+    const cards = debriefs(el('stage'), words, () => resize(), asked);
+    cards.project(project);
+    let clock = 0, tick = 0, want = 0, wordsAt = null, wordsShown = null;
     let idleTimer = 0, returning = null, tourTime = 0;
     // snapping: a view cube move in flight; pinned: a view picked on the cube stays
     // put instead of drifting home; autoRun: the simulation starting by itself.
@@ -799,7 +802,7 @@ export async function inspect(model, words, entry, revision) {
     const podParts=new Set();
     for (const [index,items] of (simulation.podParts || []).entries()) {
         const list=document.createElement('optgroup');
-        list.label='Pod '+(index+1)+' · transmission';
+        list.label='Pod '+(index+1)+', transmission';
         for (const [label,part] of items) {
             list.append(new Option(label,String(parts.indexOf(part))));
             podParts.add(part);
@@ -811,7 +814,8 @@ export async function inspect(model, words, entry, revision) {
         if (categoriesByName.some(([key,pattern])=>categories.has(key) && pattern.test(p.name) &&
             /^(CNC (plates|parts)|COTS parts|3D printed parts)$/i.test(p.name))) return;
         const peers=groups.filter(other=>other.name===p.name);
-        const label=peers.length>1 ? p.name+' · '+(peers.indexOf(p)+1) : p.name;
+        // (Each of several alike is one part, numbered: the second bolt is "Bolt 2", not a count.)
+        const label=peers.length>1 ? p.name+' '+(peers.indexOf(p)+1) : p.name;
         const option=new Option(label,String(parts.indexOf(p)));
         if (p===platePart) component.insertBefore(option,component.children[1] || null);
         else component.add(option);
@@ -880,7 +884,7 @@ export async function inspect(model, words, entry, revision) {
         gestureHint.textContent=inspectionHint;
         el('run-drive').textContent = words.run;
         el('phase').textContent = '';
-        cards.project(entry.project);
+        cards.project(project);
         inspectTools.disabled = false;
         clearInspection();
         simulation.reset();
@@ -995,15 +999,21 @@ export async function inspect(model, words, entry, revision) {
                 if (heavyFrames>=6) stepping=true;
                 previousFrame=time;
                 // Eased after the scroll, by the clock as at thirty frames; near enough, there.
-                clock+=(want-clock)*(1-.75**(Math.min(.1,Math.max(0,time-tick)/1000)*30)); tick=time;
+                const follow=1-.75**(Math.min(.1,Math.max(0,time-tick)/1000)*30);
+                clock+=(want-clock)*follow; tick=time;
                 if (Math.abs(want-clock)<.002) clock=want;
-                cards.shown(clock/runLength);
+                // (The words eased after the scroll the same way.)
+                if (wordsAt!==null) { wordsShown??=wordsAt; wordsShown+=(wordsAt-wordsShown)*follow; if (Math.abs(wordsAt-wordsShown)<1e-4) wordsShown=wordsAt; }
+                cards.shown(wordsAt===null ? clock/runLength : wordsShown);
                 if (time-savedAt>400) { savedAt=time; remember({clock}); }
                 const wall=clock;
                 let seconds=wall<lead ? wall : lead+(wall-lead)*pace;
+                // (A run done before its words are holds its last pose until they are read to the end too.)
+                const ended=seconds>=simulation.duration && (wordsAt===null || wordsAt>=.999);
+                seconds=Math.min(seconds,simulation.duration-.001);
                 tourTime=seconds;
                 const keyTime=stepping ? Math.floor(seconds/KEY_POSE)*KEY_POSE : seconds;
-                if (seconds>=simulation.duration) finish();
+                if (ended) finish();
                 else if (stepping && keyTime===shownPose) { render(); return; }
                 else {
                     shownPose=keyTime;
@@ -1038,14 +1048,32 @@ export async function inspect(model, words, entry, revision) {
     const runLength = lead+Math.max(0,simulation.duration-lead)/pace+.001; // (a hair over: rounding left it short of the end)
     // Scrolled (debrief.js `scrub`): the run goes there; scrolled back up once it is over, it plays back
     // from its end.
-    const scrolled = p => {
+    // (`run`: where the run is for the words at `p`, debrief.js `runAt`; a jump back in the run is made at once.)
+    const scrolled = (p,run=p) => {
         if (!playing && p<1) el('run-drive').onclick(null,runLength-.001);
-        want = p*runLength;
+        wordsAt=p; want = run*runLength;
     };
+    // Where in the run (0 to 1) each phase that marks words starts, against those words (debrief.js `stops`). The
+    // phases' times are found once by running the simulation through, unseen.
+    let phasesAt=null;
+    function readingStops() {
+        if (!phasesAt) {
+            phasesAt=[];
+            let last=null;
+            for (let t=0;t<simulation.duration;t+=.1) { const phase=simulation.sample(t); if (phase!==last) { phasesAt.push([phase,t]); last=phase; } }
+            simulation.reset();
+        }
+        const stops=[];
+        for (const [phase,t] of phasesAt) {
+            const quote=(words.debriefs || []).find(d => d.model===model && d.phase===phase)?.quote;
+            if (quote && !stops.some(s => s.quote===quote)) stops.push({quote,from:(t<lead ? t : lead+(t-lead)/pace)/runLength});
+        }
+        return stops;
+    }
     // Its run, from where it was left in this tab, or at its end (scrolled back up to see it again).
     function startRun() {
         const run=remembered();
-        if (run?.done) { cards.project(entry.project); want=runLength; cards.scrub(runLength,scrolled,1); return; }
+        if (run?.done) { cards.project(project); want=runLength; cards.scrub(runLength,scrolled,1); cards.stops(readingStops()); wordsAt=wordsShown=1; return; }
         el('run-drive').onclick(null,run?.clock || 0);
     }
     let savedAt=0;
@@ -1058,14 +1086,17 @@ export async function inspect(model, words, entry, revision) {
         cancelReturn();
         inspectTools.disabled = true;
         clearInspection();
+        const stops=readingStops();
         simulation.reset();
         homeView();
         previousFrame=slowFrames=heavyFrames=0;
         stepping=false; shownPose=-1;
-        cards.project(entry.project); clock=from;
+        cards.project(project); clock=from;
         // It plays as far as it is scrolled, from where it is picked up.
         want=from;
         cards.scrub(runLength,scrolled,from/runLength);
+        cards.stops(stops);
+        wordsAt=wordsShown=from/runLength;
         started=tick=performance.now();
         playing = true;
         if (software) renderer.setPixelRatio(Math.min(1.18,restingPixelRatio));

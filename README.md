@@ -1,11 +1,11 @@
-[![Portfolio homepage with oversized cream typography, glass controls, and an animated space backdrop](docs/images/portfolio-hero.webp)](https://aloeveraz.github.io/)
+[![Portfolio homepage with oversized cream typography, flat dark buttons, and a giant eye drawn in characters behind it](docs/images/portfolio-hero.webp)](https://aloeveraz.github.io/)
 
 <div align="center">
 
 # Angelo Demetroulakos
 **Mechanical Engineering & Robotics Portfolio**
 
-Robots, mechanisms, and things I built from scratch — presented through glass, oversized type, and a living night sky.
+Robots, mechanisms, and things I built from scratch — presented in oversized type over an eye drawn in characters.
 
 [**Explore the portfolio ↗**](https://aloeveraz.github.io/)
 
@@ -13,22 +13,22 @@ Robots, mechanisms, and things I built from scratch — presented through glass,
 
 ## The look
 
-Near-black backgrounds. Warm white lettering. Ice-blue accents. Barlow Condensed headlines paired with Inter body text. Translucent glass cards and a floating navigation bar catch the light over stars, planets, and black holes.
+Near-black backgrounds. Warm white lettering and warm greys; purple only in the eye. Hubot Sans headlines paired with Mona Sans body text. Flat, solid cards with a thin border and a quiet navigation bar sit over a giant eye drawn in characters.
 
-The site feels like a window into space, with the engineering work in the foreground.
+The engineering work stays in the foreground; the eye sleeps behind it until you wake it.
 
 | Detail | What gives it its character |
 | --- | --- |
-| **Glass & light** | Thin illuminated rims, frosted surfaces, and translucent buttons let the sky show through the interface. |
-| **Scale & type** | Oversized condensed headings give the page its silhouette; quieter body text, small labels, and blue accents organize the details. |
-| **Motion & depth** | The cosmic backdrop moves behind the page while cards respond to the cursor. Animated transitions connect the different looks. |
+| **Flat surfaces** | Solid near-black cards and buttons with a 1px border and one 8px corner; nothing frosted, nothing glowing. |
+| **Scale & type** | Oversized condensed headings give the page its silhouette; quieter body text and small mono labels organize the details. |
+| **Motion** | The eye builds and wakes behind the page; a project card grows into its page and shrinks back when it closes. |
 | **Images & space** | Large build photos sit inside a consistent card layout, with generous gaps between sections and compact tags for the technical details. |
 
-The site chooses **High, Medium, or None** using graphics support and measured frame times. Sustained slow frames lower the effects. When performance recovers, the page can try a higher level again. **Display settings** in the footer shows the current level and lets you set a maximum for the tab or return to automatic selection. None keeps the portfolio on solid black without background animation or cracks.
+The site chooses **High, Medium, or None** using graphics support and measured frame times. Sustained slow frames lower the effects. When performance recovers, the page can try a higher level again. There is no setting for visitors. None keeps the portfolio on solid black without background animation.
 
 ## The work
 
-![Featured engineering projects displayed as glass cards with build photos](docs/images/portfolio-projects.webp)
+![Featured engineering projects as flat dark cards with build photos](docs/images/portfolio-projects.webp)
 
 I'm a Mechanical Engineering Technology student at City Tech in New York City. I design mechanisms, build robots and devices, and work through the CAD, fabrication, electronics, and programming that make them run. This portfolio brings the finished builds together with the experiments, revisions, and lessons behind them.
 
@@ -39,23 +39,13 @@ I'm a Mechanical Engineering Technology student at City Tech in New York City. I
 
 The page moves from an introduction and About Me into Skills, Featured Projects, the project archive, and Contact. Featured cards open detailed project sheets over the page; archive folders group personal, work, club, research, and class projects into browsable collections. You can explore a build and return to where you left off.
 
-## Alternate looks
+## The eye at High effects
 
-Medium and High have two backdrops, Eye and Space. Click a crack in the background, or open **Display settings** in the footer and double-click or double-tap the slider. Pressing **Enter** on the focused slider does the same thing. The crack opens to white and reveals the other scene. Reduced-motion visits switch directly.
+![High-effects eye: a giant violet and pink iris drawn in characters behind the portfolio's flat cards](docs/images/portfolio-eye-high.webp)
 
-### The eye · High effects
-
-![High-effects eye: a giant violet and pink iris with luminous fibres, visible dithering, and purple glass controls behind the portfolio](docs/images/portfolio-eye-high.webp)
-
-**Violet light · Pixel texture · Living anatomy**
-
-A giant eye fills the background with moving iris fibres, lit veins, sparks, and a flowing aura. Visible dithering, separated color channels, and light bleeding across the image give it the feel of a glowing digital display. Purple glass controls and luminous lettering carry that palette into the portfolio itself.
+A giant eye fills the background, drawn entirely in characters: moving iris fibres, lit veins and sparks, each cell of the screen taking the character that inks it about as bright as the eye is there. The purple stays in the eye; the page over it is flat near-black cards and warm white lettering.
 
 On Medium and High, the eye starts asleep until you click the background. Medium draws a WebGL character eye. High adds moving fibres, veins, sparks and bloom. Double-click the visible eye to tint the iris and have it follow your cursor for ten seconds.
-
-### Space
-
-Space shows a moving galaxy and orbiting objects. High adds more detail, depth and motion. Switching back through a crack returns to the resting eye while keeping your place in the portfolio.
 
 ## Behind the site
 
@@ -63,8 +53,8 @@ Built from scratch with **HTML, CSS, and JavaScript**, hosted directly on **GitH
 
 - **Structure:** `index.html` provides the page sections, navigation, and project-sheet shell. It includes initial text so the page can show useful content before the data loads.
 - **Content:** `portfolio-data.json` holds the profile, headings, skills, collections, projects, and links. `portfolio.js` fetches it and builds the cards, galleries, project sheets, and other interactions.
-- **Design:** `portfolio.css` defines the layout, typography, footer controls, responsive rules, and transitions. `navbar.css` handles the floating navigation. `glass.js` supplies the glass effects.
-- **Backdrops:** `cosmos.js` draws the animated space scene. Medium and High load their respective eye scripts and styles on demand.
+- **Design:** `portfolio.css` defines the layout, typography, footer controls, responsive rules, and transitions. `navbar.css` handles the navigation bar.
+- **Backdrops:** Medium and High load their eye's script and styles (`iris.js`, `ego.js`) on demand; None loads neither.
 - **Assets:** WebP photos, smaller card images, fonts, and icons are served from the repository. Project videos use YouTube embeds when opened.
 
 Content and presentation are kept separate: adding a build usually means adding its media and a project record, while the shared rendering code gives it the same card and sheet layout as the rest.

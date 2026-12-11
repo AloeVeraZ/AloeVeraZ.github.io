@@ -1,7 +1,7 @@
 /* The hidden admin panel. Nothing here loads for a visitor: portfolio.js fetches this file only
    when someone types "aloe" outside a text field, or taps the footer's copyright line five
    times quickly. It works the page only through window.portfolioAdmin (portfolio.js), so it
-   never keeps its own idea of the level, the look or the eye: it reads them back every frame.
+   never keeps its own idea of the level or the eye: it reads them back every frame.
    Its words are a developer's tool, not the portfolio's content, so they live here and not in
    portfolio-data.json. Every row folds open under the same white rounded-square arrow the
    archive rows wear. */
@@ -135,12 +135,6 @@
                         <button type="button" class="admin-btn" data-admin="automatic">Return to automatic</button>
                     </div>
                     <p class="admin-note" data-admin-note="level"></p>`, true)}
-                ${section('Look', 'Eye or Space, through a crack', `
-                    <div class="admin-segment" role="group" aria-label="Look">
-                        <button type="button" class="admin-btn" data-look="eye">Eye</button>
-                        <button type="button" class="admin-btn" data-look="stars">Space</button>
-                    </div>
-                    <div class="admin-row"><button type="button" class="admin-btn" data-admin="crack">Spawn a crack</button></div>`, true)}
                 ${section('Eye', 'Wake it or put it to sleep', `
                     <div class="admin-segment">
                         <button type="button" class="admin-btn" data-admin="wake">Wake</button>
@@ -164,7 +158,7 @@
         const span = frames[frames.length - 1] - frames[0];
         return span > 0 ? Math.round((frames.length - 1) * 1000 / span) : '—';
     };
-    const NAMES = { none: 'None', medium: 'Medium', high: 'High', eye: 'Eye', stars: 'Space' };
+    const NAMES = { none: 'None', medium: 'Medium', high: 'High' };
     const render = () => {
         const s = api.state();
         const supported = api.levels();
@@ -174,14 +168,9 @@
             button.setAttribute('aria-pressed', String(s.level === level));
             button.disabled = !hardware || !supported.includes(level);
         });
-        backdrop.querySelectorAll('[data-look]').forEach(button => {
-            button.setAttribute('aria-pressed', String(s.look === button.dataset.look));
-            button.disabled = s.switching;
-        });
         $('[data-admin="lock"]').setAttribute('aria-pressed', String(s.locked));
         $('[data-admin="lock"]').disabled = !hardware;
         $('[data-admin="automatic"]').disabled = !hardware;
-        $('[data-admin="crack"]').disabled = s.level === 'none' || s.switching || s.crack;
         $('[data-admin="wake"]').disabled = s.eye !== 'asleep';
         $('[data-admin="sleep"]').disabled = s.eye !== 'awake';
         $('[data-admin-note="level"]').textContent = !hardware
@@ -194,9 +183,7 @@
             ['Slider maximum', s.ceiling === 'automatic' ? 'automatic' : NAMES[s.ceiling]],
             ['Renderer', s.renderer],
             ['Renderer cap', NAMES[s.rendererCeiling]],
-            ['Look', NAMES[s.look]],
             ['Eye', s.eye],
-            ['Switching', s.switching ? 'yes' : 'no'],
             ['Reduced motion', s.reducedMotion ? 'on' : 'off'],
             ['Frames / s', fps()]
         ];
@@ -239,12 +226,10 @@
         const button = event.target.closest('button');
         if (!button || button.disabled) return;
         if (button.dataset.level) api.setLevel(button.dataset.level);
-        else if (button.dataset.look) api.setLook(button.dataset.look);
         else switch (button.dataset.admin) {
             case 'close': hide(); break;
             case 'lock': api.setLocked(!api.state().locked); break;
             case 'automatic': api.automatic(); break;
-            case 'crack': api.crack(); break;
             case 'wake': api.wakeEye(); break;
             case 'sleep': api.sleepEye(); break;
             case 'reset': api.resetSession(); break;
@@ -252,7 +237,7 @@
         render();
     });
     // Presses inside the panel are not presses on the page: they must not wake the eye or put
-    // off its sleep, nor open a crack under it.
+    // off its sleep.
     // (Pointer-downs still go through, so High's cursor shows its press over the panel.)
     backdrop.addEventListener('click', event => event.stopPropagation());
     backdrop.addEventListener('keydown', event => {

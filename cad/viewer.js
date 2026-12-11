@@ -51,7 +51,7 @@ async function start() {
         byId('title').textContent=words.missing; byId('status').hidden=true;return;
     }
     const title=entry.imported ? entry.label : project.title;
-    document.title=title+' · '+words.workspace;
+    document.title=title+', '+words.workspace;
     byId('title').textContent=title;
     byId('brief').textContent=entry.brief || words[model];
     if (['mecanum','swechanum'].includes(model)) byId('gesture-hint').append(' '+words.pivotHint);
@@ -84,7 +84,7 @@ async function start() {
     window.cadProject=id=>{
         own??={hint:byId('gesture-hint').textContent,brief:byId('brief').textContent,title};
         const {item,twin,about,name}=named(id);
-        byId('title').textContent=name; document.title=name+' · '+words.workspace;
+        byId('title').textContent=name; document.title=name+', '+words.workspace;
         // Gone into the garage or back out to the apartment, its name stands for 2 s and fades.
         const home=!id && lastAbout==='garage', passing=id==='garage' || home, label=byId('desk-title');
         lastAbout=id;

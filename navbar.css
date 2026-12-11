@@ -40,161 +40,47 @@
     /* the same corner as every card it floats over */
     border-radius: var(--radius-surface);
 }
-/* ---- Liquid glass ---------------------------------------------------------
-   The bar that appears on scroll is the same glass as the cards and buttons
-   below it, layer for layer: the thin surface grey (--glass-surface), the
-   frost over it (--glass-blur, --glass-brightness), the light on its face
-   (--glass-sheen), the rim (--glass-edge, --glass-edge-ring,
-   --glass-edge-lights) and, in High FX, the same bend at that rim. Every one
-   of those is written down once, in portfolio.css, and both ends of the page
-   read it from there; the bar's own is the shadow it throws, which is what
-   sets a sheet floating over the page apart from the ones lying in it.
-   glass.js decides how much of the effect this browser can show and writes it
-   to html[data-glass]:
-
-     refract  High FX, Chromium: the frosted backdrop bends through an SVG
-              filter
-     lens     High FX, Safari and Firefox: the page behind frosts, and
-              nothing bends
-     frost    Medium and Low FX: nothing bends, and of all the glass only
-              the bar frosts -- in Low FX only while its menu is open (below)
-
-   The links keep legible over the brightest thing that can scroll behind
-   them -- the hero's name, a white photo -- through the frost and the soft
-   shadow the text carries. */
-.navbar { --nav-tint: var(--glass-surface); }
+/* ---- The bar's surface -----------------------------------------------------
+   Flat, as every surface on the page is (portfolio.css, Surfaces): at the top of the
+   page there is no bar, only its words; once the page scrolls, or the menu opens, a
+   solid near-black fill and a hairline come up behind them. Nothing shows through
+   and nothing is blurred. */
 .navbar .nav-content::before {
-    border: 1px solid var(--glass-edge-ring);
-    background: var(--glass-sheen), var(--nav-tint);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, .3), var(--glass-edge-lights);
+    border: 1px solid var(--line);
+    background: var(--surface);
     opacity: 0;
-    transition: opacity .28s;
+    transition: opacity .2s ease-out;
 }
-/* Clear glass, as the cards are (portfolio.css), with a little more shade:
-   the navigation crosses photos and white type, and its links have to read
-   over them, with the shadow they carry once the page has scrolled. */
-html[data-effects] .navbar {
-    --nav-tint: rgba(12, 14, 18, .18);
-}
-html[data-effects="high"] .navbar .nav-content::before {
-    box-shadow: var(--glass-volume), 0 12px 32px rgba(0, 0, 0, .3);
-}
-/* The backdrop filter only runs while the glass is showing: at the top of the
-   page there is no bar, and nothing behind it should be paying for one. */
 .has-scrolled .navbar .nav-content::before,
 .navbar[data-nav-open] .nav-content::before {
     opacity: 1;
 }
-/* Filter the glass container, as the cards do. A blended sibling of a
-   filtering pseudo-element can suppress its backdrop in Chromium. Keeping
-   the filter on the container also lets the rim see that filtered image. */
-.has-scrolled .navbar .nav-content,
-.navbar[data-nav-open] .nav-content {
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-}
-/* The frost goes on first and the bend after it, as on the cards. Until
-   glass.js has hung its filter on the bar, the bar frosts without bending. */
-html[data-glass="refract"] .has-scrolled .navbar .nav-content {
-    backdrop-filter: blur(var(--glass-blur)) var(--glass-filter,) saturate(1.4) brightness(var(--glass-brightness));
-}
-/* An open menu frosts in every mode, over the cards' denser sheet: it lies
-   over the hero's lettering, where its links have to read at a glance, and
-   it changes height on every frame as it opens, which is no time to bend. */
-html[data-glass] .navbar[data-nav-open] .nav-content::before {
-    --nav-tint: var(--glass-surface-dense);
-}
-html[data-glass] .navbar[data-nav-open] .nav-content {
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.4) brightness(var(--glass-brightness));
-}
-/* The rim: a hairline that catches the light along the top edge and fades
-   round the ends -- a masked gradient border, so it can vary along its
-   length the way light does on a bevel. Every card and button made of the
-   same glass wears the same rim (--glass-edge, in portfolio.css). */
-.navbar .nav-content::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    padding: var(--glass-edge-width, 1px);
-    border-radius: var(--radius-surface);
-    background: var(--glass-edge);
-    mix-blend-mode: var(--glass-edge-blend, normal);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .28s;
-}
-.has-scrolled .navbar .nav-content::after,
-.navbar[data-nav-open] .nav-content::after { opacity: 1; }
-@media (hover: hover) {
-    .navbar .nav-content:hover::after {
-        background: var(--blue);
-        mix-blend-mode: normal;
-    }
-}
-.navbar .nav-content:focus-within::after {
-    background: var(--blue);
-    mix-blend-mode: normal;
-}
-/* On glass the links are set near white, with a shadow that keeps each word
-   legible whatever scrolls behind it. */
-.has-scrolled .navbar { --nav-muted: rgba(247, 244, 237, .92); }
-.has-scrolled .navbar .logo,
-.has-scrolled .navbar .nav-links > li > a {
-    text-shadow: 0 0 .75rem rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .35);
-}
-/* Anyone who has asked their system for less transparency, or for more
-   contrast, gets a solid bar instead of glass. */
-@media (prefers-reduced-transparency: reduce) {
-    .navbar .nav-content::before {
-        background: #101113 !important;
-    }
-    .navbar .nav-content {
-        -webkit-backdrop-filter: none !important;
-        backdrop-filter: none !important;
-    }
-}
-/* The bar is the one sheet that passes over the page's own lettering, so it
-   keeps a light frost of its own, as Apple's clear glass does: what slides
-   under it still shows through, colour and shape, but softened enough that
-   a heading behind the links does not cross them. The cards stay clear and
-   unfrosted below High (portfolio.css). */
-.navbar { --glass-blur: 5px; }
-/* Except in Low FX, and on a computer drawing without graphics acceleration
-   (data-effects-renderer, portfolio.js): the frost is blurred again on every
-   scrolled frame, and in Low FX at 3x it tripled what the graphics process
-   spent putting each frame together (cycle 27). More shade there instead. */
-html[data-effects="none"] .navbar,
-html[data-effects-renderer="software"] .navbar {
-    --nav-tint: rgba(12, 14, 18, .26);
-}
-html[data-effects="none"] .navbar .nav-content,
-html[data-effects-renderer="software"] .has-scrolled .navbar .nav-content,
-html[data-effects-renderer="software"] .navbar[data-nav-open] .nav-content {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-.navbar .logo {
-    position: relative;
-    z-index: 1;
+/* The name, the section links and "View site in 3D" are the same plain text:
+   one face, size and colour, lit in the look's own colour under the cursor. */
+.navbar .logo,
+.navbar .nav-links > li > a,
+.navbar .view-3d-link {
     color: var(--ink);
     font-family: var(--font-text);
     font-size: .9375rem;
     font-weight: 550;
     line-height: 1.65;
-    letter-spacing: -.015em;
+    letter-spacing: 0;
     text-transform: none;
     white-space: nowrap;
     transition: color .16s;
 }
 .navbar .logo:hover,
-.navbar .logo:focus-visible {
-    color: var(--blue);
+.navbar .logo:focus-visible,
+.navbar .nav-links > li > a:hover,
+.navbar .nav-links > li > a:focus-visible,
+.navbar .view-3d-link:hover,
+.navbar .view-3d-link:focus-visible {
+    color: var(--muted);
+}
+.navbar .logo {
+    position: relative;
+    z-index: 1;
 }
 /* On a touch screen the name is pressed like every other control on the
    page, so it stands the same 44px tall. It is centred on its line, as the
@@ -211,20 +97,13 @@ html[data-primary-input="touch"] .navbar .logo {
     margin: 0;
     padding: 0;
     list-style: none;
-    font-family: var(--font-text);
-    line-height: 1.65;
 }
-/* The links and the effects slider are one row, so they stand as tall. */
+/* The links and "View site in 3D" are one row, so they stand as tall. */
 .navbar .nav-links > li > a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    color: var(--nav-muted);
-    font-size: var(--type-meta);
-    transition: color .16s;
 }
-.navbar .nav-links > li > a:hover,
-.navbar .nav-links > li > a:focus-visible { color: var(--blue); }
 
 @media (min-width: 901px) {
     .navbar .nav-links {
@@ -237,23 +116,6 @@ html[data-primary-input="touch"] .navbar .logo {
         pointer-events: none;
     }
     .navbar .nav-links > li { pointer-events: auto; }
-    /* On the wide bar the section links are pills, Superlocal's shape, 3px apart. */
-    .navbar .nav-links { gap: 3px; }
-    .navbar .nav-links > li > a {
-        min-height: 2.3em;
-        padding: .5em;
-        border-radius: 999px;
-        font-size: 1rem;
-        background: color-mix(in srgb, var(--ink) 9%, var(--bg));
-        font-weight: 600;
-        line-height: 1.3;
-        letter-spacing: -.05em;
-    }
-    html[data-primary-input="touch"] .navbar .nav-links > li > a { min-height: 44px; }
-    /* As on Superlocal, a hover swaps the pill's fill for the look's colour. */
-    .navbar .nav-links > li > a { transition: background-color .15s linear, color .15s linear; }
-    .navbar .nav-links > li > a:hover,
-    .navbar .nav-links > li > a:focus-visible { background: var(--blue-light); color: var(--bg); text-shadow: none; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
     .navbar { --nav-pad: 1rem; }
@@ -277,7 +139,7 @@ html[data-primary-input="touch"] .navbar .logo {
         min-height: 0;
         padding: var(--nav-pad);
     }
-    /* No radius of its own: the site's rule makes every icon button a circle. */
+    /* No radius of its own: the site's rule gives every icon button the controls' small fillet. */
     .navbar .nav-toggle {
         display: grid;
         place-items: center;
@@ -291,11 +153,18 @@ html[data-primary-input="touch"] .navbar .logo {
         flex-basis: 100%;
         max-height: 0;
         overflow: hidden;
-        transition: max-height .3s var(--ease), margin-top .3s var(--ease);
+        /* The height switches at once; what moves is the list, growing out of
+           the toggle's corner in 250ms. Transform and opacity only. */
+        opacity: 0;
+        transform: scale(.94);
+        transform-origin: 100% 0;
+        transition: opacity .25s var(--ease), transform .25s var(--ease);
     }
     .navbar[data-nav-open] .nav-links {
         max-height: 24rem;
         margin-top: calc(var(--nav-pad) * .5);
+        opacity: 1;
+        transform: none;
     }
     /* An open menu is read and tapped rather than skimmed, so its rows take
        the size of card copy instead of the bar's smaller text. */
@@ -304,7 +173,6 @@ html[data-primary-input="touch"] .navbar .logo {
         justify-content: flex-start;
         width: 100%;
         padding-block: .75rem;
-        font-size: var(--type-small);
     }
 }
 @media (max-width: 639px) {
@@ -312,31 +180,24 @@ html[data-primary-input="touch"] .navbar .logo {
         top: calc(.5rem + var(--safe-area-top));
         --nav-pad: .75rem;
     }
-    .navbar .logo { font-size: .875rem; }
+    .navbar :is(.logo, .nav-links > li > a, .view-3d-link) { font-size: .875rem; }
 }
 @media (max-width: 359px) {
-    .navbar .logo { font-size: .8125rem; }
+    .navbar :is(.logo, .nav-links > li > a, .view-3d-link) { font-size: .8125rem; }
 }
 
 /* "View site in 3D" at the right end of the bar, where the effects slider stood (#3d in portfolio.js). */
 .navbar .view-3d-link {
     display: inline-flex;
     align-items: center;
-    min-height: 2.3em;
     margin-left: auto;
-    padding: .5em .9em;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--ink) 9%, var(--bg));
-    color: var(--nav-muted);
-    font-family: var(--font-text);
-    font-size: var(--type-meta);
-    font-weight: 600;
-    white-space: nowrap;
-    transition: background-color .15s linear, color .15s linear;
 }
-.navbar .view-3d-link:hover,
-.navbar .view-3d-link:focus-visible { background: var(--blue-light); color: var(--bg); }
 html[data-primary-input="touch"] .navbar .view-3d-link { min-height: 44px; }
 @media (max-width: 900px) {
     .navbar .view-3d-link { margin-right: .5rem; }
+}
+/* Too narrow for the name, "View site in 3D" and the menu on one row (a
+   folding phone): the menu drops to a row of its own and keeps to the right. */
+@media (max-width: 329px) {
+    .navbar .nav-toggle { margin-left: auto; }
 }

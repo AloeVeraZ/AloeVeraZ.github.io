@@ -1,55 +1,86 @@
 /*!
- * Inter and Barlow Condensed, self-hosted.
- * Both are SIL Open Font License 1.1 -- https://openfontlicense.org
+ * Hubot Sans, Mona Sans and Martian Mono, self-hosted.
+ * All three are SIL Open Font License 1.1 -- https://openfontlicense.org
  * Latin subsets only, so no visitor request ever leaves this origin.
- * Inter is a variable font: one file covers 300-700.
- * Regenerate with tools/build-fonts.py.
+ * Regenerate with tools/build-fonts.py; DESIGN.md says what each face is for.
  */
 @font-face {
-    font-family: 'Barlow Condensed';
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url('assets/fonts/barlow-condensed-700-latin-ext.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-    font-family: 'Barlow Condensed';
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url('assets/fonts/barlow-condensed-700-latin.woff2') format('woff2');
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-    font-family: 'Barlow Condensed';
+    font-family: 'Hubot Sans';
     font-style: normal;
     font-weight: 800;
     font-display: swap;
-    src: url('assets/fonts/barlow-condensed-800-latin-ext.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    src: url('assets/fonts/hubot-sans-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-    font-family: 'Barlow Condensed';
+    font-family: 'Hubot Sans';
     font-style: normal;
     font-weight: 800;
     font-display: swap;
-    src: url('assets/fonts/barlow-condensed-800-latin.woff2') format('woff2');
+    src: url('assets/fonts/hubot-sans-latin.woff2') format('woff2');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-    font-family: 'Inter';
+    font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 300 700;
+    font-weight: 500;
     font-display: swap;
-    src: url('assets/fonts/inter-latin-ext.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    src: url('assets/fonts/martian-mono-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-    font-family: 'Inter';
+    font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 300 700;
+    font-weight: 500;
     font-display: swap;
-    src: url('assets/fonts/inter-latin.woff2') format('woff2');
+    src: url('assets/fonts/martian-mono-latin.woff2') format('woff2');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Mona Sans';
+    font-style: normal;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url('assets/fonts/mona-sans-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: 'Mona Sans';
+    font-style: normal;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url('assets/fonts/mona-sans-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Fallbacks drawn to the faces' measure: a system face scaled so a line of
+   it is as long and as tall as the real one, so nothing rewraps or moves
+   when the real face lands. Ratios measured on a line of the words each face sets
+   (sentences for Mona, capitals for Hubot and Martian); redo
+   them (and the overrides, which are the --face-* metrics over the ratio)
+   when a face changes. */
+@font-face {
+    font-family: 'Mona Sans Fallback';
+    src: local('Arial'), local('ArialMT');
+    size-adjust: 103.4%;
+    ascent-override: 105.4%;
+    descent-override: 31%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: 'Hubot Sans Fallback';
+    font-weight: 800;
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    size-adjust: 67.65%;
+    ascent-override: 161.1%;
+    descent-override: 47.3%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: 'Martian Mono Fallback';
+    src: local('Courier New'), local('CourierNewPSMT');
+    size-adjust: 108.3%;
+    ascent-override: 92.3%;
+    descent-override: 18.5%;
+    line-gap-override: 0%;
 }

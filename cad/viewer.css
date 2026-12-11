@@ -3,9 +3,10 @@
    purple, the eye's: black, lit from under the model in violet, the lilac of its iris;
    space, the sky's: a dark world lit cold at its rim from one side, nearly colourless;
    plain, no effects: flat black, nothing lit, the page's own None blue for the controls. */
-:root { color-scheme: dark; --blue: #c4a8ff; --blue-light: #ddcbff; --stage: radial-gradient(78% 46% at 50% 104%,#2b2040,#120f18 58%,#070609); --sheet-bg: #0c0b0f; --sheet-rim: rgba(196,168,255,.16); --sheet-light: inset 0 1px rgba(221,203,255,.07); --pill: color-mix(in srgb,var(--blue) 15%,#0c0b0f); --cube-fill: rgba(30,25,40,.96); --sheet: 1.25rem; --gutter: clamp(.75rem,1.2vw,1rem); --stack: clamp(.75rem,1.9vh,1.5rem); }
-html[data-look="space"] { --blue: #a9bacd; --blue-light: #d4dde8; --stage: radial-gradient(120% 90% at -8% -12%,#22272f,#0e1013 44%,#060708 78%); --sheet-bg: #0b0c0e; --sheet-rim: rgba(212,221,232,.1); --sheet-light: inset 1px 1px rgba(212,221,232,.3), inset 18px 14px 30px -22px rgba(212,221,232,.16); --pill: #181b20; --cube-fill: rgba(22,25,30,.96); }
-html[data-look="plain"] { --blue: #7ba8d8; --blue-light: #9dccff; --stage: #0b0b0b; --sheet-bg: #0b0b0b; --sheet-rim: var(--line); --sheet-light: none; --pill: #1f1f1f; --cube-fill: rgba(31,31,31,.96); }
+/* Purple is the one accent (the eye's), used solid and sparingly: focus, the scrub bar, what is being driven or marked.
+   Labels and hovers are greys; every card and control is a solid near-black fill with a hairline and the 8px corner. */
+:root { --radius-surface: .5rem; --type-card-title: clamp(1.1875rem, 1rem + .45vw, 1.375rem); --type-intro: clamp(1rem, .95rem + .25vw, 1.125rem); --type-small: .9375rem; --tracking-title: 0em; }
+:root { color-scheme: dark; --stage: #0b0a0d; --sheet-bg: #0b0a0d; --sheet-rim: var(--line); --sheet-light: none; --pill: #161616; --cube-fill: rgba(22,22,22,.96); --sheet: var(--radius-surface); --gutter: clamp(.75rem,1.2vw,1rem); --stack: clamp(.75rem,1.9vh,1.5rem); }
 [hidden] { display: none !important; }
 
 /* One screen, like a CAD workspace: the model takes three quarters, the panel
@@ -19,7 +20,7 @@ html[data-embedded] .mast { display: none; }
 html[data-in-room], html[data-in-room] .stage { background: transparent; }
 .mast { flex: none; display: flex; align-items: center; gap: var(--space-4); padding: .5rem var(--gutter); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; gap: .6rem; align-items: center; min-height: 44px; }
-.mast-title { padding-left: var(--space-4); border-left: 1px solid var(--line); color: var(--muted); font-size: var(--type-meta); }
+.mast-title { color: var(--muted); font-size: var(--type-meta); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,3fr) minmax(16.5rem,1fr); gap: var(--gutter); padding: var(--gutter); }
 html[data-embedded] main { padding: max(var(--gutter), var(--safe-area-top)) max(var(--gutter), var(--safe-area-right)) max(var(--gutter), var(--safe-area-bottom)) max(var(--gutter), var(--safe-area-left)); }
 .stage, .panel { min-width: 0; min-height: 0; border: 1px solid var(--sheet-rim); border-radius: var(--sheet); box-shadow: var(--sheet-light); }
@@ -27,39 +28,39 @@ html[data-embedded] main { padding: max(var(--gutter), var(--safe-area-top)) max
 .stage canvas,.stage img { position: absolute; width: 100%; height: 100%; inset: 0; display: block; }
 .stage canvas { touch-action: none; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }
-.stage canvas:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: inherit; }
+.stage canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: inherit; }
 .stage img { object-fit: contain; }
 /* The way back to the portfolio: the site's round glass close, fixed in the view's top-left corner
    on every model. Inside the portfolio's CAD layer the page's own X stands there instead. */
-.exit { position: absolute; z-index: 3; top: .75rem; left: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--sheet-rim); border-radius: 50%; background: rgba(8,10,14,.42); color: rgba(247,244,237,.82); box-shadow: var(--sheet-light), 0 .4rem 1.2rem rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); transition: rotate .3s cubic-bezier(.34,1.56,.64,1), background .2s, color .2s, border-color .2s; }
+.exit { position: absolute; z-index: 3; top: .75rem; left: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--surface); color: rgba(247,244,237,.82); transition: rotate .3s cubic-bezier(.34,1.56,.64,1), background .2s, color .2s, border-color .2s; }
 .exit svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.exit:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
-@media (hover: hover) { .exit:hover { rotate: 90deg; color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 14%, rgba(8,10,14,.42)); } }
-@media (prefers-reduced-motion: reduce) { .exit { transition: none; } .exit:hover { rotate: none; } }
+.exit:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (hover: hover) { .exit:hover { color: var(--muted); border-color: color-mix(in srgb, var(--ink) 40%, transparent); background: var(--surface-raised); } }
+@media (prefers-reduced-motion: reduce) { .exit { transition: none; } }
 html[data-embedded] .exit { display: none; }
 html[data-in-room][data-room-alone] .exit { display: grid; }
-#status { position: absolute; bottom: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--surface-raised); padding: .45rem .9rem; border: 1px solid var(--line); border-radius: .75rem; text-align: center; color: var(--ink); font-size: var(--type-meta); }
+#status { position: absolute; bottom: .75rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--surface-raised); padding: .45rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-control); text-align: center; color: var(--ink); font-size: var(--type-meta); }
 
 /* The panel reads top to bottom in the order a visitor uses it: what it is,
    run it, take it apart, then the facts and the source. Only a very short
    window makes it scroll, inside itself. */
 .panel { display: flex; flex-direction: column; gap: var(--stack); padding: clamp(1rem,1.5vw,1.5rem); overflow-y: auto; overscroll-behavior: contain; background: var(--sheet-bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-h1, #inspect-title { color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; letter-spacing: var(--tracking-display); text-transform: uppercase; text-wrap: balance; }
+h1, #inspect-title { color: var(--ink); font-family: var(--font-display); font-weight: 800; letter-spacing: var(--tracking-display); text-transform: uppercase; text-wrap: balance; }
 h1 { font-size: clamp(1.875rem,2.4vw,2.75rem); line-height: .98; }
 .introduction p { margin-top: .6rem; color: var(--muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
 fieldset { min-width: 0; border: 0; }
 #tools { display: grid; gap: .45rem; }
 #run-drive { width: 100%; }
 #kinematic { color: var(--muted); font-size: var(--type-meta); }
-#phase { min-height: 1.45em; margin-top: .45rem; color: var(--blue-light); font-size: var(--type-meta); font-weight: 600; line-height: 1.45; }
+#phase { min-height: 1.45em; margin-top: .45rem; color: var(--muted); font-size: var(--type-meta); font-weight: 600; line-height: 1.45; }
 #phase:empty { display: none; }
 #inspection { padding-top: var(--stack); border-top: 1px solid var(--line); }
 #inspect-title { font-size: 1.375rem; line-height: 1.05; margin-bottom: calc(var(--stack) * .7); }
 .inspection-panel { display: grid; gap: calc(var(--stack) * .7); }
 .inspection-panel label { display: grid; gap: .4rem; min-width: 0; font-size: var(--type-meta); font-weight: 600; }
-.inspection-panel select { min-width: 0; width: 100%; padding: .5em .85em; border-radius: 999px; }
-.inspection-panel input { width: 100%; min-height: 1.5rem; accent-color: var(--blue); cursor: pointer; }
-.caption { display: block; color: var(--blue-light); font: 700 .9375rem/1.3 "Barlow Condensed", sans-serif; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.inspection-panel select { min-width: 0; width: 100%; padding: .5em .85em; border-radius: var(--radius-control); }
+.inspection-panel input { width: 100%; min-height: 1.5rem; accent-color: var(--ink); cursor: pointer; }
+.caption { display: block; color: var(--muted); font: 600 var(--type-small)/var(--leading-text) var(--font-text); }
 #dimensions { font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
 .panel footer { margin-top: auto; display: grid; justify-items: start; gap: calc(var(--stack) * .5); color: var(--muted); font-size: var(--type-meta); line-height: 1.5; }
 
@@ -67,20 +68,19 @@ button,.source,.inspection-panel select { border: 0; background: var(--pill); co
 /* Superlocal's pill: a solid fill a clear step off the ground, padding half
    the type size on every side so the ends hug the word, sentence case and
    tight tracking. A hover only swaps the fill for the look's colour. */
-button,.source { display: inline-flex; align-items: center; justify-content: center; padding: .5em; border-radius: 999px; font-size: 1rem; font-weight: 600; line-height: 1.3; letter-spacing: -.05em; white-space: nowrap; text-transform: none; text-decoration: none; transition: background-color .15s linear, color .15s linear; }
-#run-drive { background: var(--blue); color: var(--bg); }
+button,.source { display: inline-flex; align-items: center; justify-content: center; padding: .5em; border-radius: var(--radius-control); font-size: 1rem; font-weight: 600; line-height: 1.3; letter-spacing: -.05em; white-space: nowrap; text-transform: none; text-decoration: none; transition: background-color .15s linear, color .15s linear; }
+#run-drive { background: var(--ink); color: var(--bg); }
 @media (hover:hover) {
-    button:hover:enabled,.source:hover,#run-drive:hover:enabled { background: var(--blue-light); color: var(--bg); }
-    .brand:hover { color: var(--blue); }
-    select:hover:enabled { background: color-mix(in srgb,var(--blue) 26%,var(--pill)); }
+    button:hover:enabled,.source:hover,#run-drive:hover:enabled { background: var(--muted); color: var(--bg); }
+    .brand:hover { color: var(--ink); }
+    select:hover:enabled { background: var(--surface-raised); }
 }
 @media (pointer:coarse) { button,.source,.inspection-panel select { min-height: 44px; } }
-button:focus-visible,.source:focus-visible,select:focus-visible,summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button:focus-visible,.source:focus-visible,select:focus-visible,summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 button:disabled,.inspection-panel:disabled { opacity: .55; }
 /* Plain draws nothing lit: its labels go grey, not white, so only the controls stand out. */
-html[data-look="plain"] :is(.caption,#phase) { color: var(--muted); }
 :disabled { cursor: default; }
-::selection { background: color-mix(in srgb, var(--blue) 45%, transparent); color: var(--ink); }
+::selection { background: color-mix(in srgb, var(--ink) 40%, transparent); color: var(--ink); }
 
 /* On the desk there is no panel: the view takes the whole window, and the project looked at is
    named at the top of it, in the middle (nothing when the whole desk is in view). */
@@ -91,7 +91,7 @@ html[data-desk] .panel { display: none; }
 html[data-desk] .mast { display: none; }
 html[data-desk] main { padding: 0; }
 html[data-desk] .stage { border: 0; border-radius: 0; box-shadow: none; }
-.desk-title { position: absolute; z-index: 3; top: .9rem; left: 50%; transform: translateX(-50%); max-width: calc(100% - 8rem); margin: 0; padding: .35rem 1rem; border: 1px solid var(--sheet-rim); border-radius: .75rem; background: rgba(8,10,14,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(1.25rem,2.2vw,2.25rem); line-height: 1.05; letter-spacing: var(--tracking-display); text-transform: uppercase; text-align: center; text-wrap: balance; pointer-events: none; }
+.desk-title { position: absolute; z-index: 3; top: .9rem; left: 50%; transform: translateX(-50%); max-width: calc(100% - 8rem); margin: 0; padding: .35rem 1rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem,2.2vw,2.25rem); line-height: 1.05; letter-spacing: var(--tracking-display); text-transform: uppercase; text-align: center; text-wrap: balance; pointer-events: none; }
 .desk-title[hidden] { display: none; }
 /* The garage's and the apartment's names stand a moment as they are gone into, then fade (viewer.js). */
 .desk-title { transition: opacity .8s ease; }
@@ -125,12 +125,12 @@ html[data-desk] .stage { border: 0; border-radius: 0; box-shadow: none; }
 .cube-scene { position: absolute; left: 50%; top: 50%; width: var(--cube); height: var(--cube); margin: calc(var(--cube) / -2); }
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
 .cube-face { position: absolute; inset: 0; display: grid; grid-template: 20% 1fr 20% / 20% 1fr 20%; backface-visibility: hidden; background: var(--cube-fill); box-shadow: inset 0 0 0 1px rgba(247,244,237,.34); }
-.cube-cell { display: grid; place-items: center; min-width: 0; cursor: pointer; color: var(--ink); font: 600 .6875rem/1 Inter, sans-serif; letter-spacing: .01em; user-select: none; -webkit-user-select: none; transition: background .12s, color .12s; }
-.cube-cell.is-hot { background: color-mix(in srgb, var(--blue) 62%, transparent); color: var(--bg); }
-.cube-cell:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-.view-cube button { position: absolute; width: 1.75rem; height: 1.75rem; min-height: 0; padding: .2rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted); opacity: .55; transition: opacity .2s, color .15s, background .15s; }
+.cube-cell { display: grid; place-items: center; min-width: 0; cursor: pointer; color: var(--ink); font: 650 .6875rem/1 var(--font-text); letter-spacing: 0; user-select: none; -webkit-user-select: none; transition: background .12s, color .12s; }
+.cube-cell.is-hot { background: var(--ink); color: var(--bg); }
+.cube-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.view-cube button { position: absolute; width: 1.75rem; height: 1.75rem; min-height: 0; padding: .2rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); opacity: .55; transition: opacity .2s, color .15s, background .15s; }
 .view-cube:hover button, .view-cube:focus-within button { opacity: 1; }
-@media (hover:hover) { .view-cube button:hover:enabled { background: rgba(247,244,237,.08); color: var(--blue-light); } }
+@media (hover:hover) { .view-cube button:hover:enabled { background: rgba(247,244,237,.08); color: var(--muted); } }
 @media (hover:none) { .view-cube button { opacity: 1; } }
 .view-cube button svg { width: 100%; height: 100%; display: block; }
 .view-cube .fill { fill: currentColor; }
@@ -144,31 +144,25 @@ html[data-desk] .stage { border: 0; border-radius: 0; box-shadow: none; }
 .cube-scene { cursor: grab; touch-action: none; }
 .view-cube.is-dragging .cube-scene, .view-cube.is-dragging .cube-cell { cursor: grabbing; }
 .cube-triad line { stroke: var(--axis); stroke-width: 2.25; stroke-linecap: round; }
-.cube-triad text { fill: var(--axis); font: 700 7px Inter, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.cube-triad text { fill: var(--axis); font: 650 7px var(--font-text); text-anchor: middle; dominant-baseline: central; }
 @media (max-width: 30rem), (max-height: 26rem) { .view-cube { --cube: 3.75rem; } }
 @media (prefers-reduced-motion: reduce) { .cube-cell, .view-cube button, button, .source { transition: none; } }
 
-/* Product advert (showcase.js): a glow behind the piece that changes colour with the card,
-   and glass cards along the foot, each with a picture of what it shows rising out of it. */
-@property --inner { syntax: "<color>"; inherits: false; initial-value: #3b2468; }
-@property --middle { syntax: "<color>"; inherits: false; initial-value: #160f26; }
-@property --outer { syntax: "<color>"; inherits: false; initial-value: #060509; }
-.product-glow { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 48%, var(--inner), var(--middle) 48%, var(--outer) 100%); transition: --inner 1.5s var(--ease), --middle 1.5s var(--ease), --outer 1.5s var(--ease); }
-.product-cards { position: absolute; right: clamp(.6rem,2vw,1.5rem); bottom: clamp(.6rem,2vw,1.5rem); display: flex; gap: .6rem; }
-.product-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: clamp(4.8rem,9vw,7rem); min-height: 0; padding: 3.1rem .5rem .55rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1.3rem; background: rgba(255,255,255,.05); backdrop-filter: blur(10px); color: var(--ink); font-size: var(--type-meta); letter-spacing: 0; transition: border-color .3s var(--ease), background-color .3s var(--ease); }
-.product-card img { position: absolute; left: 50%; top: -1.5rem; width: 4.4rem; height: auto; aspect-ratio: 1; object-fit: contain; transform: translateX(-50%); filter: drop-shadow(0 12px 18px rgba(0,0,0,.55)); transition: transform .5s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
-.product-card[aria-pressed="true"] { border-color: var(--blue); }
-@media (hover:hover) { .product-card:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); } .product-card:hover img { transform: translateX(-50%) translateY(-.6rem) rotate(-10deg) scale(1.1); } }
+/* Product advert (showcase.js): flat cards along the foot, each with a picture of what it shows standing out of it. */
+.product-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: clamp(4.8rem,9vw,7rem); min-height: 0; padding: 3.1rem .5rem .55rem; border: 1px solid rgba(255,255,255,.1); border-radius: var(--radius-surface); background: var(--surface); color: var(--ink); font-size: var(--type-meta); letter-spacing: 0; transition: border-color .3s var(--ease), background-color .3s var(--ease); }
+.product-card img { position: absolute; left: 50%; top: -1.5rem; width: 4.4rem; height: auto; aspect-ratio: 1; object-fit: contain; transform: translateX(-50%); transition: transform .5s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
+.product-card[aria-pressed="true"] { border-color: var(--ink); }
+@media (hover:hover) { .product-card:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); } }
 @media (prefers-reduced-motion: reduce) { .product-glow, .product-card, .product-card img { transition: none; } }
 /* The room's door to the garage and its laptop (trainui-room.js): a label by the pointer over the door, the
    white the view passes through on its way, and arrows beside the laptop's screen while it is looked at. */
-.door-tip { position: absolute; z-index: 4; transform: translate(14px,-130%); padding: .3rem .7rem; border: 1px solid var(--sheet-rim); border-radius: .6rem; background: rgba(8,10,14,.62); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); color: var(--ink); font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: var(--tracking-display); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.door-tip { position: absolute; z-index: 4; transform: translate(14px,-130%); padding: .3rem .7rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; letter-spacing: var(--tracking-display); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 .door-tip[hidden] { display: none; }
-.door-tip small { display: block; margin-top: .1rem; font-family: inherit; font-weight: 600; font-size: .72rem; letter-spacing: .04em; opacity: .7; }
+.door-tip small { display: block; margin-top: .1rem; font-family: var(--font-text); font-weight: 550; font-size: var(--type-small); opacity: .7; }
 .white-out { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
-.slide-arrow { position: absolute; z-index: 4; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--sheet-rim); border-radius: 50%; background: rgba(8,10,14,.55); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); color: var(--ink); cursor: pointer; transition: background .2s ease, opacity .25s ease; }
-.slide-arrow:hover { background: color-mix(in srgb,var(--blue) 28%,rgba(8,10,14,.7)); }
-.slide-arrow:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.slide-arrow { position: absolute; z-index: 4; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); cursor: pointer; transition: background .2s ease, opacity .25s ease; }
+.slide-arrow:hover { background: var(--surface-raised); }
+.slide-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .slide-arrow.prev { left: 1.25rem; } .slide-arrow.next { right: 1.25rem; }
 .slide-arrow svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .slide-arrow[hidden] { display: none; }
@@ -181,32 +175,186 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 .stage[data-card="right"] .view-cube { right: calc(var(--strip) + .5rem); }
 /* A run's scroll bar, just left of the card (debrief.js `scrub`): its thumb is how far the run has got,
    dragged or pressed anywhere along it to go there; the wheel or a finger anywhere over the view moves it. */
-.run-bar { position: absolute; z-index: 5; top: var(--edge); bottom: var(--edge); right: calc(var(--strip, 0px) + .2rem); width: .7rem; border-radius: .35rem; background: rgba(247,244,237,.08); box-shadow: inset 0 0 0 1px rgba(247,244,237,.1); cursor: pointer; touch-action: none; }
+.run-bar { position: absolute; z-index: 5; top: var(--edge); bottom: var(--edge); right: calc(var(--strip, 0px) + .2rem); width: .7rem; border-radius: 0; background: rgba(247,244,237,.08); box-shadow: inset 0 0 0 1px rgba(247,244,237,.1); cursor: pointer; touch-action: none; }
 .run-bar[hidden] { display: none; }
 .stage[data-card="bottom"] .run-bar { right: var(--edge); bottom: calc(var(--strip, 0px) + .2rem); }
-.run-thumb { height: max(2.5rem, 12%); border-radius: inherit; background: color-mix(in srgb, var(--blue-light) 75%, transparent); box-shadow: 0 0 .8rem color-mix(in srgb, var(--blue) 50%, transparent); will-change: transform; }
-@media (hover: hover) { .run-bar:hover .run-thumb { background: var(--blue-light); } }
+.run-thumb { height: max(2.5rem, 12%); border-radius: inherit; background: var(--accent); will-change: transform; }
 .stage[data-scrub][data-card="right"] .view-cube { right: calc(var(--strip) + 1.5rem); }
 .debrief[data-scrub] { overflow: hidden; }
 /* The card says what it is: the name over the view goes while it stands. */
-.stage[data-card] .desk-title { display: none; }
-.debrief { position: absolute; z-index: 4; top: var(--edge); bottom: var(--edge); right: var(--edge); width: var(--card-width); overflow: auto; overscroll-behavior: contain; margin: 0; border: 1px solid var(--sheet-rim); border-radius: 1rem; background: rgba(8,10,14,.66); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); color: var(--ink); font-size: 1rem; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--line) transparent; animation: debrief-in .35s ease; }
+.stage[data-card] .desk-title, .stage[data-lifted] .desk-title { display: none; }
+.debrief { position: absolute; z-index: 4; top: var(--edge); bottom: var(--edge); right: var(--edge); width: var(--card-width); overflow: auto; overscroll-behavior: contain; margin: 0; border: 1px solid var(--sheet-rim); border-radius: var(--radius-surface); background: var(--surface); color: var(--ink); font-size: 1rem; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--line) transparent; animation: debrief-in .3s cubic-bezier(.16,1,.3,1) .4s both; }
 .debrief[hidden] { display: none; }
 .stage[data-card="bottom"] .debrief { top: auto; left: var(--edge); width: auto; max-height: 45%; }
 .debrief .project-image-wrapper { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #050506; }
 .debrief .project-image { width: 100%; height: 100%; object-fit: cover; }
-.debrief .project-category-badge { position: absolute; left: 0; bottom: 0; padding: .25rem .6rem; background: var(--blue); color: #080808; font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 800; font-size: .875rem; letter-spacing: .08em; text-transform: uppercase; }
+.debrief .project-category-badge { position: absolute; left: 0; bottom: 0; padding: .25rem .6rem; border: 1px solid var(--line); background: var(--surface); color: #cdbcff; font-family: var(--font-label); font-weight: 500; font-size: var(--type-label); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
 .debrief .project-info { display: grid; gap: .85rem; padding: 1rem 1.25rem 1.2rem; }
-.debrief .project-title { margin: 0; font-family: "Barlow Condensed", Impact, sans-serif; font-weight: 700; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
-.debrief .project-period { margin-top: .35rem; color: var(--blue-light); font-size: .85rem; font-weight: 600; }
+.debrief .project-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
+.debrief .project-period { margin-top: .35rem; color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief .project-category { margin-top: .35rem; color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief .project-heading > .link-btn { margin-top: .5rem; }
+/* A heading over a run of parts, as the sheet's: its overview, its case study, its details. */
+.debrief .sheet-heading { margin: .6rem 0 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem, 1.6vw, 1.6rem); line-height: var(--leading-title); letter-spacing: var(--tracking-display); text-transform: uppercase; }
 .debrief .project-summary { margin: 0; color: color-mix(in srgb, var(--ink) 88%, transparent); }
 .debrief .project-tags, .debrief .project-action-links { display: flex; flex-wrap: wrap; gap: .4rem; }
-.debrief .tag { padding: .2rem .55rem; border: 1px solid var(--sheet-rim); border-radius: .5rem; background: var(--pill); color: var(--blue-light); font-size: .85rem; font-weight: 600; }
-.debrief .link-btn { padding: .35rem .75rem; border: 1px solid var(--sheet-rim); border-radius: 999px; color: var(--ink); font-size: .85rem; font-weight: 600; text-decoration: none; }
-@media (hover: hover) { .debrief .link-btn:hover { color: var(--blue-light); border-color: color-mix(in srgb, var(--blue) 45%, transparent); } }
+.debrief .tag { padding: .2rem .55rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--pill); color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief button.link-btn { background: none; font: inherit; font-size: var(--type-small); font-weight: 550; cursor: pointer; }
+.debrief .link-btn { display: inline-flex; align-items: center; min-height: var(--control-size); padding: 0 .9rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); color: var(--ink); font-family: var(--font-text); font-size: var(--type-small); font-weight: 550; text-decoration: none; }
+@media (hover: hover) { .debrief .link-btn:hover { color: var(--muted); border-color: color-mix(in srgb, var(--ink) 40%, transparent); } }
 /* The words the phase on screen shows. */
-.debrief mark { padding: 0 .1em; border-radius: .2em; background: color-mix(in srgb, var(--blue) 38%, transparent); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .3s; }
-.debrief-hint { margin: 0 1.25rem 1.2rem; padding-top: .75rem; border-top: 1px solid var(--sheet-rim); color: var(--blue-light); font-size: .92rem; }
+.debrief mark { padding: 0 .1em; border-radius: 0; background: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .3s; }
+.debrief-hint { margin: 0 1.25rem 1.2rem; padding-top: .75rem; border-top: 1px solid var(--sheet-rim); color: var(--muted); font-size: .92rem; }
 .debrief-hint[hidden] { display: none; }
-@keyframes debrief-in { from { opacity: 0; transform: translateY(.4rem); } }
-@media (prefers-reduced-motion: reduce) { .debrief { animation: none; } }
+/* The card comes in from the edge it stands on once the view is most of the way there (the view's move is the
+   main event: it takes .65 s, the card starts in its last third), and goes back out the same way, quicker. */
+.stage[data-card="bottom"] .debrief { animation-name: debrief-up; }
+.debrief.is-leaving { animation: debrief-out .25s cubic-bezier(.7,0,.84,0) both; }
+.stage[data-card="bottom"] .debrief.is-leaving { animation-name: debrief-down; }
+@keyframes debrief-in { from { transform: translateX(calc(100% + var(--edge))); } }
+@keyframes debrief-up { from { transform: translateY(calc(100% + var(--edge))); } }
+@keyframes debrief-out { to { transform: translateX(calc(100% + var(--edge))); } }
+@keyframes debrief-down { to { transform: translateY(calc(100% + var(--edge))); } }
+@keyframes debrief-fade { from { opacity: 0; } }
+@keyframes debrief-unfade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .debrief, .stage[data-card="bottom"] .debrief { animation: debrief-fade .2s ease-out .4s both; }
+    .debrief.is-leaving, .stage[data-card="bottom"] .debrief.is-leaving { animation: debrief-unfade .2s ease-in both; }
+}
+/* A press answers at once: every control gives a little under the finger (no lift on hover, nothing looping). */
+:is(button, .link-btn, .source, .exit, .slide-arrow, .product-card):active:not(:disabled) { transform: scale(.97); }
+/* The door's label grows from the pointer that called it. */
+.door-tip:not([hidden]) { transform-origin: 0 100%; animation: tip-in .12s ease-out; }
+@keyframes tip-in { from { scale: .9; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .door-tip:not([hidden]) { animation: none; } }
+/* A project's case study in the room's card (debrief.js `drawCase`): each part under its heading, each version
+   under its own name with space between them (no stroke down its side), what it was, what it fixed and what
+   went wrong in turn. */
+.debrief .case-part { display: grid; gap: .45rem; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); }
+.debrief .case-part h4 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--type-card-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; color: var(--ink); }
+.debrief .case-part p { margin: 0; color: color-mix(in srgb, var(--ink) 88%, transparent); }
+.debrief .case-version { display: grid; gap: .4rem; }
+.debrief .case-version + .case-version { margin-top: .9rem; }
+.debrief .case-version h5 { margin: 0; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); color: var(--ink); font-family: var(--font-display); font-size: var(--type-intro); font-weight: 800; line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+/* A line's label stands a little bigger and lighter than its words, as on the 2D sheet. */
+.debrief .case-version strong { display: block; color: #cdbcff; font-family: var(--font-text); font-size: 1.125rem; font-weight: 600; }
+/* A MotionModule on its bench (module-sandbox.js): the device's own dashboard (~/Github/MotionModule, motionmodule.css)
+   in the card's place: its IMU's heading dial and readouts, a card per motor and per servo with its bar, and the controls. */
+.bench { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem 1.25rem 1.2rem; }
+.bench .project-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
+.bench-brief { margin: .5rem 0 0; color: color-mix(in srgb, var(--ink) 88%, transparent); font-size: .92rem; }
+.bench-part { display: grid; gap: .6rem; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); }
+.bench-part h4 { margin: 0; }
+.bench-part-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.bench .link-btn { background: var(--pill); font: inherit; font-size: var(--type-small); font-weight: 550; cursor: pointer; }
+.bench .link-btn:disabled { opacity: .55; cursor: default; }
+@media (hover: hover) { .bench .link-btn:not(:disabled):hover { color: var(--muted); border-color: color-mix(in srgb, var(--ink) 40%, transparent); } }
+.bench-stop { justify-self: start; }
+/* Under a MotionModule's words on its card (debrief.js `extras`), after the links: its name is the card's already. */
+.debrief > .bench { border-top: 1px solid var(--sheet-rim); }
+.debrief > .bench .bench-head .project-title { display: none; }
+.debrief > .bench .bench-brief { margin: 0; }
+.bench-empty { margin: 0; color: var(--muted); font-size: .85rem; }
+.bench .motor-grid { display: grid; }
+.bench .motor-card { position: relative; padding: .6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
+.bench .motor-card:last-child { border-bottom: 0; }
+.bench .motor-top { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.bench .motor-top strong { font-size: .85rem; font-weight: 600; }
+.bench .motor-top span { font: 800 1.2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.bench .motor-card small { display: block; margin-top: .15rem; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.bench .track { margin-top: .45rem; height: 5px; overflow: hidden; border-radius: 0; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px var(--sheet-rim); }
+.bench .track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.bench .motor-card.reverse .track i { background: var(--muted); }
+.bench-slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.75rem; margin: .35rem 0 0; background: transparent; cursor: pointer; }
+.bench-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 0; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px var(--sheet-rim); }
+.bench-slider::-moz-range-track { height: 4px; border-radius: 0; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px var(--sheet-rim); }
+.bench-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 1rem; height: 1rem; margin-top: calc(2px - .5rem); border: 0; border-radius: 2px; background: var(--ink); }
+.bench-slider::-moz-range-thumb { width: 1rem; height: 1rem; border: 0; border-radius: 2px; background: var(--ink); }
+.bench-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bench .imu-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .9rem; }
+.bench .heading-dial { --yaw: 0deg; position: relative; display: grid; place-items: center; width: clamp(5.5rem, 32cqi, 7.5rem); aspect-ratio: 1; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--pill); }
+.bench .heading-dial::before { content: ""; position: absolute; left: 50%; top: 13%; width: 2px; height: 37%; border-radius: 2px; background: var(--ink); transform-origin: 50% 100%; transform: translateX(-50%) rotate(var(--yaw)); }
+.bench .heading-readout { position: relative; z-index: 2; text-align: center; }
+.bench .heading-readout strong { display: block; font: 800 1.35rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.bench .imu-value small, .bench .heading-readout small { display: block; color: var(--muted); font: 600 .75rem/1.2 var(--font-text); }
+.bench .imu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+.bench .imu-value { padding: .5rem .25rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: rgba(0,0,0,.3); text-align: center; }
+.bench .imu-value strong { display: block; margin-top: .25rem; font: 800 1rem/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: pre; }
+.stage[data-card="bottom"] .bench { gap: .75rem; padding: .85rem 1rem 1rem; }
+.stage[data-card="bottom"] .bench .heading-dial { width: 5.5rem; }
+.stage[data-card="bottom"] .bench-brief { display: none; }
+
+
+/* A button to another version of the same build (`related`: the Mini and the XL, the
+   Kiwi and its Coaxial pod, the A301 family) stands in a column of its own, a third of
+   the width, to the right of the tags and links and as tall as both together, and beats
+   like "Explore Projects" so it is hard to miss. In the links' own colours. */
+.debrief .project-foot.has-related {
+    display: grid;
+    /* debrief.js sets --foot-left to the widest row of tags or links; the gap is a tag's. */
+    grid-template-columns: var(--foot-left, minmax(0, 2fr)) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: .4rem;
+    align-items: start;
+}
+.debrief .project-foot.has-related > .project-tags { grid-column: 1; grid-row: 1; }
+.debrief .project-foot.has-related > .project-action-links { grid-column: 1; grid-row: 2; }
+.debrief .project-foot.has-related > .related-links {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+.debrief .project-foot:not(.has-related) > .related-links { display: none; }
+.debrief button.related-link {
+    position: relative;
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: .75rem 1rem;
+    text-align: center;
+    font-size: 1.25rem;
+}
+.debrief button.related-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid currentColor;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .debrief button.related-link { animation: related-beat 4s cubic-bezier(.4, 0, .2, 1) 1s infinite; }
+    .debrief button.related-link::before { animation: related-edge 4s ease-in-out 1s infinite; }
+    .debrief button.related-link:is(:hover, :focus-visible) { animation: none; }
+}
+@keyframes related-beat {
+    0%, 30%, 100% { scale: 1; }
+    12% { scale: 1.03; }
+    20% { scale: .995; }
+}
+@keyframes related-edge {
+    0%, 45%, 100% { opacity: 0; }
+    15% { opacity: .8; }
+}
+/* On a narrow screen the column goes under the links, full width. */
+@media (max-width: 560px) {
+    .debrief .project-foot.has-related { grid-template-columns: minmax(0, 1fr); }
+    .debrief .project-foot.has-related > .related-links { grid-column: 1; grid-row: 3; margin-top: .75rem; }
+}
+
+/* No text leaves the box it is in (Aloe): a line too long for its box wraps, a word too long breaks, and a name
+   in one word of two ("MotionModule") stacks at its capital (debrief.js `stack`). The version column's big
+   button's words shrink with the column too. */
+:is(.debrief, .bench) :is(button, .link-btn, .tag, .imu-value, .heading-readout) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.product-card { overflow-wrap: anywhere; }
+.bench .imu-value strong { white-space: pre-wrap; }
+.debrief .related-links { container-type: inline-size; min-width: 0; }
+.debrief button.related-link { font-size: clamp(.8rem, 16cqi, 1.25rem); line-height: 1.1; }
+/* (A reading's label shrinks with its little box before it would split: "PITCH", never "PITC H".) */
+.bench .imu-value { container-type: inline-size; overflow-wrap: break-word; }
+.bench .imu-value small { font-size: clamp(.6rem, 26cqi, .75rem); }
+.bench .imu-grid .imu-value strong { font-size: clamp(.75rem, 30cqi, 1rem); }

@@ -64,7 +64,7 @@ try {
     $settings = "document.getElementById('display-settings')"
     $fxInput = "document.getElementById('fx-level')"
     $value = "document.getElementById('fx-value').textContent"
-    $plain = "!document.querySelector('.background-grid, .sky-life, .cosmos, .iris-eye, .ego-scene, .switch-fx, .vapor-rift, .rift-light') && [$root, document.body].every(e => getComputedStyle(e).backgroundColor === 'rgb(0, 0, 0)' && getComputedStyle(e).backgroundImage === 'none')"
+    $plain = "!document.querySelector('.background-grid, .iris-eye, .ego-scene, .switch-fx') && [$root, document.body].every(e => getComputedStyle(e).backgroundColor === 'rgb(0, 0, 0)' && getComputedStyle(e).backgroundImage === 'none')"
     Check 'Display settings starts collapsed in the footer' (& $js "!!document.querySelector('footer #display-settings:not([open]) summary') && ($fxInput.focus(), document.activeElement !== $fxInput)")
     if ($Software) {
         Check 'software mode permanently disables the backgrounds' (& $waitFor "$root.dataset.effectsRenderer === 'software' && $root.dataset.effects === 'none' && $root.hasAttribute('data-no-fx')")
@@ -72,7 +72,7 @@ try {
         Check 'software settings explain why effects are unavailable' (& $js "$settings.open && $value === 'None' && !!document.querySelector('.fx-unavailable').getClientRects().length")
         Check 'software controls cannot change level or take focus' (& $js "$fxInput.disabled && !$fxInput.getClientRects().length && document.getElementById('fx-auto').disabled && ($fxInput.focus(), document.activeElement !== $fxInput)")
         Check 'the software backdrop is black and has no decorative layers' (& $js $plain)
-        Check 'software mode never loads a decorative renderer' (& $js "!performance.getEntriesByType('resource').some(r => /\/(ego|iris|cosmos)\.(js|css)$/.test(new URL(r.name).pathname))")
+        Check 'software mode never loads a decorative renderer' (& $js "!performance.getEntriesByType('resource').some(r => /\/(ego|iris)\.(js|css)$/.test(new URL(r.name).pathname))")
     } else {
         Check 'a fresh accelerated visit starts at High' ((& $js 'window.__initialEffects') -eq 'high')
         $defaultEye = "!!(($root.dataset.effects === 'high' && document.querySelector('.ego-scene')) || ($root.dataset.effects === 'medium' && document.querySelector('.iris-eye')))"
@@ -181,45 +181,17 @@ new Promise(resolve => {
         Invoke-Page $page 'Page.removeScriptToEvaluateOnNewDocument' @{ identifier = $slowFrames.identifier } | Out-Null
         & $reload
         & $click '#display-settings summary'
-        & $js "$fxInput.focus()" | Out-Null
-        Send-Key $page 'Enter' 'Enter' 13
-        $living = "window.portfolioCosmos?.stats().shown && window.portfolioCosmos.stats().ready && !document.querySelector('.rift-light')"
-        Check 'Enter on the slider changes Eye to Space' (& $waitFor $living)
-        $thumb = & $js "(() => { const i = $fxInput; i.scrollIntoView({block:'center',behavior:'instant'}); const b = i.getBoundingClientRect(); return [b.left + 8 + (b.width - 16) * Number(i.value) / Number(i.max), b.top + b.height / 2]; })()"
-        Send-Click $page $thumb[0] $thumb[1]
-        Send-Click $page $thumb[0] $thumb[1]
-        Check 'double-click on the slider returns from Space to the current eye' (& $waitFor "$defaultEye && !document.querySelector('.rift-light')")
         if ($moving) {
             & $js "window.scrollTo({top:0,behavior:'instant'})" | Out-Null
             $r = & $js '[innerWidth * .85, innerHeight * .65]'
             Send-Click $page $r[0] $r[1]
-            $rift = "document.querySelector('.vapor-rift:not(.is-opening):not(.is-fading)')"
-            $clickRift = {
-                if (-not (& $waitFor "!!$rift" 25)) { return $false }
-                $pt = & $js "(() => { const r = $rift; return [parseFloat(r.style.left), parseFloat(r.style.top)] })()"
-                Send-Click $page $pt[0] $pt[1]
-                return (& $waitFor "document.querySelector('.rift-light') && getComputedStyle(document.querySelector('.rift-light')).backgroundColor === 'rgb(255, 255, 255)'" 2)
-            }
-            Check 'the crack opens Space' ((& $clickRift) -and (& $waitFor $living))
-            if (& $js $living) {
-                & $click '#featured-projects-container .project-card' 2
-                $frames = 'window.portfolioCosmos.stats().frames'
-                $a = & $js $frames; Start-Sleep -Milliseconds 500
-                Check 'Space rests behind an open project' ($a -eq (& $js $frames))
-                Send-Key $page 'Escape' 'Escape' 27
-                Send-Mouse $page 'mouseMoved' 180 180
-                Check 'Space moves again after close' (& $waitFor "$frames > $a")
-                & $js "window.scrollTo({top:0,behavior:'instant'})" | Out-Null
-                Check 'the return crack lands on the sleeping High eye' ((& $clickRift) -and (& $waitFor "!!document.querySelector('.ego-scene') && $root.hasAttribute('data-eye-asleep') && !document.querySelector('.rift-light')"))
-                Send-Click $page $r[0] $r[1]
                 if (& $waitFor "!!document.querySelector('.ego-scene[data-awake]')") {
-                    $pupil = & $js "(() => { const {x,y,r} = window.portfolioEgo.irisAt(); const crack = $rift; for (const dx of [0,-r,r,-2*r,2*r]) { const px = x+dx, hit = document.elementFromPoint(px,y); if (hit && !hit.closest('a,button,input,label,.navbar,.project-card,.modal-overlay') && (!crack || Math.hypot(px-parseFloat(crack.style.left),y-parseFloat(crack.style.top)) > 72)) return [px,y]; } return [x,y] })()"
+                    $pupil = & $js "(() => { const {x,y,r} = window.portfolioEgo.irisAt(); for (const dx of [0,-r,r,-2*r,2*r]) { const px = x+dx, hit = document.elementFromPoint(px,y); if (hit && !hit.closest('a,button,input,label,.navbar,.project-card,.modal-overlay')) return [px,y]; } return [x,y] })()"
                     Check 'the eye starts with free gaze' (& $js "!document.querySelector('.ego-scene').hasAttribute('data-following')")
                     Send-Click $page $pupil[0] $pupil[1]
                     Send-Click $page $pupil[0] $pupil[1]
                     Check 'a double press on the eye starts tracking' (& $waitFor "!!document.querySelector('.ego-scene[data-following]')")
                 } else { Check 'the High eye finishes waking' $false }
-            }
         }
         & $js "localStorage.setItem('portfolio-effects-level', 'low'); sessionStorage.clear()" | Out-Null
         & $reload

@@ -5,20 +5,30 @@ import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 // backing out and they read as rough polygons. Each fastener is drawn again here, finely, in its own
 // mesh's frame and at its own size as measured from that mesh: a socket or button head (64 sides, its
 // hex socket cut in), a threaded shank, or a hex nut round its bore. Its part keeps its name, box and
-// joints; only what is drawn changes. Recognised by the part numbers and names the CADs use.
+// joints; only what is drawn changes (a lock nut's nylon ring adds a batch). Recognised by the part
+// numbers and names the CADs use.
 const SOCKET = /^2800-|socket head|SHCS|91290A/i, BUTTON = /^2802-|button head|cup head|ISO 7380/i, NUT = /^2812-|locknut|lock nut/i;
 const SIDES = 64;
 
+// A lock nut's nylon ring: white nylon, one material for every nut.
+const NYLON = new T.MeshStandardMaterial({color: 0xeeebe3, roughness: .55, metalness: 0});
+NYLON.userData = {finish: 'plastic'};
+
 export function refineFasteners(batches) {
-    const done = new Map();
+    const done = new Map(), rings = new Map();
     for (const batch of batches.values()) {
         const name = batch.pieces[0]?.part.name || '';
         const kind = NUT.test(name) ? 'nut' : SOCKET.test(name) ? 'socket' : BUTTON.test(name) ? 'button' : null;
         if (!kind || batch.pieces.some(p => p.shell || p.wiring)) continue;
         if (!done.has(batch.geometry)) done.set(batch.geometry, refine(batch.geometry, kind));
         const fine = done.get(batch.geometry);
-        if (fine) batch.geometry = fine;
+        if (!fine) continue;
+        batch.geometry = fine;
+        // Its nylon ring rides on the same parts, a copy of each piece, all of a size in one batch.
+        const insert = fine.userData.insert;
+        if (insert) (rings.get(insert) ?? rings.set(insert, {geometry: insert, material: NYLON, pieces: []}).get(insert)).pieces.push(...batch.pieces.map(p => ({...p})));
     }
+    for (const ring of rings.values()) batches.set(ring.geometry.uuid, ring);
 }
 
 // The mesh measured in its own frame: its axis is the one of its three extents that differs from the
@@ -47,10 +57,12 @@ function refine(geometry, kind) {
     const frame = new T.Matrix4().makeBasis(across, axis, across.clone().cross(axis));
     let fine, start;
     if (kind === 'nut') {
-        // Its bore the thread's size: about 0.42 of the hex across its flats.
-        fine = nut(far, .42 * far * Math.sqrt(3) / 2, length);
-        fine.applyMatrix4(new T.Matrix4().makeRotationY(-corner));
-        start = middle.clone().addScaledVector(axis, -length / 2);
+        // Its bore the thread's size, the bolt's own: about 0.58 of the hex across its flats (M4 in 7 mm).
+        // Its hex is the end that reaches out (Y), its collar the other: turned end for end, hex at 0.
+        fine = nut(far, .58 * far * Math.sqrt(3) / 2, length);
+        const turn = new T.Matrix4().makeRotationY(-corner).multiply(new T.Matrix4().makeRotationX(Math.PI));
+        for (const g of [fine, fine.userData.insert]) g.applyMatrix4(turn);
+        start = middle.clone().addScaledVector(axis, length / 2);
     } else {
         if (head < tip * 1.2) return null;
         // The head as tall as its widest part reaches along the axis from its end.
@@ -62,8 +74,7 @@ function refine(geometry, kind) {
         // Its frame starts under its head.
         start = middle.clone().setComponent(k, up ? box.max.getComponent(k) : box.min.getComponent(k)).addScaledVector(axis, -tall);
     }
-    fine.applyMatrix4(frame);
-    fine.translate(start.x, start.y, start.z);
+    for (const g of [fine, fine.userData.insert]) if (g) g.applyMatrix4(frame).translate(start.x, start.y, start.z);
     return fine;
 }
 
@@ -110,14 +121,40 @@ function recess(top, flats, depth, y) {
     return mergeGeometries([lid, floor, sides]);
 }
 
-// A hex nut on its Y axis from 0 to `tall`, `corner` out to its corners, a `bore` hole through, its
-// faces chamfered.
+// A nylon-insert lock nut on its Y axis from 0 to `tall`, as they are made: a hex `corner` out to its
+// corners, chamfered at 30 degrees top and bottom so each face ends in the arc a real nut's does, under a
+// round collar crimped over the nylon ring, the threaded `bore` through it. The steel is returned, the
+// nylon ring that shows inside the crimp as its `userData.insert` (drawn in a batch of its own).
+const AROUND = 36;
 function nut(corner, bore, tall) {
-    const shape = new T.Shape();
-    for (let n = 0; n <= 6; n++) shape[n ? 'lineTo' : 'moveTo'](corner * Math.cos(n * Math.PI / 3), corner * Math.sin(n * Math.PI / 3));
-    shape.holes.push(new T.Path().absarc(0, 0, bore, 0, Math.PI * 2, true));
-    const bevel = Math.min(corner * .08, tall / 4);
-    const g = new T.ExtrudeGeometry(shape, {depth: tall - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .6, bevelSegments: 2, curveSegments: SIDES / 2});
-    g.translate(0, 0, bevel).rotateX(-Math.PI / 2).deleteAttribute('uv');
-    return g;   // ExtrudeGeometry is already non-indexed
+    const flat = corner * Math.sqrt(3) / 2, face = flat * .92, hexTall = tall * .68, slope = Math.tan(Math.PI / 6);
+    const chamfer = (corner - face) * slope;
+    // Out to the hex at angle `a` (its corners at multiples of 60 degrees), cut back by the chamfer cones.
+    const hex = a => flat / Math.cos(((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3) - Math.PI / 6);
+    const cut = y => a => Math.min(hex(a), face + Math.min(y, hexTall - y) / slope);
+    const round = r => () => r;
+    const collar = flat * .84, lip = bore + (collar - bore) * .6, seat = tall * .94;
+    // Round the section, from the crimp's inner edge out over the collar, down the hex and in under it
+    // to the bore, and up the bore to where the nylon sits.
+    const steel = [[round(lip), seat], [round(lip), tall], [round(collar * .86), tall], [round(collar * .97), tall * .96], [round(collar), tall * .86],
+        [round(collar), hexTall], [cut(hexTall), hexTall], [cut(hexTall - chamfer), hexTall - chamfer], [cut(chamfer), chamfer], [cut(0), 0],
+        [round(bore), 0], [round(bore), seat]];
+    const geometry = mergeGeometries(steel.slice(1).map((to, n) => band(steel[n], to)));
+    geometry.userData.insert = band([round(bore), seat], [round(lip), seat]);
+    return geometry;
+}
+// The surface swept round the Y axis between two rings of the section, each `[radius at angle, y]`.
+function band([r0, y0], [r1, y1]) {
+    const p = [], index = [];
+    for (let n = 0; n <= AROUND; n++) {
+        const a = n / AROUND * Math.PI * 2;
+        p.push(r0(a) * Math.cos(a), y0, -r0(a) * Math.sin(a), r1(a) * Math.cos(a), y1, -r1(a) * Math.sin(a));
+        if (n < AROUND) index.push(2 * n, 2 * n + 1, 2 * n + 3, 2 * n, 2 * n + 3, 2 * n + 2);
+    }
+    // Smooth round its turn, sharp where one band meets the next.
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g.toNonIndexed();
 }

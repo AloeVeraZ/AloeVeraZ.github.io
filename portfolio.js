@@ -90,7 +90,7 @@ function setupResponsiveEnvironment() {
 document.addEventListener('DOMContentLoaded', () => {
     setupResponsiveEnvironment();
 
-    let backgroundGrid, stillSky, cosmos, cursor;
+    let backgroundGrid, cursor;
     const pageScrollProgress = document.querySelector('.page-scroll-progress');
     const cursorDot = document.querySelector('.cursor-dot');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -150,45 +150,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const retryAfter = { medium: 0, high: 0 };
     const retryDelay = { medium: 20000, high: 20000 };
     let trialTier = '', trialStarted = 0;
-    let backgroundIdleTimer = 0;
-    let backgroundFadeTimer = 0;
-
-    const clearBackgroundIdleTimer = () => {
-        if (backgroundIdleTimer) window.clearTimeout(backgroundIdleTimer);
-        if (backgroundFadeTimer) window.clearTimeout(backgroundFadeTimer);
-        backgroundIdleTimer = 0;
-        backgroundFadeTimer = 0;
-    };
-
-    // The backdrop used to put itself out whenever nothing was happening: 2.6s
-    // after the cursor stopped, and on its own clock after a click -- lit for a
-    // second, then three and a half seconds down to nothing. Pressing a
-    // collection row ran that whole cycle, so opening one lit the sky up and
-    // pressing again took it away, which reads as the background answering the
-    // panel rather than sitting behind it. Now the sky goes dark once nobody
-    // has moved for a few seconds, at every level -- the whole backdrop
-    // together, so it reads as the sky going out, not a panel answering -- and
-    // comes back alive the moment anyone moves (cosmos.js wakes it with a
-    // flare). The eyes and the desk keep watching. It darkens too when the
-    // tab goes away.
-    const IDLE_DARK_MS = 5000;
-    let darkensWhenIdle = false;
-    const darkenBackdrop = () => {
-        backgroundIdleTimer = 0;
-        document.documentElement.classList.add('effects-background-idle');
-        document.dispatchEvent(new Event('portfolio:backdrop-idle'));
-    };
-    const wakeEffectsBackground = () => {
-        const root = document.documentElement;
-        // Touching classList on every pointermove churns style + observers for
-        // no reason; only clear the state when it is actually set.
-        if (root.classList.contains('effects-background-idle')) {
-            root.classList.remove('effects-background-idle');
-            document.dispatchEvent(new Event('portfolio:backdrop-wake'));
-        }
-        clearBackgroundIdleTimer();
-        if (darkensWhenIdle && !document.hidden) backgroundIdleTimer = window.setTimeout(darkenBackdrop, IDLE_DARK_MS);
-    };
 
     const resetPerformanceWindow = timestamp => {
         performanceWindowSampled = 0;
@@ -242,9 +203,8 @@ document.addEventListener('DOMContentLoaded', () => {
         performanceMonitorFrame = 0;
         const now = performance.now();
         if (!canSample(now)) { suspendPerformanceMonitor(); return; }
-        // Don't score loading, a shader's first frame, or the animation that swaps two backgrounds.
-        if (canTune() && (vaporRiftOpening
-            || (effectsMode !== 'none' && wantedSky(effectsMode) !== showingSky))) {
+        // Don't score loading or an eye's first frame.
+        if (canTune() && effectsMode !== 'none' && EYES[effectsMode] !== showingSky) {
             deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS, now);
         }
         if (now < performanceSamplingResumesAt) { startPerformanceMonitor(); return; }
@@ -279,7 +239,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else retryDelay[effectsMode] = 20000;
                 retryAfter[effectsMode] = now + retryDelay[effectsMode];
                 trialTier = '';
-                if (lower !== 'none') skyLook[lower] = skyLook[effectsMode];
                 applyEffectsMode(lower, false, 'lag');
                 return;
             }
@@ -289,7 +248,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 // undo it and double the waiting time before that particular tier is tried again.
                 trialTier = higher;
                 trialStarted = now;
-                if (effectsMode !== 'none') skyLook[higher] = skyLook[effectsMode];
                 applyEffectsMode(higher, false, 'recovery');
                 return;
             }
@@ -331,35 +289,16 @@ document.addEventListener('DOMContentLoaded', () => {
         startPerformanceMonitor();
     });
 
-    // What lies behind the glass (portfolio.css): at every level the still
-    // sky, painted once; at Medium and High the living sky drawn over it
-    // (cosmos.js), which is fetched the first time either wants it. A look
-    // (the eye, the desk) brings its own and puts these away.
-    const showOwnBackdrop = mode => {
-        if (root.hasAttribute('data-no-fx')) return;
-        darkensWhenIdle = true;
-        stillSky.show();
-        cosmos.show(mode);
-        wakeEffectsBackground();
-    };
-    // ---- The other skies -------------------------------------------------
-    // Clicking a background crack shuffles between each level's Eye and Space look.
+    // ---- The eyes --------------------------------------------------------
+    // Medium's eye (iris.js) and High's (ego.js), each fetched the first time its level wants it.
     const SKIES = {
         iris: { level: 'medium', script: 'portfolioIris', file: 'iris.js' },
         ego: { level: 'high', script: 'portfolioEgo', file: 'ego.js' }
     };
     const EYES = { medium: 'iris', high: 'ego' };
-    // Each level remembers its own look, carried across when sliding levels so switching
-    // Medium/High keeps showing the active backdrop.
-    const skyLook = { medium: 'eye', high: 'eye' };
     // Start with the eye shut until a page press wakes it; reduced-motion visits start still.
-    // Each level remembers its own look, and changing levels does not wake a sleeping eye.
+    // Changing levels does not wake a sleeping eye.
     let eyeAsleep = !reducedMotion.matches;
-    const skippedSkies = new Set();
-    const wantedSky = level => {
-        const eye = EYES[level];
-        return skyLook[level] === 'eye' && !skippedSkies.has(eye) ? eye : '';
-    };
     let showingSky = '';
     let shownSkyRenderer = null;
     // Bumped by every change of mind, so a sky still getting ready when the
@@ -390,7 +329,6 @@ document.addEventListener('DOMContentLoaded', () => {
         skyLoads[name] = load;
         return load;
     };
-    const settle = animations => Promise.all(animations.map(animation => animation.finished.catch(() => {})));
     // One canvas over the backdrop and under the page, put up only while a switch draws on
     // it. Each piece of drawing is given how far through it is, 0 to 1, and drawn at 1 on
     // its last frame, so the next piece takes over with nothing showing between them.
@@ -627,13 +565,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const syncSkies = async () => {
         if (root.hasAttribute('data-no-fx')) return;
-        const want = wantedSky(effectsMode);
+        const want = EYES[effectsMode];
         const from = showingSky;
         const request = ++skyRequest;
         backgroundGrid.dataset.look = effectsMode;
         if (!want) {
             putSkyAway();
-            showOwnBackdrop(effectsMode);
             return;
         }
         if (want === from) return;
@@ -642,10 +579,10 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             sky = await loadSky(want);
         } catch {
+            // Its files would not load: the level below, or nothing.
             if (request !== skyRequest) return;
-            skippedSkies.add(want);
-            putSkyAway();
-            showOwnBackdrop(effectsMode);
+            if (want === EYES.high) limitToMedium();
+            else useNoEffects();
             return;
         }
         if (request !== skyRequest) return;
@@ -653,7 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await sky.prepare();
             // Moved on while it got ready: another level, or more presses. Not put away if it
             // is up after all, from an earlier press, for whatever comes next to take down.
-            if (root.hasAttribute('data-no-fx') || wantedSky(effectsMode) !== want) {
+            if (root.hasAttribute('data-no-fx') || EYES[effectsMode] !== want) {
                 if (shownSkyRenderer !== sky) sky.release();
                 return;
             }
@@ -669,10 +606,6 @@ document.addEventListener('DOMContentLoaded', () => {
             sky.show({ settled: Object.values(EYES).includes(from), sleeping, level: effectsMode });
             // Brought in awake (another level's eye), it still shuts when left alone.
             if (!sleeping && want === EYES[effectsMode]) scheduleEyeDoze();
-            stillSky.hide();
-            cosmos.hide();
-            darkensWhenIdle = false;
-            wakeEffectsBackground();
             deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
         } catch (error) {
             if (request !== skyRequest) return;
@@ -715,142 +648,6 @@ document.addEventListener('DOMContentLoaded', () => {
             context.globalCompositeOperation = 'source-over';
         });
     };
-    /* Random world-crack in the background: a small thin hairline fracture that forms progressively
-       over Eye or Space; clicking it opens the tear and shuffles between Eye and Space. */
-    const VAPOR_RIFT_FIRST_MIN_MS = 3500;
-    const VAPOR_RIFT_FIRST_SPREAD_MS = 3500;
-    const VAPOR_RIFT_MIN_MS = 8000;
-    const VAPOR_RIFT_SPREAD_MS = 7000;
-    const VAPOR_RIFT_LIFE_MS = 9500;
-    const VAPOR_RIFT_HIT_RADIUS = 72;
-    let vaporRiftTimer = 0, vaporRiftEndTimer = 0, vaporRiftFadeTimer = 0;
-    let activeVaporRift = null, vaporRiftOpening = false;
-
-    const clearVaporRift = () => {
-        clearTimeout(vaporRiftEndTimer);
-        clearTimeout(vaporRiftFadeTimer);
-        activeVaporRift?.light?.remove();
-        vaporRiftEndTimer = vaporRiftFadeTimer = 0;
-        vaporRiftOpening = false;
-        delete root.dataset.vaporRiftHover;
-        activeVaporRift?.element.remove();
-        activeVaporRift = null;
-    };
-    const riftsEnabled = () => (effectsMode === 'medium' || effectsMode === 'high')
-        && root.dataset.effectsRenderer === 'hardware' && !root.hasAttribute('data-no-fx');
-    const canSpawnVaporRift = () => riftsEnabled() && !eyeAsleep
-        && !reducedMotion.matches
-        && !document.hidden
-        && !vaporRiftOpening
-        && !document.querySelector('.modal-overlay.active');
-
-    const scheduleVaporRift = (soon = false) => {
-        clearTimeout(vaporRiftTimer);
-        vaporRiftTimer = 0;
-        if (activeVaporRift && activeVaporRift.level !== effectsMode) clearVaporRift();
-        if (!riftsEnabled() || eyeAsleep || reducedMotion.matches) return;
-        const wait = soon
-            ? VAPOR_RIFT_FIRST_MIN_MS + Math.random() * VAPOR_RIFT_FIRST_SPREAD_MS
-            : VAPOR_RIFT_MIN_MS + Math.random() * VAPOR_RIFT_SPREAD_MS;
-        vaporRiftTimer = window.setTimeout(() => {
-            vaporRiftTimer = 0;
-            spawnVaporRift();
-        }, wait);
-    };
-
-    const pickVaporRiftPoint = () => {
-        const w = document.documentElement.clientWidth || window.innerWidth;
-        const h = window.innerHeight;
-        const minX = Math.round(w * .22), maxX = Math.max(minX + 1, Math.round(w * .88));
-        const minY = Math.max(108, Math.round(h * .16)), maxY = Math.max(minY + 1, Math.round(h * .84));
-        const avoidText = `${ROUSE_IGNORES}, .hero-name, .hero-tagline, .hero-badge, .section-header, .bio-text`;
-        let fallback = [Math.round(w * .74), Math.round(h * .48)];
-        for (let attempt = 0; attempt < 16; attempt++) {
-            const preferRight = attempt < 10 && w >= 900;
-            const loX = preferRight ? Math.round(w * .48) : minX;
-            const x = Math.round(loX + Math.random() * Math.max(1, maxX - loX));
-            const y = Math.round(minY + Math.random() * (maxY - minY));
-            fallback = [x, y];
-            const under = document.elementFromPoint(x, y);
-            if (!under || !under.closest?.(avoidText)) return fallback;
-        }
-        return fallback;
-    };
-
-    const mountVaporRift = () => {
-        clearVaporRift();
-        if (skyLook[effectsMode] === 'stars') wakeEffectsBackground();
-        const [x, y] = pickVaporRiftPoint();
-        const tilt = (-42 + Math.random() * 84).toFixed(1);
-        const flip = Math.random() < .5 ? -1 : 1;
-        const sizeScale = (.85 + Math.random() * .28).toFixed(2);
-        const rift = document.getElementById('rift-template').content.firstElementChild.cloneNode(true);
-        rift.style.left = `${x}px`;
-        rift.style.top = `${y}px`;
-        rift.style.setProperty('--crack-angle', `${tilt}deg`);
-        rift.style.setProperty('--crack-flip', `${flip}`);
-        rift.style.setProperty('--crack-scale', sizeScale);
-        pageScrollProgress.before(rift);
-        activeVaporRift = { element: rift, x, y, radius: VAPOR_RIFT_HIT_RADIUS, level: effectsMode };
-        return activeVaporRift;
-    };
-    const spawnVaporRift = () => {
-        if (!canSpawnVaporRift()) {
-            scheduleVaporRift();
-            return;
-        }
-        const { element: rift } = mountVaporRift();
-        vaporRiftEndTimer = window.setTimeout(() => {
-            vaporRiftEndTimer = 0;
-            if (!activeVaporRift || activeVaporRift.element !== rift || vaporRiftOpening) return;
-            rift.classList.add('is-fading');
-            delete root.dataset.vaporRiftHover;
-            vaporRiftFadeTimer = window.setTimeout(() => {
-                clearVaporRift();
-                scheduleVaporRift();
-            }, 450);
-        }, VAPOR_RIFT_LIFE_MS);
-    };
-
-    const triggerVaporEvent = async (fromSlider = false) => {
-        if (!riftsEnabled() || document.hidden || vaporRiftOpening
-            || document.querySelector('.modal-overlay.active')) return;
-        if (!activeVaporRift && !fromSlider) return;
-        const opening = activeVaporRift || mountVaporRift();
-        vaporRiftOpening = true;
-        clearTimeout(vaporRiftEndTimer);
-        clearTimeout(vaporRiftFadeTimer);
-        clearTimeout(vaporRiftTimer);
-        vaporRiftEndTimer = vaporRiftFadeTimer = vaporRiftTimer = 0;
-        delete root.dataset.vaporRiftHover;
-        const rift = opening.element;
-        if (!reducedMotion.matches) {
-            rift.classList.remove('is-fading');
-            rift.classList.add('is-opening');
-            const light = document.createElement('div');
-            light.className = 'rift-light';
-            light.setAttribute('aria-hidden', 'true');
-            opening.light = light;
-            rift.before(light);
-            light.style.setProperty('--rift-origin', `${opening.x}px ${opening.y}px`);
-            await settle(light.getAnimations?.() || []);
-        }
-        if (activeVaporRift !== opening) return;
-        rift.hidden = true;
-        const nextLook = wantedSky(effectsMode) ? 'stars' : 'eye';
-        skyLook.medium = skyLook.high = nextLook;
-        eyeAsleep = nextLook === 'eye' && !reducedMotion.matches;
-        await syncSkies();
-        if (activeVaporRift !== opening) return;
-        if (opening.light) {
-            opening.light.classList.add('is-clearing');
-            await settle(opening.light.getAnimations?.() || []);
-        }
-        if (activeVaporRift !== opening) return;
-        clearVaporRift();
-        scheduleVaporRift(true);
-    };
-
     const rouseEye = (x, y) => {
         const eye = EYES[effectsMode];
         // Not up yet (still being fetched), or this machine cannot show it: it stays as it is.
@@ -861,13 +658,12 @@ document.addEventListener('DOMContentLoaded', () => {
         deferPerformanceSampling(9000);
         ripple(x, y);
         shownSkyRenderer?.rouse?.();
-        scheduleVaporRift(true);
         scheduleEyeDoze();
     };
     /* Left alone, a woken eye shuts again: twenty seconds after the last press on the page
        its lids come down (the eyes' doze()) and it is asleep, as the page first had it, until
        the next press. Any press puts it off; a busy eye (still building, a project open, the
-       tab away, a rift opening) is tried again a little later. */
+       tab away) is tried again a little later. */
     const EYE_DOZE_MS = 20000, EYE_DOZE_RETRY_MS = 3000;
     let eyeDozeTimer = 0;
     function scheduleEyeDoze(wait = EYE_DOZE_MS) {
@@ -879,9 +675,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function dozeEye() {
         eyeDozeTimer = 0;
         const eye = EYES[effectsMode];
-        if (eyeAsleep || !eye || showingSky !== eye || skyLook[effectsMode] !== 'eye') return;
+        if (eyeAsleep || !eye || showingSky !== eye) return;
         const renderer = shownSkyRenderer;
-        const busy = document.hidden || vaporRiftOpening || document.querySelector('.modal-overlay.active');
+        const busy = document.hidden || document.querySelector('.modal-overlay.active');
         if (busy || !renderer?.doze?.(() => {
             if (shownSkyRenderer !== renderer || showingSky !== eye) return;
             eyeAsleep = true;
@@ -890,41 +686,13 @@ document.addEventListener('DOMContentLoaded', () => {
             scheduleEyeDoze(EYE_DOZE_RETRY_MS);
             return;
         }
-        // No new cracks while it shuts; the press that wakes it schedules them again.
-        clearVaporRift();
-        clearTimeout(vaporRiftTimer);
-        vaporRiftTimer = 0;
     }
     window.addEventListener('pointerdown', () => {
         if (eyeDozeTimer) scheduleEyeDoze();
     }, { passive: true });
-    window.addEventListener('pointermove', event => {
-        if (!activeVaporRift) {
-            if (root.dataset.vaporRiftHover !== undefined) delete root.dataset.vaporRiftHover;
-            return;
-        }
-        const overControl = !!event.target.closest?.(ROUSE_IGNORES);
-        const inside = !overControl && Math.hypot(event.clientX - activeVaporRift.x, event.clientY - activeVaporRift.y) <= activeVaporRift.radius;
-        if (inside) root.dataset.vaporRiftHover = '';
-        else delete root.dataset.vaporRiftHover;
-    }, { passive: true });
-    document.addEventListener('portfolio:modal-open', () => {
-        clearVaporRift();
-        clearTimeout(vaporRiftTimer);
-        vaporRiftTimer = 0;
-    });
-    document.addEventListener('portfolio:modal-close', () => {
-        scheduleVaporRift();
-    });
     document.addEventListener('click', event => {
         if (event.button || event.target.closest?.(ROUSE_IGNORES)) return;
-        if (eyeAsleep) {
-            rouseEye(event.clientX, event.clientY);
-            return;
-        }
-        if (activeVaporRift && Math.hypot(event.clientX - activeVaporRift.x, event.clientY - activeVaporRift.y) <= activeVaporRift.radius) {
-            triggerVaporEvent();
-        }
+        if (eyeAsleep) rouseEye(event.clientX, event.clientY);
     });
     const applyEffectsMode = (mode, remember = false, reason = 'manual') => {
         if (root.dataset.effectsRenderer !== 'hardware' && reason !== 'compatibility') return;
@@ -952,9 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mountBackdrops();
             cursor.setEnabled(mode === 'high');
             if (mode !== 'high') document.querySelectorAll('.cursor-spark, .cursor-ripple').forEach(effect => effect.remove());
-            wakeEffectsBackground();
             syncSkies();
-            if (effectsMode === mode) scheduleVaporRift(!eyeAsleep);
         }
         startPerformanceMonitor();
     };
@@ -972,7 +738,6 @@ document.addEventListener('DOMContentLoaded', () => {
     /* The hidden admin panel: type "aloe" anywhere outside a text field, or tap the footer five
        times quickly, and admin.js is fetched and opens over the page. It
        works the page through this, and only this. */
-    const currentLook = () => skyLook[effectsMode === 'none' ? 'high' : effectsMode];
     window.portfolioAdmin = {
         state: () => ({
             level: effectsMode,
@@ -980,11 +745,8 @@ document.addEventListener('DOMContentLoaded', () => {
             renderer: root.dataset.effectsRenderer || 'pending',
             rendererCeiling: root.dataset.rendererCeiling || 'high',
             ceiling: manualCeiling || 'automatic',
-            look: currentLook(),
-            eye: effectsMode === 'none' || currentLook() !== 'eye' ? 'hidden' : eyeAsleep ? 'asleep' : 'awake',
+            eye: effectsMode === 'none' ? 'hidden' : eyeAsleep ? 'asleep' : 'awake',
             locked: adminLock,
-            switching: vaporRiftOpening,
-            crack: !!activeVaporRift,
             reducedMotion: reducedMotion.matches
         }),
         levels: () => EFFECT_LEVELS.filter(level => level === supportedLevel(level)),
@@ -993,19 +755,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (root.dataset.effectsRenderer !== 'hardware' || !EFFECT_LEVELS.includes(level) || level !== supportedLevel(level)) return false;
             adminLock = true;
             resetPerformanceTuning();
-            if (level !== 'none' && effectsMode !== 'none') skyLook[level] = skyLook[effectsMode];
             applyEffectsMode(level, false, 'manual');
-            return true;
-        },
-        // Through a crack, as every switch of look is; at None there is nothing to cross.
-        setLook(look) {
-            if (!['eye', 'stars'].includes(look) || look === currentLook()) return false;
-            if (!riftsEnabled()) {
-                skyLook.medium = skyLook.high = look;
-                eyeAsleep = look === 'eye' && !reducedMotion.matches;
-                return true;
-            }
-            triggerVaporEvent(true);
             return true;
         },
         wakeEye() {
@@ -1017,13 +767,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (eyeAsleep) return false;
             dozeEye();
             return true;
-        },
-        crack() {
-            if (!riftsEnabled() || vaporRiftOpening || activeVaporRift) return false;
-            clearTimeout(vaporRiftTimer);
-            vaporRiftTimer = 0;
-            spawnVaporRift();
-            return !!activeVaporRift;
         },
         setLocked(on) {
             adminLock = !!on;
@@ -1070,17 +813,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.addEventListener('visibilitychange', () => {
         deferPerformanceSampling(PERFORMANCE_RESUME_DELAY_MS);
-        if (document.hidden) {
-            clearBackgroundIdleTimer();
-            clearVaporRift();
-            clearTimeout(vaporRiftTimer);
-            vaporRiftTimer = 0;
-            document.documentElement.classList.add('effects-background-idle');
-        } else {
-            wakeEffectsBackground();
-            scheduleVaporRift();
-            startPerformanceMonitor();
-        }
+        if (!document.hidden) startPerformanceMonitor();
     });
     // Returning to the window resumes rAF mid-stall; start a clean measurement
     // window so the catch-up frames are not mistaken for jank.
@@ -1100,28 +833,16 @@ document.addEventListener('DOMContentLoaded', () => {
         template.after(template.content);
         if (backgroundGrid) return;
         backgroundGrid = document.querySelector('.background-grid');
-        stillSky = setupStillSky(backgroundGrid, reducedMotion, useNoEffects);
-        cosmos = setupDeferredCosmos(document.querySelector('.cosmos'), stillSky, useNoEffects);
         cursor = setupCursorEffects(cursorDot, reducedMotion);
-        setupPointerReactiveSurfaces(reducedMotion);
-        setupSteadyLift();
     }
 
     function stopBackdrops() {
         ++skyRequest;
-        clearTimeout(vaporRiftTimer);
-        clearVaporRift();
         putSkyAway();
         fx.stop();
-        cosmos?.hide();
-        stillSky?.hide();
         cursor?.setEnabled(false);
-        retargetPointerSurfaces();
-        darkensWhenIdle = false;
-        clearBackgroundIdleTimer();
-        root.classList.remove('effects-background-idle');
         const template = document.getElementById('background-effects');
-        for (const layer of document.querySelectorAll('body > .background-grid, body > .sky-life, body > .cosmos')) {
+        for (const layer of document.querySelectorAll('body > .background-grid')) {
             template.content.appendChild(layer);
         }
         document.querySelectorAll('.cursor-spark, .cursor-ripple, .press-ripple, .switch-fx').forEach(layer => layer.remove());
@@ -1133,7 +854,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (effectsMode === 'none') return;
         mountBackdrops();
         cursor.setEnabled(effectsMode === 'high');
-        wakeEffectsBackground();
         syncSkies();
     });
 
@@ -1142,7 +862,6 @@ document.addEventListener('DOMContentLoaded', () => {
         root.dataset.rendererCeiling = 'medium';
         storeEffects('sessionStorage', rendererCeilingKey, 'medium');
         if (effectsMode === 'high') {
-            skyLook.medium = skyLook.high;
             applyEffectsMode('medium', false, 'renderer');
         }
     }
@@ -1153,7 +872,7 @@ document.addEventListener('DOMContentLoaded', () => {
         applyEffectsMode('none', false, 'compatibility');
     }
     const lostBackdrop = event => {
-        if (event.target.matches?.('.iris-eye, .ego-scene, .cosmos, .switch-fx')) useNoEffects();
+        if (event.target.matches?.('.iris-eye, .ego-scene, .switch-fx')) useNoEffects();
     };
     document.addEventListener('webglcontextlost', lostBackdrop, true);
     document.addEventListener('contextlost', lostBackdrop, true);
@@ -1190,8 +909,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     // Probe off the UI thread when possible. Some browsers only give WebGL to the page.
     const askAboutGraphics = () => {
-        // A testing hook, as window.__glassForce is in glass.js: a worker is
-        // out of reach of what the perf tools lay over the page.
+        // A testing hook: a worker is out of reach of what the perf tools lay over the page.
         if (window.__graphicsForce) {
             answerAboutGraphics(window.__graphicsForce, false);
             return;
@@ -1237,46 +955,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let pointerFrame = 0;
     let latestPointerEvent;
-    let highEffectsTouchSwipeActive = false;
-    let touchSwipeReleased = false;
     const queueHighEffectsMovement = event => {
-        wakeEffectsBackground();
         if (effectsMode !== 'high' || root.dataset.effectsRenderer !== 'hardware') return;
         latestPointerEvent = event;
         if (pointerFrame) return;
         pointerFrame = requestAnimationFrame(() => {
-            // The cursor dot. The sky reads the pointer for itself (cosmos.js).
+            // The cursor dot.
             cursor.move(latestPointerEvent);
             pointerFrame = 0;
         });
     };
     window.addEventListener('pointermove', queueHighEffectsMovement, { passive: true });
-    // A finger wakes the backdrop as the cursor does. A swipe that has let go
-    // leaves the page gliding on, and the glide is not someone there.
-    window.addEventListener('touchstart', () => {
-        highEffectsTouchSwipeActive = false;
-        touchSwipeReleased = false;
-        wakeEffectsBackground();
-    }, { passive: true });
-    window.addEventListener('touchmove', event => {
-        if (!event.touches.length && !event.changedTouches.length) return;
-        if (effectsMode === 'high') highEffectsTouchSwipeActive = true;
-        wakeEffectsBackground();
-    }, { passive: true });
-    ['touchend', 'touchcancel'].forEach(eventName => {
-        window.addEventListener(eventName, event => {
-            if (event.touches.length || !highEffectsTouchSwipeActive) return;
-            highEffectsTouchSwipeActive = false;
-            touchSwipeReleased = true;
-            wakeEffectsBackground();
-        }, { passive: true });
-    });
-    window.addEventListener('pointerdown', wakeEffectsBackground, { passive: true });
-    window.addEventListener('keydown', wakeEffectsBackground, { passive: true });
-    window.addEventListener('wheel', () => {
-        touchSwipeReleased = false;
-        wakeEffectsBackground();
-    }, { passive: true });
     const pageScrollFill = pageScrollProgress.querySelector('.page-scroll-fill');
     let scrollFrame = 0;
     // How far the page can scroll, measured when it changes size rather than
@@ -1295,15 +984,11 @@ document.addEventListener('DOMContentLoaded', () => {
         scrollFrame = 0;
     };
     window.addEventListener('scroll', () => {
-        if (!touchSwipeReleased) wakeEffectsBackground();
         if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollMotion);
     }, { passive: true });
     window.addEventListener('resize', () => { measureMaxScroll(); updateScrollMotion(); }, { passive: true });
     updateScrollMotion();
-    const revealObserver = new IntersectionObserver(entries => {
-        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('in-view'); });
-    }, { threshold: .12 });
-    document.querySelectorAll('main .section').forEach(section => revealObserver.observe(section));
+    setupPressFeedback();
     document.getElementById('current-year').textContent = new Date().getFullYear();
     setupMobileNav();
     setupImageRecovery();
@@ -1314,12 +999,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // past index.html's four seconds, up to ten: on a slow connection they
     // would otherwise show up empty and be pushed down when it lands.
     window.portfolioDataPending = true;
-    // The three faces nothing is drawn in until the data has rendered. Left to
+    // The faces nothing is drawn in until the data has rendered. Left to
     // the cards to ask for, they are still arriving when the cards are measured
     // (setupProjectCardFit), so every visit measured the cards all over again.
     // They are on their way here before the data is, and on a return visit in
     // by the time it lands. The page draws in all three, so this costs no bytes.
-    ['800 1em "Barlow Condensed"', '400 1em "Font Awesome 6 Free"', '400 1em "Font Awesome 6 Brands"']
+    ['800 1em "Hubot Sans"', '500 1em "Martian Mono"', '400 1em "Font Awesome 6 Free"', '400 1em "Font Awesome 6 Brands"']
         .forEach(face => document.fonts?.load(face).catch(() => {}));
     fetch('portfolio-data.json', { cache: 'no-cache' })
         .then(response => { if (!response.ok) throw new Error('Failed to load portfolio data'); return response.json(); })
@@ -1331,9 +1016,13 @@ document.addEventListener('DOMContentLoaded', () => {
             // page, and a render that throws part-way must not leave a project
             // open that nothing can close.
             setupModal();
+            siteProjects = data.projects || [];
+            caseWords = data.cadViewer || {};
+            pageWords = data.page || {};
             renderContent(data);
             setupSite3d(data.view3d, data.projects);
             renderProfile(data.profile);
+            renderFooterLinks(data.page?.footerLinks);
             renderAbout(data.about);
             renderSkills(data.skills);
             renderFeaturedProjects(data.projects);
@@ -1452,1003 +1141,24 @@ function setupMobileNav() {
     });
 }
 
-// ---- The still sky (every level) -------------------------------------------------
-// A sky that asks almost nothing: deep space, nebulae, a band of stars and thousands
-// more, drawn once into a picture off the page's thread and laid on one fixed layer
-// (.background-grid::before, portfolio.css), so a scroll slides the page over it without
-// drawing anything. At Low it is all there is, with four stars that brighten and fade
-// very slowly and a slow shooting star now and then, every one a compositor animation.
-// Medium and High draw the living sky over it (cosmos.js), which is handed the picture
-// so that its black holes bend the stars actually there. One seed a visit, so it is the
-// same sky every time it comes back.
-//
-// The drawing stands alone, with nothing from outside it but its arguments: its source
-// text is what the worker below runs. Where the galaxy stands is set out here, in
-// cosmos.js and in portfolio.css, and they have to agree.
-// Medium's (full) has a spiral with a dark heart, far galaxies and clouds of dust;
-// cosmos.js makes the heart a hole that feeds. `spot` is where this visit's galaxy stands
-// (setupStillSky), anywhere across the screen, and everything bright is spread wide with
-// it; without one (Low, as Aloe settled it) the glow is off to the right, the words'
-// side kept quiet. With `live` false -- no
-// cosmos.js on this machine -- it has the black holes and the dying
-// star painted in too, which cosmos.js otherwise floats over it.
-function* paintGalaxySky(context, width, height, seed, full, live, dark, spot) {
-    const TAU = Math.PI * 2;
-    let state = seed;
-    const random = () => {
-        state = (state + 0x6D2B79F5) | 0;
-        let t = Math.imul(state ^ (state >>> 15), 1 | state);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    // Three draws averaged: a bell between -1 and 1, for anything that gathers.
-    const bell = () => (random() + random() + random() - 1.5) / 1.5;
-    const tall = height >= width * 1.1;
-    const [gxShare, gyShare] = spot || (tall ? [.64, .28] : [.76, .5]);
-    const gx = width * gxShare, gy = height * gyShare;
-    const span = Math.max(width, height);
-    // The page's words run down the left; what lies behind them is kept quiet.
-    const quiet = x => (tall ? .6 : spot ? .8 + .2 * Math.min(1, Math.max(0, (x / width - .1) / .5)) : .36 + .64 * Math.min(1, Math.max(0, (x / width - .1) / .5)));
-    // Dark: darker still and nearly without colour, as High was before the levels shared
-    // it: what colour there is kept to a trace, and all of it dimmer. Every level asks for it.
-    const tone = dark ? (rgb, dim = .62) => {
-        const [r, g, b] = rgb.split(',').map(Number), l = r * .3 + g * .59 + b * .11;
-        return [r, g, b].map(v => Math.round((l + (v - l) * .28) * dim)).join(',');
-    } : rgb => rgb;
-    // The deep: near black, lifting a little toward the galaxy.
-    const deep = context.createRadialGradient(gx, gy, 0, gx, gy, span);
-    deep.addColorStop(0, dark ? '#07070b' : '#0a0b16');
-    deep.addColorStop(.38, dark ? '#030305' : '#05050c');
-    deep.addColorStop(1, dark ? '#000000' : '#010103');
-    context.fillStyle = deep;
-    context.fillRect(0, 0, width, height);
-    const puff = (x, y, radius, rgb, alpha, squash, angle) => {
-        context.save();
-        context.translate(x, y);
-        context.rotate(angle);
-        context.scale(1, squash);
-        const light = context.createRadialGradient(0, 0, 0, 0, 0, radius);
-        rgb = tone(rgb);
-        light.addColorStop(0, `rgba(${rgb},${alpha})`);
-        light.addColorStop(.4, `rgba(${rgb},${alpha * .45})`);
-        light.addColorStop(1, `rgba(${rgb},0)`);
-        context.fillStyle = light;
-        context.fillRect(-radius, -radius, radius * 2, radius * 2);
-        context.restore();
-    };
-    // Nebulae: each a drifting trail of soft light in two or three colours, added up.
-    // Dark and cold: colour only where something is burning, and not much of it.
-    const violet = '70,52,140', magenta = '110,40,96', blue = '40,64,140', teal = '30,86,104';
-    const ember = '150,70,46', rose = '130,46,70';
-    const glow = dark ? .5 : full ? .6 : .72;
-    function* nebula(x, y, reach, palette, puffs, strength) {
-        let px = x, py = y, heading = random() * TAU;
-        for (let i = 0; i < puffs; i++) {
-            if (i % 4 === 0) yield;
-            heading += bell() * 1.1;
-            px += Math.cos(heading) * reach * .07;
-            py += Math.sin(heading) * reach * .07;
-            const rgb = palette[Math.floor(random() * palette.length)];
-            puff(px, py, reach * (.1 + random() * .28), rgb, strength * (.5 + random()) * quiet(px), .35 + random() * .65, random() * TAU);
-        }
-    }
-    context.globalCompositeOperation = 'lighter';
-    yield* nebula(gx + span * .08, gy - height * .2, span * .5, [violet, magenta, blue], 46, .05 * glow);
-    yield* nebula(gx - span * .06, gy + height * .22, span * .42, [blue, teal, violet], 40, .045 * glow);
-    yield* nebula(width * .12, height * .88, span * .34, [teal, blue], 26, .035 * glow);
-    yield* nebula(width * (tall ? .2 : .34), height * .08, span * .3, [violet, rose], 22, .028 * glow);
-    yield* nebula(width * .95, height * .92, span * .3, [ember, rose, magenta], 24, .03 * glow);
-    // Dark dust drifting across the brightest of it.
-    context.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 26; i++) {
-        if (i % 4 === 0) yield;
-        const along = random() - .5;
-        puff(gx + along * span * .9 + bell() * 60, gy - along * height * .3 + bell() * height * .2,
-            30 + random() * 110, '4,4,10', .12 + random() * .16, .25 + random() * .4, -.5 + bell() * .5);
-    }
-    // The band: long and faint, corner to corner, with a third of the stars along it.
-    const bandAngle = -.5 + bell() * .1;
-    const bandCos = Math.cos(bandAngle), bandSin = Math.sin(bandAngle);
-    const bandX = width * .5, bandY = height * .55, bandWidth = Math.min(width, height) * .16;
-    context.globalCompositeOperation = 'lighter';
-    puff(bandX, bandY, span * .8, '170,186,255', .05, .14, bandAngle);
-    // Stars. Most are faint, a few are bright with a halo, and the brightest catch the
-    // light in long spikes.
-    const colors = ['224,237,255', '190,214,255', '246,226,196', '214,206,240', '240,244,250', '255,206,160', '200,220,255', '255,186,170'];
-    // The stars keep their brightness; only their colour goes.
-    const colour = () => tone(colors[Math.floor(random() ** 1.7 * colors.length)], 1);
-    const spike = (x, y, dx, dy, length, rgb, alpha, thick) => {
-        const line = context.createLinearGradient(x - dx * length, y - dy * length, x + dx * length, y + dy * length);
-        line.addColorStop(0, `rgba(${rgb},0)`);
-        line.addColorStop(.5, `rgba(${rgb},${alpha})`);
-        line.addColorStop(1, `rgba(${rgb},0)`);
-        context.strokeStyle = line;
-        context.lineWidth = thick;
-        context.beginPath();
-        context.moveTo(x - dx * length, y - dy * length);
-        context.lineTo(x + dx * length, y + dy * length);
-        context.stroke();
-    };
-    const star = (x, y, radius, alpha, rgb) => {
-        if (radius > .9) {
-            const reach = radius * 7;
-            const halo = context.createRadialGradient(x, y, 0, x, y, reach);
-            halo.addColorStop(0, `rgba(${rgb},${alpha * .45})`);
-            halo.addColorStop(.3, `rgba(${rgb},${alpha * .12})`);
-            halo.addColorStop(1, `rgba(${rgb},0)`);
-            context.fillStyle = halo;
-            context.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-        }
-        context.fillStyle = `rgba(${rgb},${alpha})`;
-        context.beginPath();
-        context.arc(x, y, radius, 0, TAU);
-        context.fill();
-        if (radius > 1.55) {
-            const long = radius * (9 + random() * 8);
-            spike(x, y, 1, 0, long, rgb, alpha * .55, Math.max(.5, radius * .28));
-            spike(x, y, 0, 1, long * .8, rgb, alpha * .55, Math.max(.5, radius * .28));
-        }
-    };
-    const count = Math.round(width * height / 640);
-    for (let i = 0; i < count; i++) {
-        if (i % 64 === 0) yield;
-        let x = random() * width, y = random() * height;
-        if (random() < .3) {
-            const along = (random() - .5) * span * 1.5, across = bell() * bandWidth;
-            x = bandX + along * bandCos - across * bandSin;
-            y = bandY + along * bandSin + across * bandCos;
-            if (x < 0 || x > width || y < 0 || y > height) continue;
-        }
-        star(x, y, .28 + random() ** 4.2 * 1.9, (.2 + random() ** 1.4 * .75) * (.55 + .45 * quiet(x)), colour());
-    }
-    // A few clusters: a haze with a knot of faint stars in it.
-    for (let c = 0; c < 3; c++) {
-        const cx = width * (spot ? .04 + random() * .92 : .3 + random() * .66), cy = height * (.1 + random() * .8);
-        puff(cx, cy, 70, '220,230,255', .05, 1, 0);
-        const stars = 30 + Math.floor(random() * 24);
-        for (let i = 0; i < stars; i++) {
-            star(cx + bell() * 50, cy + bell() * 50, .26 + random() ** 3 * .7, .25 + random() * .5, colour());
-        }
-    }
-    if (full) {
-        const blot = (x, y, radius, rgb, alpha, squash = 1, angle = 0) => puff(x, y, radius, rgb, alpha, squash, angle);
-        // Clouds of dust across the light, darker than the dark.
-        context.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 18; i++) {
-            blot(width * random(), height * random(), 60 + random() * 200, '1,1,4', .22 + random() * .2, .3 + random() * .5, random() * TAU);
-        }
-        // Far galaxies, small and tilted, each a core and a fainter disc.
-        context.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 16; i++) {
-            const x = width * (.02 + random() * .96), y = height * random(), size = 5 + random() ** 2 * 24;
-            const squash = .2 + random() * .6, angle = random() * TAU, warm = random() < .35;
-            blot(x, y, size, warm ? '170,140,110' : '120,140,180', .07 + random() * .07, squash, angle);
-            blot(x, y, size * .28, warm ? '240,210,180' : '210,220,245', .22, squash, angle);
-        }
-        // The spiral, where the living one stands at High: pale arms, heavy
-        // dust, and at its heart not a light but a hole, with fire round it.
-        const radius = (tall ? Math.min(width * 1.25, height * .64) : Math.min(width * .64, height * 1.28)) * .46;
-        const unit = radius / 400;
-        context.save();
-        context.translate(gx, gy);
-        context.rotate(-.42);
-        context.scale(1, .42);
-        const turnAt = u => Math.log(Math.max(u, .07) / .07) / .46;
-        const at = (u, angle) => [Math.cos(angle) * u * radius, Math.sin(angle) * u * radius];
-        context.globalCompositeOperation = 'lighter';
-        blot(0, 0, radius * 1.1, '50,58,96', .12);
-        blot(0, 0, radius * .34, '150,128,110', .12);
-        for (let arm = 0; arm < 2; arm++) {
-            for (let u = .07; u < 1; u += .008) {
-                yield;
-                const [x, y] = at(u + bell() * .03, arm * Math.PI + turnAt(u) + bell() * .1);
-                blot(x, y, (10 + random() * 22) * unit, '110,124,160', .05 * (1.1 - u * .6));
-            }
-        }
-        for (let i = 0; i < 2600; i++) {
-            if (i % 128 === 0) yield;
-            const arm = random() < .5 ? 0 : Math.PI, onArm = random() < .7;
-            const u = onArm ? .07 + random() ** .8 * .93 : Math.abs(bell()) * .3;
-            const angle = onArm ? arm + turnAt(u) + bell() * (.05 + u * .1) : random() * TAU;
-            const [x, y] = at(u, angle);
-            context.fillStyle = `rgba(${tone(random() < .8 ? '205,215,235' : '235,215,195', .85)},${(.25 + random() * .6).toFixed(2)})`;
-            context.fillRect(x, y, unit * 1.6, unit * 1.6);
-        }
-        for (let i = 0; i < 26; i++) {
-            const u = .25 + random() * .7;
-            const [x, y] = at(u, (random() < .5 ? 0 : Math.PI) + turnAt(u) + bell() * .08);
-            blot(x, y, (4 + random() * 7) * unit, '170,36,56', .45);
-        }
-        context.globalCompositeOperation = 'source-over';
-        for (let arm = 0; arm < 2; arm++) {
-            for (let u = .1; u < .92; u += .007) {
-                yield;
-                const [x, y] = at(u + bell() * .015, arm * Math.PI + turnAt(u) - .24 + bell() * .05);
-                blot(x, y, (7 + random() * 13) * unit, '2,1,5', .22 + random() * .22);
-            }
-        }
-        context.globalCompositeOperation = 'lighter';
-        const fire = context.createRadialGradient(0, 0, radius * .03, 0, 0, radius * .1);
-        fire.addColorStop(0, 'rgba(0,0,0,0)');
-        fire.addColorStop(.25, 'rgba(255,186,120,.55)');
-        fire.addColorStop(.55, 'rgba(220,100,50,.22)');
-        fire.addColorStop(1, 'rgba(120,40,20,0)');
-        context.fillStyle = fire;
-        context.fillRect(-radius * .1, -radius * .1, radius * .2, radius * .2);
-        context.globalCompositeOperation = 'source-over';
-        context.fillStyle = '#000000';
-        context.beginPath();
-        context.arc(0, 0, radius * .034, 0, TAU);
-        context.fill();
-        context.restore();
-        // What cosmos.js floats over the picture, when it is not there to.
-        if (!live) {
-            // Black holes: nothing at all, and a disc of gas it lights as it pulls it in.
-            const holes = tall ? [[.22, .62, 22], [.8, .84, 14]] : [[.46, .82, 26], [.93, .16, 16], [.58, .2, 11]];
-            for (const [hx, hy, size] of holes) {
-                const x = width * hx + bell() * 20, y = height * hy + bell() * 20, r = size * (.8 + random() * .4);
-                const tilt = -.3 + random() * .6;
-                context.globalCompositeOperation = 'lighter';
-                blot(x, y, r * 4, '120,60,30', .1);
-                context.save();
-                context.translate(x, y);
-                context.rotate(tilt);
-                context.scale(1, .28);
-                const disc = context.createRadialGradient(0, 0, r * 1.15, 0, 0, r * 3.4);
-                disc.addColorStop(0, 'rgba(255,214,170,.7)');
-                disc.addColorStop(.3, 'rgba(240,140,70,.35)');
-                disc.addColorStop(1, 'rgba(120,40,20,0)');
-                context.fillStyle = disc;
-                context.fillRect(-r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
-                context.restore();
-                context.globalCompositeOperation = 'source-over';
-                context.fillStyle = '#000000';
-                context.beginPath();
-                context.arc(x, y, r, 0, TAU);
-                context.fill();
-            }
-            // A star dying, deep red, with the shells it threw off standing round it.
-            const [sx, sy] = tall ? [width * .82, height * .07] : [width * .67, height * .09];
-            context.globalCompositeOperation = 'lighter';
-            blot(sx, sy, 34, '170,40,30', .22);
-            blot(sx, sy, 6, '255,150,110', .9);
-            for (let i = 1; i <= 3; i++) {
-                context.strokeStyle = `rgba(200,60,44,${(.3 / i).toFixed(3)})`;
-                context.lineWidth = 2 + i;
-                context.beginPath();
-                context.ellipse(sx, sy, 16 * i + bell() * 3, 15 * i + bell() * 3, random() * TAU, 0, TAU);
-                context.stroke();
-            }
-        }
-        // A galaxy seen edge on, a dark lane through the middle of it.
-        const [ex, ey] = tall ? [width * .32, height * .42] : [width * .34, height * .72];
-        const edgeAngle = -.2 + bell() * .3;
-        blot(ex, ey, 80, '190,180,160', .2 * quiet(ex) + .05, .1, edgeAngle);
-        blot(ex, ey, 14, '245,230,205', .55, .45, edgeAngle);
-        context.globalCompositeOperation = 'source-over';
-        blot(ex, ey, 72, '1,1,3', .7, .025, edgeAngle);
-    }
-    // Darker toward the edges.
-    context.globalCompositeOperation = 'source-over';
-    const edge = context.createRadialGradient(width / 2, height * .45, Math.min(width, height) * .35,
-        width / 2, height * .45, Math.hypot(width, height) * .62);
-    edge.addColorStop(0, 'rgba(2,2,6,0)');
-    edge.addColorStop(1, 'rgba(0,0,2,.7)');
-    context.fillStyle = edge;
-    context.fillRect(0, 0, width, height);
-}
-
-// A worker, written out here so the page fetches nothing for it: it draws the picture
-// on a canvas of its own, encodes it and goes away again.
-const stillSkyWorkerSource = () => `
-    const paint = ${paintGalaxySky};
-    onmessage = async ({ data: { width, height, ratio, seed, full, live, dark, spot } }) => {
-        try {
-            const canvas = new OffscreenCanvas(Math.round(width * ratio), Math.round(height * ratio));
-            const context = canvas.getContext('2d');
-            context.setTransform(ratio, 0, 0, ratio, 0, 0);
-            const sky = paint(context, width, height, seed, full, live, dark, spot);
-            while (!sky.next().done) { /* The worker has the thread to itself. */ }
-            postMessage(await canvas.convertToBlob({ type: 'image/png' }));
-        } catch (error) {
-            postMessage(null);
-        }
-    };`;
-function setupStillSky(layer, reducedMotion, useNoEffects) {
-    const seed = Math.floor(Math.random() * 4294967296);
-    const idle = window.requestIdleCallback || (callback => window.setTimeout(callback, 1));
-    // `adopted`: the build whose picture is on the layer. `fading`: the picture before it,
-    // while it fades out. `stopBuild`: ends the build under way, when a newer one starts.
-    let wanted = false, url = '', job = 0, adopted = 0, fading = '', stopBuild = null, resizeTimer = 0, releaseTimer = 0, swapTimer = 0;
-    let drawnWidth = 0, drawnHeight = 0, drawnRatio = 0, drawnFull = false, drawnLive = true, drawnDark = false, drawnSpot = false;
-    // Whether cosmos.js is drawing over this; until it is found it cannot, it is taken to.
-    let live = true;
-    const root = document.documentElement;
-    // Medium's things are painted in; so are they at High where cosmos.js cannot run, so
-    // that High never shows less than Medium.
-    const wantFull = () => root.dataset.effects === 'medium' || (!live && root.dataset.effects === 'high');
-    // Every level the same dark sky; Low only shows it dimmer (portfolio.css).
-    const wantDark = () => true;
-    // Where this visit's galaxy stands, as shares of the screen: anywhere across it, one visit
-    // behind the words and the next off to a side, and the bright things spread wide with it.
-    // cosmos.js stands High's living galaxy and Medium's feeding heart there too. Low keeps
-    // its sky as Aloe settled it.
-    const across = (seed >>> 3) % 997 / 997, down = (seed >>> 13) % 991 / 991;
-    const skySpot = tall => (tall ? [.3 + across * .4, .2 + down * .16] : [.2 + across * .6, .34 + down * .3]);
-    window.portfolioSkySpot = skySpot;
-    const wantSpot = (width, height) => (root.dataset.effects === 'low' ? null : skySpot(height >= width * 1.1));
-
-    // What moves on it, at Low (the other levels hide it): four stars that glint and a
-    // shooting star. Where the glints stand is part of the visit's sky too.
-    const life = document.querySelector('.sky-life');
-    {
-        let state = seed ^ 0x2545f491;
-        const random = () => {
-            state = (state + 0x6D2B79F5) | 0;
-            let t = Math.imul(state ^ (state >>> 15), 1 | state);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-        for (const glint of life.querySelectorAll('.sky-glint')) {
-            // Most of them off to the right, clear of the page's words.
-            const x = random() < .72 ? 44 + random() * 54 : 2 + random() * 42;
-            const y = 4 + random() * 92;
-            // A draw no longer used, kept so each visit's glints stand and turn where they did.
-            random();
-            glint.style.cssText = `--x:${x.toFixed(1)}%;--y:${y.toFixed(1)}%;--slow:${(16 + random() * 14).toFixed(2)}s;--delay:${(-random() * 30).toFixed(2)}s`;
-        }
-    }
-    const syncLifeSpot = () => {
-        const tall = window.innerHeight >= window.innerWidth * 1.1;
-        const [sx, sy] = skySpot(tall);
-        life.style.setProperty('--sky-spot-x', `${(sx * 100).toFixed(2)}%`);
-        life.style.setProperty('--sky-spot-y', `${(sy * 100).toFixed(2)}%`);
-    };
-    syncLifeSpot();
-    const shooter = life.querySelector('.sky-shooting');
-    shooter.addEventListener('animationend', () => shooter.classList.remove('is-shooting'));
-    const living = () => wanted && !life.hidden && !document.hidden && !reducedMotion.matches;
-
-    // Shooting star cadence by level (High/Medium animate only when cosmos.js falls back).
-    let shootTimer = 0, resting = false;
-    const shoot = fromLeft => {
-        shooter.style.setProperty('--from-x', `${(fromLeft ? 8 + Math.random() * 30 : 45 + Math.random() * 50).toFixed(1)}vw`);
-        shooter.style.setProperty('--from-y', `${(4 + Math.random() * 40).toFixed(1)}vh`);
-        shooter.style.setProperty('--angle', `${(fromLeft ? 18 + Math.random() * 22 : 140 + Math.random() * 22).toFixed(1)}deg`);
-        shooter.style.setProperty('--travel', `${(18 + Math.random() * 22).toFixed(1)}vmax`);
-        shooter.classList.remove('is-shooting');
-        void shooter.offsetWidth;
-        shooter.classList.add('is-shooting');
-    };
-    const scheduleShot = () => {
-        clearTimeout(shootTimer);
-        const level = root.dataset.effects;
-        const fallbackActive = !live && (level === 'medium' || level === 'high');
-        if ((level !== 'low' && !fallbackActive) || reducedMotion.matches) return;
-        const wait = level === 'high' ? 4000 + Math.random() * 4000
-            : level === 'medium' ? 9000 + Math.random() * 7000
-                : 18000 + Math.random() * 16000;
-        shootTimer = window.setTimeout(() => {
-            if (living() && !resting) shoot(Math.random() < .35);
-            if (wanted) scheduleShot();
-        }, wait);
-    };
-    let resumeMotion = 0;
-    const pauseForInput = () => {
-        if (life.hidden || root.dataset.effectsRenderer !== 'software' || reducedMotion.matches) return;
-        if (!resumeMotion) life.classList.add('is-handling-input');
-        clearTimeout(resumeMotion);
-        resumeMotion = setTimeout(() => {
-            life.classList.remove('is-handling-input');
-            resumeMotion = 0;
-        }, 180);
-    };
-    for (const type of ['wheel', 'scroll', 'touchmove', 'pointerdown', 'keydown']) {
-        window.addEventListener(type, pauseForInput, { capture: true, passive: true });
-    }
-    const rest = () => {
-        resting = true;
-        life.classList.add('is-resting');
-    };
-    const wake = () => {
-        resting = false;
-        life.classList.remove('is-resting');
-    };
-    document.addEventListener('portfolio:modal-open', rest);
-    document.addEventListener('portfolio:modal-close', wake);
-
-    // The picture as cosmos.js takes it: the image, and the size it was drawn for.
-    const handOver = detail => {
-        window.portfolioStillSky = detail;
-        document.dispatchEvent(new CustomEvent('portfolio:sky-picture', { detail }));
-    };
-    // The finished picture, decoded and laid on the layer; it fades in once it is ready,
-    // and one that takes the place of another fades over it (.background-grid::after).
-    const adopt = (blob, ticket) => {
-        if (!blob || ticket !== job) return;
-        const next = URL.createObjectURL(blob);
-        const picture = new Image();
-        picture.src = next;
-        picture.decode().catch(() => {}).then(() => {
-            if (ticket !== job) {
-                URL.revokeObjectURL(next);
-                return;
-            }
-            const previous = url;
-            url = next;
-            adopted = ticket;
-            if (previous) {
-                clearTimeout(swapTimer);
-                // One still fading out from a swap a moment ago is done with now; left to its
-                // cleared timer, its picture would be held for the rest of the visit.
-                if (fading) URL.revokeObjectURL(fading);
-                fading = previous;
-            }
-            if (previous && 'sky' in layer.dataset) {
-                layer.style.setProperty('--still-sky-old', `url("${previous}")`);
-                delete layer.dataset.swap;
-                void layer.offsetWidth;
-                layer.dataset.swap = '';
-            }
-            layer.style.setProperty('--still-sky', `url("${next}")`);
-            layer.dataset.sky = '';
-            if (wanted) life.hidden = false;
-            handOver({ picture, width: drawnWidth, height: drawnHeight });
-            if (previous) {
-                swapTimer = window.setTimeout(() => {
-                    delete layer.dataset.swap;
-                    layer.style.removeProperty('--still-sky-old');
-                    URL.revokeObjectURL(previous);
-                    fading = '';
-                }, 1000);
-            }
-        });
-    };
-    // Stars can be upscaled while the foreground keeps its native resolution.
-    const softwareRatio = () => Math.min(1, 1440 / Math.max(1, window.innerWidth, window.innerHeight));
-    const targetRatio = () => !live || root.dataset.effectsRenderer === 'software' ? softwareRatio()
-        : Math.min(window.devicePixelRatio || 1, root.dataset.effects === 'low' ? 1 : 1.5);
-    // Without a worker, yield between drawing batches so scrolling and presses get a turn.
-    const buildHere = (width, height, ratio, ticket) => {
-        ratio = Math.min(ratio, softwareRatio());
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(width * ratio);
-        canvas.height = Math.round(height * ratio);
-        const context = canvas.getContext('2d');
-        if (!context) return useNoEffects();
-        context.setTransform(ratio, 0, 0, ratio, 0, 0);
-        const sky = paintGalaxySky(context, width, height, seed, wantFull(), live, wantDark(), wantSpot(width, height));
-        const drawSlice = () => {
-            if (ticket !== job) return;
-            const end = performance.now() + 4;
-            do {
-                if (sky.next().done) {
-                    canvas.toBlob(blob => adopt(blob, ticket), 'image/png');
-                    return;
-                }
-            } while (performance.now() < end);
-            idle(drawSlice, { timeout: 120 });
-        };
-        idle(drawSlice, { timeout: 120 });
-    };
-    const build = () => {
-        const width = window.innerWidth, height = window.innerHeight;
-        const ratio = targetRatio();
-        const ticket = ++job;
-        drawnWidth = width; drawnHeight = height; drawnRatio = ratio; drawnFull = wantFull(); drawnLive = live; drawnDark = wantDark(); drawnSpot = !!wantSpot(width, height);
-        // A build still painting a picture nobody will take is stopped, not left to finish:
-        // on Low's dual core it would be painting against the page.
-        stopBuild?.();
-        stopBuild = null;
-        if (!('OffscreenCanvas' in window) || !('Worker' in window)) {
-            buildHere(width, height, ratio, ticket);
-            return;
-        }
-        let worker = null, source = '';
-        const finish = () => {
-            worker?.terminate();
-            worker = null;
-            if (source) URL.revokeObjectURL(source);
-            source = '';
-        };
-        stopBuild = finish;
-        const fallBack = () => {
-            finish();
-            if (ticket === job) buildHere(width, height, ratio, ticket);
-        };
-        try {
-            source = URL.createObjectURL(new Blob([stillSkyWorkerSource()], { type: 'text/javascript' }));
-            worker = new Worker(source);
-        } catch (error) {
-            fallBack();
-            return;
-        }
-        worker.onerror = fallBack;
-        worker.onmessage = ({ data }) => {
-            if (!data) {
-                fallBack();
-                return;
-            }
-            finish();
-            adopt(data, ticket);
-        };
-        worker.postMessage({ width, height, ratio, seed, full: wantFull(), live, dark: wantDark(), spot: wantSpot(width, height) });
-    };
-    // Sized to cover the window, so a phone's address bar sliding away only trims an
-    // edge; a new shape, a new zoom or a level that wants it sharper or fuller draws it
-    // again.
-    const reshaped = () => window.innerWidth !== drawnWidth
-        || Math.abs(window.innerHeight / drawnHeight - 1) > .2
-        || targetRatio() !== drawnRatio
-        || wantFull() !== drawnFull
-        || wantDark() !== drawnDark
-        || !!wantSpot(window.innerWidth, window.innerHeight) !== drawnSpot
-        || (drawnFull && live !== drawnLive);
-    const buildIfNeeded = () => { if (wanted && reshaped()) build(); };
-    window.addEventListener('resize', () => {
-        syncLifeSpot();
-        if (!wanted) return;
-        clearTimeout(resizeTimer);
-        resizeTimer = window.setTimeout(buildIfNeeded, 250);
-    }, { passive: true });
-
-    const release = () => {
-        delete layer.dataset.sky;
-        layer.style.removeProperty('--still-sky');
-        if (url) URL.revokeObjectURL(url);
-        url = '';
-        drawnWidth = drawnHeight = drawnRatio = 0;
-        drawnFull = false;
-        handOver(null);
-    };
-    return {
-        show() {
-            clearTimeout(releaseTimer);
-            syncLifeSpot();
-            if (wanted) {
-                // From one level to another: the picture at the resolution, and with the
-                // things, that level wants, started at once so it is in by the end of the
-                // change's transition (it is painted off the page's thread).
-                if (reshaped()) build();
-                scheduleShot();
-                return;
-            }
-            wanted = true;
-            life.hidden = false;
-            scheduleShot();
-            if (url && !reshaped()) layer.dataset.sky = '';
-            else idle(buildIfNeeded, { timeout: 600 });
-        },
-        // Handed back once the layer's fade has carried it out.
-        hide() {
-            if (!wanted) return;
-            wanted = false;
-            // A build under way is dropped. What it was drawing for is no longer what the
-            // layer holds, so the next show() must draw again, not take the older picture.
-            if (adopted !== job) drawnWidth = 0;
-            job++;
-            stopBuild?.();
-            stopBuild = null;
-            life.hidden = true;
-            clearTimeout(shootTimer);
-            clearTimeout(resizeTimer);
-            clearTimeout(releaseTimer);
-            // Kept a while, so coming back from an eye has it at once.
-            releaseTimer = window.setTimeout(release, 20000);
-        },
-        // cosmos.js could not run here: Medium's and High's sky animations take over on CSS.
-        alone() {
-            root.dataset.cosmosFallback = '';
-            if (!live) {
-                if (wanted) scheduleShot();
-                return;
-            }
-            live = false;
-            if (wanted) {
-                scheduleShot();
-                if (reshaped()) idle(buildIfNeeded, { timeout: 600 });
-            }
-        }
-    };
-}
-
-// ---- The living sky (Medium and High FX) -----------------------------------------
-// cosmos.js is fetched the first time Space opens at Medium or High. Its canvas is put up now, empty and hidden, so it has
-// its place among the backdrop's layers. A rendering failure switches the page to No FX.
-function setupDeferredCosmos(canvas, stillSky, useNoEffects) {
-    let wanted = '', script = null, failed = false, eased = false;
-    const fail = () => {
-        failed = true;
-        useNoEffects();
-    };
-    document.addEventListener('portfolio:cosmos-failed', fail);
-    const arrive = () => {
-        if (!wanted || failed) return;
-        if (!window.portfolioCosmos) {
-            stillSky.alone();
-            return;
-        }
-        if (eased) window.portfolioCosmos.ease();
-        if (!window.portfolioCosmos.show(canvas, wanted)) fail();
-        else delete document.documentElement.dataset.cosmosFallback;
-    };
-    const load = () => {
-        // Not for a visitor who went to Low before the page got round to it.
-        if (script || failed || !wanted) return;
-        script = document.createElement('script');
-        script.src = `cosmos.js${PORTFOLIO_SCRIPT_QUERY}`;
-        script.onload = arrive;
-        script.onerror = () => {
-            if (wanted) stillSky.alone();
-            script.remove();
-            script = null;
-        };
-        document.head.appendChild(script);
-    };
-    return {
-        show(level) {
-            wanted = level;
-            if (failed) return;
-            if (document.documentElement.dataset.effectsRenderer === 'software') {
-                fail();
-                return;
-            }
-            if (window.portfolioCosmos) {
-                arrive();
-                return;
-            }
-            load();
-        },
-        hide() {
-            wanted = '';
-            window.portfolioCosmos?.hide();
-        },
-        ease() {
-            eased = true;
-            window.portfolioCosmos?.ease();
-        }
-    };
-}
-// Which surfaces answer a pointer, and how far each one is allowed to move.
-// The spotlight and the tilt are lifted from motion-primitives' Spotlight and
-// Tilt; their rotation default is 15deg, which is far too much for a card the
-// size of a project card, so this runs at 4deg at the very corner.
-const CARD_SURFACE_SELECTOR = '.project-card, .about-highlight, .skill-group';
-// The glass buttons answer the pointer as the cards do -- they lean toward it
-// -- but lean much further: a button a few dozen pixels across has to turn a
-// long way before the lean shows at all.
-const GLASS_BUTTON_SELECTOR = '.hero-buttons > .btn, .social-links > a, .social-links > .resume-icon-unavailable, '
-    + '.contact-links > .btn, .carousel-arrow, .icon-control';
-const REACTIVE_CARD_SELECTOR = `${CARD_SURFACE_SELECTOR}, ${GLASS_BUTTON_SELECTOR}`;
-const PRESSABLE_SELECTOR = '.project-card, .about-highlight-link, .btn, .link-btn, .carousel-arrow, .icon-control, .social-links a';
-const CARD_TILT_DEGREES = 4;
-const BUTTON_TILT_DEGREES = 12;
-
-// Set by setupPointerReactiveSurfaces, and called by anything that moves a card
-// out from under a cursor that has not itself moved -- every carousel step, and
-// every scroll of the page itself. For a carousel a scroll event would have
-// been the natural signal, but an element's scroll does not bubble, and a
-// captured one never arrives either.
-let retargetPointerSurfaces = () => {};
-const PRESS_RIPPLE_MAX_SIZE = 460;
-
-// The lift a card or a button takes under the cursor, held steady. Lifted by
-// :hover alone, a card met from below rose off the cursor: its foot climbed
-// past the pointer, the hover ended, the card dropped back onto it and rose
-// again, over and over, which read as ghosting along its bottom edge. Here a
-// card or control is raised (.is-raised, portfolio.css) when the cursor
-// reaches it and stays raised for as long as the cursor is anywhere over the
-// place it rests, however far it has risen. Cards and controls are tracked
-// apart, so a card stays up while the cursor is on a button inside it. Mice
-// only, at every effects level; a touch keeps the plain :hover lift.
-const LIFT_CARD_SELECTOR = CARD_SURFACE_SELECTOR;
-const LIFT_CONTROL_SELECTOR = '.btn, .link-btn, .modal-quick-link, .carousel-arrow, .icon-control, .social-links a, .resume-icon-unavailable';
-// How far a raised surface's resting place reaches below where it is now
-// drawn: at least its lift (6px for a card, 3px for a control).
-const LIFT_REACH = 8;
-// A raised surface rides its lift, and its lean, on a compositor layer of its
-// own (.is-steady, portfolio.css), taken as it rises and kept until a moment
-// after it has settled back. Left to itself the browser made a card a layer
-// for exactly as long as it was moving and folded it back into the page the
-// instant it landed, and on some screens the strip the card had just left was
-// never drawn again: a copy of its lit top edge hung over it after the cursor
-// had gone, one more for every pass. Folded back while it sits still, it
-// leaves nothing behind. Only the surfaces under the cursor are ever raised,
-// so this is a layer or two at a time, never one for each of the page's two
-// hundred.
-const LIFT_SETTLE_MS = 1000;
-function setupSteadyLift() {
-    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    let x = 0, y = 0, lastTarget = null, frame = 0;
-    const track = selector => ({ selector, raised: null, rest: null });
-    const tracks = [track(LIFT_CARD_SELECTOR), track(LIFT_CONTROL_SELECTOR)];
-    const settling = new Map();
-    const hold = element => {
-        clearTimeout(settling.get(element));
-        settling.delete(element);
-        element.classList.add('is-steady');
-    };
-    const release = element => {
-        clearTimeout(settling.get(element));
-        settling.set(element, window.setTimeout(() => {
-            settling.delete(element);
-            element.classList.remove('is-steady');
-        }, LIFT_SETTLE_MS));
-    };
-    const lower = t => {
-        if (t.raised) {
-            t.raised.classList.remove('is-raised');
-            release(t.raised);
-        }
-        t.raised = t.rest = null;
-    };
-    const restOf = element => {
-        const box = element.getBoundingClientRect();
-        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom + LIFT_REACH };
-    };
-    const over = rest => rest && x >= rest.left && x <= rest.right && y >= rest.top && y <= rest.bottom;
-    const settle = (target, moved) => {
-        for (const t of tracks) {
-            const hit = target instanceof Element ? target.closest(t.selector) : null;
-            if (hit && hit === t.raised) {
-                if (moved) t.rest = restOf(hit);
-                continue;
-            }
-            // Off the surface but still over where it rests: the cursor is in
-            // the strip its lift uncovered.
-            if (!hit && over(t.rest)) continue;
-            lower(t);
-            if (hit) {
-                t.raised = hit;
-                t.rest = restOf(hit);
-                hold(hit);
-                hit.classList.add('is-raised');
-            }
-        }
-    };
-    const leave = () => {
-        lastTarget = null;
-        tracks.forEach(lower);
-    };
-    document.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse' || !finePointer.matches || document.documentElement.hasAttribute('data-no-fx')) return leave();
-        x = event.clientX;
-        y = event.clientY;
-        if (event.target !== lastTarget) {
-            lastTarget = event.target;
-            settle(event.target, false);
-        } else {
-            for (const t of tracks) if (t.raised && !t.raised.contains(event.target) && !over(t.rest)) lower(t);
-        }
-    }, { passive: true });
-    document.documentElement.addEventListener('pointerleave', leave);
-    window.addEventListener('blur', leave);
-    // A scroll or a carousel step moves the surfaces under a cursor that has
-    // not moved: ask once a frame what is under it now.
-    const relift = () => {
-        if (document.documentElement.hasAttribute('data-no-fx')) return leave();
-        if (frame || !tracks.some(t => t.raised) && !lastTarget) return;
-        frame = window.requestAnimationFrame(() => {
-            frame = 0;
-            const under = document.elementFromPoint(x, y);
-            lastTarget = under;
-            settle(under, true);
-        });
-    };
-    // Called on every scroll too, through retargetPointerSurfaces, which the page's
-    // own scroll listener runs (setupPointerReactiveSurfaces).
-    const retargetOthers = retargetPointerSurfaces;
-    retargetPointerSurfaces = () => {
-        retargetOthers();
-        relift();
-    };
-}
-
-// Pointer-reactive cards. One listener for the whole page rather than a pair
-// per card: the archive can hold a hundred of them, and only one can be under
-// the cursor at a time.
-function setupPointerReactiveSurfaces(reducedMotion) {
-    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const highEffects = () => document.documentElement.dataset.effects !== 'none'
-        && document.documentElement.dataset.effectsRenderer === 'hardware';
-
-    let activeCard = null;
-    let activeRect = null;
-    let lastHitTarget = null;
-    let pointerX = 0;
-    let pointerY = 0;
-    // Whether that position belongs to a cursor that is over the page right now.
-    let pointerInside = false;
-    let frame = 0;
-    let retargetFrame = 0;
-
-    const clearActiveCard = () => {
-        if (!activeCard) return;
-        // Dropping the class and zeroing the angles in the same frame lets the
-        // card's own transform transition carry it back to flat.
-        activeCard.classList.remove('is-tilting');
-        // A card's light fades out where the cursor left it: it is slid into
-        // place rather than drawn there (portfolio.css), and without its
-        // position it would slide off to the corner as it faded. A button's
-        // highlight goes back to where it rests.
-        const properties = ['--card-glow', '--card-tilt-x', '--card-tilt-y', '--lean-width'];
-        if (activeCard.matches(GLASS_BUTTON_SELECTOR)) properties.push('--card-glow-x', '--card-glow-y');
-        properties.forEach(property => activeCard.style.removeProperty(property));
-        activeCard = null;
-        activeRect = null;
-    };
-
-    // Every card leans, wherever it stands -- the project cards, and the About
-    // and Skills cards beside them. A card inside a carousel is already placed
-    // by that carousel, so the CSS folds the same tilt, lift and press
-    // properties into the placement it owns rather than replacing it -- the
-    // archive rings keep turning underneath the lean.
-    const canTilt = () => !reducedMotion.matches && highEffects();
-
-    const paint = () => {
-        frame = 0;
-        if (!activeCard) return;
-        if (!activeRect) activeRect = activeCard.getBoundingClientRect();
-        const { left, top, width, height } = activeRect;
-        if (!width || !height) return;
-        const offsetX = pointerX - left;
-        const offsetY = pointerY - top;
-        activeCard.style.setProperty('--card-glow-x', `${offsetX.toFixed(1)}px`);
-        activeCard.style.setProperty('--card-glow-y', `${offsetY.toFixed(1)}px`);
-        activeCard.style.setProperty('--card-glow', '1');
-        if (!canTilt()) return;
-        // Same mapping motion-primitives uses: the pointer's position across the
-        // box as -0.5..0.5, read straight into rotateX and -rotateY, so the card
-        // leans toward the cursor.
-        const acrossX = offsetX / width - .5;
-        const acrossY = offsetY / height - .5;
-        const isButton = activeCard.matches(GLASS_BUTTON_SELECTOR);
-        const degrees = isButton ? BUTTON_TILT_DEGREES : CARD_TILT_DEGREES;
-        // A pill leans over a depth in proportion to its own width (see
-        // portfolio.css), so a wide one turns as gently as a narrow one.
-        if (isButton) activeCard.style.setProperty('--lean-width', `${width.toFixed(0)}px`);
-        activeCard.style.setProperty('--card-tilt-x', `${(acrossY * 2 * degrees).toFixed(2)}deg`);
-        activeCard.style.setProperty('--card-tilt-y', `${(-acrossX * 2 * degrees).toFixed(2)}deg`);
-        activeCard.classList.add('is-tilting');
-    };
-
-    const schedulePaint = () => {
-        if (!frame) frame = window.requestAnimationFrame(paint);
-    };
-
-    document.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse' || !finePointer.matches) {
-            pointerInside = false;
-            lastHitTarget = null;
-            clearActiveCard();
-            return;
-        }
-        pointerX = event.clientX;
-        pointerY = event.clientY;
-        pointerInside = true;
-        // Low FX shows neither the light nor the lean, so nothing is worked
-        // out or written for them: every write restyles the card it lands on.
-        if (!highEffects()) {
-            clearActiveCard();
-            lastHitTarget = null;
-            return;
-        }
-        // closest() only when the pointer actually crosses into a new element,
-        // which is the same trick the cursor dot uses to stay cheap.
-        if (event.target !== lastHitTarget) {
-            lastHitTarget = event.target;
-            const card = event.target instanceof Element
-                ? event.target.closest(REACTIVE_CARD_SELECTOR)
-                : null;
-            if (card !== activeCard) {
-                clearActiveCard();
-                activeCard = card;
-                if (card) activeRect = card.getBoundingClientRect();
-            }
-        }
-        if (activeCard) schedulePaint();
-    }, { passive: true });
-
-    // A wheel carries the cursor's position as well, so a page scrolled right
-    // after it loads -- before the mouse has moved at all -- still knows which
-    // card the cursor is resting on.
-    window.addEventListener('wheel', event => {
-        if (!finePointer.matches) return;
-        pointerX = event.clientX;
-        pointerY = event.clientY;
-        pointerInside = true;
-    }, { passive: true });
-
-    // Scrolling slides the page under a cursor that has not moved, and no
-    // pointermove says so: the card that scrolled away kept its light and its
-    // lean, and the one arriving under the cursor never picked them up. Each
-    // scrolled frame is treated as the cursor travelling across the page
-    // instead -- one hit test and one rectangle read a frame, the same price a
-    // real pointermove pays.
-    window.addEventListener('scroll', () => retargetPointerSurfaces(), { passive: true });
-    window.addEventListener('resize', () => { activeRect = null; }, { passive: true });
-
-    // A carousel slides its cards past a cursor that never moved, so the
-    // pointermove listener hears nothing: the lean would stay on the card that
-    // has walked away and the one now under the cursor would never take it. Ask
-    // the document what is under the pointer instead, coalesced to one hit test
-    // per frame -- which is what a real pointermove would have cost anyway.
-    retargetPointerSurfaces = () => {
-        activeRect = null;
-        // Low leans nothing: a card still leaning from Medium, its level changed from the
-        // keyboard with the cursor resting on it, is let go here.
-        if (!highEffects()) {
-            clearActiveCard();
-            return;
-        }
-        if (!finePointer.matches || !pointerInside || retargetFrame) return;
-        retargetFrame = window.requestAnimationFrame(() => {
-            retargetFrame = 0;
-            const under = document.elementFromPoint(pointerX, pointerY);
-            const card = under instanceof Element ? under.closest(REACTIVE_CARD_SELECTOR) : null;
-            lastHitTarget = under;
-            if (card !== activeCard) {
-                clearActiveCard();
-                activeCard = card;
-            }
-            // This already runs inside a frame, so paint in it rather than one
-            // frame behind whatever just moved the card.
-            if (activeCard) {
-                window.cancelAnimationFrame(frame);
-                paint();
-            }
-        });
-    };
-    // A cursor that has left the page leaves only a stale position behind, and
-    // nothing should be retargeted to that.
-    const leaveCard = () => {
-        pointerInside = false;
-        lastHitTarget = null;
-        clearActiveCard();
-    };
-    document.documentElement.addEventListener('pointerleave', leaveCard);
-    window.addEventListener('blur', leaveCard);
-
-    // ---------------------------------------------------------------- press
+// Press feedback, on every control at every level: the press shows the instant a
+// finger or the mouse goes down (.is-pressed, portfolio.css), and lets go on release,
+// on cancel, and when the page scrolls the press away. Nothing leans, lifts or lights
+// under the cursor: a hover changes a border or a fill, in CSS, and that is all.
+const PRESSABLE_SELECTOR = '.project-card, .about-highlight-link, .btn, .link-btn, .carousel-arrow, .carousel-indicator, .icon-control, .social-links a, .collection-toggle, .modal-quick-link, .nav-links a, .logo, .view-3d-link, .footer-links a';
+function setupPressFeedback() {
     const pressed = new Set();
     const releasePress = () => {
         pressed.forEach(surface => surface.classList.remove('is-pressed'));
         pressed.clear();
     };
-
     document.addEventListener('pointerdown', event => {
         if (event.button > 0) return;
-        const surface = event.target instanceof Element
-            ? event.target.closest(PRESSABLE_SELECTOR)
-            : null;
+        const surface = event.target instanceof Element ? event.target.closest(PRESSABLE_SELECTOR) : null;
         if (!surface || surface.matches('[aria-disabled="true"], :disabled')) return;
         surface.classList.add('is-pressed');
         pressed.add(surface);
-        if (reducedMotion.matches || !highEffects()) return;
-
-        const rect = surface.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const offsetX = event.clientX - rect.left;
-        const offsetY = event.clientY - rect.top;
-        // Reach the furthest corner, so the light always clears the surface it
-        // was struck on -- capped, or a tall project card gets washed rather
-        // than lit from the point of contact.
-        const reachX = Math.max(offsetX, rect.width - offsetX);
-        const reachY = Math.max(offsetY, rect.height - offsetY);
-        const size = Math.min(Math.hypot(reachX, reachY) * 2, PRESS_RIPPLE_MAX_SIZE);
-        surface.querySelectorAll(':scope > .press-ripple').forEach(stale => stale.remove());
-        const ripple = document.createElement('span');
-        ripple.className = 'press-ripple';
-        ripple.style.left = `${offsetX}px`;
-        ripple.style.top = `${offsetY}px`;
-        ripple.style.setProperty('--ripple-size', `${size.toFixed(0)}px`);
-        ripple.setAttribute('aria-hidden', 'true');
-        surface.appendChild(ripple);
-        ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
     }, { passive: true });
-
-    // pointercancel covers the case that matters on a phone: the browser takes
-    // the gesture over to scroll the page, and the card should let go with it.
     window.addEventListener('pointerup', releasePress, { passive: true });
     window.addEventListener('pointercancel', releasePress, { passive: true });
     window.addEventListener('blur', releasePress);
@@ -2664,6 +1374,17 @@ function renderContent(data) {
     });
 }
 
+// The footer's links, plain words, as the data lists them; one with no url is left off.
+function renderFooterLinks(links = []) {
+    const nav = document.getElementById('footer-links');
+    const shown = links.filter(link => String(link.url || '').trim());
+    if (!nav || !shown.length) return;
+    nav.innerHTML = shown.map(link => {
+        const away = /^https?:/i.test(link.url) ? ' target="_blank" rel="noopener"' : '';
+        return `<a href="${escapeAttribute(link.url)}"${away}>${escapeAttribute(link.label)}</a>`;
+    }).join('');
+}
+
 function renderProfile(profile) {
     // The hero's buttons are changed where they stand rather than drawn
     // again: they are on screen from the first paint, with the glass and the
@@ -2695,7 +1416,9 @@ function renderProfile(profile) {
         const named = address ? `Email ${address}` : linkLabel(link);
         const externalAttributes = url.startsWith('mailto:') ? '' : ' target="_blank" rel="noopener"';
         const classAttribute = className ? ` class="${className}"` : '';
-        return `<a href="${escapeAttribute(url)}"${externalAttributes}${classAttribute} title="${escapeAttribute(named)}" aria-label="${escapeAttribute(named)}"><i class="${linkIcon(link)}" aria-hidden="true"></i>${className ? ` ${escapeAttribute(linkLabel(link))}` : ''}</a>`;
+        // With its word showing, the link is named by the word (the address stays in the title).
+        const nameAttribute = className ? '' : ` aria-label="${escapeAttribute(named)}"`;
+        return `<a href="${escapeAttribute(url)}"${externalAttributes}${classAttribute} title="${escapeAttribute(named)}"${nameAttribute}><i class="${linkIcon(link)}" aria-hidden="true"></i>${className ? ` ${escapeAttribute(linkLabel(link))}` : ''}</a>`;
     };
     const resumeUrl = String(resume?.url || '').trim();
     const resumeButton = !resume ? ''
@@ -2704,15 +1427,20 @@ function renderProfile(profile) {
         : `<span class="btn secondary-btn resume-unavailable" aria-disabled="true" title="Add a résumé PDF to activate this button"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</span>`;
     const resumeIcon = !resume ? ''
         : resumeUrl
-        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" title="${escapeAttribute(linkLabel(resume))}"><i class="${linkIcon(resume)}" aria-hidden="true"></i></a>`
+        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" class="btn hero-link"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</a>`
         // Reads as a live control beside the other icons rather than a dead one,
         // because the résumé is coming. It still carries aria-disabled and still
         // goes nowhere, so nothing is promised to a screen reader that the page
         // cannot deliver -- give the résumé link a url in portfolio-data.json and
         // it becomes a real link with no other change.
-        : `<span class="resume-icon-unavailable" aria-disabled="true" title="Résumé coming soon"><i class="${linkIcon(resume)}" aria-hidden="true"></i></span>`;
-    // The hero's row of icons ends with the résumé.
-    document.getElementById('hero-social').innerHTML = others.map(link => renderProfileLink(link)).join('') + resumeIcon;
+        : `<span class="btn hero-link" aria-disabled="true" title="Résumé coming soon"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</span>`;
+    // One row in the hero: the first action, the profile links ending with the
+    // résumé, then the other actions.
+    actionRow.querySelectorAll('.hero-link').forEach(link => link.remove());
+    const firstAction = actionRow.querySelector('.hero-action');
+    const heroLinks = others.map(link => renderProfileLink(link, 'btn hero-link')).join('') + resumeIcon;
+    if (firstAction) firstAction.insertAdjacentHTML('afterend', heroLinks);
+    else actionRow.insertAdjacentHTML('afterbegin', heroLinks);
 
     // Resume, GitHub and Email Me are one row of equal buttons, in the order
     // the data lists them, and they fill the three cells of the same page grid
@@ -2731,9 +1459,9 @@ function renderAbout(cards = []) {
     const highlights = document.getElementById('about-highlights');
     if (!highlights) return;
     highlights.innerHTML = cards.map(card => {
-        const roles = (card.roles || []).map(role => `<div class="about-highlight-role"><h4>${escapeAttribute(role.title)}</h4><p>${escapeAttribute([role.position, role.period].filter(Boolean).join(' • '))}</p></div>`).join('');
+        const roles = (card.roles || []).map(role => `<div class="about-highlight-role"><h4>${escapeAttribute(role.title)}</h4><p>${escapeAttribute([role.position, role.period].filter(Boolean).join(', '))}</p></div>`).join('');
         const link = card.link?.url ? card.link : null;
-        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span><h3>${escapeAttribute(card.title)}</h3><p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link?.label ? `<span class="about-highlight-cta">${escapeAttribute(link.label)} <i class="${linkIcon(link)}" aria-hidden="true"></i></span>` : ''}`;
+        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span><h3>${escapeAttribute(card.title)}</h3><p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link?.label ? `<span class="about-highlight-cta">${escapeAttribute(link.label)}${link.url.startsWith('#') ? '' : ` <i class="${linkIcon(link)}" aria-hidden="true"></i>`}</span>` : ''}`;
         return link
             ? `<a class="about-highlight about-highlight-link" href="${escapeAttribute(link.url)}"${link.url.startsWith('#') ? ` data-collection-target="${escapeAttribute(link.url.slice(1))}"` : ' target="_blank" rel="noopener"'} aria-label="${escapeAttribute(link.label || `View ${card.label}`)}">${content}</a>`
             : `<article class="about-highlight">${content}</article>`;
@@ -2921,7 +1649,6 @@ function setupResponsiveCardSlider(container, options) {
             updateControls();
             window.clearTimeout(settleTimer);
             settleTimer = window.setTimeout(settleScroll, 180);
-            retargetPointerSurfaces();
         });
     }, { passive: true });
     container.addEventListener('scrollend', settleScroll);
@@ -3333,8 +2060,9 @@ function renderProjectCollections(collections, projects) {
         const nounSingular = collection.itemNoun || 'project';
         const nounPlural = collection.itemNounPlural || `${nounSingular}s`;
         const countLabel = `${collectionProjects.length} ${collectionProjects.length === 1 ? nounSingular : nounPlural}`;
+        const cueWords = (pageWords.folderCue || '{count}').replace('{count}', countLabel);
         const cueMarkup = collectionProjects.length
-            ? `<span class="collection-cue">View ${escapeAttribute(countLabel)}</span>`
+            ? `<span class="collection-cue">${escapeAttribute(cueWords)}</span>`
             : '';
         group.innerHTML = `<button class="collection-toggle" aria-expanded="false"><span class="collection-index">${String(index + 1).padStart(2, '0')}</span><span class="collection-copy"><strong>${escapeAttribute(collection.title)}</strong><small>${escapeAttribute(collection.summary)}</small>${cueMarkup}</span><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button><div class="collection-content" hidden></div>`;
         const content = group.querySelector('.collection-content');
@@ -3484,10 +2212,7 @@ function setupCarousel(carousel, controls, options = {}) {
         // moment with it for good: the clone never receives the pointerup that
         // ends a press, and it is pointer-events: none, so nothing would ever
         // clear it.
-        clone.classList.remove('is-pressed', 'is-tilting');
-        ['--card-glow', '--card-glow-x', '--card-glow-y', '--card-tilt-x', '--card-tilt-y']
-            .forEach(property => clone.style.removeProperty(property));
-        clone.querySelectorAll('.press-ripple').forEach(ripple => ripple.remove());
+        clone.classList.remove('is-pressed');
         clone.setAttribute('aria-hidden', 'true');
         clone.removeAttribute('tabindex');
         clone.querySelectorAll('img').forEach(image => {
@@ -3652,7 +2377,6 @@ function setupCarousel(carousel, controls, options = {}) {
             // out again part-way through.
             const depths = cards.map(card => Math.abs(card.offsetLeft + card.offsetWidth / 2 - carouselCenter) / metrics.distance);
             cards.forEach((card, index) => card.classList.toggle('is-carousel-active', depths[index] < .18));
-            retargetPointerSurfaces();
             return;
         }
         const cardStates = cards.map(card => {
@@ -3706,7 +2430,6 @@ function setupCarousel(carousel, controls, options = {}) {
                     ? .98 - absolutePosition * .16
                     : Math.max(.4, .82 - (absolutePosition - 1) * .22);
                 const circleOpacity = ringParked.has(card) ? 0 : visibleOpacity * ringFade(position);
-                const visibleOnRing = circleOpacity > .01;
                 card.style.setProperty('--carousel-ring-x', `${(targetX - naturalX).toFixed(2)}px`);
                 card.style.setProperty('--carousel-ring-y', `${Math.min(absolutePosition * 18, 46).toFixed(2)}px`);
                 card.style.setProperty('--carousel-ring-z', `${(-ringDepth).toFixed(2)}px`);
@@ -3721,24 +2444,12 @@ function setupCarousel(carousel, controls, options = {}) {
                 // off, so a card that is barely a ghost cannot take a click
                 // meant for the one in front of it.
                 card.style.pointerEvents = circleOpacity > .2 ? 'auto' : 'none';
-                // A ring holds up to sixteen cards and shows about six. The
-                // rest are turned round the back at no opacity at all -- and
-                // each of those was still a sheet of glass, which costs the
-                // browser a copy of the page behind it, frosted and bent
-                // again every frame the sky moves. Ten invisible copies per
-                // ring, on every ring the reader has open. Say which ones
-                // have nothing to show, and glass.js takes their glass off
-                // until they come round again.
-                card.toggleAttribute('data-ring-hidden', !visibleOnRing);
             } else {
                 card.style.zIndex = String(10 - Math.round(depth * 3));
                 card.style.pointerEvents = Math.abs(position) < 1.25 ? 'auto' : 'none';
             }
             card.classList.toggle('is-carousel-active', depth < .18);
         });
-        // The cards have just moved; whatever is under the cursor now may not
-        // be what was under it a frame ago.
-        retargetPointerSurfaces();
     };
 
     const initialize = () => {
@@ -4288,8 +2999,214 @@ function buildLinkButtons(links = []) {
         .join('');
 }
 
+// The data's project list and the 3D card's words, which the sheet's case
+// study shares (cadViewer.case...). Set when the data lands.
+let siteProjects = [];
+let caseWords = {};
+// The page's own furniture words (data.page): the folder cue, the footer.
+let pageWords = {};
+// The project whose sheet's View 3D CAD opened the room, reopened when the room is left.
+let sheetBeforeRoom = null;
+
+// A button per project this one is related to (`related`), named for it, in
+// its own column beside the sheet's links, that opens that project's sheet (setupModal).
+// Not on the cards: a card carries no links (portfolio.css).
+// The tags and links take only as wide as their widest row (the tag or button that
+// reaches furthest right), so the version's column starts one tag gap past it and
+// takes the rest (portfolio.css `--foot-left`). Measured in proportion to the row,
+// so a sheet still growing out of its card measures the same.
+function fitModalFoot() {
+    requestAnimationFrame(() => {
+        const foot = document.getElementById('modal-foot');
+        if (!foot?.classList.contains('has-related')) return;
+        foot.style.removeProperty('--foot-left');
+        const box = foot.getBoundingClientRect();
+        const ends = [...foot.querySelectorAll(':scope > .project-tags > *, :scope > .project-action-links > *')].map(e => e.getBoundingClientRect().right);
+        if (!box.width || !ends.length) return;
+        foot.style.setProperty('--foot-left', `${Math.ceil((Math.max(...ends) - box.left) / box.width * foot.clientWidth)}px`);
+    });
+}
+addEventListener('resize', fitModalFoot);
+
+function buildRelatedButtons(project) {
+    return (project.related || [])
+        .map(id => siteProjects.find(other => other.id === id))
+        .filter(Boolean)
+        .map(other => `<button type="button" class="link-btn related-link" data-project="${escapeAttribute(other.id)}">${escapeAttribute(other.title)}</button>`)
+        .join('');
+}
+
+// ---------------------------------------------------------------- pictures in the words
+// A sheet's pictures stand in its words: each, its caption under it, floated
+// right at the start of the paragraph it belongs with, the words running
+// round both (DESIGN.md, Pictures in a project page). One picture to a
+// paragraph, and the next only once the words have run past the last, so
+// they spread down the sheet instead of stacking into a column beside blank
+// space. The words are laid out first and each picture set in where the page
+// measures room for it (placePictures); those with no room anywhere stand
+// together in a row after the last words.
+const PICTURE_SLACK = 48; // px a picture may run past the words beside it
+const PICTURE_SHRINK = .65; // the smallest a picture is made, of its usual width, to end with its section
+
+// Which paragraph a picture with no place of its own belongs with: the one
+// sharing the most words with its caption, or the first.
+function closestPart(caption, parts) {
+    const words = text => new Set((text || '').toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+    const wanted = words(caption);
+    let best = 0, bestScore = 1;
+    parts.forEach((part, index) => {
+        const score = [...words(part.words)].filter(word => wanted.has(word)).length;
+        if (score > bestScore) { best = index; bestScore = score; }
+    });
+    return best;
+}
+
+function pictureHTML(picture, className = 'article-cad-figure') {
+    const size = picture.width && picture.height ? ` width="${Number(picture.width)}" height="${Number(picture.height)}"` : '';
+    return `<figure class="${className}"><img src="${escapeAttribute(picture.src)}" alt="${escapeAttribute(picture.alt || picture.caption)}"${size} loading="lazy" decoding="async"><figcaption>${escapeAttribute(picture.caption)}</figcaption></figure>`;
+}
+
+// parts: [{ render(slotHTML), words }] in reading order; each part that can
+// take a picture puts the slot where it would start. Pictures: [{ src,
+// caption, alt, width, height, home }], home a part's index.
+function setPicturesInWords(parts, pictures) {
+    return { pictures, html: parts.map((part, index) => part.render(`<span class="picture-slot" data-part="${index}"></span>`)).join('') };
+}
+
+let picturesPlacing = 0;
+async function placePictures(container, pictures) {
+    const run = ++picturesPlacing;
+    // A picture's size, where the data does not give it, from the file.
+    await Promise.all(pictures.filter(picture => !(picture.width && picture.height)).map(picture => {
+        const image = new Image();
+        image.src = picture.src;
+        return image.decode().then(() => { picture.width = image.naturalWidth; picture.height = image.naturalHeight; }, () => {});
+    }));
+    if (run !== picturesPlacing || !container.isConnected) return;
+    const make = (picture, className) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = pictureHTML(picture, className);
+        return holder.firstElementChild;
+    };
+    container.querySelectorAll('.article-cad-figure, .case-figure-row').forEach(placed => placed.remove());
+    const wordsEnd = () => Math.max(0, ...[...container.querySelectorAll('p')].map(words => words.getBoundingClientRect().bottom));
+    // The foot of the words in the section a slot opens: its heading's section, or the paragraph right after it.
+    const sectionEnd = slot => {
+        const host = slot.closest('.case-line, .modal-detail-section');
+        const words = host ? [...host.querySelectorAll('p')] : [slot.nextElementSibling].filter(next => next?.matches('p'));
+        return words.length ? Math.max(...words.map(line => line.getBoundingClientRect().bottom)) : wordsEnd();
+    };
+    const waiting = pictures.map((picture, order) => ({ ...picture, order })).sort((a, b) => a.home - b.home || a.order - b.order);
+    const stranded = [];
+    let reach = -Infinity; // the bottom of the last picture set in
+    for (const slot of container.querySelectorAll('.picture-slot')) {
+        const index = Number(slot.dataset.part);
+        while (waiting[0] && waiting[0].home <= index) {
+            if (reach > slot.getBoundingClientRect().top + PICTURE_SLACK) break;
+            const picture = waiting.shift();
+            const figure = make(picture);
+            slot.before(figure);
+            if (getComputedStyle(figure).float === 'none') break; // a phone: one before each paragraph
+            // It ends with its own section's words, never in the next one's: a little
+            // smaller if that is what it takes, and to the row at the end if not.
+            let bottom = figure.getBoundingClientRect().bottom;
+            const full = figure.getBoundingClientRect().width;
+            while (bottom > sectionEnd(slot) + PICTURE_SLACK && figure.getBoundingClientRect().width > full * PICTURE_SHRINK + 1) {
+                figure.style.width = `${Math.max(full * PICTURE_SHRINK, figure.getBoundingClientRect().width * .9).toFixed(1)}px`;
+                bottom = figure.getBoundingClientRect().bottom;
+            }
+            if (bottom > sectionEnd(slot) + PICTURE_SLACK) {
+                figure.remove();
+                stranded.push(picture);
+                continue;
+            }
+            reach = bottom;
+            break;
+        }
+    }
+    // Pictures with no room left stand together, captioned, after the last words.
+    stranded.push(...waiting);
+    if (!stranded.length) return;
+    const row = document.createElement('div');
+    row.className = 'case-figure-row';
+    stranded.sort((a, b) => a.home - b.home || a.order - b.order).forEach(picture => row.append(make(picture, 'case-figure')));
+    container.append(row);
+}
+
+// Set again when the sheet's width changes (a turned phone, a resized window).
+let sheetPictures = [];
+let sheetWidth = 0;
+let sheetResize = 0;
+function watchSheetWidth(container) {
+    if (container.dataset.watched) return;
+    container.dataset.watched = '1';
+    new ResizeObserver(([entry]) => {
+        const width = Math.round(entry.contentRect.width);
+        if (!width || width === sheetWidth) return;
+        sheetWidth = width;
+        clearTimeout(sheetResize);
+        sheetResize = setTimeout(() => placePictures(container, sheetPictures), 150);
+    }).observe(container);
+}
+
+// A sheet's sections (`sections`), each its heading and paragraph, with its
+// own pictures (`figures`) and the project's media pictures set in them.
+function buildSectionsInWords(sections, mediaPictures, shown) {
+    const parts = sections.map(section => ({
+        words: `${section.heading} ${section.body}`,
+        render: picture => `<section class="modal-detail-section"><h4>${escapeAttribute(section.heading)}</h4>${picture}<p>${escapeAttribute(section.body)}</p></section>`
+    }));
+    const pictures = sections.flatMap((section, home) => (section.figures || []).filter(figure => !shown.has(figure.src)).map(figure => ({
+        src: figure.src, caption: figure.caption, alt: figure.alt, width: figure.width, height: figure.height, home
+    })));
+    mediaPictures.filter(picture => !shown.has(picture.src)).forEach(picture => pictures.push({ ...picture, home: closestPart(picture.caption, parts) }));
+    return setPicturesInWords(parts, pictures);
+}
+
+// A project's case study (`caseStudy`) in the order the 3D card tells it:
+// constraints, the problem (a work project's brief), the role (its part),
+// each iteration, next steps, results, lessons. A part left empty is left
+// out. An iteration's pictures (`figures`) start at its first line; the
+// others, and the media pictures, go where their captions fit best.
+function buildCaseStudy(project, mediaPictures) {
+    const c = project.caseStudy;
+    const work = project.category === 'Internship / Work Projects';
+    const caption = new Map((c.captions || []).filter(figure => figure?.src).map(figure => [figure.src, figure.caption]));
+    // The lead picture is already at the top of the sheet.
+    const shown = new Set([project.image, project.motionImage].filter(Boolean));
+    const parts = [];
+    const homes = new Map();
+    if (c.summary) parts.push({ words: c.summary, render: picture => `${picture}<p class="case-summary">${escapeAttribute(c.summary)}</p>` });
+    const part = (label, body) => body && parts.push({ words: body,
+        render: picture => `<section class="modal-detail-section case-part"><h4>${escapeAttribute(label)}</h4>${picture}<p>${escapeAttribute(body)}</p></section>` });
+    part(caseWords.caseConstraints, c.constraints);
+    part(work ? caseWords.caseBrief : caseWords.caseProblem, c.problem);
+    part(work ? caseWords.caseTeamRole : caseWords.caseRole, c.role);
+    const iterations = (c.iterations || []).filter(v => ['built', 'fixed', 'problems', 'risks'].some(field => v[field]));
+    if (iterations.length) parts.push({ words: '', render: () => `<section class="modal-detail-section case-part"><h4>${escapeAttribute(caseWords.caseIterations)}</h4>` });
+    iterations.forEach(v => {
+        const lines = [['built', 'caseBuilt'], ['fixed', 'caseFixed'], ['problems', 'caseProblems'], ['risks', 'caseRisks']].filter(([field]) => v[field]);
+        (v.figures || []).forEach(src => homes.set(src, parts.length));
+        lines.forEach(([field, label], index) => parts.push({
+            words: v[field],
+            render: picture => `${index === 0 ? `<article class="case-version">${v.version ? `<h5>${escapeAttribute(v.version)}</h5>` : ''}` : ''}<div class="case-line">${picture}${caseWords[label] ? `<span class="case-line-label">${escapeAttribute(caseWords[label])}</span>` : ''}<p>${escapeAttribute(v[field])}</p></div>${index === lines.length - 1 ? '</article>' : ''}`
+        }));
+    });
+    if (iterations.length) parts.push({ words: '', render: () => '</section>' });
+    part(caseWords.caseNext, c.nextSteps);
+    part(caseWords.caseResults, c.results);
+    part(caseWords.caseLessons, c.lessons);
+    const pictures = [...caption.keys()].filter(src => !shown.has(src)).map(src => ({
+        src, caption: caption.get(src), home: homes.has(src) ? homes.get(src) : closestPart(caption.get(src), parts)
+    }));
+    mediaPictures.filter(picture => !caption.has(picture.src) && !shown.has(picture.src))
+        .forEach(picture => pictures.push({ ...picture, home: closestPart(picture.caption, parts) }));
+    return setPicturesInWords(parts, pictures);
+}
+
 function openModal(project, opener = document.activeElement) {
     const modal = document.getElementById('project-modal');
+    modal.dataset.project = project.id;
     const modalCard = modal.querySelector('.modal-scroll');
     modal.scrollTop = 0;
     if (modalCard) modalCard.scrollTop = 0;
@@ -4303,7 +3220,7 @@ function openModal(project, opener = document.activeElement) {
         // The label goes in beside the icon; setting textContent wiped it.
         const quickLinkIcon = quickLink.querySelector('i');
         if (quickLinkIcon && project.quickLink?.type) quickLinkIcon.className = linkIcon(project.quickLink);
-        quickLink.replaceChildren(...quickLink.querySelectorAll('i'), project.quickLink?.label || 'Full Project Breakdown');
+        quickLink.replaceChildren(...quickLink.querySelectorAll('i'), project.quickLink?.label || caseWords.sheetQuickLink || '');
         if (quickLinkUrl) quickLink.href = quickLinkUrl;
         else quickLink.removeAttribute('href');
     }
@@ -4335,13 +3252,9 @@ function openModal(project, opener = document.activeElement) {
     const overview = document.getElementById('modal-overview');
     const overviewGrid = document.getElementById('modal-overview-grid');
     const deepDiveHeading = document.getElementById('modal-deep-dive-heading');
-    const overviewLabel = overview.querySelector('.modal-section-heading span');
     const overviewTitle = document.getElementById('modal-overview-title');
-    overviewLabel.textContent = isCoursework ? 'Coursework' : 'Quick Overview';
-    overviewTitle.textContent = isCoursework ? 'What I Did in Class' : 'The Main Parts';
-    const defaultOverviewHeadings = isCoursework
-        ? ['What I Needed to Learn', 'What I Worked On', 'What I Took From It']
-        : ['Why I Made It', 'What I Did', 'How It Turned Out'];
+    overviewTitle.textContent = (isCoursework ? caseWords.sheetOverviewCourse : caseWords.sheetOverview) || '';
+    const defaultOverviewHeadings = (isCoursework ? caseWords.sheetOverviewHeadingsCourse : caseWords.sheetOverviewHeadings) || [];
     const overviewHeadings = Array.isArray(project.overview?.headings)
         && project.overview.headings.length === 3
         ? project.overview.headings
@@ -4363,7 +3276,7 @@ function openModal(project, opener = document.activeElement) {
         .filter(([, body]) => body);
     const detailSections = hasOverview ? sections : sections.slice(3);
     overviewGrid.innerHTML = overviewItems
-        .map(([heading, body], index) => `<article class="modal-overview-item"><span>${String(index + 1).padStart(2, '0')}</span><h4>${escapeAttribute(heading)}</h4><p>${escapeAttribute(body)}</p></article>`)
+        .map(([heading, body], index) => `<article class="modal-overview-item"><h4>${escapeAttribute(heading)}</h4><p>${escapeAttribute(body)}</p></article>`)
         .join('');
     overview.hidden = overviewItems.length === 0;
     const featureVideo = document.getElementById('modal-feature-video');
@@ -4374,24 +3287,33 @@ function openModal(project, opener = document.activeElement) {
             ? buildVideoEmbed(project.featureVideo.src, project.featureVideo.label || `${project.title} video`, { lazy: true })
             : '';
     }
-    deepDiveHeading.hidden = isCoursework || !detailSections.length || overviewItems.length === 0;
+    const caseStudy = project.caseStudy?.title ? project.caseStudy : null;
+    deepDiveHeading.hidden = caseStudy ? false : isCoursework || !detailSections.length || overviewItems.length === 0;
     // Each project names its own details heading: not everything on the site was built.
     const deepDiveTitle = document.getElementById('modal-deep-dive-title');
     if (deepDiveTitle) {
-        deepDiveTitle.dataset.fallback ??= deepDiveTitle.textContent;
-        deepDiveTitle.textContent = project.detailsHeading || deepDiveTitle.dataset.fallback;
+        deepDiveTitle.textContent = caseStudy?.title || project.detailsHeading || caseWords.sheetDetails || '';
     }
     const details = document.getElementById('modal-details');
     const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
-    details.innerHTML = illustratedSections.map(section => {
-            const figures=(section.figures || []).map(({src,caption,alt,width,height}) =>
-                `<figure class="article-cad-figure"><img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${Number(width)}" height="${Number(height)}" loading="lazy" decoding="async"><figcaption>${escapeAttribute(caption)}</figcaption></figure>`
-            ).join('');
-            return `<section class="modal-detail-section"><h4>${escapeAttribute(section.heading)}</h4>${figures}<p>${escapeAttribute(section.body)}</p></section>`;
-        }).join('');
-    if (isCoursework) details.insertAdjacentHTML('beforeend','<section class="modal-detail-section"><h4>Want to see more?</h4><p>The class README on GitHub has more details and all of the work I saved from the class.</p></section>');
+    details.classList.toggle('is-case-study', Boolean(caseStudy));
+    // The media pictures (not the videos) go in the words with the rest, set
+    // in once the sheet is open and can be measured (placePictures).
+    const mediaPictures = (project.media || []).filter(item => item?.src && item.type !== 'video')
+        .map(item => ({ src: item.src, caption: item.label, alt: item.alt || item.label }));
+    const words = caseStudy
+        ? buildCaseStudy(project, mediaPictures)
+        // The lead picture is already at the top of the sheet.
+        : buildSectionsInWords(illustratedSections, isCoursework ? [] : mediaPictures, new Set([project.image, project.motionImage].filter(Boolean)));
+    details.innerHTML = words.html;
+    if (isCoursework && !caseStudy && caseWords.sheetMoreBody) details.insertAdjacentHTML('beforeend', `<section class="modal-detail-section"><h4>${escapeAttribute(caseWords.sheetMoreHeading || '')}</h4><p>${escapeAttribute(caseWords.sheetMoreBody)}</p></section>`);
     document.getElementById('modal-tags').innerHTML = (project.tags || []).map(tag => `<span class="tag">${escapeAttribute(tag)}</span>`).join('');
     document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links);
+    // A version to go to stands in its own column beside the tags and links (portfolio.css `.project-foot`).
+    const related = buildRelatedButtons(project);
+    document.getElementById('modal-related').innerHTML = related;
+    document.getElementById('modal-foot').classList.toggle('has-related', Boolean(related));
+    fitModalFoot();
     const image = document.getElementById('modal-image');
     const leadMedia = project.motionImage || project.image;
     const modalSrcset = project.imageSrcset && !project.motionImage
@@ -4403,8 +3325,9 @@ function openModal(project, opener = document.activeElement) {
         ? `<img src="${escapeAttribute(leadMedia)}"${modalSrcset} alt="${escapeAttribute(describeImage(project, project.motionImage ? 'motion' : 'still'))}" decoding="async"${project.motionImage ? ' class="is-motion-media"' : ''}>`
         : `<div class="media-placeholder"><i class="fa-solid fa-film" aria-hidden="true"></i><span>Pictures coming soon</span><small>I have not added pictures for this project yet.</small></div>`;
     const media = document.getElementById('modal-media');
-    // A media slot with nothing in it yet is left off the page.
-    media.innerHTML = (project.media || []).filter(item => item?.src).map(item => item.type === 'video'
+    // A media slot with nothing in it yet is left off the page; its pictures
+    // are in the words above (coursework keeps its own), its videos here.
+    media.innerHTML = (project.media || []).filter(item => item?.src && (item.type === 'video' || isCoursework)).map(item => item.type === 'video'
         ? `<figure class="modal-media-item modal-video">${buildVideoEmbed(item.src, item.label, { lazy: true })}<figcaption>${escapeAttribute(item.label)}</figcaption></figure>`
         : `<figure class="modal-media-item${item.type === 'gif' ? ' is-motion-media' : ''}${item.fit === 'contain' ? ' media-contain' : ''}"><img src="${escapeAttribute(item.src)}" alt="${escapeAttribute(item.alt || item.label)}" loading="lazy" decoding="async"><figcaption>${escapeAttribute(item.label)}</figcaption></figure>`
     ).join('');
@@ -4420,15 +3343,22 @@ function openModal(project, opener = document.activeElement) {
     // The card pressed, or for a key the card that has the focus: a ring's
     // clone opens its original, which may be off screen.
     if (!modal.classList.contains('active')) {
-        modal._origin = [modal._pressedCard, opener?.closest?.('.project-card') || opener].find(isOnScreen) || null;
+        modal._origin = [modal._pressedCard, opener?.closest?.('.project-card')].find(isOnScreen) || null;
         modal._pressedCard = null;
         aimSheetAt(modal, modal._origin);
     }
     setPageBehindModalInert(true);
     modal.inert = false;
     modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
+    sheetPictures = words.pictures;
+    sheetWidth = Math.round(details.getBoundingClientRect().width);
+    watchSheetWidth(details);
+    placePictures(details, words.pictures);
+    // Opened from inside the room's frames, the focus is still in there: take it back to this window first.
+    if (document.activeElement instanceof HTMLIFrameElement) window.focus();
     document.getElementById('modal-close')?.focus({ preventScroll: true });
-    document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
+    // Over the room, the room has already rested the page (setupSite3d).
+    if (!roomIsUp()) document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
 }
 
 function isOnScreen(element) {
@@ -4439,7 +3369,7 @@ function isOnScreen(element) {
 // Origin awareness: where the project sheet comes from and goes back to, as
 // how far its centre stands from the card's and how much smaller it is there
 // (portfolio.css, .modal-overlay > .modal-card). With no card on screen it
-// rises a little from below, as it always did. The style is read once after
+// only fades. The style is read once after
 // writing, so a transition starts from here and not from the last card.
 function aimSheetAt(modal, card) {
     const sheet = modal.querySelector('.modal-card');
@@ -4453,9 +3383,8 @@ function aimSheetAt(modal, card) {
     if (rect) {
         set('--sheet-from-x', `${(rect.left + rect.width / 2 - sheet.offsetLeft - sheet.offsetWidth / 2).toFixed(1)}px`);
         set('--sheet-from-y', `${(rect.top + rect.height / 2 - sheet.offsetTop - sheet.offsetHeight / 2).toFixed(1)}px`);
-        set('--sheet-from-scale', Math.min(Math.max(rect.width / sheet.offsetWidth, .3), .96).toFixed(3));
-        set('--sheet-tilt', '8deg');
-    } else ['--sheet-from-x', '--sheet-from-y', '--sheet-from-scale', '--sheet-tilt'].forEach(name => sheet.style.removeProperty(name));
+        set('--sheet-from-scale', Math.min(Math.max(rect.width / sheet.offsetWidth, .1), 1).toFixed(3));
+    } else ['--sheet-from-x', '--sheet-from-y', '--sheet-from-scale'].forEach(name => sheet.style.removeProperty(name));
     void getComputedStyle(sheet).transform;
     sheet.style.removeProperty('transition');
 }
@@ -4540,7 +3469,15 @@ function setupSite3d(words, projects) {
     // Back to where #3d was come from when it was a step in this tab, so the Back button stays true.
     const exit = () => { if (cameIn) history.back(); else { plain(); leave(); } };
     // The X and Escape step the room back first (`cadBack` in cad/trainui-room.js): it leaves only from the room's or the garage's first view.
-    const back = () => { try { if (frame?.contentWindow?.cadBack?.()) return; } catch {} exit(); };
+    // Come from a sheet and still where the visit left them (cadVisiting), one close
+    // goes straight back to the sheet; wandered off, the room steps back as usual.
+    const back = () => {
+        try {
+            const room = frame?.contentWindow;
+            if (!(sheetBeforeRoom && room?.cadVisiting?.()) && room?.cadBack?.()) return;
+        } catch {}
+        exit();
+    };
     const enter = visit => {
         if (frame) return;
         returnTo = document.activeElement;
@@ -4578,7 +3515,7 @@ function setupSite3d(words, projects) {
         // Made with `cwebp -q 70` (sharp at full size; the small 640 and 270 wide): make them again when the room changes.
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const still = innerWidth < innerHeight ? 'cad/stills/room-loading-tall' : 'cad/stills/room-loading';
-        import('./crew.js').then(({ crewLoading }) => {
+        import(`./crew.js${PORTFOLIO_SCRIPT_QUERY}`).then(({ crewLoading }) => {
             if (frame === shown && !stage.classList.contains('is-ready')) crew = crewLoading(stage, { words: words.loading, pictures: [`${still}.webp`, `${still}-hd.webp`], reduced });
         }).catch(error => console.warn('No loading crew', error));
         (async () => {
@@ -4590,8 +3527,10 @@ function setupSite3d(words, projects) {
             try { localStorage.setItem('site3dLoadMs', String(Math.round(performance.now() - began))); } catch {}
             // The room opens out in a circle from the larger cursor's click, cut through the crew's canvas over it:
             // the room is put under the canvas, all there, as the click lands.
+            // Ready in a background tab (the room went on loading there): no one to watch the click, so the room is
+            // simply up when the visitor comes back.
             const mine = crew;
-            if (mine && !reduced) {
+            if (mine && !reduced && !document.hidden) {
                 await mine.finish(() => Object.assign(shown.style, { transition: 'none', opacity: '1' }));
                 if (!shown.isConnected) return;
             }
@@ -4639,45 +3578,57 @@ function setupSite3d(words, projects) {
     route();
 }
 
+// The site in 3D is up: a sheet the room opens (debrief.js, portfolioOpenSheet) stands over it.
+const roomIsUp = () => document.getElementById('site-3d')?.hidden === false;
 function setPageBehindModalInert(inert) {
+    // Over the room, closing the sheet hands the keys back to the room, not to the 2D page under it.
+    const room = roomIsUp() && document.getElementById('site-3d');
     document.querySelectorAll('body > :not(#project-modal, script)')
-        .forEach(element => { element.inert = inert; });
+        .forEach(element => { element.inert = inert || (room && element !== room); });
 }
 
 function setupModal() {
     const modal = document.getElementById('project-modal');
     const modalCard = modal.querySelector('.modal-scroll');
     const sheet = modal.querySelector('.modal-card');
+    // A related project's button opens that project's sheet in place of this one.
+    document.addEventListener('click', event => {
+        const button = event.target instanceof Element && event.target.closest('.related-link[data-project]');
+        const project = button && siteProjects.find(other => other.id === button.dataset.project);
+        if (!project) return;
+        event.stopPropagation();
+        openModal(project, button);
+    });
+    // The room (a same-origin frame, setupSite3d) opens a project's sheet beside it by id: `parent.portfolioOpenSheet(id)`.
+    window.portfolioOpenSheet = id => {
+        const project = siteProjects.find(other => other.id === id);
+        if (project) openModal(project);
+        return !!project;
+    };
     const close = () => {
         if (!modal.classList.contains('active')) return;
-        // Docked beside the site in 3D, it just goes (setupSite3d), the room staying up.
+        // Over the site in 3D, it just goes and the room is as it was, the focus back in it.
         // Taking a player off the page ends it, sound and all. (Sending it to
         // about:blank first fired its load while the project was still open,
         // which could wake the graphics adapter for a player that never ran.)
         modal.querySelectorAll('iframe').forEach(video => video.remove());
         const returnFocusTo = modal._returnFocusTo;
         modal._returnFocusTo = null;
-        // Back into the card it came from, which takes it (peak-end).
-        const landing = isOnScreen(modal._origin) ? modal._origin : null;
-        aimSheetAt(modal, landing);
-        if (landing && !reducedMotion.matches && document.documentElement.dataset.effects !== 'none') {
-            landing.classList.remove('is-landing');
-            void landing.offsetWidth;
-            landing.classList.add('is-landing');
-            landing.addEventListener('animationend', () => landing.classList.remove('is-landing'), { once: true });
-        }
-        modal.classList.add('is-familiar');
+        // Back into the card it came from, if that card is still on screen.
+        aimSheetAt(modal, isOnScreen(modal._origin) ? modal._origin : null);
         setPageBehindModalInert(false);
-        if (returnFocusTo?.isConnected && returnFocusTo !== document.body) returnFocusTo.focus({ preventScroll: true });
+        // Over the room, back into the room itself, whatever had the focus when it opened.
+        const roomFrame = roomIsUp() && document.querySelector('#site-3d .cad-frame');
+        if (roomFrame) { roomFrame.focus({ preventScroll: true }); try { roomFrame.contentWindow?.focus(); } catch {} }
+        else if (returnFocusTo?.isConnected && returnFocusTo !== document.body) returnFocusTo.focus({ preventScroll: true });
         modal.inert = true;
         modal.classList.remove('active');
         modal.setAttribute('aria-hidden', 'true');
         modal.scrollTop = 0;
         if (modalCard) modalCard.scrollTop = 0;
-        document.dispatchEvent(new CustomEvent('portfolio:modal-close'));
+        if (!roomIsUp()) document.dispatchEvent(new CustomEvent('portfolio:modal-close'));
     };
     document.getElementById('modal-close').addEventListener('click', close);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     document.addEventListener('pointerdown', event => {
         modal._pressedCard = event.target instanceof Element ? event.target.closest('.project-card') : null;
     }, { capture: true, passive: true });
@@ -4711,7 +3662,20 @@ function setupModal() {
     modalCard.addEventListener('touchcancel', letGo);
     // View 3D CAD (`#3d/<id>`) goes by way of the site in 3D (setupSite3d), the sheet closing first: the room's X
     // steps back to its first view, then leaves onto the card that opened the sheet.
-    document.addEventListener('portfolio:visit-3d', () => { if (modal.classList.contains('active')) close(); });
+    // A sheet's View 3D CAD takes the visitor into the room: the sheet goes, and comes back
+    // when the room is left, as the place they went in from.
+    document.addEventListener('portfolio:visit-3d', () => {
+        if (!modal.classList.contains('active')) return;
+        sheetBeforeRoom = modal.dataset.project || null;
+        close();
+    });
+    document.addEventListener('portfolio:site-3d', event => {
+        if (event.detail || !sheetBeforeRoom) return;
+        const id = sheetBeforeRoom;
+        sheetBeforeRoom = null;
+        // After the room has finished leaving (setupSite3d's own close and focus run first).
+        setTimeout(() => window.portfolioOpenSheet?.(id), 0);
+    });
     // A drag that starts in the sheet and ends on the backdrop is not a click
     // outside. This also avoids closing while selecting project text.
     let startedOnBackdrop = false;

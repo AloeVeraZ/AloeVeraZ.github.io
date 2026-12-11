@@ -20,7 +20,7 @@ const GOBILDA_ALUMINIUM = /(^| )(1[0-5]|23)\d\d-\d{4}/;
 const VENDOR = /(^| )(rev-\d|am-\d|axon)/;
 // Every gear is silver: a colour on one is a highlight, never its finish.
 // The goBILDA diff pod's left-hand gears are mirrors its CAD calls spacers.
-export const GEAR = /gear(?!box)|bevel|pinion|sprocket|kpl32|2303-4008-0024|^spacer ?(\(4\))?\(mirror\) \(1\)\(mirror\)/i;
+export const GEAR = /gear(?!box)|bevel|pinion|sprocket|kpl32|2303-\d{4}-\d{4}|^spacer ?(\(4\))?\(mirror\) \(1\)\(mirror\)/i;
 const MACHINED = /frame|plate|bracket|channel|tube|rail|chassis|cnc|gusset|extrusion|mount|motor|gearbox|housing/;
 // A bought part carries its maker's number: goBILDA 1120-0014-0360, REV-41-2714, am-5271, McMaster
 // 91772A537 or 9731N32, Molex 1719730003. A part with none was made for the robot: printed, unless
@@ -31,7 +31,7 @@ const FASTENER = /(flat|pan|round|button|socket) head|shcs|bhcs|fhcs|set ?screw|
 // in its photos (assets/mecanum-chassis-prototype.webp) is brushed and a shade darker than the channel.
 const SHEET = /cnc plates|cut pa?l?a?tes|belly|(^| )pan( |$)/;
 // Grey in the CAD and printed all the same, in the lavender PLA of the chassis's battery and hub mount
-// (the same photo); the Swechanum's pocketed electronics panel is that print.
+// (the same photo); the A301 chassis' pocketed electronics panel (the T the battery dock stands on) is that print.
 const LAVENDER = new T.Color(0x8f72d8);
 const LAVENDER_PRINT = /pokected elec panel|battery holder|bolt cover|collar spacer|spacer for metal collar/;
 // Rods and shafts are steel, whatever assembly they sit in (a "Bevel shaft" or "Motor to 2 gear" group
@@ -44,6 +44,8 @@ const RATCHET = /(^| )am-5271|placeholer for rev mount/;
 const FINISHES = {
     // Bead-blasted, clear-anodized 6061: bright and soft, no mirror in it (its pebble: `metalFace`).
     aluminium: m => ({ color: new T.Color(.88, .9, .93), metalness: 1, roughness: .33 }),
+    // Gears and belt pulleys: machined aluminium, cut bright with no blast on it (Aloe: shiny).
+    gear: () => ({ color: new T.Color(.88, .9, .93), metalness: 1, roughness: .2 }),
     // Sheet in its mill finish: cooler, darker and glossier than the blasted channel, streaked along its length.
     sheet: () => ({ color: new T.Color(.55, .58, .62), metalness: 1, roughness: .22 }),
     // Dyed anodizing keeps the CAD's colour: the dye sits in the oxide over the metal, so part of it reads as paint.
@@ -100,7 +102,9 @@ function instancedPei(material) {
 // across in shade and sheen that reads from any distance. Sheet: fine streaks along `along` (its
 // longest way), each a little brighter or duller than the next. The software renderer keeps plain metal.
 function metalFace(material, kind, scale, along) {
-    const grain = (.00012 / scale).toPrecision(4), mottle = (.005 / scale).toPrecision(4), streak = (.00006 / scale).toPrecision(4), run = (.03 / scale).toPrecision(4);
+    // (GLSL wants a float: 1104 alone is an int, on a part drawn in 1/30000 m units.)
+    const float = x => { const s = x.toPrecision(4); return /[.e]/.test(s) ? s : s + '.'; };
+    const grain = float(.00012 / scale), mottle = float(.005 / scale), streak = float(.00006 / scale), run = float(.03 / scale);
     material.onBeforeCompile = shader => {
         shader.uniforms.uAlong = {value: along};
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;')
@@ -193,27 +197,68 @@ function kiwiV1Part(all, material) {
     // The Kiwi V2's odometry battery holder (its SOLID), printed in black.
     const solid = names.indexOf('solid');
     if (solid >= 0 && solid < 2 && names[solid + 1] === 'battery holder' && names.includes('kiwi swerve odometry')) return 'mount';
+    // The Kiwi V2's pocketed chassis plate: polished aluminium.
+    if (names.includes('kiwi swerve odometry rounded edges')) return 'shiny';
     const at = names.indexOf('compound');
-    if (at < 0) return null;
+    if (at < 0) return kiwiPod(names);
     if (KIWI_V1.test(names[at + 1] ?? '')) return luma(material.color) > .5 ? 'acrylic' : 'pan';
     // Each Kiwi module's top plate (V1 and V2 alike): clear acrylic, the belt and pulleys seen through it.
+    // (Its COMPOUND holds the 1/4" bottom plate too: a robot draws none (inspection.js `readAssembly`), and
+    // the pod alone has it split off by `splitPlates` (trainui-room.js), aluminium in `realistic`.)
     if (names[at + 1] === 'new moduel v1') return 'clear';
     return names[at + 1] === 'base' && KIWI_V1.test(names[at + 2] ?? '') ? 'box' : null;
 }
+// Each Kiwi pod as built, the same in V1, V2 and the pod alone (Aloe): every printed part (fork, core, wheel
+// hub, spacers, the motor's end cap, the 48 mm pod rotation pulley) in black glass-filled nylon; the Axon
+// bevels steel; the tyre smoky grey; the drive motor a grey can; socket heads and the steel pinion black
+// oxide, the torx button heads aluminium. Everything else keeps its finish from `finishOf`.
+const KIWI_POD = /(^| )(v4 pod|v4 wheel|taap coaxial swerve)/;
+function kiwiPod(names) {
+    if (!KIWI_POD.test(names.join(' '))) return null;
+    // (Its own name, not the loader's "mesh 12 instance 0" under it.)
+    const own = names.find(n => !/^mesh \d+/.test(n)) ?? '';
+    if (/^tread/.test(own)) return 'tyre';
+    if (/^(wheel holder|core|wheel( \(\d+\))?$|ls 3dp spacer|ls low profile encoder cap|pod rotation pulley)/.test(own)) return 'print';
+    if (/^axon-robotics \d+t bevel/.test(own)) return 'steel';
+    if (/^5000-0002-0001 body/.test(own)) return 'can';
+    if (/socket head|hex socket/.test(own)) return 'blackOxide';
+    if (/button head|cup head/.test(own)) return 'aluminium';
+    return null;
+}
+// The pod's finishes, one material each however many parts wear it (`layer`: the prints' layer height, in
+// the part's own units). Its print charcoal Nylon GF: matte, sandy with glass fibre all over, its layers
+// faint (`pei`'s `sand`, its grains sized to the part's units), lighter and duller than black oxide.
+const POD_PRINT = new T.Color(0x1f2023);
+const POD_FINISHES = {
+    print: (side, layer) => instancedPei(pei({color: POD_PRINT, side}, new T.Vector3(0, 0, 1), {roughness: .78, layer, depth: .25, sand: true, unit: layer / .0003})),
+    tyre: () => new T.MeshStandardMaterial({color: 0x5b5f64, roughness: .32, metalness: 0}),
+    can: () => new T.MeshStandardMaterial({color: 0xb7bcc2, roughness: .42, metalness: .9}),
+    steel: () => new T.MeshStandardMaterial(FINISHES.steel()),
+    aluminium: () => new T.MeshStandardMaterial(FINISHES.aluminium()),
+    blackOxide: () => new T.MeshStandardMaterial(FINISHES.blackOxide())
+};
+// A pod's bottom plate in the mill-finish sheet of the A301's (`sheet`); the V2's chassis polished.
+// (Any glossier and it mirrors the room's dark ceiling and reads navy, not metal.)
+const KIWI_SHEET = {belly: {}, shiny: {roughness: .3, color: new T.Color(.95, .96, .98)}};
 const SMOKED = color => new T.MeshPhysicalMaterial({color, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04,
     transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide});
 const CLEAR = () => new T.MeshPhysicalMaterial({color: 0xeef4f6, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03,
     transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide});
-const KIWI_ORANGE = new T.Color(0xf0600e);
+const WHITE_PLA = new T.Color(0xdedbd2);
 const luma = c =>.2126 * c.r + .7152 * c.g + .0722 * c.b;
 const hsl = {};
 
 function finishOf(names, material) {
     const own = names.slice(0, 3).join(' '), all = names.join(' ');
     const { s, l } = material.color.getHSL(hsl, T.SRGBColorSpace);
+    // Hardware inside a gear's or pulley's group is not the gear: goBILDA's 28xx screws, 16xx bearings and
+    // 21xx shafts and McMaster's 9xxxxA screws are steel, goBILDA's 13xx hubs blasted aluminium.
+    const part = names.find(n => !/^mesh \d+/.test(n)) ?? '', geared = GEAR.test(own) || /pulley|(^| )3417-/.test(own);
+    if (geared && /(^| )(28|16|21)\d\d-\d{4}|(^| )9\d{4}a\d{3}|thread-forming-screw/.test(part)) return l < .3 ? 'blackOxide' : 'steel';
+    if (geared && /^13\d\d-\d{4}/.test(part)) return 'aluminium';
     // A pulley's name says belt; it is metal (steel, as built), unless it is a printed one.
-    // Pulleys are aluminium (goBILDA 3417, McMaster's GT pulleys), unless printed.
-    if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'aluminium';
+    // Pulleys are shiny aluminium as the gears (goBILDA 3417, McMaster's GT pulleys), unless printed.
+    if (/pulley|(^| )3417-/.test(own) && !PRINTED.test(all)) return 'gear';
     // The Kiwis' pod rotation pulleys too (Aloe: the pulleys are aluminium).
     if (/pod rotation pulley \(1\) v9/.test(own)) return 'aluminium';
     if (RATCHET.test(own)) return 'satinBlack';
@@ -227,8 +272,8 @@ function finishOf(names, material) {
     // The A301 pod's own plate (the grey body of its COMPOUND), cut from sheet like the belly pan.
     if (/compound a301 ratchet swerve/.test(own) && l > .5 && l < .75) return 'sheet';
     if (FASTENER.test(own)) return l < .3 ? 'blackOxide' : 'steel';
-    if (SHAFT.test(own) && !GEAR.test(names[1] ?? '')) return l < .3 ? 'blackOxide' : 'steel';
-    if (GEAR.test(own)) return 'aluminium';
+    if (SHAFT.test(own) && !GEAR.test(part.split('^')[0])) return l < .3 ? 'blackOxide' : 'steel';
+    if (GEAR.test(own)) return 'gear';
     if (RUBBER.test(own)) return /belt|roller|tire|tyre/.test(own) || l < .45 ? 'rubber' : 'tpu';
     // A Colson's hub is grey moulded plastic, its tread black rubber.
     if (/colson/.test(own)) return l < .3 ? 'rubber' : 'plastic';
@@ -252,6 +297,12 @@ function finishOf(names, material) {
 // at its node's `scale`, for parts dressed after loading (the diff pod's gears, transmissions.js).
 export function printedIn(color, front, scale = 1) {
     const material = instancedPei(pei({color, side: T.FrontSide}, front, {roughness: .62, layer: +(.0004 / scale).toPrecision(4), depth: .4}));
+    material.userData = {finish: 'printed'};
+    return material;
+}
+// The Kiwi pods' black nylon (`POD_FINISHES.print`) for a part dressed after loading: the Swechanum's battery dock (m18-battery.js).
+export function nylonIn(scale = 1) {
+    const material = POD_FINISHES.print(T.FrontSide, +(.0003 / scale).toPrecision(4));
     material.userData = {finish: 'printed'};
     return material;
 }
@@ -328,22 +379,42 @@ export function realistic(root, { envMap = null, software = false } = {}) {
     root.updateMatrixWorld(true);
     const bodyPrints = [];
     root.traverse(node => {
+        // The pod alone's top plate, split off by `splitPlates` (trainui-room.js) in smoked acrylic: clear,
+        // as V1's and V2's are.
+        if (node.isMesh && node.userData.clear && node.name === 'Acrylic top plate' && /^new[ _]moduel/i.test(node.parent?.parent?.name ?? '')) {
+            if (!made.has('kiwi top')) made.set('kiwi top', Object.assign(CLEAR(), {envMap, userData: {finish: 'acrylic'}}));
+            node.material = made.get('kiwi top');
+            return;
+        }
         const source = node.material;
         if (!node.isMesh || !source?.isMeshStandardMaterial || source.userData.finish || source.map || source.emissiveMap || source.transparent) return;
         const names = [];
         for (let n = node; n; n = n.parent) if (n.name) names.push(n.name.toLowerCase().replace(/_/g, ' '));
-        const kiwi = kiwiV1Part(names, source);
+        const part = kiwiV1Part(names, source);
+        // The pod alone's bottom plate (left unclear by `splitPlates`) is aluminium sheet, as the A301's is.
+        const kiwi = part === 'clear' && node.userData.clear === false ? 'belly' : part;
         if (kiwi) {
-            const key = source.uuid + kiwi;
+            const scale = node.matrixWorld.getMaxScaleOnAxis(), layer = +(.0003 / scale).toPrecision(4);
+            let along = null;
+            if (KIWI_SHEET[kiwi]) {
+                if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+                const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray();
+                along = new T.Vector3().setComponent(size.indexOf(Math.max(...size)), 1);
+            }
+            const key = POD_FINISHES[kiwi] ? kiwi + layer : source.uuid + kiwi + (along ? along.toArray() + scale.toPrecision(3) : '');
             if (!made.has(key)) {
                 const material = kiwi === 'acrylic' ? SMOKED(0xe2620f) : kiwi === 'clear' ? CLEAR()
+                    : POD_FINISHES[kiwi] ? POD_FINISHES[kiwi](source.side, layer)
+                    : KIWI_SHEET[kiwi] ? Object.assign(source.clone(), FINISHES.sheet(), KIWI_SHEET[kiwi])
                     : kiwi === 'pan' ? Object.assign(source.clone(), FINISHES.aluminium(source), {roughness: .34})
-                    // The V1's electronics box in saturated orange PLA, a soft satin sheen over its layers (Aloe's reference render).
-                    : instancedPei(pei({color: kiwi === 'mount' ? new T.Color(.035, .035, .038) : KIWI_ORANGE, side: source.side}, new T.Vector3(0, 1, 0),
-                        kiwi === 'box' ? {roughness: .5, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .6, satin: true}
-                            : {roughness: .6, layer: +(.0003 / node.matrixWorld.getMaxScaleOnAxis()).toPrecision(4), depth: .5}));
+                    // The V1's electronics box in white PLA, a soft satin sheen over its layers (Aloe).
+                    : instancedPei(pei({color: kiwi === 'mount' ? new T.Color(.035, .035, .038) : WHITE_PLA, side: source.side}, new T.Vector3(0, 1, 0),
+                        kiwi === 'box' ? {roughness: .5, layer, depth: .6, satin: true}
+                            : {roughness: .6, layer, depth: .5}));
+                if (along && !software) metalFace(material, 'brushed', scale, along);
                 if (envMap) material.envMap = envMap;
-                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : kiwi === 'acrylic' || kiwi === 'clear' ? 'acrylic' : 'printed'};
+                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : KIWI_SHEET[kiwi] ? 'sheet' : kiwi === 'acrylic' || kiwi === 'clear' ? 'acrylic'
+                    : {print: 'printed', tyre: 'tpu'}[kiwi] ?? (POD_FINISHES[kiwi] ? kiwi : 'printed')};
                 made.set(key, material);
             }
             node.material = made.get(key);

@@ -1,7 +1,8 @@
 # Working on this site
 
-For any agent working in this repository. The README says how the site works and
-OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are easy to miss.
+For any agent working in this repository. The README says how the site works,
+OPTIMIZATION_LOG.md why it is built the way it is, and DESIGN.md which face, size, gap and
+colour to use; these are the rules that are easy to miss.
 
 ## Every word comes from the data
 
@@ -14,7 +15,7 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
   field goes into the format in `tools/check-data.py`, the template and every object at once.
 - Run `python tools/check-data.py` after touching the data; `--fix` also copies the words
   into `index.html`'s first-paint copy.
-- The levels and looks never keep their own copy of the content: they show the one page.
+- The levels never keep their own copy of the content: they show the one page.
 - The one exception is the hidden admin panel (`admin.js`): a developer's tool, not content,
   so its words stay in that file. Typing "aloe" outside a text field, or five quick taps anywhere on
   the footer but its links, fetches it; its top bar drags it about. It drives the page only through `window.portfolioAdmin`
@@ -28,11 +29,6 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
 
 ## Which switches have a transition
 
-- Changing the backdrop (Eye to Space and back, at Medium and High) is never a cut: a crack in
-  the background (`.vapor-rift`, `triggerVaporEvent` in `portfolio.js`) splits open, light
-  spreads from it (`.rift-light`), the backdrop changes under the light, and the light clears.
-  A click on a crack, or the Look switch in the hidden admin panel, starts one. Anything
-  added later that switches the page's look at a press gets a transition too.
 - Changing the effects level has none: the page picks levels for itself and applies them at
   once. Don't bring back `shift`/`warp` or the View Transition snapshots for it.
 - As an eye wakes it sends `portfolio:eye-gather` (light pours into the iris) and pops out at
@@ -56,32 +52,14 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
 - **Medium** runs on an ordinary 11th or 12th generation Intel laptop, or its AMD and Apple
   equivalents. Measure it on `-Config native` on this machine, an i7-1185G7 on Iris Xe.
 - **High** has no ceiling. It is allowed to bring an old laptop to its knees.
-- Keep the order: Medium costs less than High, in every look.
+- Keep the order: Medium costs less than High.
 
-## The skies
+## The eyes
 
-- Medium and High paint the still sky once (`setupStillSky`) and draw `cosmos.js` over it: one
-  engine, two budgets (`LEVELS` there).
-- Both have the same background, dark and nearly without colour (aloeveraz.github.io as of
-  early November 2026): near black, the light in it cold and grey, worlds dark and lit at the
-  rim. Keep anything new that way; Aloe found a brighter, more colourful sky "a lot going on".
-- What separates the levels is how much happens: Medium's things hold still on the screen (only
-  comets, feeding and landers move), High's are spread down the page, evenly, and pass at
-  their own depths. Things stand anywhere across the screen, the holes as much as the rest, and
-  the galaxy (Medium's painted spiral and its feeding heart, High's living one) stands somewhere
-  new each visit (`portfolioSkySpot`); Aloe found them all on the right side. The holes have no
-  bright ring at their edge: Aloe had it taken off.
-- Medium's sky draws thirty frames a second and stays there through a scroll, the cursor moving
-  and a comet crossing; only a world going into a hole takes it to every frame. Most of what a
-  frame costs is the glass over it blurred again, which any change under it sets off, so the
-  way to make Medium cheaper is fewer frames, not a cheaper shader.
-- Far is the still picture: stars and far galaxies as points of light. Near is the living sky,
-  and what is in it acts on what is around it: holes pull things in and swallow them, worlds and
-  orbs are lit by whatever burns nearest, comets bend round the holes, the cursor pushes and
-  bends, and at High the orbs crowd in, can be pushed into holes, and break apart going in, with
-  the fighters and landers round all of it. Anything added should do the same, not sit there as
-  decoration. Nothing big and strange: the great ships and the wrecks were taken out. No
-  pulsars or anything else with beams sweeping and blinking: Aloe took them out.
+The eye is the only backdrop, at Medium (iris.js) and High (ego.js). Space, its sky (cosmos.js,
+the still sky) and the cracks that switched between them were taken out at Aloe's request in
+December 2026; don't bring a second look back.
+
 - Medium's and High's eyes build themselves in five seconds from the bones out (iris.js, ego.js,
   `uBirth`): wire skeleton, pieces locking in from an exploded view, veins, iris, skin, sealed.
   Aloe's reference was anatomy drawn skin to bones, done by a machine. Whole, the eye's own dots,
@@ -114,16 +92,11 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
   then the resting color returns and tracking stops. From one level's eye to another's there is
   no build: `show({ settled: true })`.
   A centred rainbow spiral between switches was tried and dropped as "kind of shitty".
-- The sky goes black a few seconds after the last input and comes back alive
-  when anyone moves (`IDLE_DARK_MS`). The eyes don't.
 
-## The two looks
+## The sleeping eye
 
-- Medium and High each have two looks, Eye and Space, and share which one is showing
-  (`skyLook`). A reload goes back to the eye.
 - The page loads with the eye asleep (`eyeAsleep`, `html[data-eye-asleep]`) until a page press
-  wakes it (reduced motion starts awake). Switching back to the eye puts it asleep
-  again, and changing levels leaves `eyeAsleep` as it is:
+  wakes it (reduced motion starts awake). Changing levels leaves `eyeAsleep` as it is:
   the eye itself does not show, and the page is black with a closed eye's slit of light where it lies, stirring,
   drawn by the eye itself (`rest()`, `sleepingLine()` in iris.js and ego.js) in characters far
   smaller than the eye's (about 3.5-4px, packed close) so together they make one sharp line:
@@ -146,7 +119,7 @@ OPTIMIZATION_LOG.md why it is built the way it is; these are the rules that are 
   open on a plain ball, the skin draws back to leave just a circle, and then the build and waking
   play. The plain ball
   is held no brighter than the eye awake: at High it used to white the screen out.
-- Each look keeps to its level's budget: Medium little, High what it
+- Each eye keeps to its level's budget: Medium little, High what it
   must. Measure a change against the plain level before keeping it.
-- Every look has to hold up at any size and shape, from a folding phone to an ultrawide monitor.
+- The eye has to hold up at any size and shape, from a folding phone to an ultrawide monitor.
 - No lettering in backdrops, and no Japanese or other Asian-styled lettering anywhere.

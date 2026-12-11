@@ -120,6 +120,52 @@
         "modeMecanum": "Mecanum mode",
         "modeSwerve": "Swerve mode",
         "scrollHint": "Line under the card while a run waits on the scroll",
+        "caseConstraints": "Heading over the 3D card's \"Constraints\" part",
+        "caseProblem": "Heading over the 3D card's \"Problem and goal\" part",
+        "caseRole": "Heading over the 3D card's \"Role\" part",
+        "caseBrief": "\"Problem and goal\" heading on a work project's card (category Internship / Work Projects)",
+        "caseTeamRole": "\"Role\" heading on a work project's card",
+        "caseIterations": "Heading over the 3D card's \"Key iterations\" part",
+        "caseBuilt": "Heading over the 3D card's \"What it was\" part",
+        "caseFixed": "Heading over the 3D card's \"What it fixed\" part",
+        "caseProblems": "Heading over the 3D card's \"What went wrong\" part",
+        "caseRisks": "Heading over the 3D card's \"What could go wrong\" part",
+        "caseNext": "Heading over the 3D card's \"Next steps\" part",
+        "caseResults": "Heading over the 3D card's \"Results\" part",
+        "caseLessons": "Heading over the 3D card's \"What it taught me\" part",
+        "hoverBench": "Tip over a MotionModule looked at in the 3D room: a second click lifts it on to the bench",
+        "benchBrief": "The line under the module's name on the 3D room's bench",
+        "benchImu": "Heading over the bench's IMU readouts",
+        "benchHeading": "Label in the bench's heading dial",
+        "benchPitch": "Label of the bench's pitch readout",
+        "benchRoll": "Label of the bench's roll readout",
+        "benchRate": "Label of the bench's turn rate readout",
+        "benchAccel": "Label of the bench's accelerometer line",
+        "benchGyro": "Label of the bench's gyroscope line",
+        "benchMotors": "Heading over the bench's motors",
+        "benchServos": "Heading over the bench's servos",
+        "benchAddMotor": "Button on the bench that plugs another goBILDA motor into the next free driver output",
+        "benchAddServo": "Button on the bench that plugs another Axon servo into the next free servo channel",
+        "benchFull": "Line on the bench when no driver output or servo channel is left free",
+        "benchMotor": "A motor on the bench by the driver and output it is plugged into; {driver} and {output} are filled in",
+        "benchServo": "A servo on the bench by its channel; {channel} is filled in",
+        "benchPower": "The name of a motor's power slider on the bench, for screen readers",
+        "benchAngle": "The name of a servo's angle slider on the bench, for screen readers",
+        "benchPercent": "A motor's power on the bench; {value} is filled in",
+        "benchRpm": "A motor's speed on the bench; {rpm} is filled in",
+        "benchDegrees": "A servo's angle on the bench; {angle} is filled in",
+        "benchStop": "Button on the bench that stops every motor and centres every servo",
+        "benchEmpty": "Line on the bench under Motors or Servos before any is added",
+        "benchRemove": "Button on a motor's or servo's card on the bench that takes it out again",
+        "sheetOverview": "Heading over a project sheet's three overview parts, and the 3D card's",
+        "sheetOverviewCourse": "The same heading on a Coursework project",
+        "sheetVideo": "Heading over a project sheet's feature video (the 3D card has no video)",
+        "sheetDetails": "Heading over a project's details when it names no detailsHeading of its own",
+        "sheetQuickLink": "A project's quick link, when its quickLink gives no label",
+        "sheetMoreHeading": "Heading of the note closing a Coursework project without a case study",
+        "sheetMoreBody": "That note's words",
+        "sheetOverviewHeadings": ["The three overview parts' headings when a project's overview names none"],
+        "sheetOverviewHeadingsCourse": ["The same on a Coursework project"],
         "models": [
             {
                 "id": "swechanum",
@@ -153,10 +199,15 @@
         "slow": ["Line shown under it once loading passes 20 seconds", "The next, 10 seconds later; the last stays up"],
         "close": "Label of the button that leaves the 3D room"
     },
+    "page": {
+        "skipLink": "The first link on the page, for keyboard users: skips the bar",
+        "footerLine": "Words after your name in the footer",
+        "folderCue": "Line under an archive folder's name; {count} becomes e.g. \"5 projects\"",
+        "footerLinks": [{ "type": "link", "label": "Word in the footer", "url": "/privacy.html" }]
+    },
     "sections": {
         "about": {
             "menu": "Word in the navigation bar",
-            "label": "Small line over the title",
             "title": "Section title",
             "summary": "Paragraph under the title. Leave empty for none."
         }
@@ -279,7 +330,38 @@
                     "label": "GitHub Project",
                     "url": "https://github.com/you/project"
                 }
-            ]
+            ],
+            "related": [
+                "another-project-id"
+            ],
+            "caseStudy": {
+                "title": "Descriptive title for the 3D card",
+                "summary": "Short overview of what it is",
+                "constraints": "What it had to fit or work within",
+                "problem": "Why it was made and what it is meant to solve",
+                "role": "One line on who did what",
+                "iterations": [
+                    {
+                        "version": "V1: what this version was (left empty when there was only one)",
+                        "built": "What it was",
+                        "fixed": "How it fixed the last version's problems",
+                        "problems": "What went wrong with it",
+                        "risks": "What could have gone wrong but didn't",
+                        "figures": [
+                            "assets/project-detail.webp"
+                        ]
+                    }
+                ],
+                "nextSteps": "What comes next",
+                "results": "How it did, if it was for a competition",
+                "lessons": "What it teaches or contributes",
+                "captions": [
+                    {
+                        "src": "assets/project-detail.webp",
+                        "caption": "One sentence on what the picture shows"
+                    }
+                ]
+            }
         }
     ]
 }

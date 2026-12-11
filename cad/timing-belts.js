@@ -6,7 +6,7 @@ const up=new T.Vector3(0,1,0);
 // An open belt on two equal pulleys: two common tangents and two half circles.
 // Distance is measured along the pitch line, so the teeth never stretch.
 // With `tooth` ({pitch, height, base, offset}) its teeth stand on its inside and run with it; `offset`
-// slides them along the belt to seat in the pulleys' grooves. `grooved` ({piece, joint, color}) cuts
+// slides them along the belt to seat in the pulleys' grooves. `grooved` ({piece, joint, material}) cuts
 // those grooves into a start pulley whose model has none at the belt, turning on `joint`.
 export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount,batches,synthesize,tooth,grooved,thickness=.00165,color=0xf39c48}) {
     const forward=end.clone().sub(start).setY(0);
@@ -30,9 +30,8 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         }
         position.addScaledVector(normal,radius);
     }
-    function batch(geometry,color) {
+    function batch(geometry,color,material=new T.MeshStandardMaterial({color,side:T.DoubleSide})) {
         geometry.computeBoundingBox();
-        const material=new T.MeshStandardMaterial({color,side:T.DoubleSide});
         const result={geometry,material,pieces:[]};batches.set(geometry.uuid,result);return result;
     }
     if (synthesize) {
@@ -80,7 +79,8 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         const shape=new T.Shape(outline), hole=new T.Path();
         hole.absarc(0,0,tip-tooth.height-.0008,0,2*Math.PI,true); shape.holes.push(hole);
         const geometry=new T.ExtrudeGeometry(shape,{depth:width*.96,bevelEnabled:false,curveSegments:48}).translate(0,0,-width*.48).rotateX(Math.PI/2);
-        const rim=batch(geometry,grooved.color);
+        // In the pulley's own finish, not just its colour (a plain material left the grooves matte plastic).
+        const rim=batch(geometry,null,grooved.material);
         const first=side.clone().applyAxisAngle(up,(tooth.offset||0)/pitchRadius);
         const matrix=new T.Matrix4().makeRotationAxis(up,Math.atan2(-first.z,first.x)).setPosition(start);
         rim.pieces.push({...grooved.piece,joint:grooved.joint,shell:false,matrix,box:geometry.boundingBox.clone().applyMatrix4(matrix)});

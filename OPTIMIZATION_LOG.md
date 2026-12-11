@@ -2285,3 +2285,15 @@ Cycles 41-46, on the finished tree:
   an iPhone or a Mac. A real 4K monitor: at 3840x2160 under emulation the test browser stalls for tens
   of seconds in waits with no painting in them, which 3440x1440 does not, so the figure says more
   about the emulation than the page. The custom cursors could not be seen in a captured screenshot.
+
+---
+
+## 2026-12-10: Space removed
+
+Aloe had the Space look taken out: the eye is the only backdrop at Medium and High. `cosmos.js`,
+the still sky (`setupStillSky`), the cracks and their light, `skyLook`, the idle darkening
+(`IDLE_DARK_MS`, which only Space used) and the admin panel's Look switch are gone. Where the
+entries above measure the starfield, the still sky or `cosmos.js`, they describe code that no longer
+exists. An eye whose file will not load now drops a level (High to Medium's eye, Medium to None)
+instead of falling back to the sky.
+

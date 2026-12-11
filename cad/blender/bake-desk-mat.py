@@ -4,12 +4,12 @@
 #
 # The walnut (after bake-walnut.py): a glued-up panel of three boards, fine growth rings arching where the cut
 # nears the heart, open pores streaked along the grain, under an oiled finish worn pale and dull along its
-# edges (most at the front, where arms rest), with fine scratches, a mug's ring or two and a few dents.
+# edges (most at the front, where arms rest), with fine scratches and a few dents.
 # The mat: the green of the room's mat, its fine matte pebble, the printed grid with ruler numerals along its
-# edges (inputs/mat-print.png), cut lines left by knives, two flux stains with their dried rims and a few
-# small burns (inputs/mat-marks.png: red cuts, green flux, blue burns), its middle a little faded with use.
-# The marks are drawn ahead of time (inputs/desk-marks.png: red scratches, green rings, blue dents), so the
-# look can be judged and changed without Blender.
+# edges (inputs/mat-print.png), cut lines left by knives (inputs/mat-marks.png's red), its middle a little
+# faded with use. The marks are drawn ahead of time (inputs/desk-marks.png: red scratches, blue dents), so the
+# look can be judged and changed without Blender. No stains: the mug rings (desk-marks.png's green) and the
+# mat's flux stains and burns (mat-marks.png's green and blue) read as dirt in the room; Aloe had them taken off.
 #
 #   blender -b --factory-startup -P bake-desk-mat.py -- [--test] [--out DIR]
 # Writes into --out (default out/): desk-walnut-{color,roughness,normal}.jpg (2048 x 640),
@@ -37,14 +37,13 @@ DESK_PX = (2048, 640)
 SHELF_PX = (1024, 320)            # the shelf's plain walnut: the same 1.76 x 0.56 m, at half the detail
 WEAR_EDGE, WEAR_FRONT = .018, .07  # how far in from every edge the finish is worn, and from the front edge
 WEAR_LIGHT = 1.7                   # how much paler the worn wood is
-SCRATCH_LIGHT, RING_DARK = 1.35, .72
+SCRATCH_LIGHT = 1.35
 OIL_ROUGH = .44                    # the oiled finish: satin, not lacquer-glossy
 MAT = (1.22, .46)
 MAT_PX = (2048, 772)
 MAT_GREEN = (.0152, .0931, .0423)  # the room's mat, #21563a, linear
 INK = (.42, .60, .48)              # the printed grid, pale green-white
-CUT_PALE, FLUX, FLUX_RIM, BURN = (.10, .24, .14), (.17, .075, .014), (.07, .03, .008), (.02, .012, .006)
-FLUX_SHOW = .7                     # how much the rosin's amber covers the green
+CUT_PALE = (.10, .24, .14)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -163,13 +162,12 @@ patch = w.node('ShaderNodeTexNoise', Scale=18., Detail=4., Roughness=.65); w.L.n
 breakup = w.ramp(patch.outputs['Fac'], .38, .62)
 front = w.math('MULTIPLY', w.ramp(w.math('ADD', Y, DESK[1] / 2), WEAR_FRONT, 0), .55)
 wear = w.math('MULTIPLY', w.math('MAXIMUM', w.ramp(edge, WEAR_EDGE, 0), front), breakup, clamp=True)
-scr, ring, dent = w.image('desk-marks.png')[:3]
+scr, _, dent = w.image('desk-marks.png')[:3]
 wood = w.mix(wood, w.scale(wood, WEAR_LIGHT), wear)
 wood = w.mix(wood, w.scale(wood, SCRATCH_LIGHT), scr)
-wood = w.mix(wood, w.scale(wood, RING_DARK), ring)
 wood = w.mix(wood, w.scale(wood, .8), dent)
 rough = w.math('ADD', w.math('ADD', OIL_ROUGH, w.math('MULTIPLY', pore, .25)),
-               w.math('ADD', w.math('MULTIPLY', wear, .22), w.math('ADD', w.math('MULTIPLY', scr, .2), w.math('MULTIPLY', ring, .12))))
+               w.math('ADD', w.math('MULTIPLY', wear, .22), w.math('MULTIPLY', scr, .2)))
 rough = w.math('MINIMUM', rough, .95)
 height = w.math('SUBTRACT', w.math('MULTIPLY', rings.outputs['Fac'], .25), w.math('ADD', pore, w.math('ADD', w.math('MULTIPLY', scr, .8), w.math('MULTIPLY', dent, 1.5))))
 bump = w.node('ShaderNodeBump', Strength=.35, Distance=.0004); w.L.new(height, bump.inputs['Height'])
@@ -182,7 +180,7 @@ mat = plane('Cutting mat', MAT); mat.location.z = 1   # out of the walnut's way 
 m = Nodes(mat, 'Cutting mat')
 mco = m.node('ShaderNodeTexCoord').outputs['Object']
 ink = m.image('mat-print.png')[0]
-cuts, flux, burn = m.image('mat-marks.png')[:3]
+cuts = m.image('mat-marks.png')[0]
 mottle = m.node('ShaderNodeTexNoise', Scale=4., Detail=3.); m.L.new(mco, mottle.inputs['Vector'])
 fine = m.node('ShaderNodeTexNoise', Scale=900., Detail=2., Roughness=.5); m.L.new(mco, fine.inputs['Vector'])
 used = m.node('ShaderNodeTexNoise', Scale=2.5, Detail=3.); m.L.new(mco, used.inputs['Vector'])
@@ -192,16 +190,10 @@ green = m.mix(green, m.scale(green, 1.12), fade)
 ink_on = m.math('MULTIPLY', ink, m.math('SUBTRACT', .85, m.math('MULTIPLY', fade, .3)))
 colour = m.mix(green, INK, ink_on)
 colour = m.mix(colour, CUT_PALE, m.math('MULTIPLY', cuts, .55))
-flux_on = m.math('MULTIPLY', flux, 2.2, clamp=True)
-colour = m.mix(colour, FLUX, m.math('MULTIPLY', flux_on, FLUX_SHOW))
-colour = m.mix(colour, FLUX_RIM, m.math('MULTIPLY', m.math('SUBTRACT', flux, .3), 3., clamp=True))
-colour = m.mix(colour, BURN, burn)
 mrough = m.math('ADD', m.math('ADD', .84, m.math('MULTIPLY', fine.outputs['Fac'], .06)),
                 m.math('ADD', m.math('MULTIPLY', cuts, .08), m.math('MULTIPLY', ink, -.06)))
-# Dried rosin is glossy, but not a mirror: its cores about .5, so the amber shows with a glint, not as white paint.
-mrough = m.math('SUBTRACT', mrough, m.math('ADD', m.math('MULTIPLY', flux_on, .35), m.math('MULTIPLY', burn, .1)))
 mrough = m.math('MAXIMUM', mrough, .2)
-mheight = m.math('ADD', m.math('MULTIPLY', fine.outputs['Fac'], .15), m.math('SUBTRACT', m.math('MULTIPLY', flux_on, .2), m.math('ADD', cuts, m.math('MULTIPLY', burn, .5))))
+mheight = m.math('SUBTRACT', m.math('MULTIPLY', fine.outputs['Fac'], .15), cuts)
 mbump = m.node('ShaderNodeBump', Strength=.4, Distance=.0003); m.L.new(mheight, mbump.inputs['Height'])
 m.bsdf = m.node('ShaderNodeBsdfPrincipled'); m.L.new(colour, m.bsdf.inputs['Base Color']); m.L.new(mrough, m.bsdf.inputs['Roughness']); m.L.new(mbump.outputs[0], m.bsdf.inputs['Normal'])
 m.rough = mrough
@@ -235,9 +227,9 @@ for ob, nodes, stem, size in ((top, w, 'desk-walnut', DESK_PX), (mat, m, 'mat', 
     nodes.L.new(nodes.bsdf.outputs[0], nodes.out.inputs['Surface'])
 stage('bakes')
 
-# The shelf: the same walnut plain, without the desk's wear, scratches, ring and dents, into the shelf's own
+# The shelf: the same walnut plain, without the desk's wear, scratches and dents, into the shelf's own
 # folder (renders/Desk room/shelf/out). Smaller: the room takes two 0.5 m boards' faces from it.
-for mark in (wear, scr, ring, dent):
+for mark in (wear, scr, dent):
     for link in list(mark.links):
         to = link.to_socket; w.L.remove(link); to.default_value = 0
 emit = w.node('ShaderNodeEmission'); w.L.new(w.grey(w.rough), emit.inputs['Color'])

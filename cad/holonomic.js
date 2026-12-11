@@ -70,7 +70,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         } else if (group !== path[0]) piece.joint=mount(group);
     }
     for (const m of stations) {
-        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1',asBuilt);
+        // The pod alone has no tour of its drive to colour: its belts are black and its pulleys bare, as built.
+        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1',asBuilt || model==='kiwi-pod');
         else fitOmniRollers(m,batches);
     }
     // The differential pod has no drive to run: a drag on its wheel or round its steering works its gears.

@@ -19,11 +19,13 @@ export const ON_DESK = {
 // `layer` is the layer height in metres; `rough` above 0 prints it as a cheap printer does: each
 // layer a little off in width and shade, so the lines read from further off. `depth` is how deep the
 // layers' ridges read (.4 plain); `satin` gives the bed face the smooth sheen a textured PEI sheet leaves.
-export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false} = {}) {
+export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1} = {}) {
+    // A grain's size in the part's own units (`unit` of them to the metre).
+    const g = m => (m * unit).toExponential(4);
     const options = {color: material.color ?? 0x161618, roughness, metalness: .1, side: material.side ?? T.FrontSide};
     const plastic = specular < 1 ? new T.MeshPhysicalMaterial({...options, specularIntensity: specular}) : new T.MeshStandardMaterial(options);
     plastic.name = material.name;
-    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}`;
+    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}`;
     plastic.onBeforeCompile = shader => {
         shader.uniforms.uFront = {value: front};
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFront;\nvarying vec3 vLocal;\nvarying vec3 vFront;')
@@ -36,8 +38,8 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
                 float bed = ${bed ? 'smoothstep(.8, .95, dot(normal, vFront))' : '0.'};
                 // Grains a quarter millimetre across, faded where they are smaller than a pixel.
-                vec3 cell = floor(vLocal / .00025), speck = grain(cell);
-                float sharp = clamp(1. - length(fwidth(vLocal)) / .00025 * 3., 0., 1.);
+                vec3 cell = floor(vLocal / ${g(.00025)}), speck = grain(cell);
+                float sharp = clamp(1. - length(fwidth(vLocal)) / ${g(.00025)} * 3., 0., 1.);
                 float layer = dot(vLocal, uFront) / ${layer.toFixed(6)};
                 float ridge = sin(layer * 6.2831853) * ${satin ? 'clamp(1.25 - fwidth(layer) * 1.2, 0., 1.)' : 'clamp(1. - fwidth(layer) * 1.6, 0., 1.)'};${rough ? `
                 // Each layer squeezed out a little wider or narrower and a shade off the next.
@@ -51,17 +53,17 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 // Glass-fibre nylon from further off: coarser grit and a faint mottle that stay when the
                 // quarter-millimetre grains are under a pixel; on the PEI face a finer, brighter pebble.
                 float px = length(fwidth(vLocal));
-                vec3 g2 = grain(floor(vLocal / .0008) + 3.), g3 = grain(floor(vLocal / .0024) + 11.);
-                float s2 = clamp(1. - px / .0008 * 2., 0., 1.), s3 = clamp(1. - px / .0024 * 2., 0., 1.);
+                vec3 g2 = grain(floor(vLocal / ${g(.0008)}) + 3.), g3 = grain(floor(vLocal / ${g(.0024)}) + 11.);
+                float s2 = clamp(1. - px / ${g(.0008)} * 2., 0., 1.), s3 = clamp(1. - px / ${g(.0024)} * 2., 0., 1.);
                 normal = normalize(normal + (g2 - .5) * .14 * s2 * (1. - bed * .5));
                 diffuseColor.rgb *= 1. + ((g2.y - .5) * s2 * .1 + (g3.z - .5) * s3 * .07) * (1. - bed * .4) + bed * .05;` : ''}`)
             .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
                 // A few grains catch the light, as the glitter in the filament does.
-                roughnessFactor = mix(roughnessFactor, .18, step(.93, grain(floor(vLocal / .00025) + 7.).y) * clamp(1. - length(fwidth(vLocal)) / .00025 * 3., 0., 1.) * ${bed ? 'smoothstep(.8, .95, dot(normalize(vNormal), vFront))' : '0.'});${(sand || satin) && bed ? `
+                roughnessFactor = mix(roughnessFactor, .18, step(.93, grain(floor(vLocal / ${g(.00025)}) + 7.).y) * clamp(1. - length(fwidth(vLocal)) / ${g(.00025)} * 3., 0., 1.) * ${bed ? 'smoothstep(.8, .95, dot(normalize(vNormal), vFront))' : '0.'});${(sand || satin) && bed ? `
                 // The PEI face is a satin pebble against the matte sides, its glints large enough to see.
                 float onBed = smoothstep(.8, .95, dot(normalize(vNormal), vFront));
                 roughnessFactor = mix(roughnessFactor, .55, onBed);
-                roughnessFactor = mix(roughnessFactor, .2, step(.9, grain(floor(vLocal / .0008) + 5.).x) * onBed * clamp(1. - length(fwidth(vLocal)) / .0008 * 2., 0., 1.));` : ''}`);
+                roughnessFactor = mix(roughnessFactor, .2, step(.9, grain(floor(vLocal / ${g(.0008)}) + 5.).x) * onBed * clamp(1. - length(fwidth(vLocal)) / ${g(.0008)} * 2., 0., 1.));` : ''}`);
     };
     return plastic;
 }
