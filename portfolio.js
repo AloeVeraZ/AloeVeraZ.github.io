@@ -3024,6 +3024,11 @@ function fitModalFoot() {
         const ends = [...foot.querySelectorAll(':scope > .project-tags > *, :scope > .project-action-links > *')].map(e => e.getBoundingClientRect().right);
         if (!box.width || !ends.length) return;
         foot.style.setProperty('--foot-left', `${Math.ceil((Math.max(...ends) - box.left) / box.width * foot.clientWidth)}px`);
+        // Whole words only (Aloe): the version's name shrinks until its longest word fits its column.
+        for (const b of foot.querySelectorAll('.related-link')) {
+            b.style.removeProperty('font-size');
+            for (let px = parseFloat(getComputedStyle(b).fontSize); b.scrollWidth > b.clientWidth && px > 10;) b.style.fontSize = `${--px}px`;
+        }
     });
 }
 addEventListener('resize', fitModalFoot);

@@ -346,14 +346,13 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
     .debrief .project-foot.has-related > .related-links { grid-column: 1; grid-row: 3; margin-top: .75rem; }
 }
 
-/* No text leaves the box it is in (Aloe): a line too long for its box wraps, a word too long breaks, and a name
-   in one word of two ("MotionModule") stacks at its capital (debrief.js `stack`). The version column's big
-   button's words shrink with the column too. */
+/* No text leaves the box it is in (Aloe): a line too long for its box wraps and a word too long breaks, except
+   on the version column's big button, whose words stay whole and shrink to fit instead (debrief.js `fitFoot`). */
 :is(.debrief, .bench) :is(button, .link-btn, .tag, .imu-value, .heading-readout) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .product-card { overflow-wrap: anywhere; }
 .bench .imu-value strong { white-space: pre-wrap; }
 .debrief .related-links { container-type: inline-size; min-width: 0; }
-.debrief button.related-link { font-size: clamp(.8rem, 16cqi, 1.25rem); line-height: 1.1; }
+.debrief button.related-link { font-size: clamp(.8rem, 16cqi, 1.25rem); line-height: 1.1; overflow-wrap: normal; }
 /* (A reading's label shrinks with its little box before it would split: "PITCH", never "PITC H".) */
 .bench .imu-value { container-type: inline-size; overflow-wrap: break-word; }
 .bench .imu-value small { font-size: clamp(.6rem, 26cqi, .75rem); }

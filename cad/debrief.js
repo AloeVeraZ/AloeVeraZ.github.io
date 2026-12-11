@@ -7,8 +7,6 @@ const site = fetch(new URL('../portfolio-data.json', import.meta.url)).then(r =>
 const at = url => /^(https?:|\/|data:|#)/.test(url) ? url : '../' + url;
 const make = (tag, className, text) => Object.assign(document.createElement(tag), {className, ...(text !== undefined && {textContent: text})});
 // A name in one word of two ("MotionModule") may break between them: in a narrow box it stacks rather than spill out.
-const stack = (el, text) => { text.split(/(?<=[a-z]{2})(?=[A-Z][a-z])/).forEach((word, i) => { if (i) el.append(document.createElement('wbr')); el.append(word); }); return el; };
-
 export function debriefs(stage, words, onLayout = () => {}, only = null) {
     const card = make('aside', 'debrief');
     card.hidden = true;
@@ -139,7 +137,7 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
             Object.assign(make('a', 'link-btn', l.label), {href: at(l.url), target: '_blank', rel: 'noopener'})));
         const related = make('div', 'related-links');
         for (const other of (p.related || []).map(id => known.find(q => q.id === id)).filter(Boolean)) {
-            const go = stack(Object.assign(make('button', 'link-btn related-link'), {type: 'button'}), other.title);
+            const go = Object.assign(make('button', 'link-btn related-link', other.title), {type: 'button'});
             // The room flies to it, from its own page or from a model's frame inside it; one it can't fly to, or not just
             // now (a piece lifted, the field), opens its 2D sheet over the room (`portfolioOpenSheet`, portfolio.js).
             go.addEventListener('click', () => {
@@ -167,6 +165,11 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
         const ends = [...foot.querySelectorAll(':scope > .project-tags > *, :scope > .project-action-links > *')].map(e => e.getBoundingClientRect().right);
         if (!box.width || !ends.length) return;
         foot.style.setProperty('--foot-left', `${Math.ceil((Math.max(...ends) - box.left) / box.width * foot.clientWidth)}px`);
+        // Whole words only (Aloe): the version's name shrinks until its longest word fits its column.
+        for (const b of foot.querySelectorAll('.related-link')) {
+            b.style.removeProperty('font-size');
+            for (let px = parseFloat(getComputedStyle(b).fontSize); b.scrollWidth > b.clientWidth && px > 10;) b.style.fontSize = `${--px}px`;
+        }
     });
     addEventListener('resize', fitFoot);
     const place = (...parts) => {
@@ -301,7 +304,7 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
             if (foot && versions.length) {
                 const column = foot.querySelector('.related-links') || foot.appendChild(make('div', 'related-links'));
                 for (const v of versions) {
-                    const go = stack(Object.assign(make('button', 'link-btn related-link is-extra'), {type: 'button'}), v.label);
+                    const go = Object.assign(make('button', 'link-btn related-link is-extra', v.label), {type: 'button'});
                     go.addEventListener('click', v.go);
                     column.append(go);
                 }
