@@ -6,7 +6,7 @@
 /* Purple is the one accent (the eye's), used solid and sparingly: focus, the scrub bar, what is being driven or marked.
    Labels and hovers are greys; every card and control is a solid near-black fill with a hairline and the 8px corner. */
 :root { --radius-surface: .5rem; --type-card-title: clamp(1.1875rem, 1rem + .45vw, 1.375rem); --type-intro: clamp(1rem, .95rem + .25vw, 1.125rem); --type-small: .9375rem; --tracking-title: 0em; }
-:root { color-scheme: dark; --stage: #0b0a0d; --sheet-bg: #0b0a0d; --sheet-rim: var(--line); --sheet-light: none; --pill: #161616; --cube-fill: rgba(22,22,22,.96); --sheet: var(--radius-surface); --gutter: clamp(.75rem,1.2vw,1rem); --stack: clamp(.75rem,1.9vh,1.5rem); }
+:root { color-scheme: dark; --tint: color-mix(in srgb, var(--accent) 68%, white); --stage: #0b0a0d; --sheet-bg: #0b0a0d; --sheet-rim: var(--line); --sheet-light: none; --pill: #161616; --cube-fill: rgba(22,22,22,.96); --sheet: var(--radius-surface); --gutter: clamp(.75rem,1.2vw,1rem); --stack: clamp(.75rem,1.9svh,1.5rem); }
 [hidden] { display: none !important; }
 
 /* One screen, like a CAD workspace: the model takes three quarters, the panel
@@ -14,7 +14,7 @@
    CAD layer the page's own header goes (the layer's X takes its place) and the
    portfolio's dark shows through round the two sheets. */
 html, body { height: 100%; overflow: hidden; }
-body { min-height: 0; height: 100dvh; background-color: var(--bg); }
+body { min-height: 0; height: 100svh; background-color: var(--bg); }
 html[data-embedded] body { background: transparent; }
 html[data-embedded] .mast { display: none; }
 html[data-in-room], html[data-in-room] .stage { background: transparent; }
@@ -186,25 +186,50 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 .debrief { position: absolute; z-index: 4; top: var(--edge); bottom: var(--edge); right: var(--edge); width: var(--card-width); overflow: auto; overscroll-behavior: contain; margin: 0; border: 1px solid var(--sheet-rim); border-radius: var(--radius-surface); background: var(--surface); color: var(--ink); font-size: 1rem; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--line) transparent; animation: debrief-in .3s cubic-bezier(.16,1,.3,1) .4s both; }
 .debrief[hidden] { display: none; }
 .stage[data-card="bottom"] .debrief { top: auto; left: var(--edge); width: auto; max-height: 45%; }
-.debrief .project-image-wrapper { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #050506; }
+/* Reserve the crop before decoding. The card's scroll cues are measured as soon as it opens. */
+.debrief .project-image-wrapper {
+    position: relative; display: block; width: 100%; aspect-ratio: 3.35; max-height: 9rem;
+    padding: 0; overflow: hidden; border-radius: var(--radius-control); background: #050506;
+    cursor: zoom-in;
+}
 .debrief .project-image { width: 100%; height: 100%; object-fit: cover; }
-.debrief .project-category-badge { position: absolute; left: 0; bottom: 0; padding: .25rem .6rem; border: 1px solid var(--line); background: var(--surface); color: #cdbcff; font-family: var(--font-label); font-weight: 500; font-size: var(--type-label); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.debrief .project-info { display: grid; gap: .85rem; padding: 1rem 1.25rem 1.2rem; }
+.debrief .project-image-wrapper:focus-visible { outline-offset: 2px; }
+@media (hover: hover) { .debrief .project-image-wrapper:hover { outline: 1px solid var(--accent); } }
+.project-original {
+    position: fixed; inset: 0; margin: auto; border: none; padding: 0; background: transparent;
+    max-width: 92vw; max-height: 88svh; border-radius: var(--radius-surface); cursor: zoom-out;
+}
+.project-original::backdrop { background: rgb(0 0 0 / .84); }
+.project-original img { display: block; width: auto; max-width: 92vw; max-height: 88svh; }
+.project-original button {
+    position: absolute; top: .5rem; right: .5rem; width: 2.75rem; height: 2.75rem; min-height: 0;
+    background: var(--surface); border: 1px solid var(--sheet-rim); color: var(--ink);
+    font: 400 1.8rem/1 var(--font-text); padding: 0;
+}
+.debrief .project-info { display: grid; gap: .85rem; padding: 1rem 1.25rem 1.2rem; container-type: inline-size; }
 .debrief .project-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
-.debrief .project-period { margin-top: .35rem; color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.debrief .project-category { margin-top: .35rem; color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief .project-period { margin-top: .35rem; color: var(--tint); font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief .project-category { margin-top: .35rem; color: var(--tint); font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
 .debrief .project-heading > .link-btn { margin-top: .5rem; }
 /* A heading over a run of parts, as the sheet's: its overview, its case study, its details. */
 .debrief .sheet-heading { margin: .6rem 0 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem, 1.6vw, 1.6rem); line-height: var(--leading-title); letter-spacing: var(--tracking-display); text-transform: uppercase; }
+.debrief .details-heading {
+    margin-top: 1rem;
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--sheet-rim);
+    color: var(--tint);
+}
+.debrief .project-resources > :empty { display: none; }
 .debrief .project-summary { margin: 0; color: color-mix(in srgb, var(--ink) 88%, transparent); }
-.debrief .project-tags, .debrief .project-action-links { display: flex; flex-wrap: wrap; gap: .4rem; }
-.debrief .tag { padding: .2rem .55rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--pill); color: #cdbcff; font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.debrief .project-tags, .debrief .project-action-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.debrief .tag { padding: .2rem .55rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); background: var(--pill); color: var(--tint); font-family: var(--font-label); font-size: var(--type-label); font-weight: 500; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
 .debrief button.link-btn { background: none; font: inherit; font-size: var(--type-small); font-weight: 550; cursor: pointer; }
-.debrief .link-btn { display: inline-flex; align-items: center; min-height: var(--control-size); padding: 0 .9rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); color: var(--ink); font-family: var(--font-text); font-size: var(--type-small); font-weight: 550; text-decoration: none; }
+.debrief .link-btn { white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--control-size); padding: 0 .9rem; border: 1px solid var(--sheet-rim); border-radius: var(--radius-control); color: var(--ink); font-family: var(--font-text); font-size: var(--type-small); font-weight: 550; text-decoration: none; }
 @media (hover: hover) { .debrief .link-btn:hover { color: var(--muted); border-color: color-mix(in srgb, var(--ink) 40%, transparent); } }
 /* The words the phase on screen shows. */
-.debrief mark { padding: 0 .1em; border-radius: 0; background: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .3s; }
-.debrief-hint { margin: 0 1.25rem 1.2rem; padding-top: .75rem; border-top: 1px solid var(--sheet-rim); color: var(--muted); font-size: .92rem; }
+/* Extend the paint without moving line breaks or the scroll cues measured from them. */
+.debrief mark { --highlight: color-mix(in srgb, var(--accent) 38%, transparent); box-shadow: -.14em 0 var(--highlight), .14em 0 var(--highlight); background: var(--highlight); color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background .3s; }
+.debrief-hint { margin: 0 1.25rem 1.2rem; font-weight: 500; color: var(--muted); font-size: .92rem; }
 .debrief-hint[hidden] { display: none; }
 /* The card comes in from the edge it stands on once the view is most of the way there (the view's move is the
    main event: it takes .65 s, the card starts in its last third), and goes back out the same way, quicker. */
@@ -230,19 +255,19 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 /* A project's case study in the room's card (debrief.js `drawCase`): each part under its heading, each version
    under its own name with space between them (no stroke down its side), what it was, what it fixed and what
    went wrong in turn. */
-.debrief .case-part { display: grid; gap: .45rem; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); }
+.debrief .case-part, .debrief .project-foot { padding-top: .85rem; border-top: 1px solid var(--sheet-rim); }
+.debrief .case-part { display: grid; gap: .45rem; }
 .debrief .case-part h4 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--type-card-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; color: var(--ink); }
 .debrief .case-part p { margin: 0; color: color-mix(in srgb, var(--ink) 88%, transparent); }
 .debrief .case-version { display: grid; gap: .4rem; }
 .debrief .case-version + .case-version { margin-top: .9rem; }
-.debrief .case-version h5 { margin: 0; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); color: var(--ink); font-family: var(--font-display); font-size: var(--type-intro); font-weight: 800; line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+.debrief .case-version h5 { margin: 0; padding-top: .85rem; color: var(--ink); font-family: var(--font-display); font-size: var(--type-intro); font-weight: 800; line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
 /* A line's label stands a little bigger and lighter than its words, as on the 2D sheet. */
-.debrief .case-version strong { display: block; color: #cdbcff; font-family: var(--font-text); font-size: 1.125rem; font-weight: 600; }
+.debrief .case-version strong { display: block; color: var(--tint); font-family: var(--font-text); font-size: 1.125rem; font-weight: 600; }
 /* A MotionModule on its bench (module-sandbox.js): the device's own dashboard (~/Github/MotionModule, motionmodule.css)
    in the card's place: its IMU's heading dial and readouts, a card per motor and per servo with its bar, and the controls. */
 .bench { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem 1.25rem 1.2rem; }
 .bench .project-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 1.9vw, 1.85rem); line-height: 1; letter-spacing: var(--tracking-display); text-transform: uppercase; }
-.bench-brief { margin: .5rem 0 0; color: color-mix(in srgb, var(--ink) 88%, transparent); font-size: .92rem; }
 .bench-part { display: grid; gap: .6rem; padding-top: .85rem; border-top: 1px solid var(--sheet-rim); }
 .bench-part h4 { margin: 0; }
 .bench-part-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -250,10 +275,10 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 .bench .link-btn:disabled { opacity: .55; cursor: default; }
 @media (hover: hover) { .bench .link-btn:not(:disabled):hover { color: var(--muted); border-color: color-mix(in srgb, var(--ink) 40%, transparent); } }
 .bench-stop { justify-self: start; }
+.bench-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.bench .bench-swap { padding: .8rem 1.4rem; font-size: 1.05rem; font-weight: 650; border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
 /* Under a MotionModule's words on its card (debrief.js `extras`), after the links: its name is the card's already. */
 .debrief > .bench { border-top: 1px solid var(--sheet-rim); }
-.debrief > .bench .bench-head .project-title { display: none; }
-.debrief > .bench .bench-brief { margin: 0; }
 .bench-empty { margin: 0; color: var(--muted); font-size: .85rem; }
 .bench .motor-grid { display: grid; }
 .bench .motor-card { position: relative; padding: .6rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -261,7 +286,7 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 .bench .motor-top { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
 .bench .motor-top strong { font-size: .85rem; font-weight: 600; }
 .bench .motor-top span { font: 800 1.2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.bench .motor-card small { display: block; margin-top: .15rem; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.bench .motor-card small { display: block; margin-top: .15rem; color: var(--muted); font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .bench .track { margin-top: .45rem; height: 5px; overflow: hidden; border-radius: 0; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px var(--sheet-rim); }
 .bench .track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
 .bench .motor-card.reverse .track i { background: var(--muted); }
@@ -282,27 +307,36 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
 .bench .imu-value strong { display: block; margin-top: .25rem; font: 800 1rem/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: pre; }
 .stage[data-card="bottom"] .bench { gap: .75rem; padding: .85rem 1rem 1rem; }
 .stage[data-card="bottom"] .bench .heading-dial { width: 5.5rem; }
-.stage[data-card="bottom"] .bench-brief { display: none; }
 
 
-/* A button to another version of the same build (`related`: the Mini and the XL, the
-   Kiwi and its Coaxial pod, the A301 family) stands in a column of its own, a third of
-   the width, to the right of the tags and links and as tall as both together, and beats
-   like "Explore Projects" so it is hard to miss. In the links' own colours. */
-.debrief .project-foot.has-related {
+/* Give related model names the full row below the resources. */
+.debrief .project-foot {
     display: grid;
-    /* debrief.js sets --foot-left to the widest row of tags or links; the gap is a tag's. */
-    grid-template-columns: var(--foot-left, minmax(0, 2fr)) minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    gap: .4rem;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
 }
-.debrief .project-foot.has-related > .project-tags { grid-column: 1; grid-row: 1; }
-.debrief .project-foot.has-related > .project-action-links { grid-column: 1; grid-row: 2; }
+.debrief .project-resources {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: .4rem;
+}
+.debrief .project-resources .link-btn { justify-content: center; text-align: center; }
+.debrief .project-action-links:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.debrief .repo-link:is(:hover, :focus-visible)::after {
+    box-sizing: border-box;
+    max-width: min(13rem, 50cqi - 1rem);
+}
+@container (max-width: 18rem) {
+    .debrief .project-action-links .link-btn:not(.repo-link) { padding-inline: var(--space-2); }
+    .debrief .repo-link:is(:hover, :focus-visible)::after {
+        left: 50%; bottom: 100%; translate: -50% 0; max-width: 94cqi;
+    }
+}
 .debrief .project-foot.has-related > .related-links {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: stretch;
     display: flex;
     flex-direction: column;
     gap: .5rem;
@@ -313,7 +347,7 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
     flex: 1 1 0;
     justify-content: center;
     min-height: 3.5rem;
-    padding: .75rem 1rem;
+    padding: .75rem .4rem;
     text-align: center;
     font-size: 1.25rem;
 }
@@ -340,20 +374,123 @@ html[data-embedded]:not([data-in-room]) .stage { --edge: 1rem; }
     0%, 45%, 100% { opacity: 0; }
     15% { opacity: .8; }
 }
-/* On a narrow screen the column goes under the links, full width. */
-@media (max-width: 560px) {
-    .debrief .project-foot.has-related { grid-template-columns: minmax(0, 1fr); }
-    .debrief .project-foot.has-related > .related-links { grid-column: 1; grid-row: 3; margin-top: .75rem; }
-}
-
-/* No text leaves the box it is in (Aloe): a line too long for its box wraps and a word too long breaks, except
-   on the version column's big button, whose words stay whole and shrink to fit instead (debrief.js `fitFoot`). */
-:is(.debrief, .bench) :is(button, .link-btn, .tag, .imu-value, .heading-readout) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Keep related project names in whole words, sized to the available column. */
+:is(.debrief, .bench) :is(.tag, .imu-value, .heading-readout) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .product-card { overflow-wrap: anywhere; }
 .bench .imu-value strong { white-space: pre-wrap; }
 .debrief .related-links { container-type: inline-size; min-width: 0; }
-.debrief button.related-link { font-size: clamp(.8rem, 16cqi, 1.25rem); line-height: 1.1; overflow-wrap: normal; }
+.debrief button.related-link { font-size: clamp(var(--type-meta), 7cqi, 1.25rem); line-height: 1.1; overflow-wrap: normal; }
 /* (A reading's label shrinks with its little box before it would split: "PITCH", never "PITC H".) */
 .bench .imu-value { container-type: inline-size; overflow-wrap: break-word; }
 .bench .imu-value small { font-size: clamp(.6rem, 26cqi, .75rem); }
 .bench .imu-grid .imu-value strong { font-size: clamp(.75rem, 30cqi, 1rem); }
+
+/* The last part of each field tour, kept in the card while the reader scrolls up and down. */
+.drive-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: 0 1.25rem 1.2rem; container-type: inline-size; }
+.drive-controls .debrief-hint { grid-column: 1 / -1; margin: 0 0 .25rem; color: var(--ink); }
+.drive-controls .debrief-hint > strong:first-child { display: block; margin-bottom: .4rem; font: 800 1.2rem/1 var(--font-display); text-transform: uppercase; }
+.drive-actions { grid-column: 1 / -1; display: flex; gap: inherit; }
+.drive-actions button, .drive-pan {
+    flex: 1; padding: .35rem; min-height: var(--control-size); background: var(--pill);
+    border: 1px solid var(--sheet-rim); border-radius: var(--radius-control);
+    color: var(--ink); font-size: .92rem; line-height: 1.2; font-weight: 550;
+}
+.drive-controls button:is(:hover, :focus-visible), .drive-stick:hover { border-color: var(--accent); }
+.drive-controls button:is(:active, .active) { color: var(--accent); border-color: currentColor; }
+@container (min-width: 17rem) {
+    .drive-pan:first-of-type::before { content: "\2190"; margin-right: .4rem; }
+    .drive-pan:last-of-type::after { content: "\2192"; margin-left: .4rem; }
+}
+.drive-unit { display: grid; justify-items: center; gap: .4rem; }
+.drive-label, .debrief :is(.project-period, .project-category, .tag), #dimensions { font-variant-numeric: slashed-zero; }
+.drive-label { font: 500 .75rem/1.4 var(--font-label); text-transform: uppercase; letter-spacing: var(--tracking-eyebrow); color: var(--tint); }
+.drive-stick, .drive-pan { touch-action: none; user-select: none; -webkit-user-select: none; }
+.drive-stick {
+    position: relative; width: min(100%, 7.25rem); aspect-ratio: 1; border-radius: 50%;
+    background: var(--bg); border: 1px solid var(--sheet-rim); cursor: grab;
+}
+.drive-stick:active { cursor: grabbing; }
+.drive-stick button {
+    display: grid; place-items: center; position: absolute; width: 30%; height: 30%; min-height: 0;
+    border-radius: 50%; color: var(--muted); background: none; touch-action: none; cursor: inherit;
+}
+.drive-stick button::before {
+    content: ""; width: .38rem; height: .38rem; border: solid currentColor;
+    border-width: 2px 2px 0 0; transform: rotate(var(--direction));
+}
+.drive-stick .up { top: 0; left: 35%; --direction: -45deg; }
+.drive-stick .down { bottom: 0; left: 35%; --direction: 135deg; }
+.drive-stick .left { left: 0; top: 35%; --direction: -135deg; }
+.drive-stick .right { right: 0; top: 35%; --direction: 45deg; }
+.drive-thumb {
+    pointer-events: none; position: absolute; inset: 30%; display: grid; place-items: center;
+    border-radius: 50%; background: #26242c; border: 1px solid #817895;
+}
+.drive-thumb::before { content: ""; width: 22%; height: 22%; border-radius: 50%; background: var(--tint); }
+.drive-stick.active, .drive-stick.active .drive-thumb { border-color: var(--accent); }
+.drive-stick.active .drive-thumb { background: #42365d; }
+.stage[data-card="bottom"] .drive-controls { gap: .4rem; margin: 0 1rem .75rem; }
+.stage[data-card="bottom"] .drive-stick { width: min(100%, clamp(5rem, 12svh, 7rem)); }
+
+/* Direct manipulation of the five-way switch on the Freenove board. */
+.camera-pad {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    --size: clamp(26px, calc(var(--reach) * .68), 40px);
+}
+.camera-pad button {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    min-height: 0;
+    inset: 0 auto auto 0;
+    display: grid;
+    grid-template: 100% / 100%;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #ffffff52;
+    border-radius: 50%;
+    background: #100e10ce;
+    color: #ffefd6;
+    box-shadow: 0 2px 4px #31190780;
+    transform: translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1 * var(--reach)));
+    pointer-events: auto;
+    touch-action: none;
+    cursor: pointer;
+}
+.camera-pad button::before {
+    content: "";
+    width: calc(var(--size) * .26);
+    height: calc(var(--size) * .26);
+    border-top: .15rem solid;
+    border-left: .15rem solid;
+    transform: translateY(15%) rotate(45deg);
+}
+.camera-pad button:enabled:is(.tilted,:active,:focus-visible) {
+    transform: translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.93);
+    color: #2c1900;
+    border-color: #ffe8b5;
+    background: #ffbf60;
+    box-shadow: inset 0 3px 4px #683e1966, 0 0 14px #ffbb5473;
+}
+.camera-pad button.tilted:not(:active) {
+    transform: translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1.12 * var(--reach))) scale(.93);
+}
+@media (hover: hover) {
+    .camera-pad button:not(.tilted):not(:active):hover { color: #fcaf46; border-color: currentColor; }
+}
+.camera-pad.clicking::after {
+    content: "";
+    position: absolute;
+    width: calc(var(--reach) * .95);
+    aspect-ratio: 1;
+    transform: translate(-50%,-50%);
+    border-radius: 50%;
+    border: 2px solid #fff1c8;
+    box-shadow: 0 0 10px #ffb650, inset 0 0 9px #ffb650;
+}

@@ -37,8 +37,11 @@ export function checkOdometry({parts,batches,simulation,scene}) {
     const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
     const floor=simulation.floorY, up=new Vector3(0,1,0);
     const previous=[], legs=[], rest=springPose();
+    const {cueStart,cueEnd}=simulation, moves=['kiwiOdometry','sideways','turn'];
+    const sample=(key,u)=>simulation.sample(cueStart[key]+(cueEnd[key]-cueStart[key])*u);
     for (let step=0;step<=240;step++) {
-        const t=step/20, phase=simulation.sample(t);
+        const index=Math.max(0,Math.ceil(step/80)-1);
+        const phase=sample(moves[index],step/80-index);
         for (const [i,w] of wheels.entries()) {
             const local=w.axle.matrix, hub=w.origin.clone().applyMatrix4(local).applyMatrix4(simulation.body);
             const roll=w.roll.clone().transformDirection(simulation.body);
@@ -60,7 +63,7 @@ export function checkOdometry({parts,batches,simulation,scene}) {
             legs.push(wheels.map(w=>w.travel));
             wheels.forEach(w=>{w.travel=0;});
         }
-        if (step===51) {
+        if (step===55) {
             assert.equal(phase,'kiwiOdometry');
             assert.ok(simulation.shot.detail>.99);
             const changed=springPose().filter((positions,i)=>positions.some((n,j)=>Math.abs(n-rest[i][j])>.0003));
@@ -74,9 +77,9 @@ export function checkOdometry({parts,batches,simulation,scene}) {
         assert.ok(Math.abs(legs[longitudinal ? 1 : 0][i])<1e-6,'Cross travel must leave this encoder stationary');
         assert.ok(Math.abs(legs[2][i])>.001,'Both offset wheels must roll through the yaw turn');
     }
-    simulation.sample(2.55);
+    sample('kiwiOdometry',55/80);
     const forward=wheels.map(w=>w.axle.matrix.clone());
-    simulation.sample(24-2.55);
+    sample('returnHome',1-55/240);
     wheels.forEach((w,i)=>assert.ok(w.axle.matrix.elements.every((v,j)=>Math.abs(v-forward[i].elements[j])<1e-9)));
     simulation.reset();
     assert.deepEqual(springPose(),rest);

@@ -67,6 +67,13 @@
         "mecanumPower": "A301 motor → splined shaft → hub → mecanum wheel",
         "swervePower": "Drive motor → two spur stages → bevel gears → wheel",
         "swerveSteering": "Steering motor → center shaft → pod fork",
+        "podDriveSteer": "Driving and steering at once",
+        "podWhole": "The whole module",
+        "directSteer": "V2 on: the steering motor turns the pod through a center shaft",
+        "machined": "V3's CNC machined aluminum bottom plate, seen from under",
+        "v3Steer": "Steering motor over the center → the lower assembly turned one to one",
+        "v3Drive": "Drive motor → two 1:1 spur stages → 3.1:1 offset bevel → wheel",
+        "podResults": "Driving and steering together, as on the robot",
         "omniPower": "Gearmotor → output shaft → hub → omni wheel",
         "kiwiV1Power": "Drive motor → GT2 belt → 10:24 spur gears → bevel gears → wheel",
         "kiwiPower": "Drive motor → GT2 belt → 14:20 spur gears → bevel gears → wheel",
@@ -77,6 +84,7 @@
         "diffDrive": "Two motors → ring gears turning against each other → bevel pinion → wheel",
         "diffSteer": "Two motors → ring gears turning together → the pod steers, the wheel holds still",
         "diffBoth": "One ring turning, the other held → the pod steers and the wheel drives at once",
+        "diffPod": "The whole pod: both rings at different speeds → it steers and drives at once",
         "kinematic": "Kinematic preview",
         "inspectHint": "Drag to orbit. Pinch to zoom. Double-click a part to isolate it. Click empty space to show all parts.",
         "roomHint": "Drag sideways or use the left and right arrow keys to turn round the board, up to 45° either way.",
@@ -105,6 +113,7 @@
         "garageBack": "Back to the desk",
         "hoverLook": "Click for a closer look",
         "hoverRun": "Click again to see how it works",
+        "hoverField": "Click to take it to the field",
         "hoverUse": "Click to use it",
         "hoverTouch": "Click to touch it",
         "hoverPlug": "Click to plug it in",
@@ -112,14 +121,28 @@
         "garageTitle": "The garage",
         "apartmentTitle": "The apartment",
         "garageBrief": "Every other robot rendered for this portfolio: the ZeroG Hydra printer on the tool chest, and on the shelf beside it the Mecanum chassis, the differential swerve robot, the Kiwi V1, the coaxial swerve module and two A301 swerve module variants.",
-        "garageHint": "Click a robot to look at it; click it again to open its own viewer where it has one. Press Escape or the X to go back to the desk.",
+        "garageHint": "Select a robot to take it to the field. Scroll through its design, then drive it. Press Escape or the X to go back.",
         "previousSlide": "Previous slide",
         "nextSlide": "Next slide",
-        "driveHint": "Drive it: W A S D or the left stick to move, Q and E, the arrow keys or the right stick to turn. Click off it to leave the field.",
-        "flipHint": "Click the robot to roll it over between mecanum and swerve.",
+        "driveTitle": "Take the controls",
+        "driveHint": "Move with WASD or the left stick. Turn with Q and E, ← and → or the right stick.",
+        "driveMove": "Move",
+        "driveTurn": "Turn",
+        "drivePanHint": "Pan the camera with J and L or the controller bumpers.",
+        "drivePanLeft": "Pan left",
+        "drivePanRight": "Pan right",
+        "driveLaptop": "Zoom in on laptop",
+        "driveField": "Show field",
+        "driveFlip": "Flip robot",
+        "driveForward": "Forward",
+        "driveReverse": "Reverse",
+        "driveStrafeLeft": "Strafe left",
+        "driveStrafeRight": "Strafe right",
+        "driveTurnLeft": "Turn left",
+        "driveTurnRight": "Turn right",
+        "flipHint": "Flip the robot with A on your controller or the button below.",
         "modeMecanum": "Mecanum mode",
         "modeSwerve": "Swerve mode",
-        "scrollHint": "Line under the card while a run waits on the scroll",
         "caseConstraints": "Heading over the 3D card's \"Constraints\" part",
         "caseProblem": "Heading over the 3D card's \"Problem and goal\" part",
         "caseRole": "Heading over the 3D card's \"Role\" part",
@@ -134,7 +157,6 @@
         "caseResults": "Heading over the 3D card's \"Results\" part",
         "caseLessons": "Heading over the 3D card's \"What it taught me\" part",
         "hoverBench": "Tip over a MotionModule looked at in the 3D room: a second click lifts it on to the bench",
-        "benchBrief": "The line under the module's name on the 3D room's bench",
         "benchImu": "Heading over the bench's IMU readouts",
         "benchHeading": "Label in the bench's heading dial",
         "benchPitch": "Label of the bench's pitch readout",
@@ -179,6 +201,44 @@
                 "single": false,
                 "display": "engineering",
                 "companions": []
+            }
+        ],
+        "caseStudies": [
+            {
+                "model": "Model id used by the animation cues, such as kiwi-v1",
+                "project": "Project id for the photos, default tags, dates and links",
+                "title": "Robot and version",
+                "summary": "One sentence introducing this build",
+                "tags": [
+                    "Tags for this version. Leave the list empty to use the project tags."
+                ],
+                "overview": {
+                    "headings": [],
+                    "problem": "Why you made it",
+                    "method": "What you did",
+                    "result": "How it turned out"
+                },
+                "caseStudy": {
+                    "title": "Heading for the detailed build, following the overview",
+                    "summary": "Optional mechanical explanation. Leave empty if the overview covers it.",
+                    "constraints": "What had to fit or work together",
+                    "problem": "What the build needed to do",
+                    "role": "Who did what",
+                    "iterations": [
+                        {
+                            "version": "Version or build stage",
+                            "built": "What changed",
+                            "fixed": "What that solved",
+                            "problems": "What went wrong",
+                            "risks": "What could go wrong",
+                            "figures": []
+                        }
+                    ],
+                    "nextSteps": "What remains",
+                    "results": "What the tests showed",
+                    "lessons": "What the build taught you",
+                    "captions": []
+                }
             }
         ],
         "debriefs": [
@@ -335,8 +395,8 @@
                 "another-project-id"
             ],
             "caseStudy": {
-                "title": "Descriptive title for the 3D card",
-                "summary": "Short overview of what it is",
+                "title": "Heading for the detailed build, following the overview",
+                "summary": "Optional mechanical explanation. Leave empty if the overview covers it.",
                 "constraints": "What it had to fit or work within",
                 "problem": "Why it was made and what it is meant to solve",
                 "role": "One line on who did what",

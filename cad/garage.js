@@ -2,8 +2,8 @@
 // is not on the desk or under it, each at its true size. In view, and nothing else: a red Husky tool chest
 // in the corner against the left wall with the ZeroG printer on it, right beside it a black steel shelf
 // with oak shelves and warm light strips, the robots on it, and right of the shelf the door back to the
-// room, the room's own door (door.js). Round them brick walls and a pebble epoxy floor. A click looks at a
-// robot, a second opens its viewer where it has one.
+// room, the room's own door (door.js). Round them brick walls and a pebble epoxy floor. A click takes
+// a robot straight to the field. The printer stays on its chest.
 import * as T from 'three';
 import { realistic } from './finish.js';
 import { merged, standRobot, settle, ftcField, FIELD } from './floor-robots.js';
@@ -20,9 +20,9 @@ import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 export const GARAGE = [
     {id: 'zerog-hydra', file: 'models/$/zerog-hydra/light.glb', about: 'scrappy', on: 'chest', at: [0, 0, 0]},
     // The chassis, as the robots under the desk are (floor-robots.js `FLOOR`): each its simulation (`sim`),
-    // driven on the FTC field by a second click (`field`), a click there opening its viewer where it has one.
+    // driven on the FTC field (`field`).
     {id: 'mecanum', file: 'models/mecanum.glb', zUp: true, sim: 'drive', field: true, viewer: true, about: 'mecanum', on: 0, at: [-.667, 0, 0]},
-    {id: 'diffy-swerve', file: 'models/$/diffy-swerve/assembly.glb', zUp: true, sim: 'diffy', field: true, about: 'simple-swerve-drive', on: 0, at: [0, 0, 0]},
+    {id: 'diffy-swerve', file: 'models/$/diffy-swerve/assembly.glb?v=9384-1', zUp: true, sim: 'diffy', field: true, about: 'simple-swerve-drive', on: 0, at: [0, 0, 0]},
     {id: 'kiwi-v1', file: 'models/$/kiwi-v1/assembly.glb', sim: 'joints', field: true, viewer: true, about: 'kiwi-v1', on: 0, at: [.667, 0, 0]}
 ];
 // The garage's size (x from and to, depth, height), the tool chest (its middle x and z: in the back left
@@ -34,7 +34,7 @@ export const GARAGE = [
 // middle; the table's top height); the eye goes further back the narrower the screen (to about 7.4 m),
 // so the side walls and floor run on far enough for the field and the wall past it (about 11 m).
 // Its right wall starts at the door back's moulding (the door's middle 1.1 m, half its 0.82 m and the moulding's 0.105 m).
-const ROOM = {x0: -2.3, x1: 1.615, deep: 11.6, high: 2.9};
+const ROOM = {x0: -2.3, x1: 1.615, deep: 12.8, high: 2.9};
 // (The table's height puts the laptop's lid top level with the near field wall's top, as seen from the seat.)
 export const ARENA = {table: .62, field: 2.75, top: .81};
 const CHEST = {x: -2.3 + .36, z: .25, top: .98};
@@ -152,8 +152,14 @@ export async function garage(loader, revision) {
         const piece = add(new T.BoxGeometry(b - a, y1 - y0, THICK), [cut, cut, cut, cut, brickWall(brick, env, b - a, y1 - y0, a - x0 + THICK, y0), cut], (a + b) / 2, (y0 + y1) / 2, -THICK / 2);
         piece.castShadow = false;
     }
+    // A portrait view looks above the lintel and the top of the brickwork.
+    const ceiling = new T.MeshStandardMaterial({color: 0x716b64, roughness: .88, emissive: 0x292523});
+    add(new T.BoxGeometry(x1 - x0, THICK, deep), ceiling, (x0 + x1) / 2, tall + THICK / 2, deep / 2).castShadow = false;
     // A slim black steel plinth along the foot of the walls, stopping at the door's moulding.
     const steel = new T.MeshStandardMaterial({color: 0x1a1a1c, roughness: .45, metalness: .7, envMap: env});
+    const beam = new T.BoxGeometry(x1 - x0, .15, .075);
+    for (let z = .8; z < deep; z += 1.45)
+        add(beam, steel, (x0 + x1) / 2, tall - .075, z).castShadow = false;
     for (const [a, b] of [[x0, d0 - .12], [d1 + .12, x1]]) if (b > a) add(new T.BoxGeometry(b - a, .08, .012), steel, (a + b) / 2, .04, .006).castShadow = false;
     for (const x of [x0 + .006, x1 - .006]) add(new T.BoxGeometry(.012, .08, deep), steel, x, .04, deep / 2).castShadow = false;
 
@@ -236,14 +242,15 @@ export async function garage(loader, revision) {
     // The field, and the driver's table in front of it with a laptop on it facing the driver (its screen the
     // driver station's, drawn from the room: trainui-room.js `station`). Always there, behind the view.
     const arena = new T.Group(), field = ftcField();
+    field.userData.fill = {light: fill, home: fill.position.clone()};
     // The tiles laid on the floor, not in it.
     field.position.set(0, .017, ARENA.field); arena.add(field, far);
     const table = new T.Group(); table.position.set(0, 0, ARENA.table); arena.add(table);
-    const board = new T.MeshStandardMaterial({color: 0x2a2a2c, roughness: .6}), legs = steel;
+    const board = new T.MeshStandardMaterial({color: 0x2a2a2c, emissive: 0x18171b, roughness: .6}), legs = steel;
     add(new T.BoxGeometry(1.2, .03, .6), board, 0, ARENA.top - .015, 0, table);
     for (const lx of [-.56, .56]) for (const lz of [-.26, .26]) add(new T.CylinderGeometry(.014, .014, ARENA.top - .03, 12), legs, lx, (ARENA.top - .03) / 2, lz, table);
-    // Off to the left of the table, turned to the driver, so it never stands between the driver and the field.
-    const laptop = deskLaptop(table, new T.Vector3(.13, ARENA.top, -.06), Math.PI + .3, {slides: false});
+    // Center the dashboard just below the near wall in the driving view.
+    const laptop = deskLaptop(table, new T.Vector3(0, ARENA.top, -.06), Math.PI, {slides: false});
     scene.add(arena);
     // The field's lamps, always lit (a light switched on and off recompiles every material), aimed down on it alone.
     const lamps = [-.7, .7].map(x => {
@@ -310,13 +317,14 @@ export async function garage(loader, revision) {
     return {scene, items, door: exit, view, place, arena, field, laptop, chestCorner: new T.Vector3(CHEST.x - .35, CHEST.top, CHEST.z + .24)};
 }
 
-// The view on going in: the chest, the shelf beside it and the door right of it with all its moulding,
-// looked at level and square on: the foot of the view where the shelf's front uprights stand on the floor and
-// its top level with the top of the door's moulding (`top`). Only a view taller than it is
-// wide stands back to take in the chest and the door as well.
+// Fit both dimensions of the workbench wall, including the printer and the
+// door. A narrower viewport moves the eye back, never above the ceiling.
 function overview(camera, top) {
-    const left = ROOM.x0, right = DOOR.x + DOOR.width / 2 + .14, reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const front = SHELF.z + SHELF.depth / 2, fit = top / 2 / reach, away = camera.aspect >= 1 ? fit : Math.max((right - left) / 2 / (reach * camera.aspect), fit);
-    const middle = new T.Vector3((left + right) / 2, away * reach, front);
+    const left = ROOM.x0, right = DOOR.x + DOOR.width / 2 + .14;
+    const high = Math.max(top, SHELF_TOP);
+    const front = SHELF.z + SHELF.depth / 2;
+    const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const away = 1.045 * Math.max(high, (right - left) / camera.aspect) / (2 * reach);
+    const middle = new T.Vector3((left + right) / 2, high / 2, front);
     return {middle, eye: middle.clone().add(new T.Vector3(0, 0, away))};
 }

@@ -144,6 +144,18 @@ function engine(canvas, {W, H, dpr, words, family, still, raf, post}) {
     });
     const queue = letters.map((_, i) => ({kind: 'letter', i}));
     let pass = -1, pace = 1, leaving = false, hurry = false, done = 0, finishing = false, opened = false;
+    function selection(context, x, y, w, h, colour) {
+        context.fillStyle = colour + '18';
+        context.fillRect(x, y, w, h);
+        context.strokeStyle = colour;
+        context.lineWidth = 1.5;
+        context.strokeRect(x, y, w, h);
+        context.fillStyle = '#fff';
+        for (const cx of [x, x + w]) for (const cy of [y, y + h]) {
+            context.fillRect(cx - 3.5, cy - 3.5, 7, 7);
+            context.strokeRect(cx - 3.5, cy - 3.5, 7, 7);
+        }
+    }
     const frames = [], ripples = [];
     let boss = null, reveal = null;
     const busy = () => crew.some(a => a.task);
@@ -232,11 +244,16 @@ function engine(canvas, {W, H, dpr, words, family, still, raf, post}) {
             const f = frames[i], fade = f.task.done ? 1 - Math.min(1, (now - f.task.done) / 420) : 1;
             if (fade <= 0) { frames.splice(i, 1); continue; }
             const g = f.task.done ? 1 : f.task.grow, w = f.w * g, h = f.h * g;
+            // Cache a completed selection once so its handles and border fade as one.
+            if (!f.task.done) { selection(ctx, f.x, f.y, w, h, f.colour); continue; }
+            if (!f.layer) {
+                f.layer = surface(Math.ceil((w + 10) * dpr), Math.ceil((h + 10) * dpr));
+                const layer = f.layer.getContext('2d');
+                layer.scale(dpr, dpr);
+                selection(layer, 5, 5, w, h, f.colour);
+            }
             ctx.globalAlpha = fade;
-            ctx.fillStyle = f.colour + '18'; ctx.fillRect(f.x, f.y, w, h);
-            ctx.strokeStyle = f.colour; ctx.lineWidth = 1.5; ctx.strokeRect(f.x, f.y, w, h);
-            ctx.fillStyle = '#fff';
-            for (const [cx, cy] of [[f.x, f.y], [f.x + w, f.y], [f.x, f.y + h], [f.x + w, f.y + h]]) { ctx.fillRect(cx - 3.5, cy - 3.5, 7, 7); ctx.strokeRect(cx - 3.5, cy - 3.5, 7, 7); }
+            ctx.drawImage(f.layer, f.x - 5, f.y - 5, w + 10, h + 10);
             ctx.globalAlpha = 1;
         }
         if (!opened) wordsAt(now);

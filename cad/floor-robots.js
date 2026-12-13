@@ -3,6 +3,7 @@ import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { realistic } from './finish.js';
 import { quick } from './quick-pick.js';
 import { podIsolation } from './drivetrain.js';
+import { joint, rotate } from './transmissions.js';
 
 // The three robots of the site's own viewers, on the floor under the desk, left to right, each at its
 // true size and turned to face the room: OmniBot, the Kiwi Swerve (V2) and the A301 Swechanum, as
@@ -102,8 +103,8 @@ export async function floorRobots(loader, revision, desk, reflection) {
 // room, ready for its simulation (`settle`) and the field. What a click picks: {id, about, object, floor}.
 export async function standRobot(entry, gltf, plate, reflection) {
     const model = gltf.scene;
-    // The Simple Swerve: its chassis alone, its pods' gears built clean (diffy-gears.js).
-    if (entry.id === 'diffy-swerve') (await import('./diffy-gears.js')).tidyDiffy(model);
+    // The Simple Swerve: finish the chassis and fit its hardware in the STEP coordinate frame.
+    if (entry.id === 'diffy-swerve') (await import('./diffy-gears.js')).tidyDiffy(model, reflection);
     realistic(model, {envMap: reflection});
     if (plate) realistic(plate.scene, {envMap: reflection});
     model.rotation.x = entry.zUp ? -Math.PI / 2 : 0;
@@ -139,13 +140,15 @@ export function settle(item, revision) {
 }
 async function buildSim(item, revision) {
     const {entry, model, parser, plate, tip} = item.floor;
-    const [{readAssembly, bindMotorWiring, poseMotorWiring}, {createSimulation}, {createImportedSimulation}, {assemblyMotion}, {fitDashboard}, joints, diffy] = await Promise.all([
+    const [{readDetailedAssembly, bindMotorWiring, poseMotorWiring}, {createSimulation}, {createImportedSimulation}, {assemblyMotion}, {fitDashboard}, joints, diffy] = await Promise.all([
         import('./inspection.js'), import('./drivetrain.js'), import('./holonomic.js'), import('./assembly-motion.js'), import('./pi-dashboards.js'),
         entry.sim === 'joints' ? fetch(`models/${revision}/${entry.id}/joints.json`).then(r => r.json()) : null,
         entry.sim === 'diffy' ? import('./diffy-swerve.js') : null]);
     // (The A301 chassis is y-up as exported, so it is read as an imported model is.)
     await breath();
-    const {root, parts, batches, followers} = readAssembly({scene: model, parser}, {id: entry.id, imported: !entry.zUp || entry.id === 'omnibot' || entry.id === 'diffy-swerve'}, plate || undefined);
+    const {root, parts, batches, followers} = await readDetailedAssembly({scene: model, parser}, {
+        id: entry.id, imported: !entry.zUp || entry.id === 'omnibot' || entry.id === 'diffy-swerve', turret: entry.id === 'omnibot'
+    }, plate || undefined);
     // Kiwi V1's leads are left off: Aloe found its CAD's wiring a mess.
     if (entry.id === 'kiwi-v1') for (const batch of batches.values()) for (const piece of batch.pieces) if (piece.wiring) piece.hidden = true;
     // What its simulation stands beside it (the Kiwi's odometry wedge) rides with it; the viewer's floor grid doesn't.
@@ -155,6 +158,7 @@ async function buildSim(item, revision) {
     for (const grid of props.children.filter(c => c.type === 'GridHelper')) grid.removeFromParent();
     // Its Pi touchscreen shows its driver dashboard, as in its viewer, read from this simulation.
     const dashboard = fitDashboard(entry.id, batches, sim);
+    const turret = entry.id === 'omnibot' ? fitTurret(batches, props) : null;
     // Its leads ride on what they plug into and settle in Jolt as it loads, hanging where they come to
     // rest (the battery's and the switch's leads among them), as in its viewer (`assemblyMotion`).
     bindMotorWiring(followers, batches);
@@ -176,11 +180,12 @@ async function buildSim(item, revision) {
         // A pivot study's see-through parts keep their own colour (`podIsolation`).
         const clear = new T.InstancedMesh(batch.geometry, Object.assign(batch.material.clone(), {transparent: true, opacity: .24, depthWrite: false}), pieces.length);
         for (const m of [ghost, context, clear]) { m.userData.extra = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.raycast = () => {}; }
-        rig.add(mesh, ghost, context, clear); drawn.push({mesh, ghost, context, clear, pieces});
+        rig.add(mesh, ghost, context, clear);
+        drawn.push({mesh, ghost, context, clear, pieces, material: batch.material, plywood: batch.plywood});
     }
     props.userData.extra = true;
     rig.add(props);
-    state = {sim, drawn, followers, poseMotorWiring, motion, dashboard, bounds: root.box, center: root.box.getCenter(new T.Vector3())};
+    state = {sim, drawn, followers, poseMotorWiring, motion, dashboard, turret, bounds: root.box, center: root.box.getCenter(new T.Vector3())};
     // Worked by hand (trainui-room.js `grabber`): its joints set from the modules' spin and angle, its screen reading them.
     state.hand = {sim, rig, pose: () => { sim.manual(0); pose(state); dashboard?.update(performance.now() / 1000, true); }};
     sim.reset?.();
@@ -194,26 +199,82 @@ async function buildSim(item, revision) {
     item.box = new T.Box3().setFromObject(holder);
     return state;
 }
+// OmniBot's C920 rides on the 26 tooth gear, meshed with a 12 tooth servo pinion.
+// Both axes are in the same CAD frame as the mounting screws in bought-parts.js.
+function fitTurret(batches, props) {
+    const hub = joint(new T.Vector3(.092, 0, .0531), UP);
+    const pinion = joint(new T.Vector3(.05958, 0, -.00321), UP);
+    let lens;
+    for (const {pieces} of batches.values()) for (const p of pieces) {
+        const {name, parent} = p.part;
+        if (name === 'USB camera') { p.joint = hub; lens = p.matrix; }
+        else if (p.shell && name === 'COMPOUND' && parent?.name === 'bearing side' && p.box.min.y > .08) {
+            // The large gear starts at 85 mm, the small one at 120 mm.
+            p.joint = p.box.min.y > .11 ? pinion : hub;
+        } else if (name.startsWith('M3 x 50 bolt ')) p.joint = hub;
+        else if (/^Servo (gear|horn) screw/.test(name) || (name === 'SOLID' && parent?.name === 'servo w/ horn')) p.joint = pinion;
+    }
+    if (!lens) return null;
+    const pivot = new T.Group();
+    pivot.position.copy(hub.origin);
+    props.add(pivot);
+    return {
+        pivot, lens,
+        get angle() { return pivot.rotation.y; },
+        set(angle) {
+            pivot.rotation.y = angle;
+            rotate(hub, angle);
+            rotate(pinion, -angle * 26 / 12);
+        }
+    };
+}
+
+// The C920 mesh origin is the front face of the lens, looking down its local -Z.
+export function mountWebcam(item, camera) {
+    const turret = item.floor.state?.turret;
+    if (!turret) return false;
+    camera.position.setFromMatrixPosition(turret.lens).sub(turret.pivot.position);
+    camera.quaternion.setFromRotationMatrix(turret.lens);
+    turret.pivot.add(camera);
+    return true;
+}
+
 const placed = new T.Matrix4();
 // What a tour shot isn't about stays as a faint outline of itself, never gone (Aloe: nothing outright hidden).
 const GHOST = new T.MeshBasicMaterial({color: 0x70818b, transparent: true, opacity: .09, depthWrite: false});
 const CONTEXT = new T.MeshLambertMaterial({color: 0x42484e, transparent: true, opacity: .42, depthWrite: false});
 const PLATE = /plates?|panel|^Hardware$|^28\d\d-|91390A|screw|bolt|\bnut\b|collar|e-clip|^2303-/i;
 const under = (part, above) => { for (; part; part = part.parent) if (part === above) return true; return false; };
-function pose({sim, drawn, followers, poseMotorWiring, motion, playing}) {
+function preparePose({followers, poseMotorWiring, motion}) {
     poseMotorWiring(followers);
     motion.update(0, null);
+}
+function pose(state) { preparePose(state); drawPose(state); }
+function drawPose({sim, drawn, motion, playing, driven}, panFade = 0) {
+    const preview = playing || !!driven;
     const focus = sim.shot?.parts, pod = sim.shot?.steeringPod, hidden = sim.shot?.hidden, size = new T.Vector3();
-    for (const {mesh, ghost, context, clear, pieces} of drawn) {
+    const installed = sim.shot?.phase === 'mecanumMotors';
+    for (const {mesh, ghost, context, clear, pieces, material, plywood} of drawn) {
+        if (plywood) mesh.material = sim.shot.phase === 'forward' ? plywood : material;
         // With nothing in focus every piece stands solid in its own slot, as a pick by instance expects.
+        if (clear.count && !panFade) clear.material.opacity = .24;
         mesh.count = ghost.count = context.count = clear.count = 0;
         for (const p of pieces) {
-            // What only its tour shows (the viewer's previews) is drawn only while the tour plays.
-            if (p.tourOnly && !playing) continue;
+            // The 14:20 study replaces the CAD gears during playback and driving.
+            if ((p.tourOnly && !preview) || (p.inspectionOnly && preview)) continue;
             if (hidden?.has(p.part)) continue;
             let into = mesh;
-            if (focus && !focus.has(p.part) && !focus.has(p)) {
-                into = ghost;
+            // The same aluminum pan covers both A301 frames. Looking up through
+            // it reveals the mounts and the electronics between the corners.
+            if (panFade && p.part.name === 'CNC plates') {
+                into = clear;
+                clear.material.opacity = 1 - .91 * panFade;
+            } else if (focus && !focus.has(p.part) && !focus.has(p)) {
+                into = installed ? context : ghost;
+                if (sim.shot.shellOpacity != null) {
+                    into = clear;
+                    clear.material.opacity = sim.shot.shellOpacity;
+                }
                 const isolated = pod && under(p.part, pod) ? podIsolation(p.part) : null;
                 if (isolated) into = isolated === 'solid' ? mesh : clear;
                 else if (pod && under(p.part, pod)) {
@@ -252,13 +313,23 @@ const HOME = new T.Vector3(1.25, .82, 1.4).normalize(), UP = new T.Vector3(0, 1,
 const VIEW = {hinge: new T.Vector3(1, 1.5, .85).normalize(), wheel: new T.Vector3(.88, .58, 1.35).normalize(),
     exploded: new T.Vector3(.82, .9, 1.55).normalize(), spline: new T.Vector3(-.47, .32, -1.55).normalize(),
     transmission: new T.Vector3(1.65, .72, .7).normalize(), omnibot: new T.Vector3(1.6, .38, .42).normalize()};
-export function tour(item) {
+// Reserve the end of one relevant sentence per robot for a view from below.
+// Finish the roll, orbit or assembly first. A static introduction needs less time.
+const INSPECT = {
+    omnibot: {phase: 'omniPrinted', before: .32, height: 1.18},
+    'kiwi-v1': {phase: 'kiwiIntro', before: .18},
+    'kiwi-v2': {phase: 'forward', before: .04, pan: true, height: 1.1},
+    'diffy-swerve': {phase: 'rest', before: .15},
+    swechanum: {phase: 'assemble', before: .35},
+    mecanum: {phase: 'assemble', before: .35}
+};
+export function tour(item, quotes = []) {
     const state = item.floor.state;
     if (!state) return null;
     const {sim, drawn, bounds} = state, drive = ['joints', 'diffy'].includes(item.floor.entry.sim), pieces = drawn.flatMap(d => d.pieces.filter(p => !p.tourOnly).map(p => [d.mesh.geometry, p]));
     const span = Math.max(...bounds.getSize(new T.Vector3()).toArray()), body = new T.Box3();
     for (const [, p] of pieces) if (!p.wiring) body.union(p.box);
-    const center = body.getCenter(new T.Vector3()), transmission = item.id === 'omnibot' ? VIEW.omnibot : VIEW.transmission;
+    const omni = item.id === 'omnibot', center = body.getCenter(new T.Vector3()), transmission = omni ? VIEW.omnibot : VIEW.transmission;
     const lead = sim.lead || 0, pace = sim.pace ?? sim.duration / T.MathUtils.clamp(sim.duration, 15, 19.5);
     const eye = new T.OrthographicCamera(), box = new T.Box3(), size = new T.Vector3(), v = new T.Vector3(), m = new T.Matrix4();
     const look = (target, direction) => { eye.position.copy(target).addScaledVector(direction, span * 4); eye.lookAt(target); eye.updateMatrixWorld(true); return eye.matrixWorldInverse; };
@@ -270,7 +341,7 @@ export function tour(item) {
         const position = geometry.attributes.position, index = p.shell ? geometry.index.array : null, count = index?.length ?? position.count;
         m.multiplyMatrices(eye.matrixWorldInverse, p.matrix);
         if (drive) for (let n = 0; n < count; n += Math.max(1, Math.floor(count / 600))) outline.expandByPoint(v.fromBufferAttribute(position, index ? index[n] : n).applyMatrix4(m));
-        if (drive) for (let n = 0; n < count; n += Math.max(1, Math.floor(count / 180))) {
+        for (let n = 0; n < count; n += Math.max(1, Math.floor(count / 180))) {
             v.fromBufferAttribute(position, index ? index[n] : n).applyMatrix4(p.matrix);
             const k = Math.floor((v.x - bounds.min.x) * 12 / span) + Math.floor((v.z - bounds.min.z) * 12 / span) * 32;
             if (!cells.has(k)) cells.set(k, new T.Box3());
@@ -282,16 +353,30 @@ export function tour(item) {
     const smooth = {on: false, time: 0, target: new T.Vector3(), offset: new T.Vector3(), targetV: new T.Vector3(), offsetV: new T.Vector3(), height: 0, heightV: 0};
     const damp = (x, speed, goal, dt) => { const e = Math.exp(-9 * dt), carry = (speed + 9 * (x - goal)) * dt; return [goal + (x - goal + carry) * e, (speed - 9 * carry) * e]; };
     const target = new T.Vector3(), direction = new T.Vector3(), visible = new T.Box3(), angles = new T.Spherical(), home = new T.Spherical().setFromVector3(HOME);
-    // How long each phase plays, in the tour's own ms, sampled once (then back at rest): what the room
-    // paces the tour by, so each phase's card is on screen about as long as it takes to read.
+    // Orthographic extents alone clip the nearest corner of a wide robot.
+    // Fit the sampled footprint in perspective from the actual camera heading.
+    // Each cell carries its own depth so empty corners do not shrink the model.
+    function fitChassis(middle, away, aspect, tangent) {
+        m.multiplyMatrices(look(middle, v.copy(away).normalize()), sim.body);
+        let distance = 0;
+        for (const cell of cells.values()) {
+            box.copy(cell).applyMatrix4(m);
+            const half = Math.max(box.max.y, -box.min.y, box.max.x / aspect, -box.min.x / aspect);
+            distance = Math.max(distance, span * 4 + box.max.z + half * 1.085 / tangent);
+        }
+        return distance;
+    }
+    // Sample the run once for the times of its quotes. Adjacent moves on the same words, such as
+    // opening and closing a hinge, share one stretch of scrolling.
     // And how far over the floor it goes (`reach`, in its holder's frame: the corners of its body as the
     // run moves it), for the field to start it where the whole run stays inside its walls.
-    const lengths = new Map(), reach = new T.Box3(), toHolder = holderFrame(item), corner = new T.Vector3();
+    const byPhase = new Map(quotes.map(q => [q.phase, q.quote])), beats = [];
+    const reach = new T.Box3(), toHolder = holderFrame(item), corner = new T.Vector3();
     for (let wall = 0; ; wall += .05) {
         const seconds = wall < lead ? wall : lead + (wall - lead) * pace;
         if (seconds >= sim.duration) break;
-        const key = sim.sample(seconds);
-        if (key) lengths.set(key, (lengths.get(key) || 0) + 50);
+        const quote = byPhase.get(sim.sample(seconds));
+        if (quote && quote !== beats.at(-1)?.quote) beats.push({quote, start: beats.length ? wall * 1000 : 0});
         for (let k = 0; k < 8; k++) reach.expandByPoint(corner.set(k & 1 ? body.max.x : body.min.x, k & 2 ? body.max.y : body.min.y, k & 4 ? body.max.z : body.min.z).applyMatrix4(sim.body).applyMatrix4(toHolder));
         // Taken apart, its parts spread past its body: each counted where it goes.
         if (!drive && sim.explosion > 0) {
@@ -300,20 +385,54 @@ export function tour(item) {
         }
     }
     rest(item);
-    let phase = '';
-    const step = (ms, camera) => {
-        const aspect = camera.aspect, wall = Math.max(0, ms / 1000), seconds = wall < lead ? wall : lead + (wall - lead) * pace;
-        if (seconds >= sim.duration) { state.playing = false; return null; }
+    const inspect = INSPECT[item.id], i = beats.findIndex(b => b.quote === byPhase.get(inspect?.phase));
+    const start = beats[i]?.start, end = beats[i + 1]?.start;
+    const parked = start !== undefined && end ? T.MathUtils.lerp(start, end - 50, inspect.before) : Infinity;
+    const until = sim.cueEnd?.[inspect?.phase];
+    const finish = until ? (lead + (until - lead) / pace) * 1000 : end - 50;
+    // A sampled cue boundary can be up to 50 ms late. Start the wheels at
+    // their actual resting angles while the chassis is still on the ground.
+    const begin = inspect?.pan ? (lead + (sim.cueStart[inspect.phase] - lead) / pace) * 1000 + .01 : start;
+    const below = omni ? new T.Vector3(.26, -1, .15) : new T.Vector3(0, -1, .32);
+    const base = center.clone().setY(body.min.y + span * .12);
+    if (omni) base.copy(sim.pivot).setY(body.min.y + .08).addScaledVector(below.clone().setY(0), .145);
+    below.normalize();
+    const fill = item.object.parent?.userData.fill, bounce = new T.Vector3(.15, -.37, .04);
+    let phase = '', liftedAt = -Infinity;
+    const step = (ms, camera, still = false) => {
+        const now = performance.now(), gap = (now - smooth.wall) / 1000, aspect = camera.aspect;
+        if (ms >= step.ms - 1) { rest(item); return null; }
+        // A fast flick can outrun the camera. Keep the chassis parked until the
+        // wheels touch down, then catch up smoothly in either direction.
+        const landing = !still && state.playing && gap > 0 && gap < .5 && smooth.wall - liftedAt < 140;
+        if (landing) {
+            ms = T.MathUtils.lerp(T.MathUtils.clamp(ms, parked, end - 50), ms, T.MathUtils.smoothstep(smooth.wall - liftedAt, 0, 140));
+        }
+        let reveal = 0;
+        if (ms >= start && ms < end) {
+            // Most robots finish their motion before lifting. On Kiwi V2 run
+            // the pods only while the camera is steady under the belly pan.
+            const t = (ms - parked) / (end - 50 - parked);
+            const enter = inspect.pan ? .22 : .32, leave = inspect.pan ? .82 : .72;
+            reveal = T.MathUtils.smoothstep(t, 0, enter) * (1 - T.MathUtils.smoothstep(t, leave, .95));
+            const progress = inspect.pan ? T.MathUtils.smoothstep(t, enter, leave) : Math.min(1, (ms - start) / (parked - start));
+            ms = T.MathUtils.lerp(begin, finish - .01, progress);
+        }
+        const wall = Math.max(0, ms / 1000), seconds = wall < lead ? wall : lead + (wall - lead) * pace;
         phase = sim.sample(seconds) || phase;
-        state.playing = true;
-        pose(state);
+        state.playing = ms > 0;
+        preparePose(state);
         state.dashboard?.update(seconds, true);
         const {detail, wheel, overview, underside} = sim.shot, focus = sim.shot.box;
         let height;
         if (drive) {
             target.copy(center).applyMatrix4(sim.body);
             direction.copy(HOME);
-            m.multiplyMatrices(look(target, HOME), sim.body);
+            if (sim.shot.travel) {
+                direction.lerp(sim.shot.travelView, sim.shot.travel).normalize();
+                target.add(sim.shot.travelOffset);
+            }
+            m.multiplyMatrices(look(target, direction), sim.body);
             box.makeEmpty();
             const cell = new T.Box3();
             for (const c of cells.values()) box.union(cell.copy(c).applyMatrix4(m));
@@ -327,21 +446,33 @@ export function tour(item) {
             height = detail ? T.MathUtils.lerp(wide, heightFor(focus, aspect) * CLOSE_UP, detail) : wide;
         } else {
             visible.makeEmpty();
-            for (const [, p] of pieces) visible.union(box.copy(p.box).applyMatrix4(state.motion.transform(p, m).premultiply(sim.body)));
+            for (const [, p] of pieces) {
+                if (sim.shot.hidden?.has(p.part)) continue;
+                visible.union(box.copy(p.box).applyMatrix4(state.motion.transform(p, m).premultiply(sim.body)));
+            }
             visible.getCenter(target).lerp(focus.getCenter(v), detail);
             direction.copy(VIEW.hinge).lerp(phase === 'mecanumPower' ? VIEW.spline : VIEW.wheel, wheel);
             if (sim.shot.opening) direction.lerp(sim.shot.openingView, sim.shot.opening).normalize();
             if (underside) direction.lerp(sim.shot.direction, underside).normalize();
             direction.lerp(HOME, 1 - detail).lerp(VIEW.exploded, overview).normalize();
             look(target, direction);
-            height = T.MathUtils.lerp(Math.max(homeHeight(aspect), heightFor(visible, aspect) * 1.14), heightFor(focus, aspect) * CLOSE_UP, detail);
+            // The nearest wheel comes toward the camera as the corners separate.
+            // Allow for that perspective beyond the flat bounding box.
+            const wide = heightFor(visible, aspect) * (1.14 + .2 * overview);
+            height = T.MathUtils.lerp(Math.max(homeHeight(aspect), wide), heightFor(focus, aspect) * CLOSE_UP, detail);
+        }
+        if (reveal) {
+            target.lerp(v.copy(base).applyMatrix4(sim.body), reveal);
+            direction.lerp(below, reveal).normalize();
+            height = T.MathUtils.lerp(height, span * Math.max(inspect.height ?? 1.25, 1.28 / aspect), reveal);
         }
         // The viewer's spring, about a tenth of a second behind, on the wall clock: scrolled (the run's own
         // clock jumping on and back), the view still pans there rather than cutting.
-        const now = performance.now(), gap = (now - smooth.wall) / 1000, dt = Math.min(.1, gap), offset = direction.clone().multiplyScalar(span * 4);
+        const quick = (smooth.offset.y < 0 && direction.y > 0) || phase === 'kiwiEncoders';
+        const dt = Math.min(.1, gap * (quick ? 2 : 1)), offset = direction.clone().multiplyScalar(span * 4);
         smooth.wall = now;
         // (Put straight there the first time, or come back to after a while away.)
-        if (!smooth.on || !(gap > 0) || gap > .5) Object.assign(smooth, {on: true, height, heightV: 0}), smooth.target.copy(target), smooth.offset.copy(offset), smooth.targetV.set(0, 0, 0), smooth.offsetV.set(0, 0, 0);
+        if (still || !smooth.on || !(gap > 0) || gap > .5) Object.assign(smooth, {on: true, height, heightV: 0}), smooth.target.copy(target), smooth.offset.copy(offset), smooth.targetV.set(0, 0, 0), smooth.offsetV.set(0, 0, 0);
         else {
             for (const axis of ['x', 'y', 'z']) {
                 [smooth.target[axis], smooth.targetV[axis]] = damp(smooth.target[axis], smooth.targetV[axis], target[axis], dt);
@@ -360,7 +491,7 @@ export function tour(item) {
         if (turn) away.applyAxisAngle(UP, Math.PI * turn);
         let zoom = 1;
         // Swung round and in over the first three seconds...
-        if (ms <= 3400) { const e = T.MathUtils.smootherstep(ms, 0, 3000); away.applyAxisAngle(UP, (1 - e) * 1.15); zoom = .74 + .26 * e; }
+        if (item.id !== 'diffy-swerve' && ms <= 3400) { const e = T.MathUtils.smootherstep(ms, 0, item.id === 'kiwi-v1' ? finish : 3000); away.applyAxisAngle(UP, (1 - e) * 1.15); zoom = .74 + .26 * e; }
         // ...and back round to the view it began from over the last 1.3.
         const left = (sim.duration - seconds) / pace;
         if (left <= 1.3) {
@@ -371,15 +502,57 @@ export function tour(item) {
             away.setFromSphericalCoords(angles.radius, T.MathUtils.lerp(angles.phi, home.phi, e), angles.theta + Math.atan2(Math.sin(turn), Math.cos(turn)) * e);
             zoom = T.MathUtils.lerp(zoom, 1, e);
         }
-        // The orthographic height taken in at the target by this camera's field of view.
-        away.setLength(smooth.height / zoom / 2 / Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
+        const tangent = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+        const distance = smooth.height / (2 * zoom * tangent);
+        const wideView = 1 - Math.max(detail, reveal, overview);
+        const fit = wideView > 0 ? fitChassis(middle, away, aspect, tangent) : 0;
+        away.setLength(Math.max(distance, fit * wideView));
         const world = state.hand.rig.matrixWorld, length = away.length();
+        if (fill) fill.light.position.copy(fill.home);
+        if (reveal || landing) {
+            // Raise the robot with the actual camera arc, after damping. This keeps
+            // the lens above the tiles even when the reader reverses mid lift.
+            const lift = Math.max(0, span * .1 - away.y);
+            if (lift > 0) liftedAt = now;
+            v.setFromMatrixPosition(sim.body);
+            v.y += lift;
+            sim.body.setPosition(v);
+            middle.y += lift;
+            // Borrow the garage's fill for the unlit underside. Adding or
+            // removing a light here would recompile the entire scene.
+            if (fill) fill.light.position.lerp(v.copy(middle).applyMatrix4(world).add(bounce), T.MathUtils.smoothstep(lift, 0, .33));
+        }
+        drawPose(state, inspect?.phase === 'assemble' ? T.MathUtils.smoothstep(-away.y / length, .1, .7) : 0);
         middle.applyMatrix4(world);
         return {middle, eye: away.transformDirection(world).multiplyScalar(length).add(middle), phase};
     };
     // How long the whole run is, in the tour's own ms: the scroll bar's length (debrief.js `scrub`).
     step.ms = (lead + Math.max(0, sim.duration - lead) / pace) * 1000 + 1; // (a hair over: rounding left it short of the end)
-    step.lengths = lengths; step.reach = reach; step.brisk = sim.brisk;
+    step.reach = reach;
+    // Finish the motion while its sentence is visible. Allow a little more
+    // scrolling for long moves, such as the orbit around the Kiwi chassis.
+    step.beats = beats.map((b, i) => {
+        const duration = (beats[i + 1]?.start ?? step.ms) - b.start;
+        return {...b, from: b.start / step.ms, travel: b.start === start ? 420 : T.MathUtils.clamp(duration * .15, 290, 420)};
+    });
+    // Hold the final pose through any intervening prose. The next motion starts
+    // when its own quote reaches the middle, in either scroll direction.
+    step.read = (progress, places) => {
+        if (!places || !beats.length) return {ms: progress * step.ms};
+        for (const [i, beat] of beats.entries()) {
+            const from = places.at.get(beat.quote), to = places.end.get(beat.quote);
+            if (progress < from) return {ms: beat.start};
+            if (progress < to) {
+                const settled = places.settle.get(beat.quote);
+                const t = Math.min(1, (progress - from) / (settled - from));
+                // Starts were sampled every 50 ms. Hold on the last sample
+                // of this phase so the next closeup never appears early.
+                const last = beats[i + 1] ? beats[i + 1].start - 50 : step.ms - 2;
+                return {quote: beat.quote, ms: T.MathUtils.lerp(beat.start, last, t)};
+            }
+        }
+        return {ms: step.ms - 2};
+    };
     return step;
 }
 // Back at rest where it stands: square, every wheel still.
@@ -387,7 +560,11 @@ export function rest(item) {
     const state = item.floor.state;
     if (!state) return;
     state.playing = false;
+    const fill = item.object.parent?.userData.fill;
+    if (fill) fill.light.position.copy(fill.home);
     state.driven = null;
+    state.panAngle = 0;
+    state.turret?.set(0);
     state.sim.reset?.();
     for (const m of state.sim.modules || state.sim.stations || []) m.spin = m.angle = 0;
     state.hand.pose();
@@ -437,7 +614,18 @@ export function wallImpulse(v, w, r, n, inertia, bounce = .3) {
 }
 export function drive(item, want, dt) {
     const state = item.floor.state, holder = item.object;
-    if (!state?.sim.drive || !state.driven && !want.x && !want.z && !want.turn) return null;
+    if (!state?.sim.drive) return null;
+    const turret = state.turret, idle = !driving(item) && !want.x && !want.z && !want.turn;
+    // Right is negative yaw. Releasing the control leaves the camera where it was aimed.
+    if (want.pan) {
+        const next = T.MathUtils.clamp(state.panAngle - want.pan * 1.6 * dt, -Math.PI / 2, Math.PI / 2);
+        state.panAngle = next;
+        if (turret && next !== turret.angle) {
+            turret.set(next);
+            if (idle) pose(state); // A pan alone doesn't need chassis physics.
+        }
+    }
+    if (idle) return null;
     const d = state.driven ??= {vx: 0, vz: 0, w: 0, fold: 0, to: 0};
     const rolling = d.fold !== d.to, h = holder.rotation.y, c = Math.cos(h), s = Math.sin(h);
     // The stick in the robot's own frame (world into the holder's), nothing while it rolls over.

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {colorDrivetrain,glide} from './transmissions.js';
+import {colorDrivetrain,glide,podStudy} from './transmissions.js';
 import {floorGrid} from './floor-grid.js';
 
 const X = new T.Vector3(1,0,0), Y = new T.Vector3(0,1,0), Z = new T.Vector3(0,0,1);
@@ -97,7 +97,9 @@ function swerveModule(part, pieces, chassisCenter) {
         const c = center(p.box), extent = size(p.box), name = p.part.name;
         const h = (c.y-shaft.y)*up, r = planarDistance(c,kingpin);
         const wheelBody = /^(Tread|Wheel|Tire)$/.test(name) ||
-            (/^COMPOUND/i.test(name) && Math.abs(h)<.005 && extent.y>.035);
+            // The light export splits the tread and rim into small shells. All the
+            // compound below the bottom plate belongs to this wheel.
+            (/^COMPOUND/i.test(name) && (chassisCenter ? Math.abs(h)<.005 && extent.y>.035 : h<.031));
         let joint = null;
         const axleEnd = /^2800-0004-0005/.test(name) && Math.hypot(c.x-shaft.x,c.y-shaft.y)<.001 &&
             Math.abs(Math.abs(c.z-shaft.z)-.017)<.002;
@@ -123,7 +125,7 @@ function swerveModule(part, pieces, chassisCenter) {
             }
         } else if (/^Always needed/i.test(name)) {
             if (Math.abs(h)<.004) joint = drop;
-            else if (planarDistance(c,pinion)<.006) joint = bevel;
+            else if (h<.05 && planarDistance(c,pinion)<.006) joint = bevel;
             else if (planarDistance(c,motor)<.006) joint = input;
             else joint = spur;
         } else if (ancestor(p.part,/^core parts/i)) {
@@ -136,10 +138,15 @@ function swerveModule(part, pieces, chassisCenter) {
                 joint = Math.abs(h)<.014 && Math.abs(c.z-shaft.z)<.012 ? wheel : steer;
             } else if (r<.022 && h>.06 && h<.077) joint = spur;
         }
+        // The two fixed, 80 by 160 mm plates share a COMPOUND with the
+        // wheel in the export. The dressed version names the acrylic top.
+        if (!chassisCenter && !joint && /^(COMPOUND|Acrylic top plate)/i.test(name) &&
+            extent.z > .15 && extent.x > .075) p.cncPlate = true;
+        if (p.node?.userData.bearingRace === 'inner') joint = steer;
         p.joint = joint || mount;
         p.swervePod=part;
         if (joint===wheel || wheelBody) p.spinModule = module;
-        if (joint===steer || ancestor(p.part,/^Pod Rotation/i)) p.steerModule = module;
+        if (joint===steer || p.node?.userData.bearingRace || ancestor(p.part,/^Pod Rotation/i)) p.steerModule = module;
         if (joint===input || joint===spur || joint===bevel || ancestor(p.part,/^Motor to 2 gear/i)) {
             p.spinModule = module;
             p.dragJoint = joint===spur || joint===bevel ? joint : input;
@@ -214,6 +221,28 @@ export function podIsolation(part) {
         if (/^(Pulley[ _]tech|Always[ _]needed|2312-)/i.test(p.name)) return 'clear';
     }
     return null;
+}
+
+// The early plywood deck used the same mounting pattern. Give the plate
+// mesh a birch veneer for this step only. Its local XY plane is the top.
+function plywood(geometry) {
+    const {position}=geometry.attributes, {min,max}=geometry.boundingBox;
+    const uv=new T.BufferAttribute(new Float32Array(position.count*2),2);
+    for (let i=0;i<position.count;i++) uv.setXY(i,
+        (position.getX(i)-min.x)/(max.x-min.x), (position.getY(i)-min.y)/(max.y-min.y));
+    geometry.setAttribute('uv',uv);
+    const n=128, pixels=new Uint8Array(n*n*4);
+    for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
+        const grain=y+1.8*Math.sin(.042*x+.05*y)+.4*Math.cos(.12*x+.21*y);
+        const value=Math.round(11*Math.sin(.86*grain)+6*Math.sin(3.1*grain)+5*Math.cos(.23*grain));
+        const at=4*(y*n+x);
+        pixels[at]=209+value; pixels[at+1]=163+value; pixels[at+2]=109+value; pixels[at+3]=255;
+    }
+    const map=new T.DataTexture(pixels,n,n);
+    map.colorSpace=T.SRGBColorSpace;
+    map.magFilter=T.LinearFilter; map.minFilter=T.LinearMipmapLinearFilter;
+    map.generateMipmaps=true; map.needsUpdate=true;
+    return new T.MeshLambertMaterial({map,side:T.DoubleSide});
 }
 
 // Each cue has an absolute position in the tour. Slow frames can skip ahead
@@ -298,22 +327,29 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         return {driveParts, steeringParts, powerBox};
     }
     const {driveParts, steeringParts, powerBox} = studied(powered);
+    // The A301's pivot close-up (Aloe): what turns with the pod, the bevel shaft with its 20-tooth gear and pinion
+    // included, but none of the drive's bearings (the two on the steering spline under its center gear, the bevel
+    // shaft's and the wheel shaft's), nor the gear train from the drive motor.
+    if (pod) for (const piece of groups.get(powered.part)) {
+        if (piece.wiring) { driveParts.delete(piece); steeringParts.delete(piece); }
+        else if (/^1611-/.test(piece.part.name)) steeringParts.delete(piece);
+        else if (piece.joint===powered.bevel) steeringParts.add(piece);
+    }
     // The Swechanum's mecanum corner too (the one nearest the view), studied after its pods.
     const corner = full ? studied(service) : null;
-    const body = new T.Matrix4(), shift = new T.Vector3();
-    const cell = pod ? .025 : .1;
-    // The standalone camera stays on the pod. Integrate its rolling direction
-    // once so the ground moves the correct distance even when playback seeks.
-    const steerSweep=rad(95), podTravel=pod ? 10*Math.PI*modules[0].radius : 0;
-    const steeringPath=[new T.Vector2()];
-    if (pod) {
-        const steps=160;
-        for (let i=0;i<steps;i++) {
-            const heading=steerSweep*Math.sin(Math.PI*(i+.5)/steps);
-            const step=new T.Vector2(-Math.cos(heading),Math.sin(heading)).multiplyScalar(podTravel/steps);
-            steeringPath.push(step.add(steeringPath[i]));
+    // The Fusion export calls the lower chassis "Mechanum". Keep only that
+    // assembly for the prototype and motor views, including its real fasteners.
+    const aboveBase = new Set(), motors = new Set(), baseBox = new T.Box3();
+    if (full) for (const batch of batches.values()) for (const p of batch.pieces) {
+        if (!ancestor(p.part,/^Mech?anum$/i)) aboveBase.add(p.part);
+        else {
+            baseBox.union(p.box);
+            if (ancestor(p.part,/^\[ALPHA\]/i) || (p.spinModule && p.joint===p.spinModule.axle)) motors.add(p);
         }
     }
+    const above = new T.Vector3(.45,1.9,1).normalize();
+    const body = new T.Matrix4(), shift = new T.Vector3();
+    const cell = pod ? .025 : .1;
     const grid = floorGrid(cell,Math.max(...size(bounds).toArray())*(pod ? 1.5 : 1.15));
     grid.position.y = bounds.min.y - .0001;
     // The A301 on its own runs without a floor under it: it is seen over the desk.
@@ -327,50 +363,57 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
     }
     const driveKey=powered.hinge ? 'mecanumPower' : 'swervePower';
     // The run follows its project's card (`cadViewer.debriefs`), each beat what a stretch of its words is about.
-    // The power study (the drive's close-up, then the steering's) plays at its own speed wherever it falls:
-    // 7.5 s for the wheel drive and 7.5 s for the steering, the A301 on its own pivoting in 3.4 s, out and back,
-    // at a servo's pace (the Swechanum's pod spins its wheel in 3/20 of that and pivots 3.5 times as fast: Aloe
-    // cut its drive to a quarter and its pivot to half what they were).
-    // Only the A301 on its own opens on it (the lead, played in real time); elsewhere the rest of the run's
-    // pace (`PACE`) is taken off it, so it still plays in real time.
-    const PACE = full ? 1.83 : 1.22, real = pod ? 1 : PACE;
+    // The full chassis shows each transmission briefly before driving on it.
+    const PACE = full ? 1.83 : 1.22;
     let powerStart=0, powerEnd=0, cornerStart=0, cornerEnd=0;
     const study = () => {
         powerStart=duration;
-        cue(driveKey,(full ? 7.5*3/5/4 : 7.5)*real);
-        if (powered.steer) cue('swerveSteering',(pod ? 3.4 : full ? 7.5/1.75/2 : 7.5)*real);
+        cue(driveKey,full ? 3.4 : 7.5*PACE);
+        if (powered.steer) cue('swerveSteering',full ? 3.4 : 7.5*PACE);
         powerEnd=duration;
     };
+    const shot = {detail:0, wheel:0, overview:0, box:new T.Box3()};
+    let podTour=null;
     if (pod) {
-        // The module: its drive and steering, then working on its own, then opened and taken apart, and back.
-        study();
-        cue('spin',2.5); cue('steer',2.6);
-        cue('unscrew',1.8); cue('withdrawScrews',1.1); cue('dropWheel',1.6); cue('explode',1.2);
-        cue('seatWheel',1.6); cue('insertScrews',1.1); cue('tighten',1.8);
+        // Look along the wheel axle at the offset bevel, then across the spline
+        // for the direct pivot. During a pivot the wheel holds its angle in the fork.
+        const whole=new T.Box3();
+        for (const p of groups.get(service.part)) if (!p.wiring) whole.union(p.box);
+        podTour=podStudy(service,shot,whole,[
+            {key:'podDriveSteer',duration:5,view:[1.4,.65,1],roll:Math.PI*2,sweep:rad(65),arc:.24},
+            {key:driveKey,duration:4,view:[1,.48,.85],parts:driveParts,roll:Math.PI*2,arc:.21},
+            {key:'swerveSteering',duration:4,view:[1,.25,.9],parts:steeringParts,sweep:rad(-90)},
+            {key:'podWhole',duration:5,view:[1.2,.8,1],roll:Math.PI*2,sweep:rad(70),arc:-.32},
+            {key:'directSteer',duration:4,view:[1,.35,1.25],parts:steeringParts,sweep:rad(95)},
+            {key:'machined',duration:4,view:[1,.31,.7],arc:.13},
+            {key:'v3Steer',duration:4,view:[1.25,.26,.7],parts:steeringParts,sweep:rad(-95)},
+            {key:'v3Drive',duration:4,view:[1,.58,1.15],parts:driveParts,roll:Math.PI*2,arc:.38},
+            {key:'podResults',duration:5,view:[1.25,.82,1.4],roll:Math.PI*2,sweep:rad(85),arc:.4}
+        ]);
+        for (const beat of podTour.beats) cue(beat.key,beat.duration);
     } else if (full) {
-        // The Swechanum: on its mecanum wheels, its swerve pods up top (drive and steering), strafing on the
-        // mecanum wheels, rolled over onto the pods, driven and strafed on them, rolled back, taken apart.
-        // Its card's order: the chassis as it stands, taken apart and put back (its pods and mecanum
-        // corners on one frame), driven, a pod's drive and steering and a mecanum corner's drive close up,
-        // strafed on the mecanum wheels, rolled over onto the pods, driven and strafed on them, rolled back.
-        cue('intro',2.6); cue('explode',2.0); cue('assemble',1.5);
-        cue('forward',3.4); study();
-        cornerStart=duration; cue('mecanumPower',6*real); cornerEnd=duration;
-        cue('sideways',4.2); cue('orient',3.4);
-        cue('drive',3.4); cue('strafe',4.2); cue('park',3.1);
+        // Compare the two layers, then follow the build from the bare mecanum
+        // base through the four pod bench test, flip and drive.
+        cue('intro',1.9); cue('explode',1.8); cue('assemble',1.5);
+        cue('forward',2.2); study();
+        cue('mecanumMotors',2.2);
+        cornerStart=duration; cue('mecanumPower',3.4); cornerEnd=duration;
+        cue('sideways',4.8); cue('podTest',3.4); cue('orient',4.8);
+        // Reserve the same time for rolling in either direction. Strafing
+        // needs an extra third of the move to set all four steering angles.
+        cue('drive',4.4); cue('strafe',6.6); cue('park',4.8);
     } else {
         // The mecanum chassis: driven, its motor's drive, strafed, its layout taken apart, then a corner
         // swung out for service and its wheel slid off and on.
         cue('drive',3.4); study(); cue('strafe',4.2);
         cue('explode',2.0); cue('assemble',1.5);
-        cue('openArm',3.2); cue('closeArm',1.4); // (the corner pivoting out at half the pace it was, as Aloe asked) cue('slideOut',2.0); cue('slideIn',1.9);
+        cue('openArm',3.2); cue('closeArm',1.4);
+        cue('slideOut',2.0); cue('slideIn',1.9);
     }
     // On the field (`ride`) it ends by driving back on its mecanum wheels to where it started.
     if (ride) cue('homeward',2.6);
 
     const cueStart = Object.fromEntries(cues.map(c=>[c.key,c.start])), cueEnd = Object.fromEntries(cues.map(c=>[c.key,c.start+c.duration]));
-    const shot = {detail:0, wheel:0, overview:0, box:new T.Box3()};
-    const undersideView=new T.Vector3(1,-.65,-1.15).normalize();
     // As a corner's arm swings out the view turns to look down from outside into the gap it leaves
     // in the chassis (`opening`), then back as it closes.
     // The Swechanum's mecanum corner seen from outside it and above.
@@ -424,7 +467,7 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         } else servicePose(m,ramp(fraction,.26,1),ramp(fraction,0,.26),access,0);
     }
     function manual(fraction) {
-        shot.parts=null; shot.steeringPod=null;
+        shot.parts=null; shot.steeringPod=null; shot.hidden=null; shot.phase=null;
         explosion=fraction;
         for (const m of modules) explodedService(m,fraction,m.hinge ? m.angle/rad(65) : 0);
         body.makeTranslation(0,pod ? .065*ramp(fraction,0,.9) : 0,0);
@@ -450,7 +493,8 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
     // mecanum wheel's sideways share its `hand`, a swerve pod at 0 rolls along +x and at 90° along +z);
     // a pod steers the shorter way, at most 12 rad/s, its wheel slowed by how far it is off.
     function drive(vx, vz, w, dt, fold = 0) {
-        explosion=0; shot.parts=null; shot.steeringPod=null; shot.detail=shot.wheel=shot.overview=shot.underside=shot.opening=0;
+        explosion=0; shot.parts=null; shot.steeringPod=null; shot.hidden=null; shot.phase=null;
+        shot.detail=shot.wheel=shot.overview=shot.underside=shot.opening=0;
         roll(fold);
         const swerving=fold>.5, ground=modules.filter(m=>swerving ? m.steer : m.hinge);
         const at=m=>m.shaft.clone().applyMatrix4(body);
@@ -471,18 +515,27 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         for (const m of modules) servicePose(m,0,0,0,0);
     }
     function sample(time) {
+        if (podTour) {
+            body.identity(); explosion=0;
+            const phase=podTour(time);
+            service.free=true;
+            const hand=service.byHand, {angle,spin}=service;
+            if (hand) { service.angle+=hand.angle; service.spin+=hand.spin; }
+            servicePose(service,0,0,0,0);
+            service.angle=angle; service.spin=spin;
+            return phase;
+        }
         const phase = cues.find(c => time < c.start+c.duration) || cues[cues.length-1];
-        const progress = {}, eased = {}, linear = {};
+        const progress = {}, eased = {};
         for (const c of cues) {
             const t = T.MathUtils.clamp((time-c.start)/c.duration,0,1);
             // Brief dwell at the end of a mechanical movement.
-            const u = Math.min(1,t*1.16);
-            progress[c.key] = glide(u); eased[c.key] = u; linear[c.key] = t;
+            const u = Math.min(1,t*1.035);
+            progress[c.key] = glide(u); eased[c.key] = u;
         }
         const home = progress.homeward || 0;
         const drive = (progress.drive || 0)*(full ? 1 : 1-home), strafe = progress.strafe || 0;
         const powerStudy = time>=powerStart && time<powerEnd, cornerStudy = full && time>=cornerStart && time<cornerEnd;
-        const steer = progress.steer || 0;
         // The first third of the strafe steers the wheels back; the chassis then glides on its own ramps.
         const sideways = glide(((eased.strafe || 0)-.33)/.67);
         const sidewalk = full ? sideways : Math.sin(sideways*Math.PI)**2;
@@ -493,7 +546,10 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         let forward = circumference*(full ? 5 : 2)*drive;
         let lateral = circumference*(full ? 5 : 1)*sidewalk;
         // Out and back on the rollers, so wheel and roller phases end where they began.
-        const mecanumDrive = full ? progress.forward : drive, mecanumSide = full ? Math.sin(progress.sideways*Math.PI)**2 : sidewalk;
+        // Split the two forward revolutions between the plywood build and
+        // the four installed motors. Total travel on the field stays the same.
+        const mecanumDrive = full ? (progress.forward+progress.mecanumMotors)/2 : drive;
+        const mecanumSide = full ? Math.sin(progress.sideways*Math.PI)**2 : sidewalk;
         if (full) {
             const rim = 2*Math.PI*arms[0].radius;
             forward += rim*2*mecanumDrive; lateral += rim*mecanumSide;
@@ -505,23 +561,11 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         grid.visible = !ride;
         grid.position.x = -(lateral % cell);
         grid.position.z = -(forward % cell);
-        if (pod) {
-            const index=steer*(steeringPath.length-1), lo=Math.floor(index);
-            const from=lo/(steeringPath.length-1), travel=(steer-from)*podTravel;
-            const heading=steerSweep*Math.sin(Math.PI*(from+steer)/2);
-            const x=steeringPath[lo].x-podTravel*progress.spin-travel*Math.cos(heading);
-            const z=steeringPath[lo].y+travel*Math.sin(heading);
-            grid.position.x=-x%cell;
-            grid.position.z=-z%cell;
-        }
 
         const access = (progress.openArm || 0)-(progress.closeArm || 0);
         const travel = (progress.slideOut || 0)-(progress.slideIn || 0);
         // Playback and the inspection slider visit exactly the same poses.
-        explosion = pod ? .25*(progress.unscrew-progress.tighten) +
-            .25*(progress.withdrawScrews-progress.insertScrews) +
-            .5*(progress.dropWheel-progress.seatWheel) : progress.explode-progress.assemble;
-        if (pod) body.elements[13] += .065*ramp(explosion,0,.9);
+        explosion = progress.explode-progress.assemble;
         for (const m of modules) {
             if (m.hinge) {
                 m.spin = 2*Math.PI*(2*mecanumDrive+m.hand*mecanumSide-homeTurns[0]-m.hand*homeTurns[1]);
@@ -530,22 +574,18 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
                     roller.angle=T.MathUtils.lerp(path[Math.floor(i)],path[Math.ceil(i)],i%1);
                 }
             } else {
-                m.angle = pod ? steerSweep*Math.sin(Math.PI*steer) :
-                    Math.PI/2*progress.orient*(1-glide((eased.strafe || 0)/.33));
-                m.spin = pod ? Math.PI*10*(progress.spin + steer) : Math.PI*10*(drive+sidewalk);
+                // Before flipping, sweep all four pods to the forward heading
+                // and run the wheels one revolution out and back in the air.
+                m.angle = Math.PI/2*progress.podTest*(1-glide((eased.strafe || 0)/.33));
+                m.spin = Math.PI*10*(drive+sidewalk) + 2*Math.PI*Math.sin(Math.PI*eased.podTest)**2;
             }
             if (powerStudy && m===powered) {
-                // Reverse to the exact starting pose before the chassis drive begins.
-                m.spin=2*Math.PI*Math.sin(Math.PI*eased[driveKey])**2;
-                if (m.steer) m.angle=rad(80)*Math.sin(Math.PI*eased.swerveSteering)**2;
-                if (full) {
-                    // Ten quick turns (the 3.1:1 bevel train back in phase), and no dwell: steering starts as the drive stops.
-                    m.spin=20*Math.PI*glide(linear[driveKey],.15);
-                    m.angle=rad(80)*Math.sin(Math.PI*linear.swerveSteering)**2;
-                }
+                // Show one turn and back relative to the distance already driven.
+                // Whole turns may look identical, but a reset here breaks wheel continuity.
+                m.spin+=2*Math.PI*Math.sin(Math.PI*eased[driveKey])**2;
+                if (m.steer) m.angle=rad(70)*Math.sin(Math.PI*eased.swerveSteering)**2;
             }
-            // The mecanum corner's wheel one turn out and back as it is studied.
-            if (cornerStudy && m===service) m.spin=2*Math.PI*Math.sin(Math.PI*eased.mecanumPower)**2;
+            if (cornerStudy && m===service) m.spin+=2*Math.PI*Math.sin(Math.PI*eased.mecanumPower)**2;
             // Worked by hand during the run (inspection.js): its `byHand` turn and steer on top of the run's
             // own while it is whole (`free`); once it is opened they are dropped and the run's pose holds.
             m.free = !(explosion>0) && !(m===service && (travel>0 || access>0));
@@ -558,11 +598,22 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
             if (h) { m.spin -= h.spin; m.angle -= m.hinge ? 0 : h.angle; }
         }
         shot.parts=null; shot.steeringPod=null;
-        shot.underside=pod ? ramp(time,cueStart.withdrawScrews-.45,cueStart.dropWheel)*
-            (1-ramp(time,cueStart.insertScrews,cueStart.tighten)) : 0;
-        shot.direction=shot.underside ? undersideView : null;
-        shot.opening=pod || cueStart.openArm===undefined ? 0 : ramp(time,cueStart.openArm-.2,cueStart.openArm+1.1)*(1-ramp(time,cueStart.closeArm+.1,cueStart.closeArm+1.3));
+        shot.phase=phase.key;
+        shot.hidden=full && (phase.key==='forward' || (time>=cueStart.mecanumMotors && time<cueEnd.sideways)) ? aboveBase : null;
+        shot.underside=0; shot.direction=null;
+        shot.opening=cueStart.openArm===undefined ? 0 : ramp(time,cueStart.openArm-.2,cueStart.openArm+1.1)*(1-ramp(time,cueStart.closeArm+.1,cueStart.closeArm+1.3));
         shot.openingView=openingView;
+        if (full && (phase.key==='mecanumMotors' || phase.key==='podTest')) {
+            // Look down between the four corners so the rear pair stays visible.
+            const base = phase.key==='mecanumMotors';
+            if (base) shot.parts=motors;
+            shot.box.copy(base ? baseBox : bounds).applyMatrix4(body);
+            shot.direction=shot.openingView=above;
+            shot.wheel=shot.overview=0;
+            shot.opening=1;
+            shot.detail=ramp(time,phase.start,phase.start+.85)*(1-ramp(time,phase.start+phase.duration-.85,phase.start+phase.duration));
+            return phase.key;
+        }
         if (powerStudy) {
             shot.detail=ramp(time,powerStart,powerStart+1.3)*(1-ramp(time,powerEnd-1.3,powerEnd));
             shot.box.copy(powerBox).applyMatrix4(body);
@@ -585,23 +636,18 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
         // withdrawn positions inside the close-up. Return to the full envelope
         // as all four corners separate in the exploded view.
         // (The Swechanum has no service beat: its card says nothing of it.)
-        const serviced = pod || cueStart.openArm!==undefined;
-        const firstDetail = pod ? cueStart.unscrew : cueStart.openArm;
-        const extraction = pod ? cueStart.unscrew : cueStart.slideOut;
-        shot.detail = !serviced ? 0 : ramp(time,firstDetail-1,firstDetail+1) *
-            (pod ? 1-ramp(time,cueStart.tighten+.7,duration) : 1-ramp(time,cueEnd.slideIn-.3,cueEnd.slideIn+1));
-        shot.wheel = pod ? 1 : serviced ? ramp(time,extraction-.8,extraction+.8) : 0;
-        shot.overview = pod ? 0 : ramp(time,cueStart.explode-.5,cueStart.explode+1.2) *
+        const serviced = cueStart.openArm!==undefined;
+        shot.detail = !serviced ? 0 : ramp(time,cueStart.openArm-1,cueStart.openArm+1)*(1-ramp(time,cueEnd.slideIn-.3,cueEnd.slideIn+1));
+        shot.wheel = serviced ? ramp(time,cueStart.slideOut-.8,cueStart.slideOut+.8) : 0;
+        shot.overview = ramp(time,cueStart.explode-.5,cueStart.explode+1.2) *
             (1-ramp(time,cueEnd.assemble-.4,cueEnd.assemble+.8));
         shaftPosition.copy(service.shaft).applyMatrix4(service.hinge?.matrix || service.steer.matrix);
-        movingCenter.copy(service.shaft).applyMatrix4(pod ? service.drop.matrix : service.wheel.matrix);
+        movingCenter.copy(service.shaft).applyMatrix4(service.wheel.matrix);
         hub.set(shaftPosition,shaftPosition).expandByPoint(movingCenter).expandByScalar(service.radius*1.25);
         shot.box.copy(hub);
-        if (!pod) {
-            shot.box.expandByPoint(service.hinge.origin).expandByPoint(service.shaft);
-            shot.box.min.lerp(hub.min,shot.wheel);
-            shot.box.max.lerp(hub.max,shot.wheel);
-        }
+        shot.box.expandByPoint(service.hinge.origin).expandByPoint(service.shaft);
+        shot.box.min.lerp(hub.min,shot.wheel);
+        shot.box.max.lerp(hub.max,shot.wheel);
         shot.box.applyMatrix4(body);
         return phase.key;
     }
@@ -616,6 +662,8 @@ export function createSimulation(model, batches, bounds, scene, {ride = false} =
     reset();
     // Ridden in the room (`ride`), it is seen as built: its real finishes, not the tour's colours.
     colorDrivetrain(batches,pod || ride);
-    // After the lead the tour keeps the pace it always had (it used to squeeze a whole run into 19.5 s).
-    return {body, shot, duration, lead:pod ? powerEnd : 0, pace:PACE, cueStart, cueEnd, sample, reset, manual, drive, modules, get explosion() { return explosion; }};
+    if (full) for (const batch of batches.values()) {
+        if (batch.pieces[0].part.name==='CNC plates') batch.plywood=plywood(batch.geometry);
+    }
+    return {body, shot, duration, lead:0, pace:PACE, beats:podTour?.beats, cueStart, cueEnd, sample, reset, manual, drive, modules, get explosion() { return explosion; }};
 }

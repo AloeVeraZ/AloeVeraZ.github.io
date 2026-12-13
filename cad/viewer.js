@@ -1,3 +1,4 @@
+import { portfolioData } from './portfolio-data.js';
 const revision = '2026-12-04';
 
 const byId = id => document.getElementById(id);
@@ -36,9 +37,7 @@ function prefetchRoom() {
 async function start() {
     // A phone's light room (`lite`) fetches as it goes: everything asked for at once peaked past what iOS allows a tab.
     if (!document.documentElement.hasAttribute('data-in-room') && !route.searchParams.has('lite')) prefetchRoom();
-    const response = await fetch('../portfolio-data.json');
-    if (!response.ok) throw new Error('Portfolio data unavailable');
-    const data = await response.json();
+    const data = await portfolioData();
     const words = data.cadViewer;
     document.querySelectorAll('[data-word]').forEach(node => {node.textContent = words[node.dataset.word];});
     byId('owner').textContent = data.profile.name;
@@ -127,7 +126,7 @@ async function start() {
     // where its camera starts (`cadPose`), and starts its simulation when told.
     const tell=said=>window.parent.postMessage({cad:said,pose:window.cadPose},location.origin);
     byId('desk-title').textContent=title; byId('desk-title').hidden=false;
-    addEventListener('message',event=>{ if (event.source===window.parent && event.data?.cad==='start') window.cadStart?.(); });
+    addEventListener('message',event=>{ if (event.source===window.parent && event.data?.cad==='start') window.cadStart?.(event.data.progress); });
     window.cadBack=()=>{ tell('close'); return true; };
     // Escape steps the room back as its X does (out to its first view), or just sets it down.
     addEventListener('keydown',event=>{ if (event.key==='Escape' && !event.defaultPrevented) { try { if (window.parent.cadBack?.()) return; } catch {} tell('close'); } });

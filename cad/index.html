@@ -4,13 +4,76 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#080808">
-    <title>CAD assembly viewer</title>
+    <title>Angelo Demetroulakos | Interactive 3D Engineering Portfolio</title>
+    <meta name="description" content="Explore Angelo’s workbench, inspect swerve drives and take competition robots for a drive in an interactive 3D workshop.">
+    <meta name="author" content="Angelo Demetroulakos">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://aloeveraz.github.io/cad/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Angelo Demetroulakos">
+    <meta property="og:url" content="https://aloeveraz.github.io/cad/">
+    <meta property="og:title" content="Angelo Demetroulakos | Interactive 3D Engineering Portfolio">
+    <meta property="og:description" content="Explore Angelo’s workbench, inspect swerve drives and take competition robots for a drive in an interactive 3D workshop.">
+    <meta property="og:image" content="https://aloeveraz.github.io/cad/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Robots under a wooden workbench with swerve modules, electronics and a laptop on a green cutting mat.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Angelo Demetroulakos | Interactive 3D Engineering Portfolio">
+    <meta name="twitter:description" content="Explore Angelo’s workbench, inspect swerve drives and take competition robots for a drive in an interactive 3D workshop.">
+    <meta name="twitter:image" content="https://aloeveraz.github.io/cad/og-image.jpg">
+    <meta name="twitter:image:alt" content="Robots under a wooden workbench with swerve modules, electronics and a laptop on a green cutting mat.">
     <link rel="icon" href="../favicon.svg">
     <link rel="stylesheet" href="../fonts.css">
     <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="../icons.css">
     <link rel="stylesheet" href="../page.css">
-    <link rel="stylesheet" href="viewer.css">
-    <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+    <link rel="stylesheet" href="viewer.css?v=20261212-desk19">
+    <link rel="stylesheet" href="../repo-link.css?v=20261212-desk19">
+    <!-- Keep the desk, device firmware and pod viewers on the same release.
+         The map covers static and lazy imports, including those in nested viewers. -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "./vendor/three.module.min.js",
+            "./a301.js": "./a301.js?v=20261212-desk19",
+            "./camera-ui.js": "./camera-ui.js?v=20261212-desk19",
+            "./debrief.js": "./debrief.js?v=20261212-desk19",
+            "./desk-lamp.js": "./desk-lamp.js?v=20261212-desk19",
+            "./desk-toys.js": "./desk-toys.js?v=20261212-desk19",
+            "./diffy-gears.js": "./diffy-gears.js?v=20261212-desk19",
+            "./diffy-hardware.js": "./diffy-hardware.js?v=20261212-desk19",
+            "./diffy-motors.js": "./diffy-motors.js?v=20261212-desk19",
+            "./diffy-wheels.js": "./diffy-wheels.js?v=20261212-desk19",
+            "./desk-laptop.js": "./desk-laptop.js?v=20261212-desk19",
+            "./diffy-swerve.js": "./diffy-swerve.js?v=20261212-desk19",
+            "./drive-sticks.js": "./drive-sticks.js?v=20261212-desk19",
+            "./driver-station.js": "./driver-station.js?v=20261212-desk19",
+            "./drivetrain.js": "./drivetrain.js?v=20261212-desk19",
+            "./fasteners.js": "./fasteners.js?v=20261212-desk19",
+            "./finish.js": "./finish.js?v=20261212-desk19",
+            "./first-station.js": "./first-station.js?v=20261212-desk19",
+            "./floor-robots.js": "./floor-robots.js?v=20261212-desk19",
+            "./garage.js": "./garage.js?v=20261212-desk19",
+            "./glowlings-face.js": "./glowlings-face.js?v=20261212-desk19",
+            "./holonomic.js": "./holonomic.js?v=20261212-desk19",
+            "./inspection.js": "./inspection.js?v=20261212-desk19",
+            "./kiwi-bearings.js": "./kiwi-bearings.js?v=20261212-desk19",
+            "./module-sandbox.js": "./module-sandbox.js?v=20261212-desk19",
+            "./pi-dashboards.js": "./pi-dashboards.js?v=20261212-desk19",
+            "./portfolio-data.js": "./portfolio-data.js?v=20261212-desk19",
+            "./showcase.js": "./showcase.js?v=20261212-desk19",
+            "./spur-preview.js": "./spur-preview.js?v=20261212-desk19",
+            "./star-assembly.js": "./star-assembly.js?v=20261212-desk19",
+            "./timing-belts.js": "./timing-belts.js?v=20261212-desk19",
+            "./trainui-case.js": "./trainui-case.js?v=20261212-desk19",
+            "./trainui-mini-screen.js": "./trainui-mini-screen.js?v=20261212-desk19",
+            "./trainui-room.js": "./trainui-room.js?v=20261212-desk19",
+            "./transmissions.js": "./transmissions.js?v=20261212-desk19"
+        }
+    }
+    </script>
     <script>
     // Inside the portfolio's CAD layer the page drops its own header and takes the page's look:
     // the purple eye, the space sky, or plain when effects are off.
@@ -70,6 +133,6 @@
             </footer>
         </aside>
     </main>
-    <script type="module" src="viewer.js"></script>
+    <script type="module" src="viewer.js?v=20261212-desk19"></script>
 </body>
 </html>

@@ -1,25 +1,41 @@
 // A 14-inch MacBook Pro in space black on the desk, as in the LinkedIn banner (output/linkedin-cad/build_banner.py),
 // playing a slideshow: the awards, certificates and research first, then the classes, each slide from
 // portfolio-data.json (its picture, title, dates and card summary), after its collection's own title slide.
+import { portfolioData } from './portfolio-data.js';
 import * as T from 'three';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 
-const W = .3126, DP = .2212, BASE = .0155, FEET = .0015;   // footprint and base thickness, in metres
-const LH = .215, LT = .006, DW = .3016, DH = .196;          // lid, and the display's area in it
+const W = .3126, DP = .2212, BASE = .0105, FEET = .0015;   // footprint and base thickness, in metres
+const LH = .215, LT = .004, DW = .3016, DH = .196;          // lid, and the display's area in it
 const SLIDE_MS = 7000, FADE_MS = 700;
 const PX = [1280, Math.round(1280 * DH / DW)];
 const SHOWN = ['awards-research', 'classes'];               // the collections, in this order
 
 // A rounded slab lying flat, from y 0 up to h.
-const slab = (w, d, h, r) => {
+const rounded = (w, d, r) => {
     const shape = new T.Shape();
     shape.moveTo(-w / 2 + r, -d / 2);
     for (const [x, y, a] of [[w / 2 - r, -d / 2 + r, -Math.PI / 2], [w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, Math.PI / 2], [-w / 2 + r, -d / 2 + r, Math.PI]])
         shape.absarc(x, y, r, a, a + Math.PI / 2);
-    const bevel = Math.min(.0015, h / 4);
+    return shape;
+};
+const slab = (w, d, h, r) => {
+    const bevel = Math.min(.0013, h / 4);
+    const shape = rounded(w - 2 * bevel, d - 2 * bevel, r - bevel);
     return new T.ExtrudeGeometry(shape, {depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8})
         .translate(0, 0, bevel).rotateX(-Math.PI / 2);
 };
+
+// Rounded glass and key tops. ShapeGeometry's UVs are in metres, so normalize
+// them before moving the panel. The same display still receives all touch hits.
+const panel = (w, h, radius, segments = 4) => {
+    const g = new T.ShapeGeometry(rounded(w, h, radius), segments);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) / w, .5 + uv.getY(i) / h);
+    return g;
+};
+const flat = (w, d, r, x, y, z) => panel(w, d, r).rotateX(-Math.PI / 2).translate(x, y, z);
+const batch = parts => mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
 
 // Words wrapped to a width, at most `lines` of them, the last cut with an ellipsis.
 function wrap(g, text, width, lines) {
@@ -75,15 +91,16 @@ function drawSlide(g, slide, n, total) {
 export function deskLaptop(scene, at, yaw = 0, {slides: show = true} = {}) {
     const laptop = new T.Group();
     laptop.position.copy(at); laptop.rotation.y = yaw;
-    const alu = new T.MeshStandardMaterial({color: 0x2b2c30, metalness: .85, roughness: .38});
+    const alu = new T.MeshStandardMaterial({color: 0x494a50, metalness: .57, roughness: .53});
     const well = new T.MeshStandardMaterial({color: 0x050506, roughness: .7});
-    const pad = new T.MeshStandardMaterial({color: 0x303135, metalness: .5, roughness: .25});
+    const pad = new T.MeshStandardMaterial({color: 0x3e4046, metalness: .32, roughness: .62});
     const glass = new T.MeshStandardMaterial({color: 0x030304, roughness: .15, metalness: .2});
     const add = (geometry, material, parent = laptop) => { const m = new T.Mesh(geometry, material); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
 
     // The base on its feet, the keyboard in its well, the trackpad.
     add(slab(W, DP, BASE, .012).translate(0, FEET, 0), alu);
-    for (const fx of [-1, 1]) for (const fz of [-1, 1]) add(new T.CylinderGeometry(.006, .006, FEET, 16).translate(fx * (W / 2 - .03), FEET / 2, fz * (DP / 2 - .025)), well);
+    const dark = [];
+    for (const fx of [-1, 1]) for (const fz of [-1, 1]) dark.push(new T.CylinderGeometry(.007, .006, FEET, 16).translate(fx * (W / 2 - .03), FEET / 2, fz * (DP / 2 - .025)));
     // The keyboard as on the MacBook Pro: a full-height function row (Escape, F1-F12 and Touch ID), the
     // US layout below it and the arrows as an inverted T, every key 18.6 mm apart, black keys with
     // their legends in white, a speaker grille either side and the trackpad in front.
@@ -109,7 +126,16 @@ export function deskLaptop(scene, at, yaw = 0, {slides: show = true} = {}) {
         }
     });
     const kbW = 14.5 * U, kbD = 6 * U;
-    add(new T.BoxGeometry(kbW + .003, .0002, kbD + .003).translate(0, top, back + kbD / 2), well);
+    dark.push(flat(kbW + .003, kbD + .003, .004, 0, top + .0001, back + kbD / 2),
+        new T.CylinderGeometry(.003, .003, .268, 12).rotateZ(Math.PI / 2).translate(0, top, -DP / 2 + .004),
+        flat(.137, .083, .005, 0, top + .0001, .173 - DP / 2),
+        panel(.077, .0036, .0017).translate(0, top - .0028, DP / 2 + .00005));
+    // Connector recesses on both sides of the unibody. The keyboard well, hinge,
+    // rubber feet, ports and trackpad seam share a single draw call.
+    for (const [side, z, width, height] of [[-1,-.085,.013,.003],[-1,-.066,.009,.003],[-1,-.051,.009,.003],
+        [-1,-.025,.004,.004],[1,-.082,.015,.0045],[1,-.06,.009,.003],[1,-.028,.026,.002]])
+        dark.push(panel(width, height, height * .48).rotateY(side * Math.PI / 2).translate(side * (W / 2 + .00004), top - .005, z));
+    add(batch(dark), well);
     // The legends drawn on one picture of the whole keyboard, laid on the keys from above.
     const PXK = 2400, legends = Object.assign(document.createElement('canvas'), {width: PXK, height: Math.round(PXK * kbD / kbW)});
     const lg = legends.getContext('2d'), px = PXK / kbW;
@@ -120,11 +146,16 @@ export function deskLaptop(scene, at, yaw = 0, {slides: show = true} = {}) {
         const [cx, cz, w, d] = spotOf(k), l = k.legend.trim();
         if (!l) continue;
         if (l === 'touch') {   // Touch ID: a plain key in a thin ring
-            lg.strokeStyle = '#5a5a60'; lg.lineWidth = 3; lg.strokeRect(cx - w / 2 + 6, cz - d / 2 + 6, w - 12, d - 12); continue;
+            lg.strokeStyle = '#66676b'; lg.lineWidth = 3; lg.beginPath(); lg.arc(cx, cz, d * .36, 0, Math.PI * 2); lg.stroke(); continue;
         }
         if (l.length === 1 || /^F\d+$/.test(l) || '◀▶▲▼'.includes(l)) {
             lg.textAlign = 'center'; lg.font = `${l.length === 1 && !'◀▶▲▼'.includes(l) ? 52 : 30}px ${FONT}`;
-            lg.fillText(l, cx, cz + (l.startsWith('F') ? d * .22 : 0));
+            const fn = /^F\d+$/.test(l);
+            lg.fillText(l, cx, cz + (fn ? d * .26 : 0));
+            if (fn) {
+                lg.font = '39px system-ui';
+                lg.fillText(['☼','☀','▥','⌕','♩','☾','◀◀','▶Ⅱ','▶▶','◁','◁)','◁))'][Number(l.slice(1)) - 1], cx, cz - d * .13);
+            }
         } else if (l.length === 2) {   // a symbol over its digit or punctuation
             lg.textAlign = 'center'; lg.font = `36px ${FONT}`;
             lg.fillText(l[0], cx, cz - d * .2); lg.fillText(l[1], cx, cz + d * .2);
@@ -132,12 +163,15 @@ export function deskLaptop(scene, at, yaw = 0, {slides: show = true} = {}) {
             lg.font = `26px ${FONT}`;
             const right = ['delete', 'return', 'shift', 'command', 'option'].includes(l) && k.x > 0;
             lg.textAlign = right ? 'right' : 'left';
-            lg.fillText(l, right ? cx + w / 2 - 16 : cx - w / 2 + 16, cz + d * .28);
+            const x = right ? cx + w / 2 - 14 : cx - w / 2 + 14;
+            lg.fillText(l, x, cz + d * .28, w - 22);
+            const symbol = {command: '⌘', option: '⌥', control: '⌃', fn: '◎'}[l];
+            if (symbol) { lg.font = '42px system-ui'; lg.fillText(symbol, x, cz - d * .17); }
         }
     }
     const legendMap = new T.CanvasTexture(legends); legendMap.colorSpace = T.SRGBColorSpace; legendMap.anisotropy = 8;
-    const parts = keys.map(k => new T.BoxGeometry(k.w, .0008, k.d).translate(k.x, top + .0004, k.z));
-    const capGeometry = mergeGeometries(parts.map(g => g.toNonIndexed()));
+    // Low-profile rounded caps, with the lip painted in the shared legend texture.
+    const capGeometry = batch(keys.map(k => panel(k.w, k.d, .002, 1).rotateX(-Math.PI / 2).translate(k.x, top + .00085, k.z)));
     const pos = capGeometry.attributes.position, uv = new Float32Array(pos.count * 2);
     for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) - left) / kbW; uv[i * 2 + 1] = 1 - (pos.getZ(i) - back) / kbD; }
     capGeometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
@@ -145,41 +179,49 @@ export function deskLaptop(scene, at, yaw = 0, {slides: show = true} = {}) {
     caps.castShadow = false;
     // The speaker grilles: rows of fine holes either side of the keyboard.
     const holes = Object.assign(document.createElement('canvas'), {width: 64, height: 512}), hg = holes.getContext('2d');
-    hg.fillStyle = '#2b2c30'; hg.fillRect(0, 0, 64, 512); hg.fillStyle = '#050506';
+    hg.fillStyle = '#494a50'; hg.fillRect(0, 0, 64, 512); hg.fillStyle = '#050506';
     for (let y = 4; y < 512; y += 8) for (let x = 4 + (y / 8 % 2) * 4; x < 64; x += 8) { hg.beginPath(); hg.arc(x, y, 1.6, 0, Math.PI * 2); hg.fill(); }
-    const grille = new T.MeshStandardMaterial({map: new T.CanvasTexture(holes), metalness: .8, roughness: .4});
+    const grille = new T.MeshStandardMaterial({map: new T.CanvasTexture(holes), metalness: .57, roughness: .53});
     grille.map.colorSpace = T.SRGBColorSpace; grille.map.anisotropy = 8;
-    for (const side of [-1, 1]) add(new T.PlaneGeometry(.014, kbD).rotateX(-Math.PI / 2).translate(side * (kbW / 2 + .0105), top + .0001, back + kbD / 2), grille).castShadow = false;
-    add(new T.BoxGeometry(.135, .0002, .082).translate(0, top + .0001, back + kbD + .0085 + .041), pad);
+    add(batch([-1, 1].map(side => flat(.014, kbD, .001, side * (kbW / 2 + .0105), top + .0001, back + kbD / 2))), grille).castShadow = false;
+    add(flat(.1355, .0815, .0044, 0, top + .0002, .173 - DP / 2), pad).castShadow = false;
 
     // The lid, hinged at the back edge and leaning back 15° past upright, the display on its face.
     const hinge = new T.Group();
     hinge.position.set(0, top, -DP / 2 + .004); hinge.rotation.x = -T.MathUtils.degToRad(15);
     laptop.add(hinge);
     add(slab(W, LH, LT, .011).rotateX(Math.PI / 2).translate(0, LH / 2 + .001, -LT), alu, hinge);   // stood up behind its face at z 0
-    add(new T.PlaneGeometry(W - .004, LH - .004).translate(0, LH / 2 + .001, .0002), glass, hinge).castShadow = false;
+    add(panel(W - .0024, LH - .0024, .010).translate(0, LH / 2 + .001, .0002), glass, hinge).castShadow = false;
     const canvas = Object.assign(document.createElement('canvas'), {width: PX[0], height: PX[1]}), g = canvas.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, ...PX);
     const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-    const screen = new T.Mesh(new T.PlaneGeometry(DW, DH).translate(0, LH + .001 - .006 - DH / 2, .0004), new T.MeshBasicMaterial({map, toneMapped: false}));
+    const screen = new T.Mesh(panel(DW, DH, .006).translate(0, LH + .001 - .006 - DH / 2, .0004), new T.MeshBasicMaterial({map, toneMapped: false}));
     screen.frustumCulled = false;
     hinge.add(screen);
-    // The Dynamic Island: a black pill cut into the top middle of the OLED, where the camera sits.
+    // A flush camera cutout in the touch glass, with the lens just behind it.
     const pill = new T.Shape(), pw = .03, ph = .0074, pr = ph / 2;
     pill.absarc(-pw / 2 + pr, 0, pr, Math.PI / 2, Math.PI * 3 / 2); pill.absarc(pw / 2 - pr, 0, pr, -Math.PI / 2, Math.PI / 2);
     const island = new T.Mesh(new T.ShapeGeometry(pill, 12).translate(0, LH + .001 - .006 - .0062, .0006), new T.MeshBasicMaterial({color: 0x000000}));
     hinge.add(island);
     // Its camera, a dark lens toward its right end.
-    hinge.add(new T.Mesh(new T.CircleGeometry(.0013, 20).translate(pw / 2 - pr - .0004, LH + .001 - .006 - .0062, .0007), new T.MeshBasicMaterial({color: 0x0b1020})));
+    hinge.add(new T.Mesh(new T.CircleGeometry(.0013, 20).translate(pw / 2 - pr - .0004, LH + .001 - .006 - .0062, .0007), new T.MeshBasicMaterial({color: 0x24304b})));
     // A little of the screen's light on the keys in front of it.
-    if (show) { const spill = new T.PointLight(0xdcd8ff, .12, .5, 2); spill.position.set(0, .08, .06); hinge.add(spill); }
+    if (show) { const spill = new T.PointLight(0xdcd8ff, .055, .5, 2); spill.position.set(0, .08, .06); hinge.add(spill); }
     scene.add(laptop);
-    if (!show) { laptop.userData.display = {canvas, map, mesh: screen}; return laptop; }
+    if (!show) {
+        // Screen spill on the driver station without another garage light.
+        alu.emissive.setHex(0x34343b);
+        pad.emissive.setHex(0x28282e);
+        caps.material.emissiveMap = legendMap;
+        caps.material.emissive.setHex(0x989ba7);
+        laptop.userData.display = {canvas, map, mesh: screen};
+        return laptop;
+    }
 
     // The slides once the data is in; a picture is drawn into its slide when it loads.
     const slides = [], cache = [];
     let current = 0, previous = 0, since = 0, held = false, drawn = -1;
-    fetch('../portfolio-data.json').then(r => r.json()).then(data => {
+    portfolioData().then(data => {
         since = performance.now();   // from the first slide, the awards' title
         for (const id of SHOWN) {
             const c = data.collections.find(x => x.id === id);

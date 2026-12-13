@@ -28,9 +28,10 @@ function storageFormat(used, total) { // storage_format.h
 function rrect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 
 // view, if given, draws what the lens sees (the viewer renders a real scene through it).
-export function createCameraUI(canvas, { view, card = { photos: [], next: 0 } } = {}) {
-  canvas.width = W; canvas.height = H;
+export function createCameraUI(canvas, { view, card = { photos: [], next: 0 }, scale = 1 } = {}) {
+  canvas.width = W*scale; canvas.height = H*scale;
   const g = canvas.getContext('2d');
+  g.scale(scale,scale);
   const live = document.createElement('canvas'); live.width = W; live.height = H;
   const lg = live.getContext('2d');
 
@@ -174,8 +175,8 @@ export function createCameraUI(canvas, { view, card = { photos: [], next: 0 } } 
     statusBar(now);
     footer('Aloez mini mini  /  OK Select');
   }
-  function drawCamera() {
-    if (!saving) scene(lg, now / 1000);                            // preview frozen while the shot is written
+  function drawCamera(frozen = false) {
+    if (!frozen && !saving) scene(lg, now / 1000);                            // preview frozen while the shot is written
     g.drawImage(live, 0, 0);
     g.fillStyle = TEXT;
     const x0 = 18, x1 = W - 19, y0 = 31, y1 = H - 29;
@@ -212,7 +213,73 @@ export function createCameraUI(canvas, { view, card = { photos: [], next: 0 } } 
       : grid ? `${index + 1}/${count}   ${UP} Open   OK View` : `${index + 1}/${count}   ${DOWN} Grid   ${UP} Home`);
   }
 
+  // The private demo card uses the same buttons, menus and drawing code as
+  // the live camera. Rebuild from Home when scrubbing back across an input.
+  // The first five gestures demonstrate the switch and enter the viewfinder.
+  const tour = [...inputs, 'press', 'up', 'right', 'press', 'down', 'right', 'press', 'up'];
+  let example = null;
+  function guide(p, v1, estimate) {
+    if (!example) {
+      for (const t of [12,28,47]) { scene(lg,t); save(live); }
+      example = {step:0};
+    }
+    const step = v1 ? -1 : p < .65 ? Math.max(0,(p-.53)/.12*5) : Math.min(tour.length,5+(p-.65)/.13*8);
+    example.dirty ||= example.step !== step || example.estimate !== estimate;
+    example.estimate = estimate;
+    example.step = step;
+    const i=Math.floor(step), u=step-i;
+    const amount=Math.min(1,Math.sin(Math.PI*u)*1.65);
+    return {input:tour[i], amount};
+  }
+  function drawExample() {
+    const {step,estimate} = example;
+    if (step<0) {
+      // V1 had no LCD. Only the shutter and status light are active.
+      g.fillStyle=BG; g.fillRect(0,0,W,H);
+      return;
+    }
+    const done=Math.min(tour.length,Math.floor(step+.58));
+    if (done!==example.done) {
+      example.done=done;
+      home(); pressedUntil=saving=flashUntil=0;
+      // A fixed snapshot at the shutter position makes capture reversible.
+      if (photos[0]===example.photo) photos.shift();
+      for (let i=0; i<done; i++) {
+        press(tour[i]);
+        if (pressedUntil) { pressedUntil=0; focus ? openPicture() : openCamera(); }
+        if (saving) {
+          if (!example.photo) {
+            scene(lg,63); save(live); example.photo=photos.shift();
+          }
+          photos.unshift(example.photo);
+          saving=0;
+        }
+      }
+    }
+    t0=now-1100;
+    if (screen==='camera') {
+      feedback=done===6 ? 'Saved to SD' : HOME_HINT;
+      flashUntil=step>5.42 && step<5.68 ? now+1 : 0;
+      // The shot freezes and becomes the newest gallery image.
+      scene(lg,63+Math.min(0,step-5.42)*8);
+      drawCamera(true);
+    } else if (screen==='picture') {
+      loadedPage=0; thumbs=photos.length;
+      drawPicture();
+    } else drawMain();
+    if (estimate) {
+      g.fillStyle='#362915'; g.fillRect(184,1,55,21);
+      g.strokeStyle=ACCENT; g.lineWidth=1;
+      g.strokeRect(184.5,1.5,54,20);
+      label(`~${BATTERY}%`,236,4,ACCENT,'right');
+    }
+  }
   function update(nowMs) {
+    if (example) {
+      if (!example.dirty) return false;
+      now=nowMs; drawExample(); example.dirty=false;
+      return;
+    }
     now = nowMs; if (t0 === null) t0 = now;
     if (pressedUntil && now >= pressedUntil) { pressedUntil = 0; focus ? openPicture() : openCamera(); }
     if (saving && now >= saving) finishSave();
@@ -222,5 +289,7 @@ export function createCameraUI(canvas, { view, card = { photos: [], next: 0 } } 
 
   // The WS2812 status LED: solid purple while a shot is written (camera_ui.cpp), off otherwise.
   const ledOn = () => saving > 0;
-  return { update, press, inputs, addPhoto, ledOn };
+  return { canvas, update, press, inputs, addPhoto, ledOn, guide,
+    get page() { return screen==='picture' && grid ? 'grid' : screen; }
+  };
 }

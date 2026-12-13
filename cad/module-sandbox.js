@@ -271,7 +271,7 @@ export function bench(trip) {
     const make = (tag, className, text) => Object.assign(document.createElement(tag), {className, ...(text !== undefined && {textContent: text})});
     const panel = make('div', 'bench');
     const head = make('div', 'bench-head');
-    head.append(make('h3', 'project-title', window.cadName?.(trip.about) || ''), make('p', 'bench-brief', say('benchBrief')));
+    head.append(make('h3', 'project-title', window.cadName?.(trip.about) || ''));
     const dial = make('div', 'heading-dial'), readout = make('div', 'heading-readout'), headingValue = make('strong', '', '0°');
     readout.append(headingValue, make('small', '', say('benchHeading'))); dial.append(readout);
     const value = key => { const box = make('div', 'imu-value'), shown = make('strong', '', '—'); box.append(make('small', '', say(key)), shown); return [box, shown]; };
@@ -292,7 +292,14 @@ export function bench(trip) {
         for (const m of motors) { m.power = 0; if (m.input) m.input.value = 0; }
         for (const s of servos) { s.target = 90; if (s.input) s.input.value = 90; }
     });
-    panel.append(head, imuPart, motorPart.part, servoPart.part, stopAll);
+    // Under everything, Stop all outputs and, bigger beside it, a button to the other MotionModule (`trip.other`).
+    const foot = make('div', 'bench-foot');
+    foot.append(stopAll);
+    if (trip.other) {
+        const swap = make('button', 'link-btn bench-swap', trip.other.label);
+        swap.type = 'button'; swap.addEventListener('click', trip.other.go); foot.append(swap);
+    }
+    panel.append(head, imuPart, motorPart.part, servoPart.part, foot);
     // Escape from a slider or button sets the module down, as from the view.
     panel.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); window.cadBack?.(); } });
     const slider = (min, max, step, at, label, set) => {
@@ -358,8 +365,6 @@ export function bench(trip) {
     let shownAt = 0;
     return {
         panel,
-        // Anything plugged in: the room holds it nearly still so its leads keep up (`showHeld`).
-        plugged: () => motors.length + servos.length > 0,
         tick(now, dt) {
             for (const part of [...motors, ...servos]) {
                 const m = part.object?.userData.move;

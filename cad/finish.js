@@ -208,30 +208,39 @@ function kiwiV1Part(all, material) {
     if (names[at + 1] === 'new moduel v1') return 'clear';
     return names[at + 1] === 'base' && KIWI_V1.test(names[at + 2] ?? '') ? 'box' : null;
 }
-// Each Kiwi pod as built, the same in V1, V2 and the pod alone (Aloe): every printed part (fork, core, wheel
-// hub, spacers, the motor's end cap, the 48 mm pod rotation pulley) in black glass-filled nylon; the Axon
-// bevels steel; the tyre smoky grey; the drive motor a grey can; socket heads and the steel pinion black
-// oxide, the torx button heads aluminium. Everything else keeps its finish from `finishOf`.
+// Both Kiwis and the loose coaxial pod use these same printed parts. The V1
+// export has no "3D printed parts" folder, so match each body by its own name.
 const KIWI_POD = /(^| )(v4 pod|v4 wheel|taap coaxial swerve)/;
 function kiwiPod(names) {
     if (!KIWI_POD.test(names.join(' '))) return null;
     // (Its own name, not the loader's "mesh 12 instance 0" under it.)
     const own = names.find(n => !/^mesh \d+/.test(n)) ?? '';
     if (/^tread/.test(own)) return 'tyre';
-    if (/^(wheel holder|core|wheel( \(\d+\))?$|ls 3dp spacer|ls low profile encoder cap|pod rotation pulley)/.test(own)) return 'print';
+    // The revised wheel hub and the motor cap are drawn with their axis along local Y.
+    if (own === 'wheel') return 'printY';
+    if (/^ls low profile encoder cap/.test(own)) return 'encoderCap';
+    if (/^(wheel holder|core|wheel \(\d+\)$|ls 3dp spacer|pod rotation pulley)/.test(own)) return 'print';
     if (/^axon-robotics \d+t bevel/.test(own)) return 'steel';
     if (/^5000-0002-0001 body/.test(own)) return 'can';
     if (/socket head|hex socket/.test(own)) return 'blackOxide';
     if (/button head|cup head/.test(own)) return 'aluminium';
     return null;
 }
-// The pod's finishes, one material each however many parts wear it (`layer`: the prints' layer height, in
-// the part's own units). Its print charcoal Nylon GF: matte, sandy with glass fibre all over, its layers
-// faint (`pei`'s `sand`, its grains sized to the part's units), lighter and duller than black oxide.
-const POD_PRINT = new T.Color(0x1f2023);
+// Slate blue pod, black motor cap and a charcoal TPU tread. The walls
+// show the deposited layers. Across the flat faces the nozzle travels on a
+// diagonal at a 0.45 mm pitch. Fade the lines before they alias in motion.
+function podFilament(side, layer, axis, color = 0x438cab, tread = false) {
+    const material = instancedPei(pei({color, side},
+        new T.Vector3().setComponent(axis, 1),
+        {roughness: tread ? .81 : .68, layer, depth: tread ? .26 : .46, satin: true, raster: true, unit: layer / .0003}));
+    material.userData.kiwiFilament = true;
+    return material;
+}
 const POD_FINISHES = {
-    print: (side, layer) => instancedPei(pei({color: POD_PRINT, side}, new T.Vector3(0, 0, 1), {roughness: .78, layer, depth: .25, sand: true, unit: layer / .0003})),
-    tyre: () => new T.MeshStandardMaterial({color: 0x5b5f64, roughness: .32, metalness: 0}),
+    print: (side, layer) => podFilament(side, layer, 2),
+    printY: (side, layer) => podFilament(side, layer, 1),
+    encoderCap: (side, layer) => podFilament(side, layer, 1, 0x191919),
+    tyre: (side, layer) => podFilament(side, layer, 2, 0x45535e, true),
     can: () => new T.MeshStandardMaterial({color: 0xb7bcc2, roughness: .42, metalness: .9}),
     steel: () => new T.MeshStandardMaterial(FINISHES.steel()),
     aluminium: () => new T.MeshStandardMaterial(FINISHES.aluminium()),
@@ -296,13 +305,18 @@ function finishOf(names, material) {
 // A part printed in `color`, laid on the bed with `front` (its own frame) up, its layers 0.4 mm
 // at its node's `scale`, for parts dressed after loading (the diff pod's gears, transmissions.js).
 export function printedIn(color, front, scale = 1) {
-    const material = instancedPei(pei({color, side: T.FrontSide}, front, {roughness: .62, layer: +(.0004 / scale).toPrecision(4), depth: .4}));
+    const material = instancedPei(pei({color, side: T.FrontSide}, front, {
+        roughness: .67, layer: +(.00035 / scale).toPrecision(4), depth: .48,
+        satin: true, raster: true, unit: 1 / scale
+    }));
     material.userData = {finish: 'printed'};
     return material;
 }
-// The Kiwi pods' black nylon (`POD_FINISHES.print`) for a part dressed after loading: the Swechanum's battery dock (m18-battery.js).
+// The Swechanum battery dock (m18-battery.js) stays in black glass-filled nylon.
 export function nylonIn(scale = 1) {
-    const material = POD_FINISHES.print(T.FrontSide, +(.0003 / scale).toPrecision(4));
+    const layer = +(.0003 / scale).toPrecision(4);
+    const material = instancedPei(pei({color: 0x1f2023, side: T.FrontSide}, new T.Vector3(0, 0, 1),
+        {roughness: .78, layer, depth: .25, sand: true, unit: layer / .0003}));
     material.userData = {finish: 'printed'};
     return material;
 }
@@ -356,8 +370,15 @@ export function realistic(root, { envMap = null, software = false } = {}) {
     root.updateMatrixWorld(true);
     // OmniBot's rollers: most stand loose under the robot, the rest are shells inside each wheel's
     // mesh, split off here into meshes of their own.
-    const wheels = [];
-    root.traverse(n => { if (/^Omni[_ ]wheel[_ ]better/.test(n.name)) wheels.push(n); });
+    const wheels = [], oldHubs = [];
+    root.traverse(n => {
+        if (/^Omni[_ ]wheel[_ ]better/.test(n.name)) wheels.push(n);
+        // In V1 the old solid sits inside the revised wheel. Keep the
+        // detailed hub and its hardware, plus the original separate tread.
+        if (n.userData.name === 'Wheel (2)' && n.parent?.userData.name === 'v4 Wheel <1> (2)' &&
+            n.parent.parent?.children.some(c => c.userData.name === 'wheel v2')) oldHubs.push(n);
+    });
+    for (const hub of oldHubs) hub.removeFromParent();
     for (const wheel of wheels) {
         const meshes = []; wheel.traverse(n => { if (n.isMesh && /^COMPOUND/.test(n.parent?.name ?? '')) meshes.push(n); });
         for (const mesh of meshes) {
@@ -413,8 +434,8 @@ export function realistic(root, { envMap = null, software = false } = {}) {
                             : {roughness: .6, layer, depth: .5}));
                 if (along && !software) metalFace(material, 'brushed', scale, along);
                 if (envMap) material.envMap = envMap;
-                material.userData = {...source.userData, finish: kiwi === 'pan' ? 'aluminium' : KIWI_SHEET[kiwi] ? 'sheet' : kiwi === 'acrylic' || kiwi === 'clear' ? 'acrylic'
-                    : {print: 'printed', tyre: 'tpu'}[kiwi] ?? (POD_FINISHES[kiwi] ? kiwi : 'printed')};
+                material.userData = {...source.userData, ...material.userData, finish: kiwi === 'pan' ? 'aluminium' : KIWI_SHEET[kiwi] ? 'sheet' : kiwi === 'acrylic' || kiwi === 'clear' ? 'acrylic'
+                    : {print: 'printed', printY: 'printed', encoderCap: 'printed', tyre: 'tpu'}[kiwi] ?? (POD_FINISHES[kiwi] ? kiwi : 'printed')};
                 made.set(key, material);
             }
             node.material = made.get(key);

@@ -81,7 +81,7 @@ function refine(geometry, kind) {
 // A screw standing up its Y axis, the underside of its head at 0: its head `tall` high and `head` out,
 // its shank `shank` long and `tip` out, threaded at the M-series pitch (0.175 of its size), chamfered
 // at the end; its hex socket cut down into the head.
-function screw(kind, head, tip, tall, shank) {
+export function screw(kind, head, tip, tall, shank) {
     const pitch = tip * 2 * .175, root = tip - .6 * pitch, edge = head * .08, p = [];
     p.push([0, -shank], [root, -shank], [tip, -shank + pitch * .6]);
     for (let y = -shank + pitch; y < -pitch * .6; y += pitch) p.push([root, y], [tip, y + pitch / 2]);

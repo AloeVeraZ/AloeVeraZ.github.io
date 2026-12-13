@@ -1,0 +1,40 @@
+/* Put the mark first so its label opens into the reading column. */
+.project-action-links .link-btn.repo-link {
+    position: relative;
+    order: -1;
+    justify-content: center;
+    align-self: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    overflow: visible;
+}
+.project-action-links .link-btn.repo-link .fa-github { font-size: 1.65rem; }
+.project-action-links .link-btn.repo-link:is(:hover, :focus-visible) {
+    z-index: 3;
+    color: #cdbcff;
+}
+.repo-link:is(:hover, :focus-visible)::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: 100%;
+    bottom: 0;
+    width: max-content;
+    max-width: min(13rem, 64vw);
+    padding: .55rem .75rem;
+    background: #201e26;
+    border: 1px solid #585164;
+    border-radius: .45rem;
+    color: #f7f4ed;
+    box-shadow: 0 4px 16px #0005;
+    font: 550 .92rem/1.35 var(--font-text, sans-serif);
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    white-space: normal;
+    pointer-events: none;
+}

@@ -3,7 +3,7 @@ import * as T from 'three';
 import {fitOdometry} from './odometry.js';
 import {floorGrid} from './floor-grid.js';
 import {diffyPodTour} from './diffy-swerve.js';
-import {joint,rotate,colorDrivetrain,fitKiwiTransmission,fitDifferentialPod,fitOmniRollers,prepareRollerMotion,sampleRollers,glide} from './transmissions.js';
+import {joint,rotate,podStudy,colorDrivetrain,fitKiwiTransmission,fitDifferentialPod,fitOmniRollers,prepareRollerMotion,sampleRollers,glide} from './transmissions.js';
 
 const up = new T.Vector3(0,1,0);
 const center = part => part.box.getCenter(new T.Vector3());
@@ -63,6 +63,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
                 piece.joint=station.axle; piece.spinModule=station;
             } else if (names.some(s=>/^v4 Pod/i.test(s))) {
                 piece.joint=station.steer; piece.steerModule=station;
+                const race=piece.node?.userData.bearingRace;
+                if (race && race!=='inner') piece.joint=station.mount;
                 const wheel = names.some(s=>/^v4 Wheel/i.test(s)) ||
                     /^(?:Tread|AXON-ROBOTICS_52T_BEVEL|2106 Series Stainless Steel REX Shaft|1611-0514-0008)/i.test(piece.part.name);
                 if (wheel) { piece.joint=station.axle; piece.spinModule=station; }
@@ -71,10 +73,10 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     }
     for (const m of stations) {
         // The pod alone has no tour of its drive to colour: its belts are black and its pulleys bare, as built.
-        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1',asBuilt || model==='kiwi-pod');
+        if (m.steer) fitKiwiTransmission(m,batches,parts,model!=='kiwi-v1',asBuilt || model==='kiwi-pod',model==='kiwi-pod');
         else fitOmniRollers(m,batches);
     }
-    // The differential pod has no drive to run: a drag on its wheel or round its steering works its gears.
+    // The differential module has two motors driving a common wheel.
     const differential=model==='gobilda-swerve' ? fitDifferentialPod(batches) : null;
     const cell=.05;
     const grid=floorGrid(cell,span*.79);
@@ -155,8 +157,8 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     const peak={speed:distance*steepest,yaw:yaw*steepest,
         spin:steepest*Math.max(1e-6,...stations.flatMap(m=>m.moves.map(s=>Math.abs(s.spin))))};
     const powerKey={omnibot:'omniPower','kiwi-v1':'kiwiV1Power','kiwi-v2':'kiwiPower','kiwi-pod':'kiwiPower'}[model];
-    // The differential pod's own run instead of a drive (diffy-swerve.js `diffyPodTour`).
-    const podTour=differential && diffyPodTour(differential,shot);
+    const podTour=differential ? diffyPodTour(differential,shot) :
+        podOnly ? kiwiPodTour(detailStation,shot,bounds) : null;
     // The run follows the project's card from the top (`cadViewer.debriefs`): each beat shows what a
     // stretch of its words is about, and words about what can't be seen (software, history) get none.
     // A beat drives one of the moves (`move`), drives back home (`back`), stops for a close-up of the
@@ -166,8 +168,9 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     const chain=part=>{ const names=[]; for (let q=part;q;q=q.parent) names.push(q.name || ''); return names; };
     const printed=part=>{ const c=chain(part); return c.some(n=>/^(battery|screen) side$/i.test(n)) || (c[0]==='COMPOUND' && /^(bearing side|electronics)$/i.test(c[1] || '')); };
     const named=re=>part=>chain(part).some(n=>re.test(n));
+    // The field frames OmniBot from below once the forward roll is complete.
     const plans={
-        omnibot:[{key:'omniPower',detail:'power'},{key:'omniPrinted',move:0,focus:printed},{key:'sideways',move:1},
+        omnibot:[{key:'omniPower',detail:'power'},{key:'omniPrinted',move:0,focus:!asBuilt && printed},{key:'sideways',move:1},
             {key:'omniDashboard',hold:1.3,focus:named(/^(screen placement|Raspberry Pi 4)/i),direction:new T.Vector3(.55,1.5,.85).normalize()},
             {key:'turn',move:2,brisk:2},{key:'returnHome',back:true,brisk:2}],
         // (As Aloe asked: the steering's close-up held on through the encoders' words, turning the whole time
@@ -177,6 +180,13 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
             {key:'forward',move:0,slow:2,orbit:true},{key:powerKey,detail:'power',stretch:model==='kiwi-v1' ? 2 : 1},{key:'sideways',move:1},{key:'turn',move:2},{key:'returnHome',back:true}]
     };
     const plan=!podTour && !podOnly && detailStation ? plans[model==='omnibot' ? 'omnibot' : 'kiwi'] : null;
+    if (odometry) {
+        // V2's belly pan comes first. Drive over the strip when the reader reaches
+        // the spring-loaded trackers, after seeing the drive transmission.
+        const deck=plan.findIndex(b=>b.key==='forward');
+        plan[deck]={key:'forward',hold:6,orbit:!asBuilt,pan:asBuilt};
+        plan.splice(deck+2,0,{key:'kiwiOdometry',move:0,slow:2});
+    }
     let at=0, travelled=0;
     for (const beat of plan || []) {
         beat.span=(beat.span ?? (beat.detail ? (detailStation.steer ? (beat.detail==='steer' ? 8.5 : 5) : detailSpan) : beat.hold ?? (beat.back ? half : phaseLength)))*(beat.stretch || 1);
@@ -194,13 +204,23 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         }
     }
     const duration=podTour ? podTour.duration : plan ? at : travelTime+(detailStation ? detailTime : 0);
-    // The tour stretches a short run to 15 s (floor-robots.js `tour`); a sped-up one keeps the pace it had unsped.
-    const unsped=plan ? duration : duration-travelTime+(podOnly ? 8 : 2*baseLength*moves.length)-(detailStation ? detailTime-detailSpan : 0);
-    const pace=plan || (quick===1 && driveQuick===1) ? undefined : unsped/T.MathUtils.clamp(unsped,15,19.5);
+    // Don't squeeze the whole autoplay into 19.5 seconds as more shots are
+    // added. Leave 2.4 seconds to line up and roll a Kiwi, and 1.5 seconds
+    // for OmniBot's shortest turn. Scrolling in the room has its own timing.
+    const pace=asBuilt ? undefined : podOnly ? 1 :
+        plan ? Math.min(...plan.filter(b=>b.move!==undefined).map(b=>b.len))/(model==='omnibot' ? 1.5 : 2.4) : undefined;
     const powerBox=new T.Box3(), steerBox=new T.Box3(), focused=new T.Box3();
     if (detailStation) {
         for (const part of detailStation.driveParts) powerBox.union(part.box);
         for (const part of detailStation.steeringParts || []) { powerBox.union(part.box); steerBox.union(part.box); }
+    }
+    // Both Kiwi versions read the encoder inside the Axon servo. The 3417 assembly
+    // above it is the pulley, and the separate encoder cap is on the drive motor.
+    const servoParts=new Set(), servoBox=new T.Box3();
+    if (asBuilt && plan && detailStation.steeringParts) for (const part of detailStation.steeringParts) {
+        if (!/^axon </i.test(part.parent?.name) && !/^1922-0025-0036/.test(part.name)) continue;
+        servoParts.add(part);
+        servoBox.union(part.box);
     }
     // The chassis where its drive has taken it at travel time tt: the body moved, the wheels and pods turned.
     function travelPose(tt) {
@@ -231,7 +251,11 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
     function sampleRun(t) {
         shot.parts=null; shot.steeringPod=null; shot.hidden=null;
         shot.detail=0; shot.direction=null; shot.orbit=0;
-        if (podTour) { const {phase,open}=podTour(t); manual(open,true); return phase; }
+        if (podTour) {
+            const phase=podTour(t);
+            manual(0,true);
+            return phase;
+        }
         if (plan) {
             const beat=plan.findLast(b=>b.start<=t) || plan[0], local=clamp(t-beat.start,0,beat.len);
             const moving=beat.move!==undefined || beat.back;
@@ -248,7 +272,36 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
                 // (Held on longer, it turns out and back twice.)
                 if (steer) detailStation.angle+=(ease(s/3)-ease((s-4)/3)+(beat.span>9 ? ease((s-6)/2.4)-ease((s-9)/2.4) : 0))*Math.PI*.9;
                 else { const k=s/(beat.stretch || 1); detailStation.spin+=(ease((k-.6)/2)-ease((k-2.85)/1.7))*4*Math.PI*(detailStation.tourDriveRatio ?? 1); }
-                if (beat.then && s>=beat.then[1]) { manual(0,true,dx,dz,angle); return beat.then[0]; }
+                if (beat.then && s>=beat.then[1]) {
+                    if (servoParts.size) {
+                        // Close in on the housing and moving output shaft, then
+                        // leave the final quarter of the sentence on the whole robot.
+                        const u=(s-beat.then[1])/(beat.span-beat.then[1]), close=ease(u/.22);
+                        shot.box.min.lerp(servoBox.min,close);
+                        shot.box.max.lerp(servoBox.max,close);
+                        shot.detail=1-ease((u-.48)/.28);
+                        if (u>.08) {
+                            shot.steeringPod=null;
+                            shot.parts=shot.detail>.5 ? servoParts : null;
+                        }
+                    }
+                    manual(0,true,dx,dz,angle);
+                    return beat.then[0];
+                }
+            } else if (beat.pan) {
+                // A full turn in each bearing while the pan stays still. Roll
+                // the tires out and back so the next drive starts at rest.
+                const turn=2*Math.PI*local/beat.len;
+                for (const m of stations) {
+                    m.angle=turn;
+                    m.spin=.75*Math.PI*(1-Math.cos(turn));
+                }
+            } else if (beat.key==='kiwiOdometry') {
+                const u=local/beat.len;
+                shot.detail=ease(u/.45)*ease((1-u)/.2);
+                shot.box=odometry.frame(body);
+                shot.direction=odometry.direction;
+                if (shot.detail>.45) shot.parts=odometry.focus;
             } else if (beat.orbit) shot.orbit=ease(local/beat.len);
             else if (beat.focus) {
                 // In on the parts the words are about and back out, over the beat.
@@ -259,33 +312,6 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
             }
             manual(0,true,dx,dz,angle);
             return beat.key;
-        }
-        if (detailStation && t>travelTime) {
-            const s=(t-travelTime)*quick;
-            shot.box=powerBox;
-            body.identity();grid.position.x=grid.position.z=0;grid.visible=true;
-            shot.detail=ease(s/1.7)*ease((detailSpan-s)/1.7);
-            const powering=!detailStation.steer || s<5;
-            if (shot.detail>.45) {
-                shot.parts=powering ? detailStation.driveParts : detailStation.steeringParts;
-                if (!powering) shot.steeringPod=ancestors(detailStation.members[0].piece.part).find(p=>/^New Moduel v1/.test(p.name));
-            }
-            const motor=ease((s-.6)/2)-ease((s-2.85)/1.7);
-            const steering=ease((s-5)/1.8)-ease((s-7.1)/1.8);
-            for (const m of stations) {
-                m.angle=m===detailStation ? steering*Math.PI*.48 : 0;
-                m.spin=m===detailStation ? motor*4*Math.PI*(m.tourDriveRatio ?? 1) : 0;
-                for (const r of m.rollers || []) r.angle=0;
-            }
-            manual(0,true);
-            return powering ? powerKey : 'kiwiSteering';
-        }
-        if (podOnly) {
-            body.identity();grid.position.x=grid.position.z=0;grid.visible=true;
-            const turn=ease(t/travelTime);
-            for (const m of stations) { m.angle=turn*Math.PI*2; m.spin=(1-Math.cos(turn*Math.PI*2))*Math.PI*2.5; }
-            manual(0,true);
-            return 'steer';
         }
         const {dx,dz,angle,key}=travelPose(t);
         manual(0,true,dx,dz,angle);
@@ -312,14 +338,45 @@ export function createImportedSimulation(model, rows, batches, bounds, scene, pa
         manual(0,true);
     }
     function reset() {
-        shot.detail=shot.wheel=shot.overview=shot.underside=0;shot.parts=null;shot.steeringPod=null;shot.hidden=null;
-        for (const m of stations) { m.angle=m.spin=0; m.byHand=null; for (const r of m.rollers || []) r.angle=0; }
+        shot.detail=shot.wheel=shot.overview=shot.underside=0;shot.was=null;shot.fade=1;shot.parts=null;shot.steeringPod=null;shot.hidden=null;
+        for (const m of stations) { m.angle=m.spin=m.slip=m.kick=0; m.byHand=null; for (const r of m.rollers || []) r.angle=0; }
         if (differential) { differential.angle=differential.spin=0; differential.byHand=null; }
         body.identity(); grid.visible=false; grid.position.x=grid.position.z=0; manual(0);
     }
     reset();
     // The phases played quick on purpose, which the field must not slow down to their card's reading.
     const brisk=new Set((plan || []).filter(b=>b.brisk).map(b=>b.key));
-    return {body,shot,duration,pace,brisk,floorY,manual,sample,reset,drive,stations,pivot,motion,peak,podParts:stations.map(m=>m.inspectParts).filter(Boolean),
+    const cueStart=Object.fromEntries((plan || []).map(b=>[b.key,b.start]));
+    const cueEnd=Object.fromEntries((plan || []).map(b=>[b.key,b.start+b.len]));
+    return {body,shot,duration,pace,beats:podTour?.beats,cueStart,cueEnd,brisk,floorY,manual,sample,reset,drive,stations,pivot,motion,peak,podParts:stations.map(m=>m.inspectParts).filter(Boolean),
         get explosion(){return explosion;}};
+}
+
+// The two fixed motors share the pod's centreline. Follow each belt on its own,
+// then look down on the hardware discussed in the driving tests.
+function kiwiPodTour(m,shot,bounds) {
+    const input=new Set([...m.driveParts].filter(p=>/^(Drive belt|3764N102|Configurable Shaft|5000-0002-0001 motor shaft)/.test(p.name)));
+    // The input and belt maintain a uniform speed. At the driven pulley,
+    // wind up, jump two teeth, then rebound around the new engagement.
+    // Sample the impulse in scroll space so it also plays in reverse.
+    const skip = t => T.MathUtils.smootherstep(t,.025,.066);
+    const impact = t => {
+        if (t<0 || t>=.18) return 0;
+        const x=t/.18;
+        // Load the output over the first few frames before it kicks back.
+        return Math.sin(x*5*Math.PI)*(1-x)**2*(1-Math.exp(-20*x));
+    };
+    const turn=2*Math.PI;
+    return podStudy(m,shot,bounds,[
+        {key:'steer',duration:8,view:[1.2,.5,1],steer:turn,roll:turn,arc:.3},
+        {key:'kiwiPower',duration:5,view:[1,.65,.75],parts:m.driveParts,roll:turn,arc:.2},
+        {key:'kiwiSteering',duration:5,view:[1,.72,.45],parts:m.steeringParts,steer:turn},
+        {key:'kiwiBelt',duration:6,travel:760,view:[1,1.75,.08],parts:input,roll:-turn*m.tourDriveRatio*12/7,
+            drive(u) {
+                m.kick=impact(u-.32)+impact(u-.65);
+                m.slip=-turn*(skip(u-.32)+skip(u-.65))/7 + .52*m.kick;
+                return (-turn*2*u-m.slip)*m.tourDriveRatio;
+            }},
+        {key:'kiwiBearing',duration:6,travel:460,view:[1.2,.5,1],steer:turn}
+    ]);
 }

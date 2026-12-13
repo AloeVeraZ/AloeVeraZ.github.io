@@ -45,3 +45,13 @@ Both editions mount each pod directly in a 55 mm chassis bore. The viewer remove
 On Kiwi V2 each pod has an empty occurrence for the steering bearing. The viewer fills it with the 45 mm bore, 55 mm outside diameter and 6 mm width measured on the V1 annulus. The lower 3.175 mm flanged spindle bearing also carried a second hardware transform on its inner and outer races. Both races now use the V1 seating geometry on all three pods.
 
 The guided motions illustrate rigid-body kinematics. They do not establish traction, contact loads, belt tension or clearances. The Kiwi GT2 drive loops are smooth display solids. The viewer adds an illustrated HTD5 steering route and moving index marks. See [project figures and CAD intake](PROJECT-FIGURES.md) for the pulley assignments and the documented standoff interference. V2 reads the full-detail pocketed plate STEP tessellation. The plate and original deck share the same datum and 445 × 6.35 × 323 mm envelope. The viewer substitutes that solid for the stock deck, omits the three tall bumper rails, and retains both odometry mounts. The two source receipts are preserved. During the V2 tour, a generated 14T pinion and 20T spur replace the imported 10T and 24T pair on the same shaft centers. The tour ends with a close-up of wheel drive and HTD5 steering. Stopping or resetting restores the source gears. The three original A301 tours retain their own service sequencing.
+
+### Differential swerve chassis
+
+Start with the unscaled, Z up OpenCascade export of `full robot Diffty swerve.step`. The source export is local and the two compressed web models are tracked. Use Node 24 with `@gltf-transform/core`, `@gltf-transform/functions` and `@gltf-transform/extensions` at 4.5.1 and `meshoptimizer` installed.
+
+```sh
+node tools/build-diffy.cjs output/linkedin-cad/step/full-robot-diffty-swerve.glb
+```
+
+The script keeps the 9384 drivetrain assembly, cuts both outer rails to the height of the inner rails and retains the 16 lower holes in each rail. The original STEP and source receipt stay intact. The viewer applies the finishes and adds the brackets and fastener detail in `cad/diffy-gears.js` and `cad/diffy-hardware.js`.

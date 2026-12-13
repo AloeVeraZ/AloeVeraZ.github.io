@@ -7,9 +7,9 @@ async function check() {
     try {
         const page = await browser.newPage({reducedMotion:'reduce'});
         // Locate real part and background pixels independently of screen size and model framing.
-        await page.route('**/inspection.js',async route=>{
+        await page.route('**/inspection.js*',async route=>{
             const response=await route.fetch();
-            const probe=`window.orbitCenterError=()=>{
+            const probe=`window.testTour={cards,get phase(){return lastPhase;}};window.orbitCenterError=()=>{
                 const bounds=new T.Box3();
                 for(const batch of batches.values()) for(const piece of batch.pieces)
                     if(!piece.wiring && !piece.tourOnly) bounds.union(piece.box);
@@ -29,7 +29,12 @@ async function check() {
             const body=(await response.text()).replace('new ResizeObserver(resize).observe(stage);',match=>match+probe);
             await route.fulfill({response,body});
         });
-        await page.goto(new URL('/cad/?model=kiwi-pod',process.argv[2]).href);
+        // Mount the inspection viewer directly. Normal links now open the room,
+        // whose field interaction is covered separately in check-cad-field.
+        await page.addInitScript(() => document.addEventListener('readystatechange', () => {
+            document.documentElement.dataset.inRoom = '';
+        }, {once: true}));
+        await page.goto(new URL('/cad/?model=kiwi-pod&inRoom',process.argv[2]).href);
         await page.waitForFunction(()=>window.pickTargets!==undefined);
         assert.ok(await page.evaluate(()=>window.orbitCenterError()<1e-8),'home orbit must center on the assembled CAD');
         const {hit,blank}=await page.evaluate(()=>window.pickTargets());
@@ -48,11 +53,13 @@ async function check() {
         assert.equal(await selected(),part);
         const targets=await page.evaluate(()=>window.pickTargets());
         await page.mouse.click(...targets.blank);
-        assert.equal(await selected(),'');
+        // A single click waits out the double click interval before clearing.
+        await page.waitForFunction(() => document.querySelector('#component').value === '', null, {timeout: 2000});
         await page.locator('#reset').click();
         const home=await page.evaluate(()=>window.drivePose());
         await page.locator('#run-drive').click();
-        await page.waitForFunction(()=>document.querySelector('#phase').textContent.length>0);
+        await page.evaluate(()=>window.testTour.cards.seek(.34));
+        await page.waitForFunction(()=>window.testTour.phase && window.testTour.cards.progress() > .3);
         const stopped=await page.evaluate(()=>{
             document.querySelector('#run-drive').click();
             return {phase:document.querySelector('#phase').textContent,pose:window.drivePose()};

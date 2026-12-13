@@ -257,6 +257,7 @@ a { color: inherit; }
 
 /* --------------------------------------------------------------- controls */
 .btn {
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -420,4 +421,4 @@ a { color: inherit; }
 }
 
 /* A host name or file in a sentence is set in the label face, a size down. */
-.page-main code { font-family: var(--font-label); font-size: .875em; }
+.page-main code { font-family: var(--font-label); font-size: .875em; font-weight: 500; font-variant-numeric: slashed-zero; }

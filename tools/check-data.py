@@ -37,15 +37,20 @@ FORMATS = {
         'portfolio workspace hint playbackHint keyboard original loading failed missing bounds run stop orient drive spin '
         'strafe steer park openArm closeArm slideOut slideIn explode assemble swerve mecanum swechanum '
         'inspect section off offset component allParts reset unscrew withdrawScrews dropWheel seatWheel insertScrews tighten pivotHint '
-        'forward sideways turn mecanumPower swervePower swerveSteering omniPower kiwiV1Power kiwiPower kiwiSteering '
-        'kiwiOdometry alignPods returnHome diffDrive diffSteer diffBoth kinematic inspectHint roomHint deskHint deskTitle deskBrief deskWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
-        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide driveHint flipHint modeMecanum modeSwerve scrollHint '
+        'forward sideways turn mecanumPower swervePower swerveSteering podDriveSteer podWhole directSteer machined v3Steer v3Drive podResults omniPower kiwiV1Power kiwiPower kiwiSteering '
+        'kiwiOdometry alignPods returnHome diffDrive diffSteer diffBoth diffPod kinematic inspectHint roomHint deskHint deskTitle deskBrief deskWhole productCompanion cots printed cnc close viewCube viewFront viewBack viewTop viewBottom viewLeft viewRight viewHome '
+        'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverField hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide '
+        'driveTitle driveHint driveMove driveTurn drivePanHint drivePanLeft drivePanRight driveLaptop driveField driveFlip '
+        'driveForward driveReverse driveStrafeLeft driveStrafeRight driveTurnLeft driveTurnRight flipHint modeMecanum modeSwerve '
         'caseConstraints caseProblem caseRole caseBrief caseTeamRole caseIterations caseBuilt caseFixed caseProblems caseRisks caseNext caseResults caseLessons '
-        'hoverBench benchBrief benchImu benchHeading benchPitch benchRoll benchRate benchAccel benchGyro benchMotors benchServos benchAddMotor benchAddServo benchFull benchMotor benchServo benchPower benchAngle benchPercent benchRpm benchDegrees benchStop benchEmpty benchRemove '
+        'hoverBench benchImu benchHeading benchPitch benchRoll benchRate benchAccel benchGyro benchMotors benchServos benchAddMotor benchAddServo benchFull benchMotor benchServo benchPower benchAngle benchPercent benchRpm benchDegrees benchStop benchEmpty benchRemove '
         'sheetOverview sheetOverviewCourse sheetVideo sheetDetails sheetQuickLink sheetMoreHeading sheetMoreBody').split()] +
         [('sheetOverviewHeadings', ['str']), ('sheetOverviewHeadingsCourse', ['str'])] +
-        [('models', ['viewerModel']), ('debriefs', ['debrief'])],
-    # A card shown while a robot's run plays a phase: `model` is a viewer model's id, or "" for any.
+        [('models', ['viewerModel']), ('caseStudies', ['viewerStudy']), ('debriefs', ['debrief'])],
+    # Several field models can draw from the same project's photos and links.
+    'viewerStudy': [('model', 'str'), ('project', 'str'), ('title', 'str'), ('summary', 'str'),
+                    ('tags', ['str']), ('overview', 'overview'), ('caseStudy', 'caseStudy')],
+    # The model can also be a room object without its own standalone viewer.
     'debrief': [('model', 'str'), ('phase', 'str'), ('quote', 'str')],
     'viewerModel': [(k,'str') for k in 'id project family label brief poster'.split()] + [(k,'bool') for k in 'imported drive single'.split()] + [('display','str'), ('companions',['str'])],
     'profile': [('name', 'str'), ('title', 'str'), ('badge', 'str'), ('tagline', 'str'),
@@ -69,7 +74,7 @@ FORMATS = {
                 ('motionImage', 'str'), ('motionImageAlt', 'str'), ('tags', ['str']),
                 ('quickLink', 'link'), ('featureVideo', 'video'), ('overview', 'overview'), ('detailsHeading', 'str'),
                 ('sections', ['part']), ('media', ['media']), ('links', ['link']), ('related', ['str']), ('caseStudy', 'caseStudy')],
-    # The 3D room's card for a project (cad/debrief.js), not shown on the 2D page; every caption is for one of the project's pictures, by its src.
+    # Shared by the project sheet and the 3D room. Only the sheet displays the captioned pictures.
     'caseStudy': [(k, 'str') for k in 'title summary constraints problem role'.split()] + [('iterations', ['iteration'])] +
                  [(k, 'str') for k in 'nextSteps results lessons'.split()] + [('captions', ['caption'])],
     'iteration': [(k, 'str') for k in 'version built fixed problems risks'.split()] + [('figures', ['str'])],
@@ -241,8 +246,9 @@ for i, project in enumerate(listed(data.get('projects'))):
     project_ids.add(pid)
     if not re.match(r'^[a-z0-9]+(-[a-z0-9]+)*$', pid):
         problem(where, 'id should be lower-case words joined by hyphens')
+    # (A project with no category is a desk model's own card, kept off the 2D site: the Coaxial Swerve Pod's.)
     for category in [project.get('category')] + listed(project.get('additionalCategories')):
-        if category not in categories:
+        if category not in categories and category != '':
             problem(where, 'category "%s" is in no folder, so the project shows nowhere in the archive' % category)
     for section in listed(project.get('sections')):
         for figure in listed(section.get('figures')) if isinstance(section, dict) else []:
@@ -315,6 +321,25 @@ for order, count in featured_orders.items():
 for (category, order), count in collection_orders.items():
     if count > 1:
         problem('projects', '%d projects in "%s" share collectionOrder %s' % (count, category, order))
+
+viewer = data.get('cadViewer') if isinstance(data.get('cadViewer'), dict) else {}
+study_ids = set()
+for i, entry in enumerate(listed(viewer.get('caseStudies'))):
+    if not isinstance(entry, dict) or not isinstance(entry.get('project'), str):
+        continue
+    pid = entry['project']
+    where = 'cadViewer.caseStudies[%d]' % i
+    model = entry.get('model')
+    if not isinstance(model, str) or not model:
+        problem(where, 'the 3D card needs a model id')
+        continue
+    if model in study_ids:
+        problem(where, 'another 3D card already uses model %r' % model)
+    study_ids.add(model)
+    if pid not in project_ids:
+        problem(where, '%r does not identify a project' % pid)
+    if isinstance(entry.get('caseStudy'), dict) and not entry['caseStudy'].get('title'):
+        problem(where, 'the 3D case study needs a title to display its iterations')
 
 # index.html's copy of the words, for the first paint.
 page = io.open('index.html', encoding='utf-8', newline='').read()

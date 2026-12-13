@@ -66,6 +66,7 @@ export function createMiniScreen(canvas, state) {
         () => { draw(); g.globalAlpha = .07; g.drawImage(old, 0, 0); g.globalAlpha = 1; }];
     let shown = '', flash = -1, step = -1;
     return {
+        refresh() { if (flash < 0) shown = null; },
         update(time) {
             const key = JSON.stringify([state.north, state.south, state.messages?.[0], state.weather?.[0], state.arrivalError, clock()]);
             if (key !== shown) { shown = key; o.drawImage(canvas, 0, 0); flash = time; step = -1; }

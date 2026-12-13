@@ -6,7 +6,7 @@ import { braided } from './braid.js';
 // Where the desk projects stand on the green mat on the desk in TrainUI's room (3 mm thick), shared with the room's own viewer.
 // Its top 0.65 m up, a low desk (the room's walls come down with it: DROP in trainui-room.js).
 export const DESK_TOP = .4875, MAT = .003; // a quarter lower than the .65 it stood at
-// The layer of what only the digital camera's lens sees: the room's walls left off the cutaway.
+// Floor, walls and ceiling visible from inside the room and through the digital camera.
 export const LENS_ONLY = 1;
 export const ON_DESK = {
     glowlings: {spot: [-.44, DESK_TOP + MAT, .36], from: [.1, .3, .48], hang: true},
@@ -19,13 +19,13 @@ export const ON_DESK = {
 // `layer` is the layer height in metres; `rough` above 0 prints it as a cheap printer does: each
 // layer a little off in width and shade, so the lines read from further off. `depth` is how deep the
 // layers' ridges read (.4 plain); `satin` gives the bed face the smooth sheen a textured PEI sheet leaves.
-export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1} = {}) {
+export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1, raster = false} = {}) {
     // A grain's size in the part's own units (`unit` of them to the metre).
     const g = m => (m * unit).toExponential(4);
     const options = {color: material.color ?? 0x161618, roughness, metalness: .1, side: material.side ?? T.FrontSide};
     const plastic = specular < 1 ? new T.MeshPhysicalMaterial({...options, specularIntensity: specular}) : new T.MeshStandardMaterial(options);
     plastic.name = material.name;
-    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}`;
+    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}-${raster}`;
     plastic.onBeforeCompile = shader => {
         shader.uniforms.uFront = {value: front};
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFront;\nvarying vec3 vLocal;\nvarying vec3 vFront;')
@@ -41,7 +41,13 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 vec3 cell = floor(vLocal / ${g(.00025)}), speck = grain(cell);
                 float sharp = clamp(1. - length(fwidth(vLocal)) / ${g(.00025)} * 3., 0., 1.);
                 float layer = dot(vLocal, uFront) / ${layer.toFixed(6)};
-                float ridge = sin(layer * 6.2831853) * ${satin ? 'clamp(1.25 - fwidth(layer) * 1.2, 0., 1.)' : 'clamp(1. - fwidth(layer) * 1.6, 0., 1.)'};${rough ? `
+                float ridge = sin(layer * 6.2831853) * ${raster ? '(1. - smoothstep(.30, .58, fwidth(layer)))'
+                    : satin ? 'clamp(1.25 - fwidth(layer) * 1.2, 0., 1.)' : 'clamp(1. - fwidth(layer) * 1.6, 0., 1.)'};${raster ? `
+                // Tool paths across the flat faces. Fade both patterns near two pixels
+                // per line to avoid moiré on the spinning parts.
+                float skin = smoothstep(.86, .97, abs(dot(normal, vFront)));
+                float hatch = dot(vLocal, (vec3(1.) - uFront) * .707107) / ${(layer * 1.5).toFixed(6)};
+                diffuseColor.rgb *= 1. + .135 * skin * cos(hatch * 6.2831853) * (1. - smoothstep(.22, .55, fwidth(hatch)));` : ''}${rough ? `
                 // Each layer squeezed out a little wider or narrower and a shade off the next.
                 float sway = grain(vec3(floor(layer), 3., 7.)).x - .5, seen = clamp(1. - fwidth(layer) * .8, 0., 1.);
                 ridge = ridge * (1. + ${rough.toFixed(3)}) + sway * ${(rough * 1.5).toFixed(3)} * seen;
@@ -65,6 +71,19 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 roughnessFactor = mix(roughnessFactor, .55, onBed);
                 roughnessFactor = mix(roughnessFactor, .2, step(.9, grain(floor(vLocal / ${g(.0008)}) + 5.).x) * onBed * clamp(1. - length(fwidth(vLocal)) / ${g(.0008)} * 2., 0., 1.));` : ''}`);
     };
+    // A soft cool edge on the two hand-held black cases. Use their existing
+    // view-space normals so the shell still reads against the unlit side of the desk.
+    if (sand && !bed && specular < 1) {
+        const compile = plastic.onBeforeCompile;
+        plastic.onBeforeCompile = shader => {
+            compile(shader);
+            shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+                float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
+                outgoingLight += vec3(.032, .036, .049) * (.08 + edge * edge);
+                #include <opaque_fragment>`);
+        };
+        plastic.customProgramCacheKey = () => 'handheld-nylon';
+    }
     return plastic;
 }
 export const mm = n => n / 1000;
@@ -73,7 +92,7 @@ export const mm = n => n / 1000;
 // it stays the deep black it is from across the room: the satin face and a shinier finish caught the
 // lamps and greyed it. Its reflection of the room's orange lamps is turned well down too: spread over
 // the matte face it turned the whole body brown.
-export const nylon = () => Object.assign(pei({color: new T.Color(0x040508)}, new T.Vector3(0, 0, 1), {bed: false, roughness: .88, sand: true, specular: .2}), {metalness: 0, userData: {deepBlack: true}});
+export const nylon = () => Object.assign(pei({color: new T.Color(0x22242b)}, new T.Vector3(0, 0, 1), {bed: false, roughness: .74, sand: true, specular: .5}), {metalness: 0, userData: {deepBlack: true}});
 
 // A USB-C lead as they are made: a steel shell with the plastic tongue inside its mouth, a plain
 // squared housing in matte black with its front edge softly chamfered, a narrower neck stepping down

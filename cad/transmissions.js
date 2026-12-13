@@ -27,7 +27,7 @@ export function colorDrivetrain(batches, asBuilt = false) {
         const name=piece.part.name;
         if (/^(Tread(?: |$)|RollerTire$)/i.test(name)) piece.tone=0x303841;
         if (/^(Wheel(?: \(\d+\))?|RollerCore)$/i.test(name)) piece.tone=0x9daabc;
-        if (piece.tone && !GEAR.test(name)) {
+        if (piece.tone && !GEAR.test(name) && !batch.material.userData.kiwiFilament) {
             if (!colors.has(piece.tone)) colors.set(piece.tone,new T.MeshStandardMaterial({color:piece.tone,side:T.DoubleSide}));
             material=colors.get(piece.tone);
         }
@@ -39,8 +39,9 @@ export function colorDrivetrain(batches, asBuilt = false) {
     for (const [key,batch] of grouped) batches.set(key,batch);
 }
 
-export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
-    const named=pattern=>m.members.find(({piece})=>pattern.test(piece.part.name))?.piece.part;
+export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false,showSlip=false) {
+    const meshFor=pattern=>m.members.find(({piece})=>pattern.test(piece.part.name))?.piece;
+    const named=pattern=>meshFor(pattern)?.part;
     const driveMotor=named(/^5000-0002-0001 motor shaft/);
     const steeringMotor=named(/^3417-4008-0016 body/);
     const bevel=named(/^AXON-ROBOTICS_18T_BEVEL/);
@@ -50,7 +51,7 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
     const spindle=joint(m.steer.origin,up,m.mount);
     const servo=joint(center(steeringMotor),up,m.mount);
     const transfer=joint(center(bevel),up,m.steer);
-    const pinion=named(/KPL32-32-10/),spur=named(/^2303-4008-0024$/);
+    const pinion=meshFor(/KPL32-32-10/),spur=meshFor(/^2303-4008-0024$/);
     const sourceRatio=-(10/24)*(18/52);
     m.tourDriveRatio=preview ? -(14/20)*(18/52) : sourceRatio;
     m.driveParts=new Set([belt,driveMotor]);
@@ -85,24 +86,23 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
             name.startsWith('Pod Rotation Pulley') || name.startsWith('Wheel Holder')) {
             m.steeringParts.add(piece.part);
         }
-        if (preview && (piece.part===pinion || piece.part===spur)) piece.inspectionOnly=true;
     }
     if (preview) addPreviewGears(batches,pinion,spur,spindle,transfer);
     // A single witness stripe on each flange makes the pulley rotation legible
     // even when the camera cannot resolve individual teeth.
     const stripe=new T.BoxGeometry(.0035,.00035,.0012);
     stripe.computeBoundingBox();
-    const stripes={geometry:stripe,material:new T.MeshStandardMaterial({color:0xf1eed4}),pieces:[]};
+    const stripes={geometry:stripe,material:new T.MeshStandardMaterial({color:showSlip ? 0x1d1c28 : 0xf1eed4}),pieces:[]};
     // (Not on a robot seen as built: the real pulleys carry no stripe. Nor an empty batch: the viewer reads each one's first piece.)
-    if (!asBuilt) batches.set(stripe.uuid,stripes);
-    if (!asBuilt) for (const {piece} of m.members) {
+    if (!asBuilt || showSlip) batches.set(stripe.uuid,stripes);
+    if (!asBuilt || showSlip) for (const {piece} of m.members) {
         const name=piece.part.name;
         const drive=name.startsWith('3764N102'), carrier=name.startsWith('Pod Rotation Pulley');
-        if (!drive && !carrier && !name.startsWith('3417-4008-0016 body')) continue;
+        if (!drive && (showSlip || (!carrier && !name.startsWith('3417-4008-0016 body')))) continue;
         const j=drive ? piece.joint : carrier ? m.steer : servo;
         const radius=drive ? .0045 : .009;
         const matrix=new T.Matrix4().makeTranslation(j.origin.x+radius,piece.part.box.max.y+.0002,j.origin.z);
-        stripes.pieces.push({...piece,joint:j,shell:false,matrix,box:stripe.boundingBox.clone().applyMatrix4(matrix)});
+        stripes.pieces.push({...piece,joint:j,shell:false,matrix,cue:showSlip ? 'kiwiBelt' : null,box:stripe.boundingBox.clone().applyMatrix4(matrix)});
     }
     const servoCenter=center(steeringMotor), driveCenter=center(driveMotor), top=center(belt).y;
     const axis=m.steer.origin;
@@ -113,7 +113,7 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
     const upper=timingBelt({start,end,radius:Math.min(size.x,size.z)/2,width:size.y,part:belt,
         pitchRadius:.002*14/(2*Math.PI),mount:m.mount,batches,
         // (Half a pitch along, the teeth sit in the GT2 pulleys' grooves rather than on their tips.)
-        synthesize:true,color:0x161618,thickness:.00063,tooth:{pitch:.002,height:.00075,base:.00114,offset:-.001}});
+        synthesize:true,showSlip,color:0x161618,thickness:.00063,tooth:{pitch:.002,height:.00075,base:.00114,offset:-.001}});
     const part={name:'HTD5 steering belt',parent:belt.parent,children:[],box:new T.Box3()};
     belt.parent.children.push(part); parts.push(part);
     m.steeringParts.add(part);
@@ -121,8 +121,8 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
         const pulley=joint=>m.members.find(({piece})=>piece.part.name.startsWith('3764N102') && piece.joint===joint).piece.part;
         m.inspectParts=[
             ['Drive motor shaft',driveMotor],['Drive motor pulley',pulley(input)],['GT2 drive belt',belt],
-            ['Driven pulley',pulley(spindle)],['Spindle',named(/^Configurable Shaft/)],['10T input pinion',pinion],
-            ['24T spur gear',spur],['18T bevel pinion',bevel],['52T wheel bevel gear',named(/^AXON-ROBOTICS_52T/)],
+            ['Driven pulley',pulley(spindle)],['Spindle',named(/^Configurable Shaft/)],['10T input pinion',pinion.part],
+            ['24T spur gear',spur.part],['18T bevel pinion',bevel],['52T wheel bevel gear',named(/^AXON-ROBOTICS_52T/)],
             ['HTD5 servo pulley',steeringMotor.parent],['HTD5 steering belt',part],['Pod steering pulley',named(/^Pod Rotation Pulley/)],
             ['3.175 mm spindle bearing',m.members.find(({piece})=>piece.part.parent.name==='3.175 mm spindle bearing').piece.part.parent],
             ['Pod steering bearing',named(/^Pod steering bearing$/)]
@@ -135,12 +135,18 @@ export function fitKiwiTransmission(m,batches,parts,preview,asBuilt=false) {
         // As built (in the room) the HTD5 belt is black rubber; the tour draws it orange.
         width:.006,part,mount:m.mount,batches,synthesize:true,tooth:{pitch:.005,height:.00206,base:.00305},color:asBuilt ? 0x161618 : undefined,
         grooved:{piece:servoPiece,joint:servo,material:servoBatch.material}});
+    const kickAxis=end.clone().sub(start).normalize().cross(up);
+    const kickOffset=new T.Vector3();
     m.transmission=(tour)=>{
         // Positive carrier motion advances the spindle reference. Spur mesh
         // reverses the sign; the bevel pair changes from vertical to axle axis.
         const output=m.spin*52/18, motor=m.angle+m.spin/(tour ? m.tourDriveRatio : sourceRatio);
-        rotate(input,motor);rotate(spindle,motor);rotate(transfer,output);rotate(servo,m.angle);
-        upper(motor);lower(m.angle);
+        const beltAngle=motor+(tour ? m.slip || 0 : 0);
+        rotate(input,beltAngle);rotate(spindle,motor);rotate(transfer,output);rotate(servo,m.angle);
+        const kick=showSlip && tour ? (m.kick || 0)*.00155 : 0;
+        if (kick) spindle.matrix.setPosition(kickOffset.setFromMatrixPosition(spindle.matrix).addScaledVector(kickAxis,kick));
+        upper(beltAngle,showSlip && tour ? Math.abs(Math.sin((m.slip || 0)*7)) : 0,kick);
+        lower(m.angle);
     };
 }
 
@@ -199,6 +205,46 @@ export function glide(t,edge=.3) {
     t=T.MathUtils.clamp(t,0,1);
     const rise=u=>edge*(u*u*u-u*u*u*u/2), area=1-edge;
     return (t<edge ? rise(t/edge) : t>1-edge ? area-rise((1-t)/edge) : edge/2+t-edge)/area;
+}
+
+// Each passage owns a complete move. Save its starting angles once so seeking, reversing
+// and changing the card's width all produce the same pose. Angles are in radians.
+export function podStudy(m,shot,bounds,beats) {
+    let duration=0, angle=0, spin=0;
+    const home=new T.Vector3(1.25,.82,1.4).normalize();
+    const direction=new T.Vector3(), box=new T.Box3();
+    for (const b of beats) {
+        b.start=duration; duration+=b.duration;
+        b.angle0=angle; angle+=b.steer || 0;
+        b.spin0=spin; spin+=b.roll || 0;
+        b.direction=new T.Vector3(...b.view).normalize();
+        if (!b.box && b.parts) {
+            b.box=new T.Box3();
+            for (const p of b.parts) b.box.union(p.box);
+        }
+        b.box ??= bounds;
+    }
+    function sample(t) {
+        const i=Math.max(0,beats.findLastIndex(b=>b.start<=t));
+        const b=beats[i], prev=beats[i-1];
+        const u=T.MathUtils.clamp((t-b.start)/b.duration,0,1);
+        const travel=glide(u,.22), blend=T.MathUtils.smootherstep(u,0,.34);
+        m.slip=m.kick=0;
+        m.spin=b.spin0+(b.drive ? b.drive(travel) : (b.roll || 0)*travel);
+        m.angle=b.angle0+(b.steer || 0)*travel+(b.sweep || 0)*Math.sin(Math.PI*travel);
+        // Pan to the mechanism, then give it a small change of perspective as it turns.
+        const from=prev?.box || bounds;
+        box.min.lerpVectors(from.min,b.box.min,blend);
+        box.max.lerpVectors(from.max,b.box.max,blend);
+        direction.lerpVectors(prev?.direction || home,b.direction,blend).normalize()
+            .applyAxisAngle(up,(b.arc || 0)*Math.sin(Math.PI*travel));
+        shot.box=box; shot.direction=direction;
+        shot.detail=i ? 1 : blend;
+        shot.parts=b.parts || null; shot.was=prev?.parts || null;
+        shot.fade=shot.parts===shot.was ? 1 : blend;
+        return b.key;
+    }
+    return Object.assign(sample,{duration,beats});
 }
 
 // The differential swerve pod (goBILDA): two mirrored trains, one per 5203 motor. The motor's bevel turns
@@ -307,7 +353,12 @@ export function fitDifferentialPod(batches,within=null) {
     const groups=bevelParts.map(part=>bevels.filter(p=>p.part.parent===part));
     const dist=(list,gear)=>x(list).distanceTo(x(gear));
     const rightBevel=groups.reduce((a,b)=>dist(a,rightFirst)<dist(b,rightFirst)?a:b), leftBevel=groups.find(g=>g!==rightBevel) || [];
-    const train=(bevel,first,second)=>({motor:spinner(bevel,thinAxis(boxOf(bevel))),first:spinner(first),second:spinner(second)});
+    // On the complete chassis the drive shaft and its pinion share a pivot.
+    // Only the pinion is thin along the rotation axis.
+    const train=(bevel,first,second)=>{
+        const gear=bevel.filter(p=>p.part.name!=='Gearbox output shaft');
+        return {motor:spinner(gear,thinAxis(boxOf(gear))),first:spinner(first),second:spinner(second)};
+    };
     const right=train(rightBevel,rightFirst,rightSecond), left=train(leftBevel,leftFirst,leftSecond);
     const k=DIFF.pinion/DIFF.ringMesh;
     const set=(list,j,extra={})=>{for (const p of list) Object.assign(p,{joint:j},extra);};
@@ -318,8 +369,9 @@ export function fitDifferentialPod(batches,within=null) {
         set(bevel,t.motor); set(first,t.first); set(second,t.second);
     }
     // A ring's angle back through its train: each mesh turns the other way, by the ratio of the radii.
+    const motorPerRing=DIFF.ringOuter/DIFF.second*DIFF.secondPinion/DIFF.first;
     const drive=(t,ring)=>{
-        const second=-ring*DIFF.ringOuter/DIFF.second, first=-second*DIFF.secondPinion/DIFF.first;
+        const second=-ring*DIFF.ringOuter/DIFF.second, first=ring*motorPerRing;
         rotate(t.second,second); rotate(t.first,first); rotate(t.motor,first);
     };
     m.transmission=()=>{
@@ -329,9 +381,10 @@ export function fitDifferentialPod(batches,within=null) {
         drive(right,a); drive(left,b);
     };
     m.transmission();
-    dressDifferentialPod(batches,under,axis,[right.first,right.second,left.first,left.second].map(j=>j.origin));
+    // Only the standalone pod needs the simplified shafts and bearings replaced.
+    if (!within) dressDifferentialPod(batches,under,axis,[right.first,right.second,left.first,left.second].map(j=>j.origin));
     Object.assign(m,{axis,axleAxis,centre,wheelCentre,radius:boxOf(of(/Colson Wheel/)).getSize(new T.Vector3()).y/2,
         gears:[...top,...bottom,...pinion,...rightFirst,...rightSecond,...leftFirst,...leftSecond,...bevels,...bearings],
-        wheel:of(/Colson Wheel/),axleParts,ringRatio:k});
+        motors:of(/^5203-|^5103[ -]|^5000-/),wheel:of(/Colson Wheel/),axleParts,pieces,ringRatio:k,motorPerRing});
     return m;
 }

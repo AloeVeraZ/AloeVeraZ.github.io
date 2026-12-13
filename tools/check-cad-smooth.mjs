@@ -23,18 +23,20 @@ const dt=1/60, report=process.argv.includes('--report');
 
 for (const entry of cadViewer.models.filter(e=>!e.imported || e.drive)) {
     const {id,imported}=entry, dir='models/2026-12-04/'+(id==='kiwi-pod' ? 'kiwi-v2' : id)+'/';
-    const gltf=await glb(imported ? dir+'light.glb' : 'models/software/'+id+'.glb');
+    const gltf=await glb(id==='swerve' ? 'models/2026-12-04/a301-swerve/assembly.glb' :
+        imported ? dir+'light.glb' : 'models/software/'+id+'.glb');
     const plate=id==='kiwi-v2' ? await glb('models/2026-12-04/kiwi-plate/assembly.glb') :
         id==='kiwi-v1' ? await glb('models/2026-12-04/kiwi-v1-deck.glb') : null;
     const {root,parts,batches}=readAssembly(gltf,entry,plate), scene=new T.Scene();
     const sim=imported ? createImportedSimulation(id,(await json(dir+'joints.json')).slice(0,id==='kiwi-pod' ? 1 : 3),batches,root.box,scene,parts) :
         createSimulation(id,batches,root.box,scene);
     const span=root.box.getSize(new T.Vector3()).length(), origin=root.box.getCenter(new T.Vector3());
-    const pace=sim.duration/T.MathUtils.clamp(sim.duration,15,19.5), wall=sim.duration/pace;
+    // Match inspection.js, including the individual tours' playback rates.
+    const pace=sim.pace ?? sim.duration/T.MathUtils.clamp(sim.duration,15,19.5), wall=sim.duration/pace;
     const grid=scene.children.find(o=>o.type==='GridHelper');
     const spinners=[...new Set([...batches.values()].flatMap(b=>b.pieces.map(p=>p.spinModule)).filter(Boolean))];
     const rows=[];
-    for (let w=0;w<=wall+1e-9;w+=dt) {
+    for (let w=0;w<wall+dt-1e-9;w+=dt) {
         sim.sample(Math.min(sim.duration,w*pace));
         const at=origin.clone().applyMatrix4(sim.body), e=sim.body.elements;
         const focus=sim.shot.box.getCenter(new T.Vector3()), size=sim.shot.box.getSize(new T.Vector3());

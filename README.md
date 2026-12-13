@@ -65,7 +65,7 @@ Content and presentation are kept separate: adding a build usually means adding 
 From the repository root:
 
 ```bash
-python -m http.server 8000
+python tools/serve.py 8000
 ```
 
 Open [localhost:8000](http://localhost:8000). A local server is needed to load the project data.

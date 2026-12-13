@@ -9,8 +9,14 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fixed = (v, width, digits, sign = false) => ((sign && v >= 0 ? '+' : '') + v.toFixed(digits)).padStart(width);
 
 // omni_robot.py and omni_kinematics.py
-const MOTOR_SIGNS = [1, 1, -1];
+export const OMNI_POLARITY = [1, 1, -1];
 const MOTOR_NAMES = ['Motor 0 (Front)', 'Motor 1 (L-Rear)', 'Motor 2 (R-Rear)'];
+// Both displays follow the wiring order, independent of the CAD export order.
+export function omniMotorOrder(stations) {
+    const order = stations.map((_, i) => i).sort((a, b) => stations[a].origin.z - stations[b].origin.z);
+    if (stations[order[1]].origin.x > stations[order[2]].origin.x) order.push(order.splice(1, 1)[0]);
+    return order;
+}
 export function shapeMotorPower(power, start = .75, maximum = 1, full = .65) {
     power = clamp(power, -1, 1);
     if (power === 0) return 0;
@@ -79,8 +85,7 @@ export function omnibotDashboard(simulation) {
     const {canvas, g} = screen();
     const read = reader(simulation, -1), {peak, stations, pivot} = simulation;
     // Motor 0 is the wheel at the front (least z); 1 and 2 the left (−x) and right rear ones.
-    const order = simulation.stations.map((m, i) => i).sort((a, b) => simulation.stations[a].origin.z - simulation.stations[b].origin.z);
-    if (simulation.stations[order[1]].origin.x > simulation.stations[order[2]].origin.x) order.push(order.splice(1, 1)[0]);
+    const order = omniMotorOrder(stations);
     const current = [0, 0, 0];
     let stick = [0, 0], drawnAt = 0, travel = 0, side = 0, heading = 0;
 
@@ -162,7 +167,7 @@ export function omnibotDashboard(simulation) {
         y += 28;
         order.forEach((station, i) => {
             const power = rate ? clamp(rate.spin[station] / peak.spin, -1, 1) : 0;
-            const target = enabled ? shapeMotorPower(Math.abs(power) < .02 ? 0 : power * MOTOR_SIGNS[i]) : 0;
+            const target = enabled ? shapeMotorPower(Math.abs(power) < .02 ? 0 : power * OMNI_POLARITY[i]) : 0;
             // The firmware slews 4.0 a second toward its target, after a full-power kick from rest.
             current[i] = current[i] === 0 && target ? Math.sign(target) : current[i] + clamp(target - current[i], -.4, .4);
             if (Math.abs(current[i]) < .005) current[i] = 0;

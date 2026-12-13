@@ -24,13 +24,21 @@ assert.ok(line[1].z>=.00249,'cable must stay on the incident side of the thin pl
 const entries=JSON.parse(await readFile(new URL('../portfolio-data.json',cad))).cadViewer.models.filter(e=>!e.imported || e.drive);
 for(const quality of ['light','assembly']) for(const entry of entries) {
  const id=entry.id, dir='models/2026-12-04/'+(id==='kiwi-pod'?'kiwi-v2':id)+'/';
- const gltf=await load(entry.imported?dir+quality+'.glb':'models/'+(quality==='light'?'software/':'')+id+'.glb');
+ const gltf=await load(id==='swerve'?'models/2026-12-04/a301-swerve/assembly.glb':
+    entry.imported?dir+quality+'.glb':'models/'+(quality==='light'?'software/':'')+id+'.glb');
  const plate=id==='kiwi-v1' && quality==='light'?await load('models/2026-12-04/kiwi-v1-deck.glb'):id==='kiwi-v2'?await load('models/2026-12-04/kiwi-plate/assembly.glb'):null;
  const {root,parts,batches,followers}=readAssembly(gltf,entry,plate), scene=new T.Scene();
  const joints=entry.imported?JSON.parse(await readFile(new URL(dir+'joints.json',cad))):[];
  if(id==='kiwi-pod') joints.splice(1);
  const sim=entry.imported?createImportedSimulation(id,joints,batches,root.box,scene,parts):createSimulation(id,batches,root.box,scene);
- assert.ok([...batches.values()].some(b=>b.material.color.getHex()===0x303841),id+' needs visible rubber tread');
+ // Some wheels retain their original CAD finish, including OmniBot's white
+ // rollers. Check for a visible rolling surface on the floor, attached to
+ // the correct moving joint, instead of inferring contact from a paint color.
+ const contact = {swerve: /^COMPOUND$/, omnibot: /^Roller$/, 'kiwi-pod': /^Tread/}[id];
+ const touches = [...batches.values()].filter(b=>b.material.visible && b.material.opacity>0)
+    .flatMap(b=>b.pieces.filter(p=>p.spinModule && !p.hidden && p.box.min.y <= root.box.min.y+.003 &&
+        (contact ? contact.test(p.part.name) : b.material.color.getHex()===0x303841)));
+ assert.ok(touches.length,id+' needs visible tread at floor level');
  const encoderEnds=[];
  if(id.startsWith('kiwi-') || id==='omnibot') {
     const pieces=[...batches.values()].flatMap(b=>b.pieces);

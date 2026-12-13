@@ -169,6 +169,7 @@ Run `build-icons.py` again after using a new `fa-` icon, or it shows as a blank 
 
 - After changing a CSS or JS file, bump its `?v=` suffix in the HTML so returning visitors don't get a stale copy. A local pre-commit hook does this for `portfolio.css` and `portfolio.js` where it's installed.
 - `iris.js`, `ego.js`, their CSS and `admin.js` are fetched with `portfolio.js`'s version, so a change to one alone needs that one bumped.
+- For a CAD release update the viewer script, stylesheet and import map versions together in `cad/index.html`. Bump the portfolio script in `index.html` so the embedded viewer URL changes too. For local edits use `python tools/serve.py 8862` to disable stale browser caching.
 - `portfolio-data.json` needs nothing: it's fetched with `cache: 'no-cache'`.
 
 ## Design system

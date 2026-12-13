@@ -7,7 +7,7 @@
 // battery; its motion sensor is whatever the room feeds `motion` (or, failing that, `spin`).
 //
 //   const face = createStarFace(canvas240);  // 240x240 round GC9A01 screen
-//   face.update(nowMs);                       // every animation frame
+//   face.update(nowMs);                       // true when the display needs a texture upload
 //   face.setCharging(on, slow);               // slow: a plug just went in, the eyes take ~2 s to turn green
 //   face.touch(x, y); face.release();         // screen px, 0..240
 //   face.look(x, y); face.look(null);         // where the viewer is, screen px: the eyes keep to it (its tilt)
@@ -40,7 +40,7 @@ const DIZZY_ANIM_MS = 2850, BATTERY_MORPH_MS = 280, BATTERY_SHOW_MS = 4200, RECE
 const SHAKE_STROKE_MS2 = 11, SHAKE_GAP_MS = 500, SHAKE_NOISE_MS2 = 3, SHAKE_FULL_MS2 = 7, SHAKE_DIZZY_STRENGTH = 2.5;
 const SHAKE_DIZZY_HOLD_MS = 1000, SHAKE_DIZZY_DROPOUT_MS = 500, SHAKE_DIZZY_SWINGS = 4, BUMP_MS2 = 9, PICKUP_MS2 = 2.2;
 const FREEFALL_MS = 90, UPSIDE_DOWN_MS = 500, INERTIA_GAIN = 220;
-const ALWAYS_ON_REST_MS = 20000, ALWAYS_ON_REST_FRAME_MS = 100, ALWAYS_ON_REST_BACKLIGHT = .65;
+const ALWAYS_ON_REST_MS = 20000, ALWAYS_ON_REST_FRAME_MS = 100;
 const RECENTER_INTERVAL_MS = 15000, RECENTER_STILL_MS = 2000, RECENTER_BLEND_MS = 1000;
 
 // ---- AnimMath.h ----
@@ -1623,11 +1623,11 @@ export function createStarFace(canvas) {
   const R = makeRandom(0x9E3779B9);
   const renderer = new Renderer();
   let eyes, creature, touch, motion, t0 = null, lastFrame = 0, lastSample = -1e9, pending = null, lifting = false, charging = false, slow = false;
-  let hover = null, turning = [0, 0], imu = null, restLevel = 1, asked = null, giddy = 0;
+  let hover = null, turning = [0, 0], imu = null, asked = null, giddy = 0;
 
   // RGB565 framebuffer to the canvas, scaled by the backlight (PWM duty ~ level^2); the readout drawn over it.
   function present() {
-    const fb = renderer.fb, rgb = renderer.rgb, level = creature.blLevel * restLevel, bl = level * level;
+    const fb = renderer.fb, rgb = renderer.rgb, level = creature.blLevel, bl = level * level;
     const bar = smoothRange(.35, 1, renderer.batteryMorph);
     if (bar <= 0) {
       for (let i = 0, j = 0; i < S * S; ++i, j += 4) {
@@ -1649,7 +1649,9 @@ export function createStarFace(canvas) {
       creature = new Creature(R, eyes, SEED, 0);
       touch = new Touch(creature);
       motion = new Motion(creature);
-      creature.startWake(0); // the device wakes with the face shut, then opens it
+      // Star is already awake when the visitor arrives at the desk.
+      creature.blLevel = 1;
+      eyes.snapOpenness(1);
       lastFrame = -FRAME_MS;
     }
     const now = Math.floor(nowMs - t0);
@@ -1677,20 +1679,28 @@ export function createStarFace(canvas) {
       giddy = w > 4 ? giddy + .025 * Math.min(2, w / 6) : Math.max(0, giddy - .05);
       if (giddy >= 1) { giddy = 0; creature.impact(-across, up); creature.react(M.DIZZY, now, DIZZY_ANIM_MS, false); }
     }
-    // Always-on with nobody touching or handling it: dimmer, and 10 frames a second.
+    // At rest the display stays lit, with fewer texture uploads.
     const resting = !touch.down && !creature.batteryShowing(now) && now - touch.lastActivity >= ALWAYS_ON_REST_MS && now - motion.handledAt >= ALWAYS_ON_REST_MS;
-    if (now - lastFrame < (resting ? ALWAYS_ON_REST_FRAME_MS : FRAME_MS)) return;
+    if (now - lastFrame < (resting ? ALWAYS_ON_REST_FRAME_MS : FRAME_MS)) return false;
     const dt = Math.min(MAX_FRAME_DT, (now - lastFrame) / 1000);
     lastFrame = now;
-    restLevel += ((resting ? ALWAYS_ON_REST_BACKLIGHT : 1) - restLevel) * (1 - Math.exp(-dt / (resting ? .8 : .12)));
     creature.update(dt, now);
     renderer.compose(eyes.frame);
     present();
+    return true;
   }
 
   return {
     update,
-    // slow sticks until update() takes it: the room also calls setCharging(true) every frame.
+    // Rewinding or picking Star up starts a new demonstration immediately.
+    // A real unplug on the stand still lets the remaining bubbles drain.
+    stopCharging() {
+      charging = slow = false;
+      if (creature) {
+        creature.chargeWasOn = false;
+        creature.chargeDrainUntil = creature.faceCharge = 0;
+      }
+    },
     setCharging(on, slowly = false) { charging = !!on; if (!on) slow = false; else if (slowly) slow = true; },
     touch(x, y) { pending = { x: Math.round(x), y: Math.round(y) }; },
     // Where the viewer is, screen px (null: straight ahead); mapped like StarFace.ino pointAt, clamped to -1..1.

@@ -8,7 +8,7 @@ const up=new T.Vector3(0,1,0);
 // With `tooth` ({pitch, height, base, offset}) its teeth stand on its inside and run with it; `offset`
 // slides them along the belt to seat in the pulleys' grooves. `grooved` ({piece, joint, material}) cuts
 // those grooves into a start pulley whose model has none at the belt, turning on `joint`.
-export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount,batches,synthesize,tooth,grooved,thickness=.00165,color=0xf39c48}) {
+export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount,batches,synthesize,tooth,grooved,showSlip=false,thickness=.00165,color=0xf39c48}) {
     const forward=end.clone().sub(start).setY(0);
     const straight=forward.length();
     forward.normalize();
@@ -34,6 +34,8 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         geometry.computeBoundingBox();
         const result={geometry,material,pieces:[]};batches.set(geometry.uuid,result);return result;
     }
+    // Only the isolated pod needs a tracking mark and a flexible wrap.
+    let flex, marker, lift=0, kick=0;
     if (synthesize) {
         const vertices=[], indices=[];
         const distances=[0,straight];
@@ -54,6 +56,26 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
         geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
         geometry.setIndex(indices);geometry.computeVertexNormals();
         const band=batch(geometry,color);
+        if (showSlip) {
+            const ink=batch(new T.BoxGeometry(.0026,width+.00035,thickness+.00025),0xffaf38);
+            marker={part,joint:mount,box:new T.Box3(),matrix:new T.Matrix4(),cue:'kiwiBelt'};
+            ink.pieces.push(marker);
+            const positionAttr=geometry.attributes.position;
+            const offsets=[];
+            distances.forEach((distance,i)=>{
+                frame(distance);
+                const weight = T.MathUtils.smoothstep(position.clone().sub(start).dot(forward),0,straight);
+                for (let j=0;j<4;j++) offsets[4*i+j]={normal:normal.clone().multiplyScalar(weight),weight};
+            });
+            flex = amount => {
+                for (let i=0;i<offsets.length;i++) {
+                    const {normal:v,weight}=offsets[i], shift=weight*kick;
+                    positionAttr.setXYZ(i,vertices[3*i]+amount*v.x+shift*side.x,vertices[3*i+1],vertices[3*i+2]+amount*v.z+shift*side.z);
+                }
+                positionAttr.needsUpdate=true;
+                ink.material.color.set(amount>.00025 ? 0xff4b35 : 0xffaf38);
+            };
+        }
         part.box.copy(geometry.boundingBox);
         band.pieces.push({part,joint:mount,box:part.box.clone(),matrix:new T.Matrix4()});
     }
@@ -88,10 +110,25 @@ export function timingBelt({start,end,radius,pitchRadius=radius,width,part,mount
     // A belt whose loop is not a whole number of pitches spaces its teeth a little apart; it runs one of
     // those spaces per groove, so its teeth stay in the grooves however far it turns.
     const lead=tooth ? length/teeth.pieces.length*Math.round(2*Math.PI*pitchRadius/tooth.pitch)/(2*Math.PI) : pitchRadius;
-    return angle=>{
+    const fromMotor = new T.Vector3();
+    function contact(s) {
+        frame(s);
+        if (lift || kick) {
+            const weight=T.MathUtils.smoothstep(fromMotor.subVectors(position,start).dot(forward),0,straight);
+            position.addScaledVector(normal,lift*weight).addScaledVector(side,kick*weight);
+        }
+    }
+    return (angle,slipping=0,impulse=0)=>{
         const phase=lead*angle;
+        if (marker) {
+            const rise = .00105*slipping;
+            if (rise!==lift || kick!==impulse) { kick=impulse; flex(lift=rise); }
+            contact(phase);
+            marker.matrix.makeBasis(tangent,up,normal).setPosition(position.addScaledVector(normal,-thickness/2));
+            marker.box.copy(part.box);
+        }
         teeth?.pieces.forEach((piece,i,all)=>{
-            frame(length*i/all.length+phase+(tooth.offset||0));
+            contact(length*i/all.length+phase+(tooth.offset||0));
             piece.matrix.makeBasis(tangent,up,normal).setPosition(position.addScaledVector(normal,-thickness));
             piece.box.copy(teeth.geometry.boundingBox).applyMatrix4(piece.matrix);
         });

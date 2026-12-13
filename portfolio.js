@@ -261,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let scrollPaintUntil = 0, cardPaintUntil = 0;
     window.portfolioSceneFrameInterval = now => {
         if (now < cardPaintUntil) return Infinity;
-        if (now < scrollPaintUntil) return slowWindows || effectsReason === 'lag' ? 50 : 1000 / 30;
+        if (now < scrollPaintUntil) return 1000 / 30;
         return 0;
     };
     const watchPerformanceAfterInput = event => {
@@ -1987,7 +1987,7 @@ function createProjectCard(project, options = {}) {
         ? `<div class="project-period"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${text(project.period)}</div>`
         : '';
     const cardDescription = buildProjectCardSummary(project);
-    card.innerHTML = `<div class="project-image-wrapper">${cardMedia}<span class="project-category-badge">${text(project.category)}</span></div><div class="project-info"><div class="project-heading"><h3 class="project-title">${text(project.title)}</h3>${projectPeriod}</div><div class="project-copy"><p class="project-summary">${text(cardDescription)}</p></div><div class="project-tags">${(project.tags || []).map(tag => `<span class="tag">${text(tag)}</span>`).join('')}</div><div class="project-action-links">${buildLinkButtons(project.links)}</div></div>`;
+    card.innerHTML = `<div class="project-image-wrapper">${cardMedia}<span class="project-category-badge">${text(project.category)}</span></div><div class="project-info"><div class="project-heading"><h3 class="project-title">${text(project.title)}</h3>${projectPeriod}</div><div class="project-copy"><p class="project-summary">${text(cardDescription)}</p></div><div class="project-tags">${(project.tags || []).map(tag => `<span class="tag">${text(tag)}</span>`).join('')}</div><div class="project-action-links">${buildLinkButtons(project.links, project.title)}</div></div>`;
     const motionImage = card.querySelector('[data-motion-src]');
     const showMotion = () => {
         if (motionImage.classList.contains('is-motion-active')) return;
@@ -2992,10 +2992,15 @@ function setupCarousel(carousel, controls, options = {}) {
 }
 
 // A project's links, in the order the data lists them (see LINK_ICONS).
-function buildLinkButtons(links = []) {
+function buildLinkButtons(links = [], title = '') {
     return links
         .filter(link => link?.url && link.type !== 'viewer')
-        .map(link => `<a href="${escapeAttribute(linkHref(link))}" target="_blank" rel="noopener" class="link-btn"><i class="${linkIcon(link)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(link))}</a>`)
+        .map(link => {
+            const repo = link.type === 'github' && link.label === 'GitHub';
+            const label = escapeAttribute(linkLabel(link));
+            const attrs = repo ? ` aria-label="${escapeAttribute(title + ' on GitHub')}"` : '';
+            return `<a href="${escapeAttribute(linkHref(link))}" target="_blank" rel="noopener" class="link-btn${repo ? ' repo-link' : ''}"${attrs}><i class="${linkIcon(link)}" aria-hidden="true"></i>${repo ? '' : ' ' + label}</a>`;
+        })
         .join('');
 }
 
@@ -3011,28 +3016,6 @@ let sheetBeforeRoom = null;
 // A button per project this one is related to (`related`), named for it, in
 // its own column beside the sheet's links, that opens that project's sheet (setupModal).
 // Not on the cards: a card carries no links (portfolio.css).
-// The tags and links take only as wide as their widest row (the tag or button that
-// reaches furthest right), so the version's column starts one tag gap past it and
-// takes the rest (portfolio.css `--foot-left`). Measured in proportion to the row,
-// so a sheet still growing out of its card measures the same.
-function fitModalFoot() {
-    requestAnimationFrame(() => {
-        const foot = document.getElementById('modal-foot');
-        if (!foot?.classList.contains('has-related')) return;
-        foot.style.removeProperty('--foot-left');
-        const box = foot.getBoundingClientRect();
-        const ends = [...foot.querySelectorAll(':scope > .project-tags > *, :scope > .project-action-links > *')].map(e => e.getBoundingClientRect().right);
-        if (!box.width || !ends.length) return;
-        foot.style.setProperty('--foot-left', `${Math.ceil((Math.max(...ends) - box.left) / box.width * foot.clientWidth)}px`);
-        // Whole words only (Aloe): the version's name shrinks until its longest word fits its column.
-        for (const b of foot.querySelectorAll('.related-link')) {
-            b.style.removeProperty('font-size');
-            for (let px = parseFloat(getComputedStyle(b).fontSize); b.scrollWidth > b.clientWidth && px > 10;) b.style.fontSize = `${--px}px`;
-        }
-    });
-}
-addEventListener('resize', fitModalFoot);
-
 function buildRelatedButtons(project) {
     return (project.related || [])
         .map(id => siteProjects.find(other => other.id === id))
@@ -3115,9 +3098,14 @@ async function placePictures(container, pictures) {
             // It ends with its own section's words, never in the next one's: a little
             // smaller if that is what it takes, and to the row at the end if not.
             let bottom = figure.getBoundingClientRect().bottom;
-            const full = figure.getBoundingClientRect().width;
-            while (bottom > sectionEnd(slot) + PICTURE_SLACK && figure.getBoundingClientRect().width > full * PICTURE_SHRINK + 1) {
-                figure.style.width = `${Math.max(full * PICTURE_SHRINK, figure.getBoundingClientRect().width * .9).toFixed(1)}px`;
+            // A transformed or width-constrained sheet can return the same
+            // visual width on each pass. Step the requested layout width down
+            // independently so the loop always terminates.
+            let width = figure.offsetWidth;
+            const minimum = width * PICTURE_SHRINK;
+            while (bottom > sectionEnd(slot) + PICTURE_SLACK && width > minimum + 1) {
+                width = Math.max(minimum, width * .9);
+                figure.style.width = `${width.toFixed(1)}px`;
                 bottom = figure.getBoundingClientRect().bottom;
             }
             if (bottom > sectionEnd(slot) + PICTURE_SLACK) {
@@ -3181,9 +3169,9 @@ function buildCaseStudy(project, mediaPictures) {
     const shown = new Set([project.image, project.motionImage].filter(Boolean));
     const parts = [];
     const homes = new Map();
-    if (c.summary) parts.push({ words: c.summary, render: picture => `${picture}<p class="case-summary">${escapeAttribute(c.summary)}</p>` });
     const part = (label, body) => body && parts.push({ words: body,
         render: picture => `<section class="modal-detail-section case-part"><h4>${escapeAttribute(label)}</h4>${picture}<p>${escapeAttribute(body)}</p></section>` });
+    part('How it works', c.summary);
     part(caseWords.caseConstraints, c.constraints);
     part(work ? caseWords.caseBrief : caseWords.caseProblem, c.problem);
     part(work ? caseWords.caseTeamRole : caseWords.caseRole, c.role);
@@ -3194,12 +3182,12 @@ function buildCaseStudy(project, mediaPictures) {
         (v.figures || []).forEach(src => homes.set(src, parts.length));
         lines.forEach(([field, label], index) => parts.push({
             words: v[field],
-            render: picture => `${index === 0 ? `<article class="case-version">${v.version ? `<h5>${escapeAttribute(v.version)}</h5>` : ''}` : ''}<div class="case-line">${picture}${caseWords[label] ? `<span class="case-line-label">${escapeAttribute(caseWords[label])}</span>` : ''}<p>${escapeAttribute(v[field])}</p></div>${index === lines.length - 1 ? '</article>' : ''}`
+            render: picture => `${index === 0 ? `<article class="case-version">${v.version ? `<h5>${escapeAttribute(v.version)}</h5>` : ''}` : ''}<div class="case-line">${picture}${caseWords[label] ? `<span class="case-line-label">${escapeAttribute(caseWords[label])}</span>` : ''}${v[field].split('\n').map(line => `<p>${escapeAttribute(line)}</p>`).join('')}</div>${index === lines.length - 1 ? '</article>' : ''}`
         }));
     });
     if (iterations.length) parts.push({ words: '', render: () => '</section>' });
-    part(caseWords.caseNext, c.nextSteps);
     part(caseWords.caseResults, c.results);
+    part(caseWords.caseNext, c.nextSteps);
     part(caseWords.caseLessons, c.lessons);
     const pictures = [...caption.keys()].filter(src => !shown.has(src)).map(src => ({
         src, caption: caption.get(src), home: homes.has(src) ? homes.get(src) : closestPart(caption.get(src), parts)
@@ -3220,7 +3208,7 @@ function openModal(project, opener = document.activeElement) {
     document.getElementById('modal-category').textContent = project.category;
     const quickLink = document.getElementById('modal-quick-link');
     if (quickLink) {
-        const quickLinkUrl = project.quickLink?.url;
+        const quickLinkUrl = project.links?.some(l => l.url === project.quickLink?.url) ? null : project.quickLink?.url;
         quickLink.hidden = !quickLinkUrl;
         // The label goes in beside the icon; setting textContent wiped it.
         const quickLinkIcon = quickLink.querySelector('i');
@@ -3313,12 +3301,11 @@ function openModal(project, opener = document.activeElement) {
     details.innerHTML = words.html;
     if (isCoursework && !caseStudy && caseWords.sheetMoreBody) details.insertAdjacentHTML('beforeend', `<section class="modal-detail-section"><h4>${escapeAttribute(caseWords.sheetMoreHeading || '')}</h4><p>${escapeAttribute(caseWords.sheetMoreBody)}</p></section>`);
     document.getElementById('modal-tags').innerHTML = (project.tags || []).map(tag => `<span class="tag">${escapeAttribute(tag)}</span>`).join('');
-    document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links);
+    document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links, project.title);
     // A version to go to stands in its own column beside the tags and links (portfolio.css `.project-foot`).
     const related = buildRelatedButtons(project);
     document.getElementById('modal-related').innerHTML = related;
     document.getElementById('modal-foot').classList.toggle('has-related', Boolean(related));
-    fitModalFoot();
     const image = document.getElementById('modal-image');
     const leadMedia = project.motionImage || project.image;
     const modalSrcset = project.imageSrcset && !project.motionImage
@@ -3473,7 +3460,7 @@ function setupSite3d(words, projects) {
     const plain = () => history.replaceState(history.state, '', location.pathname + location.search);
     // Back to where #3d was come from when it was a step in this tab, so the Back button stays true.
     const exit = () => { if (cameIn) history.back(); else { plain(); leave(); } };
-    // The X and Escape step the room back first (`cadBack` in cad/trainui-room.js): it leaves only from the room's or the garage's first view.
+    // The room handles X and Escape first, including the door back from the garage.
     // Come from a sheet and still where the visit left them (cadVisiting), one close
     // goes straight back to the sheet; wandered off, the room steps back as usual.
     const back = () => {
@@ -3501,7 +3488,7 @@ function setupSite3d(words, projects) {
         // As a project sheet does: the backdrop rests and the frame monitor stops counting.
         document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
         const shown = frame = Object.assign(document.createElement('iframe'), {
-            className: 'cad-frame', title: words.open, src: site3dFit.src('cad/?model=trainui-xl&at=desk&preload=all'), allow: 'fullscreen'
+            className: 'cad-frame', title: words.open, src: site3dFit.src('cad/?model=trainui-xl&at=desk&preload=all' + PORTFOLIO_SCRIPT_QUERY.replace('?', '&')), allow: 'fullscreen; gamepad'
         });
         site3dFit.opened();
         // The 2D page's backdrops down at once, not once the room is up: on a phone both together ran it out of memory.
