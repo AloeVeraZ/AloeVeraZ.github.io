@@ -539,7 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // A sideways trackpad swipe never leaves the page: Safari ignores overscroll-behavior for its
     // back gesture, so an unclaimed sideways wheel is cancelled. A row that can still scroll that way keeps it.
     window.addEventListener('wheel', event => {
-        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+        if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
         for (let node = event.target instanceof Element ? event.target : null; node; node = node.parentElement) {
             const room = event.deltaX < 0 ? node.scrollLeft > 0 : node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
             if (room && /(auto|scroll)/.test(getComputedStyle(node).overflowX)) return;
@@ -989,6 +989,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', () => { measureMaxScroll(); updateScrollMotion(); }, { passive: true });
     updateScrollMotion();
     setupPressFeedback();
+    setupCardTilt();
     document.getElementById('current-year').textContent = new Date().getFullYear();
     setupMobileNav();
     setupImageRecovery();
@@ -1141,10 +1142,54 @@ function setupMobileNav() {
     });
 }
 
-// Press feedback, on every control at every level: the press shows the instant a
-// finger or the mouse goes down (.is-pressed, portfolio.css), and lets go on release,
-// on cancel, and when the page scrolls the press away. Nothing leans, lifts or lights
-// under the cursor: a hover changes a border or a fill, in CSS, and that is all.
+// Measure once on entry. Reading the tilted rectangle for each pointer move
+// would feed the rotation back into itself, particularly along the edges.
+function setupCardTilt() {
+    const enabled = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+    const selector = '.project-card, .about-highlight, .skill-group';
+    let card, bounds, frame, x, y;
+    const clear = () => {
+        if (!card) return;
+        cancelAnimationFrame(frame);
+        frame = 0;
+        card.style.removeProperty('--card-tilt-x');
+        card.style.removeProperty('--card-tilt-y');
+        card = null;
+    };
+    const paint = () => {
+        frame = 0;
+        bounds ??= card.getBoundingClientRect();
+        const relative = (value, start, size) => Math.max(-1, Math.min(1, 2 * (value - start) / size - 1));
+        // Bring the edge under the pointer forward. The center stays put.
+        card.style.setProperty('--card-tilt-x', (4 * relative(y, bounds.top, bounds.height)).toFixed(2) + 'deg');
+        card.style.setProperty('--card-tilt-y', (-5 * relative(x, bounds.left, bounds.width)).toFixed(2) + 'deg');
+    };
+    document.addEventListener('pointermove', event => {
+        if (!enabled.matches || event.pointerType !== 'mouse' || event.buttons) return clear();
+        const next = event.target.closest(selector);
+        if (next !== card) {
+            clear();
+            card = next;
+            bounds = null;
+        }
+        if (!card) return;
+        x = event.clientX;
+        y = event.clientY;
+        if (!frame) frame = requestAnimationFrame(paint);
+    }, { passive: true });
+    document.addEventListener('pointerout', event => {
+        if (card && !card.contains(event.relatedTarget)) clear();
+    });
+    // Include scrolls inside the archive, where cards move under a still mouse.
+    document.addEventListener('scroll', clear, { capture: true, passive: true });
+    document.addEventListener('pointercancel', clear);
+    document.addEventListener('portfolio:modal-open', clear);
+    window.addEventListener('blur', clear);
+    window.addEventListener('resize', clear);
+    enabled.addEventListener?.('change', clear);
+}
+
+// Press feedback is independent of pointer tilt and also works on touchscreens.
 const PRESSABLE_SELECTOR = '.project-card, .about-highlight-link, .btn, .link-btn, .carousel-arrow, .carousel-indicator, .icon-control, .social-links a, .collection-toggle, .modal-quick-link, .nav-links a, .logo, .view-3d-link, .footer-links a';
 function setupPressFeedback() {
     const pressed = new Set();
@@ -1539,237 +1584,10 @@ function setupResponsiveCardSlider(container, options) {
     controls.innerHTML = `<span>${options.controlLabel}</span><div><button class="carousel-arrow carousel-prev" type="button" aria-label="Previous ${options.regionLabel}">${CAROUSEL_CHEVRON_LEFT}</button><button class="carousel-arrow carousel-next" type="button" aria-label="Next ${options.regionLabel}">${CAROUSEL_CHEVRON_RIGHT}</button></div>`;
     container.before(controls);
 
-    const indicators = document.createElement('div');
-    indicators.className = 'carousel-indicators responsive-card-slider-indicators';
-    indicators.setAttribute('aria-label', `Choose ${options.regionLabel}`);
-    container.after(indicators);
-
-    const previous = controls.querySelector('.carousel-prev');
-    const next = controls.querySelector('.carousel-next');
-    const compactViewport = window.matchMedia('(max-width: 639px)');
-    const carouselConstraints = [
-        window.matchMedia('(max-width: 1080px)'),
-        window.matchMedia('(device-posture: folded)'),
-        window.matchMedia('(horizontal-viewport-segments: 2)')
-    ];
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let currentIndex = 0;
-    const maxIndex = cards.length - 1;
-    let scrollFrame = 0;
-    let scrollTarget = null;
-    let settleTimer = 0;
-
-    const updateControls = () => {
-        // Disabling the arrow that has the keyboard's focus would drop the focus
-        // to the page; the other arrow takes it.
-        const focused = document.activeElement;
-        previous.disabled = currentIndex <= 0;
-        next.disabled = currentIndex >= maxIndex;
-        if (focused === previous && previous.disabled && !next.disabled) next.focus();
-        else if (focused === next && next.disabled && !previous.disabled) previous.focus();
-        [...indicators.children].forEach((indicator, index) => {
-            const active = index === currentIndex;
-            indicator.classList.toggle('is-active', active);
-            if (active) indicator.setAttribute('aria-current', 'true');
-            else indicator.removeAttribute('aria-current');
-        });
-    };
-
-    const buildIndicators = () => {
-        if (indicators.childElementCount) return;
-        cards.forEach((_, index) => {
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.className = 'carousel-indicator';
-            dot.setAttribute('aria-label', `Show ${options.regionLabel} ${index + 1}`);
-            dot.addEventListener('click', () => goTo(index));
-            indicators.appendChild(dot);
-        });
-    };
-
-    const goTo = (index, animate = true) => {
-        currentIndex = Math.max(0, Math.min(index, maxIndex));
-        // Keep the requested destination through intermediate scroll events.
-        // Otherwise a second Next click starts from the first animation's
-        // halfway position and silently loses a step.
-        scrollTarget = currentIndex;
-        window.clearTimeout(settleTimer);
-        container.scrollTo({
-            left: centeredCardOffset(container, cards[currentIndex]),
-            behavior: animate && !reducedMotion.matches ? 'smooth' : 'auto'
-        });
-        updateControls();
-        settleTimer = window.setTimeout(settleScroll, 180);
-    };
-
-    const settleScroll = () => {
-        window.clearTimeout(settleTimer);
-        scrollTarget = null;
-        currentIndex = nearestCardIndex(container, cards);
-        updateControls();
-    };
-
-    const updateLayout = () => {
-        const visibleCards = compactViewport.matches ? 1 : 2;
-        const useSlider = cards.length > visibleCards && carouselConstraints.some(constraint => constraint.matches);
-        const wasSlider = container.classList.contains('is-responsive-card-slider');
-        container.classList.toggle('is-responsive-card-slider', useSlider);
-        container.parentElement?.classList.toggle('has-responsive-card-slider', useSlider);
-        controls.classList.toggle('is-active', useSlider);
-        indicators.classList.toggle('is-active', useSlider);
-
-        if (!useSlider) {
-            currentIndex = 0;
-            container.removeAttribute('role');
-            container.removeAttribute('aria-roledescription');
-            container.removeAttribute('aria-label');
-            // Only a row that was a slider has anywhere to scroll back from.
-            // Setting it anyway makes the browser lay the page out there and
-            // then, once for each row, in the middle of the page being built.
-            if (wasSlider) container.scrollLeft = 0;
-            updateControls();
-            return;
-        }
-
-        if (!wasSlider) currentIndex = Math.floor(maxIndex / 2);
-        container.setAttribute('role', 'region');
-        container.setAttribute('aria-roledescription', 'carousel');
-        container.setAttribute('aria-label', options.regionLabel);
-        buildIndicators();
-        goTo(currentIndex, false);
-    };
-
-    previous.addEventListener('click', () => goTo(currentIndex - 1));
-    next.addEventListener('click', () => goTo(currentIndex + 1));
-    container.addEventListener('scroll', () => {
-        if (!container.classList.contains('is-responsive-card-slider') || scrollFrame) return;
-        scrollFrame = window.requestAnimationFrame(() => {
-            scrollFrame = 0;
-            if (scrollTarget === null) currentIndex = nearestCardIndex(container, cards);
-            updateControls();
-            window.clearTimeout(settleTimer);
-            settleTimer = window.setTimeout(settleScroll, 180);
-        });
-    }, { passive: true });
-    container.addEventListener('scrollend', settleScroll);
-    // A new manual gesture takes over from any pending button animation.
-    container.addEventListener('pointerdown', settleScroll, { passive: true });
-    container.addEventListener('wheel', event => {
-        if (scrollTarget !== null && Math.abs(event.deltaX) > Math.abs(event.deltaY)) settleScroll();
-    }, { passive: true });
-
-    // A mouse drags the row the way it drags Featured, with the same landing
-    // rules. Touch is left to the browser: its own swipe already carries
-    // momentum and settles on a snap point, so it needs nothing from here.
-    let drag = null;
-    let suppressClick = false;
-    const settleDrag = () => {
-        if (!drag?.horizontal) container.classList.remove('is-dragging');
-    };
-    const finishDrag = event => {
-        if (!drag || event.pointerId !== drag.id) return;
-        const { horizontal, startX, lastX, startLeft } = drag;
-        drag = null;
-        if (!horizontal) return;
-        const distance = cards[1].offsetLeft - cards[0].offsetLeft;
-        if (!distance) {
-            settleDrag();
-            return;
-        }
-        // Half a card or more lands on whatever the drag reached; anything
-        // shorter but deliberate still steps one, the way a phone swipe does;
-        // a nudge settles back where it started.
-        const travelled = lastX - startX;
-        const startIndex = nearestCardIndex(container, cards, startLeft);
-        const target = Math.abs(travelled) >= distance * .5
-            ? nearestCardIndex(container, cards)
-            : Math.abs(travelled) >= 36
-                ? startIndex + (travelled < 0 ? 1 : -1)
-                : startIndex;
-        // The click that follows this release belongs to the drag, not to the
-        // card it started on. It is dispatched before any timer can run.
-        suppressClick = true;
-        window.setTimeout(() => { suppressClick = false; }, 0);
-        goTo(target);
-        const end = container.scrollWidth - container.clientWidth;
-        const stop = Math.max(0, Math.min(centeredCardOffset(container, cards[currentIndex]), end));
-        if (Math.abs(container.scrollLeft - stop) < 1) {
-            settleDrag();
-        } else {
-            container.addEventListener('scrollend', settleDrag, { once: true });
-            window.setTimeout(settleDrag, 700);
-        }
-    };
-    container.addEventListener('pointerdown', event => {
-        if (event.pointerType !== 'mouse' || event.button !== 0
-            || !container.classList.contains('is-responsive-card-slider')) return;
-        drag = {
-            id: event.pointerId,
-            startX: event.clientX,
-            startY: event.clientY,
-            lastX: event.clientX,
-            startLeft: container.scrollLeft,
-            horizontal: null
-        };
-    }, { passive: true });
-    container.addEventListener('pointermove', event => {
-        if (!drag || event.pointerId !== drag.id) return;
-        // Released somewhere this element never heard about.
-        if (!(event.buttons & 1)) {
-            finishDrag(event);
-            return;
-        }
-        const horizontalDistance = event.clientX - drag.startX;
-        const verticalDistance = event.clientY - drag.startY;
-        drag.lastX = event.clientX;
-        if (drag.horizontal === null) {
-            if (Math.hypot(horizontalDistance, verticalDistance) <= 8) return;
-            drag.horizontal = Math.abs(horizontalDistance) > Math.abs(verticalDistance) * 1.12;
-            if (!drag.horizontal) return;
-            try { container.setPointerCapture(event.pointerId); } catch { /* released already */ }
-            window.getSelection()?.removeAllRanges();
-            container.classList.add('is-dragging');
-        }
-        if (drag.horizontal) container.scrollLeft = drag.startLeft - horizontalDistance;
-    }, { passive: true });
-    container.addEventListener('pointerup', finishDrag, { passive: true });
-    container.addEventListener('pointercancel', finishDrag, { passive: true });
-    window.addEventListener('pointerup', finishDrag, { passive: true });
-    window.addEventListener('pointercancel', finishDrag, { passive: true });
-    container.addEventListener('lostpointercapture', event => {
-        if (event.target === container) finishDrag(event);
-    });
-    window.addEventListener('blur', () => {
-        if (drag) finishDrag({ pointerId: drag.id });
-    });
-    container.addEventListener('click', event => {
-        if (!suppressClick) return;
-        event.preventDefault();
-        event.stopPropagation();
-    }, true);
-    // About cards are links, and a link starts the browser's own drag after a
-    // few pixels -- which cancels the pointer before the swipe has begun.
     container.addEventListener('dragstart', event => {
         if (container.classList.contains('is-responsive-card-slider')) event.preventDefault();
     });
-
-    // Autoplay only runs while the row really is a slider, so every layout pass
-    // that can switch it to or from the grid tells it.
-    const autoplay = setupSliderAutoplay({
-        areas: [controls, container, indicators],
-        track: container,
-        isActive: () => container.classList.contains('is-responsive-card-slider'),
-        advance: () => goTo(currentIndex >= maxIndex ? 0 : currentIndex + 1)
-    });
-    const relayout = () => {
-        updateLayout();
-        autoplay.sync();
-    };
-    carouselConstraints.forEach(constraint => constraint.addEventListener?.('change', relayout));
-    compactViewport.addEventListener?.('change', relayout);
-    const layoutObserver = new ResizeObserver(() => window.requestAnimationFrame(relayout));
-    layoutObserver.observe(container);
-    relayout();
+    setupResponsiveRow(container, controls, cards, options);
 }
 
 // The About, Skills and Featured sliders move on by themselves -- but only for
@@ -1881,12 +1699,22 @@ function setupFeaturedCarousel(container) {
     controls.className = 'carousel-controls featured-carousel-controls';
     controls.innerHTML = `<span>Browse featured projects</span><div><button class="carousel-arrow carousel-prev" aria-label="Previous featured project">${CAROUSEL_CHEVRON_LEFT}</button><button class="carousel-arrow carousel-next" aria-label="Next featured project">${CAROUSEL_CHEVRON_RIGHT}</button></div>`;
     container.before(controls);
+    setupResponsiveRow(container, controls, cards);
+}
+
+// All three rows use one input handler when they switch from grids to sliders.
+function setupResponsiveRow(container, controls, cards, options = {}) {
+    const featured = !options.cardSelector;
+    const sliderClass = featured ? 'is-responsive-carousel' : 'is-responsive-card-slider';
+    const enabled = () => container.classList.contains(sliderClass);
     const initialize = setupCarousel(container, controls, {
         autoplay: false,
         finite: true,
         initialIndex: Math.floor((cards.length - 1) / 2),
         indicators: true,
-        enabled: () => container.classList.contains('is-responsive-carousel')
+        enabled,
+        cardSelector: options.cardSelector,
+        regionLabel: options.regionLabel
     });
     // The featured set is either one complete three-card row or a slider. At
     // medium widths the slider shows two cards; compact screens show one. A
@@ -1906,7 +1734,7 @@ function setupFeaturedCarousel(container) {
     const autoplay = setupSliderAutoplay({
         areas: [controls, container, indicators].filter(Boolean),
         track: container,
-        isActive: () => container.classList.contains('is-responsive-carousel'),
+        isActive: enabled,
         advance: () => {
             const dots = [...(indicators?.children || [])];
             if (!dots.length) return;
@@ -1920,8 +1748,22 @@ function setupFeaturedCarousel(container) {
     const updateLayout = () => {
         const useCarousel = carouselConstraints.some(constraint => constraint.matches)
             && (cards.length > 2 || oneUp.matches);
-        container.classList.toggle('project-carousel', useCarousel);
-        container.classList.toggle('is-responsive-carousel', useCarousel);
+        container.classList.toggle(sliderClass, useCarousel);
+        if (featured) {
+            container.classList.toggle('project-carousel', useCarousel);
+        } else {
+            container.parentElement?.classList.toggle('has-responsive-card-slider', useCarousel);
+            indicators.classList.toggle('is-active', useCarousel);
+            if (useCarousel) {
+                container.setAttribute('role', 'region');
+                container.setAttribute('aria-roledescription', 'carousel');
+                container.setAttribute('aria-label', options.regionLabel);
+            } else {
+                container.removeAttribute('role');
+                container.removeAttribute('aria-roledescription');
+                container.removeAttribute('aria-label');
+            }
+        }
         controls.classList.toggle('is-active', useCarousel);
         initialize();
         autoplay.sync();
@@ -2198,7 +2040,8 @@ function setupProjectCardFit() {
 
 function setupCarousel(carousel, controls, options = {}) {
     const settings = options;
-    const originalCards = [...carousel.querySelectorAll('.project-card')];
+    const cardSelector = settings.cardSelector || '.project-card';
+    const originalCards = [...carousel.querySelectorAll(cardSelector)];
     if (originalCards.length < 2) return () => {};
     const visibleRingRadius = settings.ring && originalCards.length === 4 ? 1.05 : 2.05;
     const cloneCount = settings.finite ? 0 : Math.min(settings.ring ? 3 : 2, originalCards.length);
@@ -2244,37 +2087,41 @@ function setupCarousel(carousel, controls, options = {}) {
     let carouselFocused = false;
     let manualPauseUntil = 0;
     let interactionActive = false;
-    let wheelDirection = 0;
-    let wheelTravel = 0;
-    let wheelStepped = false;
-    let lastWheelAt = -Infinity;
+    let glide = null;
+    const cancelTurn = () => {
+        window.cancelAnimationFrame(scrollAnimation);
+        glide = null;
+    };
     let dragPointerId = null;
     let dragStartX = 0;
     let dragStartY = 0;
     let dragStartScrollLeft = 0;
-    let dragCycleStart = 0;
-    let dragCycleWidth = 0;
+    let dragCycle = null;
     let interruptedTurn = false;
+    let swipeTurn = false;
     let centerAfterModal = false;
     let dragLastX = 0;
+    let dragLastAt = 0;
+    let dragSpeed = 0;
     let dragDirection = null;
     let suppressSwipeClick = false;
     let suppressSnapUntil = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const autoplayEnabled = () => settings.autoplay && !reducedMotion.matches;
     const indicators = settings.indicators ? document.createElement('div') : null;
-    const cards = [...carousel.querySelectorAll('.project-card')];
+    const cards = [...carousel.querySelectorAll(cardSelector)];
     const previous = controls.querySelector('.carousel-prev');
     const next = controls.querySelector('.carousel-next');
 
     if (indicators) {
         indicators.className = 'carousel-indicators';
-        indicators.setAttribute('aria-label', 'Choose a featured project');
+        if (settings.regionLabel) indicators.classList.add('responsive-card-slider-indicators');
+        indicators.setAttribute('aria-label', 'Choose ' + (settings.regionLabel || 'a featured project'));
         originalCards.forEach((_, index) => {
             const dot = document.createElement('button');
             dot.type = 'button';
             dot.className = 'carousel-indicator';
-            dot.setAttribute('aria-label', `Show featured project ${index + 1}`);
+            dot.setAttribute('aria-label', `Show ${settings.regionLabel || 'featured project'} ${index + 1}`);
             indicators.appendChild(dot);
         });
         carousel.after(indicators);
@@ -2292,7 +2139,8 @@ function setupCarousel(carousel, controls, options = {}) {
     const getTargetForPhysicalIndex = physicalIndex => {
         const card = cards[Math.max(0, Math.min(physicalIndex, cards.length - 1))];
         if (!card) return 0;
-        return centeredCardOffset(carousel, card);
+        const left = centeredCardOffset(carousel, card);
+        return settings.finite ? Math.max(0, Math.min(left, carousel.scrollWidth - carousel.clientWidth)) : left;
     };
 
     const getNearestPhysicalIndex = () => nearestCardIndex(carousel, cards);
@@ -2360,6 +2208,7 @@ function setupCarousel(carousel, controls, options = {}) {
         return Math.max(0, .36 - (value - 2) * .36);
     };
     const updateCardDepth = () => {
+        if (settings.cardSelector) return;
         if (!isEnabled()) {
             clearCardDepth();
             return;
@@ -2413,8 +2262,10 @@ function setupCarousel(carousel, controls, options = {}) {
                 }
                 const remainingStep = absolutePosition - wholeSteps;
                 if (remainingStep > 0 && wholeSteps < 3) {
+                    // Integrate just the part of the gap already travelled so
+                    // lateral speed stays continuous as a card passes a stop.
                     targetMagnitude += remainingStep * (
-                        metrics.cardWidth * (spacingScaleAt(wholeSteps) + spacingScaleAt(wholeSteps + 1)) / 2 + metrics.gap
+                        metrics.cardWidth * (spacingScaleAt(wholeSteps) + spacingScaleAt(absolutePosition)) / 2 + metrics.gap
                     );
                 }
                 const targetX = direction * targetMagnitude;
@@ -2454,7 +2305,7 @@ function setupCarousel(carousel, controls, options = {}) {
 
     const initialize = () => {
         if (!isEnabled()) {
-            window.cancelAnimationFrame(scrollAnimation);
+            cancelTurn();
             // The same as a slider that has never been one: nothing to scroll back.
             if (initialized) setInternalScrollPosition(0);
             initialized = false;
@@ -2467,7 +2318,7 @@ function setupCarousel(carousel, controls, options = {}) {
         }
         const metrics = getMetrics();
         if (!metrics || metrics.distance <= 0) return;
-        window.cancelAnimationFrame(scrollAnimation);
+        cancelTurn();
         if (!initialized) currentIndex = settings.initialIndex ?? 0;
         currentPhysicalIndex = cloneCount + currentIndex;
         setInternalScrollPosition(getTargetForPhysicalIndex(currentPhysicalIndex));
@@ -2477,17 +2328,17 @@ function setupCarousel(carousel, controls, options = {}) {
         updateIndicators();
     };
 
-    const syncIndexToNearestCard = () => {
-        const physicalIndex = getNearestPhysicalIndex();
+    const setCardIndex = physicalIndex => {
         currentPhysicalIndex = physicalIndex;
         currentIndex = settings.finite
             ? Math.max(0, Math.min(physicalIndex, originalCards.length - 1))
             : ((physicalIndex - cloneCount) % originalCards.length + originalCards.length) % originalCards.length;
         updateIndicators();
     };
+    const syncIndexToNearestCard = () => setCardIndex(getNearestPhysicalIndex());
 
     const stopAndCenterCurrentMotion = () => {
-        window.cancelAnimationFrame(scrollAnimation);
+        cancelTurn();
         if (isAnimating) {
             isAnimating = false;
             syncIndexToNearestCard();
@@ -2499,31 +2350,36 @@ function setupCarousel(carousel, controls, options = {}) {
         updateIndicators();
     };
 
+    // The index can be several steps ahead during rapid swipes. Let the
+    // destination run past the clones and wrap only the displayed position,
+    // just as we do when dragging a card across the end of the ring.
+    const measureCycle = () => {
+        if (!cloneCount) return null;
+        const first = getTargetForPhysicalIndex(cloneCount);
+        const pitch = getTargetForPhysicalIndex(cloneCount + 1) - first;
+        const width = getTargetForPhysicalIndex(cloneCount + originalCards.length) - first;
+        return width > 0 ? { start: first - pitch / 2, width } : null;
+    };
+    const cycleTurns = (left, cycle) => Math.floor((left - cycle.start) / cycle.width);
+
     const snapToNearestCard = () => {
-        const metrics = getMetrics();
-        if (!metrics) return;
-        const physicalIndex = getNearestPhysicalIndex();
-        currentPhysicalIndex = physicalIndex;
-        currentIndex = settings.finite
-            ? Math.max(0, Math.min(physicalIndex, originalCards.length - 1))
-            : ((physicalIndex - cloneCount) % originalCards.length + originalCards.length) % originalCards.length;
-        updateIndicators();
-        animateScroll(getTargetForPhysicalIndex(physicalIndex));
+        if (getMetrics()) settleOnCard(getNearestPhysicalIndex());
     };
 
-    const animateScroll = target => {
-        window.cancelAnimationFrame(scrollAnimation);
+    const settleOnCard = (physicalIndex, releaseSpeed = null) => {
+        cancelTurn();
+        setCardIndex(physicalIndex);
+        swipeTurn = releaseSpeed !== null;
+        const cycle = measureCycle();
+        const originalIndex = cloneCount + currentIndex;
+        const turns = (physicalIndex - originalIndex) / originalCards.length;
+        const target = getTargetForPhysicalIndex(originalIndex) + turns * (cycle?.width || 0);
         const start = carousel.scrollLeft;
         const change = target - start;
         const finishTurn = () => {
             isAnimating = false;
-            const originalIndex = cloneCount + currentIndex;
-            if (cloneCount && currentPhysicalIndex !== originalIndex) {
-                // A settled card owns the real click, keyboard and focus handlers.
-                // The identical clone only carries the animation across the seam.
-                currentPhysicalIndex = originalIndex;
-                setInternalScrollPosition(getTargetForPhysicalIndex(originalIndex));
-            }
+            currentPhysicalIndex = originalIndex;
+            setInternalScrollPosition(getTargetForPhysicalIndex(originalIndex));
         };
         // Nowhere to go -- a press or an upward drag that ended where it began:
         // the cards are placed once, not on every frame of a turn that goes
@@ -2533,20 +2389,31 @@ function setupCarousel(carousel, controls, options = {}) {
             updateCardDepth();
             return;
         }
-        const baseDuration = 310;
+        // Continue with the release velocity and land with zero velocity.
+        // Bound the initial slope so the card cannot overshoot or bounce.
+        const baseDuration = swipeTurn ? Math.min(380, 195 + Math.abs(change) * .34) : 310;
+        const slope = Math.max(0, Math.min(3, (releaseSpeed || 0) * baseDuration / change));
         let animationProgress = reducedMotion.matches ? 1 : 0;
         let lastFrameAt = performance.now();
         isAnimating = true;
         const frame = now => {
-            if (!reducedMotion.matches) {
+            if (reducedMotion.matches) animationProgress = 1;
+            else {
                 const frameTime = Math.min(Math.max(now - lastFrameAt, 0), 64);
                 animationProgress = Math.min(animationProgress + (frameTime / baseDuration), 1);
                 lastFrameAt = now;
             }
             const progress = animationProgress;
-            const eased = progress * progress * (3 - 2 * progress);
-            carousel.scrollTo({ left: start + (change * eased), behavior: 'auto' });
+            const eased = progress * progress * (3 - 2 * progress)
+                + slope * progress * (1 - progress) ** 2;
             if (progress < 1) {
+                let left = start + change * eased;
+                if (cycle) {
+                    const crossed = cycleTurns(left, cycle);
+                    left -= crossed * cycle.width;
+                    currentPhysicalIndex = physicalIndex - crossed * originalCards.length;
+                }
+                carousel.scrollLeft = left;
                 scrollAnimation = window.requestAnimationFrame(frame);
             } else {
                 finishTurn();
@@ -2565,71 +2432,13 @@ function setupCarousel(carousel, controls, options = {}) {
         }
         const metrics = getMetrics();
         if (!metrics || metrics.lastIndex <= 0) return;
-        // A card two out along the ring is two steps away, not one. Never more
-        // than the clone buffer, or the rebase above would have nothing
-        // identical to land on.
-        const requested = Math.trunc(step) || Math.sign(step);
-        const direction = cloneCount > 0
-            ? Math.max(-cloneCount, Math.min(requested, cloneCount))
-            : requested;
-        const positionCount = originalCards.length;
-
-        if (isAnimating) {
-            window.cancelAnimationFrame(scrollAnimation);
-            isAnimating = false;
-        }
-        // An arrow pressed faster than a step can animate lets the index run
-        // away from the ring that is still catching up to it. The clone buffer
-        // is the only slack the rebase below has to work with, so the lead can
-        // never be allowed past it: beyond that the rebase computes a negative
-        // scroll position, the browser clamps it to zero, and the ring lurches
-        // several cards at once. Past the limit, the next step starts from
-        // where the ring actually is.
-        if (!settings.finite && cloneCount > 0
-            && Math.abs(currentPhysicalIndex - getNearestPhysicalIndex()) > cloneCount) {
-            syncIndexToNearestCard();
-        }
-        // Rebasing is driven by where the ring *is*, not by where the index has
-        // got to. Shifting the scroll back by a turn is only safe once the ring
-        // itself is a whole turn along; going by the index instead put the
-        // scroll below zero whenever the index was running ahead, and a clamped
-        // scroll is a ring that has jumped several cards at once.
-        const ringPosition = settings.finite ? 0 : getNearestPhysicalIndex();
-        if (!settings.finite
-            && (ringPosition < cloneCount
-                || ringPosition >= cloneCount + originalCards.length)) {
-            // Walking into the clone buffer is rebased back onto the real cards.
-            // The clone is identical, so the swap is invisible -- as long as
-            // both the index and the scroll move by exactly the same thing: one
-            // whole turn of the ring. Re-seating the scroll at the index's
-            // canonical position instead threw away however much of the last
-            // step had not finished, and with the index a card or two ahead the
-            // arithmetic went negative, the browser clamped it to zero, and the
-            // ring lurched. Shifting by a turn cannot leave the strip, because
-            // the ring has to be a whole turn along before this runs at all.
-            const turn = getTargetForPhysicalIndex(cloneCount + originalCards.length)
-                - getTargetForPhysicalIndex(cloneCount);
-            const direction = ringPosition < cloneCount ? 1 : -1;
-            currentPhysicalIndex += direction * originalCards.length;
-            setInternalScrollPosition(carousel.scrollLeft + direction * turn);
-            updateCardDepth();
-        }
-
-        const nextIndex = settings.finite
-            ? Math.max(0, Math.min(currentIndex + direction, metrics.lastIndex))
-            : ((currentIndex + direction) % positionCount + positionCount) % positionCount;
-        if (settings.finite && nextIndex === currentIndex) {
-            updateIndicators();
-            return;
-        }
-
-        const physicalIndex = settings.finite
-            ? nextIndex
-            : currentPhysicalIndex + direction;
-        currentIndex = nextIndex;
-        currentPhysicalIndex = physicalIndex;
-        updateIndicators();
-        animateScroll(getTargetForPhysicalIndex(physicalIndex));
+        if (glide) syncIndexToNearestCard();
+        const destination = settings.finite
+            ? Math.max(0, Math.min(currentIndex + step, metrics.lastIndex))
+            : currentPhysicalIndex + step;
+        // An outward swipe at either end must let the previous move finish.
+        if (settings.finite && destination === currentIndex) return;
+        settleOnCard(destination);
     };
     const scheduleAutoplay = () => {
         window.clearTimeout(autoplayTimer);
@@ -2667,12 +2476,7 @@ function setupCarousel(carousel, controls, options = {}) {
     indicators?.querySelectorAll('.carousel-indicator').forEach((indicator, targetIndex) => {
         indicator.addEventListener('click', () => {
             if (!isEnabled()) return;
-            stopAndCenterCurrentMotion();
-            if (targetIndex === currentIndex) return;
-            currentIndex = targetIndex;
-            currentPhysicalIndex = cloneCount + currentIndex;
-            updateIndicators();
-            animateScroll(getTargetForPhysicalIndex(currentPhysicalIndex));
+            settleOnCard(cloneCount + targetIndex);
             pauseAfterInteraction();
         });
     });
@@ -2693,22 +2497,28 @@ function setupCarousel(carousel, controls, options = {}) {
         // the cursor between press and release, so the click landed on the
         // track instead of on a card and the first press appeared to do
         // nothing -- worst on the outermost cards, which are the narrowest.
-        window.cancelAnimationFrame(scrollAnimation);
+        cancelTurn();
         if (isAnimating) {
             isAnimating = false;
-            syncIndexToNearestCard();
+            // Keep a committed swipe's destination even before the halfway
+            // point. The drag itself still starts exactly where we stopped.
+            if (!swipeTurn) syncIndexToNearestCard();
         }
         dragStartX = event.clientX;
         dragStartY = event.clientY;
         dragLastX = event.clientX;
+        dragLastAt = event.timeStamp;
+        dragSpeed = 0;
         dragStartScrollLeft = carousel.scrollLeft;
-        dragCycleWidth = 0;
+        dragCycle = null;
         dragDirection = null;
     }, { passive: true });
     carousel.addEventListener('pointermove', event => {
         if (!interactionActive || event.pointerId !== dragPointerId) return;
         const horizontalDistance = event.clientX - dragStartX;
         const verticalDistance = event.clientY - dragStartY;
+        dragSpeed = (dragLastX - event.clientX) / Math.max(1, event.timeStamp - dragLastAt);
+        dragLastAt = event.timeStamp;
         dragLastX = event.clientX;
         if (!dragDirection && Math.hypot(horizontalDistance, verticalDistance) > 8) {
             dragDirection = Math.abs(horizontalDistance) > Math.abs(verticalDistance) * 1.12
@@ -2718,12 +2528,7 @@ function setupCarousel(carousel, controls, options = {}) {
             // exists to capture, and the throw would take the rest of the drag
             // handler with it.
             if (dragDirection === 'horizontal') {
-                if (cloneCount) {
-                    const first = getTargetForPhysicalIndex(cloneCount);
-                    const next = getTargetForPhysicalIndex(cloneCount + 1);
-                    dragCycleStart = first - (next - first) / 2;
-                    dragCycleWidth = getTargetForPhysicalIndex(cloneCount + originalCards.length) - first;
-                }
+                dragCycle = measureCycle();
                 try { carousel.setPointerCapture?.(event.pointerId); } catch { /* gone already */ }
                 // Only now: a press, or the start of a scroll up the page, is no drag.
                 carousel.classList.add('is-dragging');
@@ -2731,14 +2536,14 @@ function setupCarousel(carousel, controls, options = {}) {
         }
         if (dragDirection === 'horizontal') {
             event.preventDefault();
-            suppressSwipeClick = Math.abs(horizontalDistance) > 7;
+            suppressSwipeClick = true;
             manualPauseUntil = Date.now() + 9000;
             let left = dragStartScrollLeft - horizontalDistance;
-            if (dragCycleWidth > 0) {
+            if (dragCycle) {
                 // Keep the grabbed card under the finger while crossing the seam.
                 // Move the drag anchor and pending index by the same whole turn.
-                const turns = Math.floor((left - dragCycleStart) / dragCycleWidth);
-                const shift = turns * dragCycleWidth;
+                const turns = cycleTurns(left, dragCycle);
+                const shift = turns * dragCycle.width;
                 left -= shift;
                 dragStartScrollLeft -= shift;
                 currentPhysicalIndex -= turns * originalCards.length;
@@ -2771,37 +2576,28 @@ function setupCarousel(carousel, controls, options = {}) {
     };
     const finishDrag = event => {
         if (!interactionActive || (event.pointerId !== undefined && event.pointerId !== dragPointerId)) return;
-        const horizontalDistance = dragLastX - dragStartX;
+        const horizontalDistance = (event.type === 'pointerup' ? event.clientX : dragLastX) - dragStartX;
         interactionActive = false;
         carousel.classList.remove('is-dragging');
         if (dragPointerId !== null && carousel.hasPointerCapture?.(dragPointerId)) {
             carousel.releasePointerCapture(dragPointerId);
         }
         dragPointerId = null;
-        // A drag that actually travelled lands on whatever it was dragged to.
-        // Stepping one card from where the drag *started* is what put the ring
-        // on the card before the one under the cursor: drag past two and it
-        // still only moved by one, backwards from where you let go.
         if (!dragDirection && !interruptedTurn) {
             pauseAfterInteraction();
             return;
         }
-        const dragMetrics = getMetrics();
-        const cardTravel = dragMetrics ? dragMetrics.distance : 0;
-        if (dragDirection === 'horizontal'
-            && cardTravel > 0
-            && Math.abs(horizontalDistance) >= cardTravel * .5) {
-            snapToNearestCard();
-        } else if (dragDirection === 'horizontal' && event.type === 'pointerup' && Math.abs(horizontalDistance) >= 36) {
-            // Too short to have reached the next card, but quick and deliberate:
-            // a flick still advances one, which is how a phone expects to swipe.
-            move(horizontalDistance < 0 ? 1 : -1);
-        } else {
-            // Short, upward, or no drag at all -- a press that stopped a turn
-            // part-way included: back onto the nearest card, rather than left
-            // between two with nothing ever moving it on.
-            snapToNearestCard();
-        }
+        const metrics = getMetrics();
+        if (metrics && dragDirection === 'horizontal' && event.type === 'pointerup') {
+            const speed = event.timeStamp - dragLastAt < 70 ? dragSpeed : 0;
+            // A flick carries to the next stop. A slow drag or a held card
+            // settles where it was actually released.
+            const flick = Math.abs(speed) >= .32 && Math.abs(horizontalDistance) >= 36
+                && Math.abs(horizontalDistance) < metrics.distance;
+            let landing = flick ? currentPhysicalIndex + Math.sign(speed) : getNearestPhysicalIndex();
+            if (settings.finite) landing = Math.max(0, Math.min(landing, metrics.lastIndex));
+            settleOnCard(landing, speed);
+        } else snapToNearestCard();
         dragDirection = null;
         pauseAfterInteraction();
     };
@@ -2820,36 +2616,84 @@ function setupCarousel(carousel, controls, options = {}) {
         if (event.target === carousel) finishDrag(event);
     });
     window.addEventListener('blur', () => finishDrag({}));
-    const onWheel = event => {
-        if (!isEnabled()) return;
-        // Cancel even the small momentum tail: letting it escape can start
-        // Chrome's back/forward swipe at the edge of a track. Pinch zoom and
-        // predominantly vertical scrolling remain native.
-        if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-        if (document.documentElement.dataset.effects !== 'none') event.preventDefault();
-        pauseAfterInteraction();
-        const direction = Math.sign(event.deltaX);
-        const now = performance.now();
-        if (direction !== wheelDirection || now - lastWheelAt > 160) {
-            wheelStepped = false;
-            wheelTravel = 0;
+    const finishGlide = () => {
+        const { goal, x, cycle } = glide;
+        const turns = cycle ? cycleTurns(goal, cycle) : 0;
+        const wrapped = goal - turns * (cycle?.width || 0);
+        const index = nearestCardIndex(carousel, cards, wrapped);
+        settleOnCard(index + turns * originalCards.length, (goal - x) * Math.LN2 / 100);
+    };
+    const glideFrame = now => {
+        const g = glide;
+        const elapsed = Math.max(0, Math.min(48, now - g.frameAt));
+        g.frameAt = now;
+        // Halve the distance every 100ms while the fingers are moving.
+        g.x += (g.goal - g.x) * (reducedMotion.matches ? 1 : 1 - 2 ** (-elapsed / 100));
+        if (g.cycle) {
+            const shift = cycleTurns(g.x, g.cycle) * g.cycle.width;
+            g.x -= shift;
+            g.goal -= shift;
         }
-        wheelDirection = direction;
-        lastWheelAt = now;
-        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? carousel.clientWidth : 1;
-        wheelTravel += Math.abs(event.deltaX * unit);
-        if (!wheelStepped && wheelTravel >= 8) {
-            wheelStepped = true;
-            move(direction);
+        carousel.scrollLeft = g.x;
+        updateCardDepth();
+        if (now - g.inputAt >= 90) finishGlide();
+        else scrollAnimation = window.requestAnimationFrame(glideFrame);
+    };
+    // Wheel events have no finger-up signal. Recognize a small, steadily
+    // decreasing momentum tail and let the snap finish through it. A new
+    // push or reversal takes over immediately, even during that snap.
+    let tail = null;
+    const onWheel = event => {
+        if (!isEnabled() || event.ctrlKey || event.metaKey) return;
+        const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+        const amount = sideways ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+        if (!amount) return;
+        if (event.cancelable) event.preventDefault();
+        if (interactionActive) return;
+        const now = performance.now();
+        if (event.deltaMode !== 0 || event.shiftKey) {
+            tail = null;
+            pauseAfterInteraction();
+            move(Math.sign(amount));
+            return;
+        }
+        if (tail && now - tail.at < 85 && now - tail.start < 400
+            && amount * tail.delta > 0 && Math.abs(amount) <= Math.abs(tail.delta)) {
+            tail.at = now;
+            tail.delta = amount;
+            return;
+        }
+        tail = null;
+        if (!glide) {
+            cancelTurn();
+            window.clearTimeout(snapTimer);
+            const x = carousel.scrollLeft;
+            glide = {
+                x, goal: x, frameAt: now, cycle: measureCycle(), last: 0, falling: 0,
+                limit: carousel.scrollWidth - carousel.clientWidth
+            };
+            isAnimating = true;
+            swipeTurn = false;
+            pauseAfterInteraction();
+            scrollAnimation = window.requestAnimationFrame(glideFrame);
+        }
+        glide.goal += amount;
+        if (!glide.cycle) glide.goal = Math.max(0, Math.min(glide.limit, glide.goal));
+        glide.inputAt = now;
+        glide.falling = amount * glide.last > 0 && Math.abs(amount) < Math.abs(glide.last)
+            ? glide.falling + 1 : 0;
+        glide.last = amount;
+        if (glide.falling >= 3 && Math.abs(amount) <= 12) {
+            tail = { start: now, at: now, delta: amount };
+            finishGlide();
         }
     };
-    // Vertical scroll can start on the compositor without waiting for any carousel JS.
+    carousel.addEventListener('wheel', onWheel, { passive: false });
     const syncScrollInput = () => {
-        const native = document.documentElement.dataset.effects === 'none';
         carousel.removeEventListener('touchmove', guardTouchSwipe);
-        carousel.removeEventListener('wheel', onWheel);
-        if (!native) carousel.addEventListener('touchmove', guardTouchSwipe, { passive: false });
-        carousel.addEventListener('wheel', onWheel, { passive: native });
+        if (document.documentElement.dataset.effects !== 'none') {
+            carousel.addEventListener('touchmove', guardTouchSwipe, { passive: false });
+        }
     };
     syncScrollInput();
     document.addEventListener('portfolio:effects-changed', syncScrollInput);
@@ -2918,6 +2762,23 @@ function setupCarousel(carousel, controls, options = {}) {
             pauseAfterInteraction(2500);
         }, { passive: true });
     }
+    let movingFocus = false;
+    const onArrow = event => {
+        if (!isEnabled() || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey
+            || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        pauseAfterInteraction();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+        // Keep Enter on the selected card without letting focus scroll it a second time.
+        if (event.target.closest(cardSelector)) {
+            movingFocus = true;
+            originalCards[currentIndex].focus({ preventScroll: true });
+            movingFocus = false;
+        } else if (indicators?.contains(event.target)) {
+            indicators.children[currentIndex].focus({ preventScroll: true });
+        }
+    };
+    for (const area of [carousel, controls, indicators]) area?.addEventListener('keydown', onArrow);
     carousel.addEventListener('focusin', event => {
         carouselFocused = true;
         cancelAutoplay();
@@ -2925,20 +2786,16 @@ function setupCarousel(carousel, controls, options = {}) {
         // press on it would be. Left to the browser's own scroll it was shown
         // half a ring off, turned away and unseen. (A click focuses the card
         // too, but the press itself turns the ring then.)
-        const card = event.target.closest?.('.project-card');
+        const card = event.target.closest?.(cardSelector);
         let keyboard = false;
         try { keyboard = !!card?.matches(':focus-visible'); } catch (error) { /* Safari before 15.4 */ }
-        if (!card || !keyboard || !isEnabled() || !initialized) return;
+        if (movingFocus || !card || !keyboard || !isEnabled() || !initialized) return;
         const metrics = getMetrics();
         const position = metrics?.distance
             ? (card.offsetLeft + card.offsetWidth / 2 - carousel.scrollLeft - carousel.clientWidth / 2) / metrics.distance
             : 0;
         if (Math.abs(position) < .5) return;
-        window.cancelAnimationFrame(scrollAnimation);
-        currentPhysicalIndex = cards.indexOf(card);
-        currentIndex = Number(card.dataset.carouselIndex) || 0;
-        updateIndicators();
-        animateScroll(getTargetForPhysicalIndex(currentPhysicalIndex));
+        settleOnCard(cards.indexOf(card));
     });
     carousel.addEventListener('focusout', event => {
         if (carousel.contains(event.relatedTarget)) return;
@@ -2968,7 +2825,7 @@ function setupCarousel(carousel, controls, options = {}) {
         window.clearTimeout(snapTimer);
         if (!isAnimating || carousel.dataset.keepAnimatingThroughModal === 'true') return;
         if (document.documentElement.dataset.effects === 'none') {
-            window.cancelAnimationFrame(scrollAnimation);
+            cancelTurn();
             isAnimating = false;
             centerAfterModal = true;
         } else stopAndCenterCurrentMotion();

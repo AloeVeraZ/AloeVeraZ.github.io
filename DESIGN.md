@@ -130,8 +130,9 @@ rarely.
 - The phone menu grows out of its button's corner in 250ms (scale and opacity; its height switches at once).
 - Every control answers a press within 100ms (`.is-pressed`, `setupPressFeedback`): darker
   fill, a slight push in.
-- Hover changes a border or a fill. Nothing lifts, tilts, leans, scales or lights under the
-  cursor, and nothing loops for decoration. Sections don't fade or slide in on scroll.
+- On a mouse or trackpad, the near edge of an About, Skills or project card tilts toward
+  the pointer, up to 4° vertically and 5° horizontally. It settles flat on exit or scroll.
+  Other controls change a border or fill. Sections stay still on scroll.
 - One thing moves at a time; staggers 30-80ms. Animate transform and opacity only; no live blur.
 - Reduced motion: the sheet crossfades, everything else is instant; press feedback stays.
 - The eye's own motion is its own (`CLAUDE.md`) and none of this applies to it.

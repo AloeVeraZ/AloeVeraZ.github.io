@@ -184,10 +184,7 @@
     --tracking-eyebrow: .06em;
     --tracking-caps: .04em;
 
-    /* One hover language: controls rise a little, cards rise more. */
-    /* Nothing lifts under the cursor: a hover changes a border or a fill. */
     --lift-control: 0px;
-    --lift-card: 0px;
 
 }
 
@@ -784,13 +781,12 @@ html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
 .skill-group + .skill-group {
     margin-left: 0;
 }
-/* A card answers the cursor at its border alone (see Surfaces). */
+/* Leave room for the edge that comes forward under the pointer. */
 @media (hover: hover) {
     .about-highlight:hover,
     .skill-group:hover {
         z-index: 2;
         background: var(--surface);
-        --card-lift: var(--lift-card);
     }
 }
 
@@ -917,12 +913,7 @@ main > #contact { padding-bottom: var(--rhythm-section); }
 }
 .project-carousel .project-card {
     flex: 0 0 calc((100% - var(--gutter) * 2) / 3);
-    transform:
-        perspective(68.75rem)
-        translateY(var(--card-lift, 0px))
-        rotateX(var(--card-tilt-x, 0deg))
-        rotateY(var(--card-tilt-y, 0deg))
-        scale(var(--card-press, 1));
+    transform: var(--card-transform);
     transform-origin: center center;
     transform-style: preserve-3d;
     transition: border-color .3s ease, opacity .15s linear, var(--card-answer-transition);
@@ -941,11 +932,10 @@ main > #contact { padding-bottom: var(--rhythm-section); }
     -webkit-user-select: none;
     user-select: none;
 }
-/* The hover lift is the only thing this used to cancel, and now the card
-   answers with it, so the rule has nothing left to say. */
 
 /* Ring size is set in JavaScript from the number of projects in the collection. */
 .circular-project-carousel {
+    position: relative;
     width: 100%;
     margin-left: 0;
     transform: none;
@@ -954,7 +944,6 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     /* Never taller than the card it turns and the padding round it, so a
        short window's shorter cards are not left standing over an empty foot. */
     min-height: min(clamp(var(--ring-height-min), 44vw, var(--ring-height-max)), calc(var(--card-height) + var(--rhythm-block) * 2 + var(--rhythm-heading)));
-    padding-bottom: var(--rhythm-block);
     perspective: 87.5rem;
 }
 html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel .project-card,
@@ -963,16 +952,12 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
     opacity: var(--carousel-ring-opacity, 0);
-    /* The ring places the card; the last three functions are the card's own
-       answer to the pointer, composed on top of that placement rather than
-       replacing it. Order matters: the lift rides with the ring translation
-       so it stays vertical on screen, and the tilt is applied after the ring's
-       own rotation so the card leans toward the cursor from wherever it sits. */
+    /* Apply the pointer angles in the card's own plane, inside the ring. */
     transform:
         perspective(81.25rem)
         translate3d(
             var(--carousel-ring-x, 0px),
-            calc(var(--carousel-ring-y, 0px) + var(--card-lift, 0px)),
+            var(--carousel-ring-y, 0px),
             var(--carousel-ring-z, 0px))
         rotateY(var(--carousel-ring-rotate, 0deg))
         rotateX(var(--card-tilt-x, 0deg))
@@ -1075,12 +1060,11 @@ html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carous
     .carousel-indicator.is-active { background: Highlight; }
 }
 
-/* Low FX drops the ring and the tilt but keeps the press: a click still has
-   to say that it landed. */
+/* With the backdrop off, the row is flat and each card still responds. */
+html[data-effects="none"] .circular-project-carousel { perspective: none; }
 html[data-effects="none"] .project-carousel .project-card,
 html[data-effects="none"] .featured-project-carousel .project-card {
     opacity: 1;
-    transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
     will-change: auto;
 }
 /* Below High's and Medium's rings a card has no layer of its own, so the deep
@@ -1148,7 +1132,6 @@ html:is([data-effects="medium"], [data-effects="high"]) .project-carousel.is-dra
 .featured-project-carousel.is-responsive-carousel .project-card {
     flex: 0 0 calc((100% - var(--gutter)) / 2);
     opacity: 1;
-    transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
     will-change: auto;
 }
 .featured-project-carousel:not(.is-responsive-carousel) + .carousel-indicators {
@@ -1517,7 +1500,7 @@ html[data-primary-input="touch"] .nav-toggle {
     html[data-device-posture="folded"][data-viewport-segments="single"][data-effects="high"] .circular-project-carousel .project-card,
     html[data-device-posture="folded"][data-viewport-segments="single"][data-effects="high"] .circular-project-carousel .project-card:hover {
         opacity: 1;
-        transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
+        transform: var(--card-transform);
     }
 }
 
@@ -1572,7 +1555,7 @@ html[data-primary-input="touch"] .nav-toggle {
     html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel .project-card,
     html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel .project-card:hover {
         opacity: 1;
-        transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
+        transform: var(--card-transform);
     }
 }
 
@@ -1754,38 +1737,11 @@ button:focus-visible,
 .data-error a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .data-error a:hover { color: var(--ink); }
 
-/* ==========================================================================
-   Pointer-reactive surfaces
-
-   Three ideas taken from motion-primitives and rebuilt in plain CSS driven by
-   one pointer listener, because this site has no React to hang their
-   components off:
-
-   - Spotlight -- a soft light that follows the cursor across a card.
-   - Tilt -- the card leans toward the cursor. Their default rotation is 15deg,
-     which is a party trick on a 680px-tall project card; 4deg reads as weight
-     instead of as a toy.
-   - Press -- contact scales the surface down and strikes a ripple from the
-     exact point that was touched, so a click has a visible cause. Nothing on
-     the page acknowledged a press before this.
-
-   Every one of them is a custom property that the existing transforms compose
-   with, never a `transform` of its own. A card in a carousel is placed by that
-   carousel -- the High FX ring hands each one its own 3D position -- so the
-   carousel rules fold these same properties into the placement they already
-   own, and every project card on the page answers the pointer the same way:
-   the three featured ones, and all sixty in the archive.
-
-   The four properties are registered below so they interpolate. That is what
-   lets a carousel card ease its lean back to flat without putting `transform`
-   itself in a transition, which would smear the ring's own motion behind the
-   drag. The registrations are the reason every use of them still carries a
-   var() fallback: an engine without @property has to resolve the transform.
-   ========================================================================== */
-
+/* Interpolate the pointer angles independently so a carousel can move
+   immediately while a previously hovered card settles back to flat. */
+@property --card-transform { syntax: "*"; inherits: false; }
 @property --card-tilt-x { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @property --card-tilt-y { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@property --card-lift { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --card-press { syntax: "<number>"; inherits: false; initial-value: 1; }
 /* Where a turning ring has placed a card, written on all of its cards on every
    frame of a turn. Only the card reads them. Left to inherit, each write restyled
@@ -1814,17 +1770,18 @@ button:focus-visible,
     --card-answer-transition:
         --card-tilt-x var(--card-answer-duration) var(--ease),
         --card-tilt-y var(--card-answer-duration) var(--ease),
-        --card-lift var(--card-answer-duration) var(--ease),
         --card-press var(--card-answer-duration) var(--ease);
 }
 
-/* The hover lifts above set --card-lift / --control-lift. These are the only
-   rules that turn them into an actual transform, and they sit at the end of
-   the file so nothing re-declares transform behind their back. */
+/* The center is the pivot. Only the edge under the pointer comes forward. */
 .project-card,
 .about-highlight,
 .skill-group {
-    transform: translateY(var(--card-lift, 0px)) scale(var(--card-press, 1));
+    --card-transform: perspective(75rem)
+        rotateX(var(--card-tilt-x, 0deg))
+        rotateY(var(--card-tilt-y, 0deg))
+        scale(var(--card-press, 1));
+    transform: var(--card-transform);
 }
 .btn,
 .link-btn,
@@ -1911,10 +1868,9 @@ html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicato
 .responsive-card-slider-indicators .carousel-indicator::before {
     inset-block: -1.0625rem; /* a 10px dot and 17px either side: 44px */
 }
-/* Touch keeps the browser's own horizontal swipe, with its momentum and snap.
+/* All horizontal drags use the same release behavior as featured projects.
    The padding is the same room the featured slider keeps: a scroller clips on
-   both axes, a hovered card rises out of its row by --lift-card, and a card at
-   either end leans past it. The row reaches out by --slider-bleed and its
+   both axes, and the tilted edges can extend past the row. The row reaches out by --slider-bleed and its
    padding sets the cards back on their column. As in Featured, each card's
    offset is measured from the track so the middle card can open centered. */
 .about-highlights.is-responsive-card-slider,
@@ -1928,18 +1884,15 @@ html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicato
     gap: var(--gutter);
     margin-inline: calc(var(--slider-bleed) * -1);
     padding: var(--rhythm-block) var(--slider-bleed);
-    scroll-padding-inline: var(--slider-bleed);
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: hidden;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+    touch-action: pan-y pinch-zoom;
     scrollbar-width: none;
 }
 /* A mouse drag moves the row by hand, so snapping waits until the drag has
    landed (see setupResponsiveCardSlider). */
 .about-highlights.is-responsive-card-slider.is-dragging,
 .skills-categories.is-responsive-card-slider.is-dragging {
-    scroll-snap-type: none;
     cursor: grabbing;
     -webkit-user-select: none;
     user-select: none;
@@ -1952,7 +1905,6 @@ html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicato
 .skills-categories.is-responsive-card-slider > .skill-group {
     flex: 0 0 calc((100% - var(--gutter)) / 2);
     margin-top: 0;
-    scroll-snap-align: center;
 }
 #about.has-responsive-card-slider .about-highlights {
     margin-top: 0;
@@ -1992,33 +1944,19 @@ html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicato
     }
 }
 
-/* Featured cards get the same cursor-led lean as cards inside the Personal
-   Projects collections. The responsive slider's flattening rule used to win
-   the cascade and suppress only this part of the shared High FX treatment.
-
-   The tilt terms stay at zero: nothing leans under the cursor any more. */
-html:is([data-effects="medium"], [data-effects="high"]) .featured-project-carousel.is-responsive-carousel .project-card {
-    transform:
-        perspective(62.5rem)
-        rotateX(var(--card-tilt-x, 0deg))
-        rotateY(var(--card-tilt-y, 0deg))
-        translateY(var(--card-lift, 0px))
-        scale(var(--card-press, 1));
-}
-
 /* The archive rings get the same room as the featured slider. A ring is a
    scroll box too: the card at its centre leaned into its top edge, and into
    its sides once a single card fills the ring at phone widths. The box reaches
    out into the gutter and up into the empty foot of the arrow row above it,
    and its padding takes all of that straight back, so every card sits where it
    did and the ring's maths, measured from its own padding edge, is untouched. */
-html:is([data-effects="medium"], [data-effects="high"]) .circular-project-carousel {
+html[data-effects] .circular-project-carousel {
     --slider-bleed: min(var(--gutter), var(--page-inline-start), var(--page-inline-end));
     width: auto;
     margin-inline: calc(var(--slider-bleed) * -1);
-    margin-top: calc(var(--rhythm-heading) * -1);
+    margin-block: calc(var(--rhythm-heading) * -1);
     padding-inline: var(--slider-bleed);
-    padding-top: calc(var(--rhythm-block) + var(--rhythm-heading));
+    padding-block: calc(var(--rhythm-block) + var(--rhythm-heading));
 }
 
 
