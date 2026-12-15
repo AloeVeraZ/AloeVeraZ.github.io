@@ -1,0 +1,235 @@
+/* The default look of every element and shared control, on the tokens in tokens.css. Both pages load it: the app
+   shell and the Driver Station. A screen's own stylesheet lays its parts out; it does not redraw these. */
+@layer base {
+  /* Corners (tokens.css rule 3): every rounded corner is continuous, a squircle, at the --r-* radii. What is meant to be
+     round stays exactly round: each dot, knob, round button and switch thumb below, wherever its stylesheet is (shell.css
+     and workspace.css too). tests/design-audit.cjs measures both on every screen. */
+  :where(*) { corner-shape: squircle; }
+  *::before, *::after { corner-shape: squircle; }
+  :where(input[type=radio], .dot, .loader, .colour-dot, .go, .update-dot, .bug-images .icon-button, #robot-fullscreen-exit,
+    .servo-test-dot, .sim-check-dot, .sim-report-icon, .sim-path-swatch, .sim-tabs button span, .sim-help-btn,
+    .cal-num, .cal-dial, .cal-switch-track > i, .rt-track > i[data-rt-dot],
+    .axon-chip > i, [data-axon-mark], [data-swyft-mark], .axon-toggle input, .switch i) { corner-shape: round; }
+  :where(.dot.live, .switch i, .sim-settings-tabs > button.has-news, .sim-setup-steps button[data-state], header .tab[data-state],
+    .sim-tile[data-state], .sim-run-row .sim-record, body[data-robot-state=running] #status-line)::after,
+  :where(.go, .sim-checklist li, .sim-hub-result li, .cal-sense-step, .cal-debug-steps li, .axon-toggle input,
+    body[data-robot-state=running] #status-line)::before { corner-shape: round; }
+
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--text-md)/1.45 var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  /* A moving theme's ground (DEV, FIRST, NYC FIRST; ui/theme-ascii.js) is drawn under the page, on every page that can show
+     it: the page leaves the ground to html, which paints the same colour, or it would cover it. */
+  :root[data-motion=ascii] body { background: transparent; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+
+  /* Type. Titles are the condensed face; everything read at length is Inter. */
+  h1, h2, h3, h4, p { margin-top: 0; }
+  h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: .01em; color: var(--text); }
+  h1 { font-size: var(--display-md); line-height: 1.1; margin-bottom: 8px; }
+  h2 { font-size: var(--display-sm); line-height: 1.15; margin-bottom: 4px; }
+  h3 { font: 600 var(--text-base)/1.35 var(--font); margin-bottom: 8px; }
+  h4 { font: 600 var(--text-md)/1.35 var(--font); margin-bottom: 6px; }
+  p { color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+  small { font-size: var(--text-sm); }
+  b, strong { font-weight: 600; }
+  a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+  a:hover:not(:where([data-touch] *)) { text-decoration-color: currentColor; }
+  code, pre, kbd, samp { font-family: var(--mono); font-size: .92em; }
+  kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--r-tag); background: var(--surface); color: var(--text); font-size: var(--text-xs); line-height: 1.5; text-align: center; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-4) 0; }
+  .hint { font-size: var(--text-sm); color: var(--quiet); line-height: 1.5; margin: 8px 0 0; }
+  .error { color: var(--bad); font-size: var(--text-sm); }
+  .empty { font-size: var(--text-sm); color: var(--quiet); padding: 8px 0; margin: 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .glyph-definitions { position: absolute; pointer-events: none; }
+  .ui-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  /* A number that matters: a clock, a voltage, a pulse width, a count. */
+  .reading { font-family: var(--font-display); font-weight: 700; letter-spacing: .01em; line-height: 1; }
+  /* Figures line up in columns wherever a number is read off or changes while you watch. */
+  output, time, table, input[type=number], progress, meter, [role=timer], [role=status], .reading { font-variant-numeric: tabular-nums; }
+
+  /* Controls answer a finger as well as a mouse: 44 px unless a screen's toolbar says smaller. */
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button, select, input:not([type=checkbox], [type=radio], [type=range]), summary { min-height: var(--h-lg); touch-action: manipulation; }
+  button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
+  button { min-width: var(--h-lg); margin: 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-ctl); background: var(--control); color: var(--text); font-weight: 500; font-size: var(--text-md); line-height: 1.2; cursor: pointer; }
+  button:hover:not(:where([data-touch] *)):not(:disabled) { background: var(--hover); }
+  button:active:not(:disabled) { background: var(--line-strong); }
+  button:disabled { cursor: default; opacity: var(--disabled-opacity); }
+  :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :where(:root:not([data-reduce-motion])) {
+    button, a, input, select, textarea, summary { transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease), scale var(--dur-1) var(--ease-out); }
+    /* A press: the control gives a little under the finger. */
+    :is(.primary, .secondary, .icon-button, .more, .segmented > button):active:not(:disabled) { scale: .97; }
+    /* A page arriving fades in; its parts rise in after it (their own rules). */
+    :is(#connect-view, #drive-view, #settings-view, #simulation-view, #calibrate-view, #setup-view, #export-view):not([hidden]) { animation: view-in var(--dur-3) var(--ease-out); }
+    #toast:not([hidden]) { animation: toast-in var(--dur-2) var(--ease-out); }
+  }
+
+  /* Buttons. One main action a view, in ink; the rest are quiet. */
+  .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; padding: 0 16px; font-size: var(--text-md); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  .secondary.dialog-close { flex: none; width: var(--h-lg); height: var(--h-lg); padding: 0; }
+  .dialog-close .ui-icon { width: 22px; height: 22px; stroke-width: 2; }
+  .text-button { min-width: 0; padding: 0; text-align: left; }
+  .icon-button { display: inline-grid; place-items: center; padding: 0; background: none; color: var(--muted); }
+  .icon-button:hover:not(:where([data-touch] *)):not(:disabled) { background: var(--control); color: var(--text); }
+  .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: var(--space-4) 0 0; }
+
+  /* Fields: a real edge, because a field is the thing to fill in. */
+  label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: var(--space-4) 0 6px; color: var(--text); font-size: var(--text-sm); font-weight: 500; }
+  label > span { color: var(--quiet); font-weight: 400; }
+  input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea { width: 100%; padding: 0 12px; border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--surface); color: var(--text); font-size: var(--text-md); }
+  textarea { min-height: 96px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+  :is(input, select, textarea):hover:not(:where([data-touch] *)):not(:disabled, :focus) { border-color: var(--input-hover); }
+  :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea):focus { border-color: var(--accent); outline: 2px solid var(--ring); outline-offset: 0; }
+  :is(input, textarea)::placeholder { color: var(--placeholder); opacity: 1; }
+  /* The caret is where you are typing, so it takes the accent. */
+  :is(input, textarea) { caret-color: var(--accent); }
+  :is(input, select, textarea):disabled { opacity: var(--disabled-opacity); }
+  select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: var(--chevron); background-position: right 9px center; background-size: 18px 18px; background-repeat: no-repeat; text-overflow: ellipsis; }
+  input[type=checkbox], input[type=radio] { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border: 1.5px solid var(--field); border-radius: var(--r-tag); background: var(--surface) center / 14px 14px no-repeat; cursor: pointer; }
+  input[type=radio] { border-radius: 50%; }
+  input[type=checkbox]:checked { border-color: var(--accent); background-color: var(--accent); background-image: var(--tick); }
+  input[type=checkbox]:indeterminate { border-color: var(--accent); background: var(--accent) linear-gradient(var(--on-accent),var(--on-accent)) center / 9px 2px no-repeat; }
+  input[type=radio]:checked { border-color: var(--accent); box-shadow: inset 0 0 0 3.5px var(--surface); background-color: var(--accent); }
+  :is(input[type=checkbox], input[type=radio]):disabled { cursor: default; }
+  /* A colour well: a field's edge round the colour it holds. Enter or Space opens the system's colour picker. */
+  input[type=color] { width: var(--h-lg); height: var(--h-lg); min-height: var(--h-lg); margin: 0; padding: 4px; border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--surface); cursor: pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: var(--r-tag); }
+  input[type=search] { padding-right: 8px; }
+  input[type=number] { font-variant-numeric: tabular-nums; }
+  progress { width: 100%; height: 4px; border: 0; border-radius: var(--r-mark); background: var(--track); accent-color: var(--accent); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--track); }
+  progress::-webkit-progress-value { background: var(--accent); }
+  /* A row with a tick box and what it turns on. */
+  .check-row { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 12px; min-height: var(--h-lg); margin: var(--space-3) 0 0; padding: 10px 0; cursor: pointer; font-size: var(--text-sm); font-weight: 400; }
+  .check-row input { margin-top: 1px; }
+  .check-row span { color: var(--quiet); line-height: 1.5; }
+  .check-row b { display: block; color: var(--text); font-size: var(--text-md); font-weight: 500; }
+  .setting-label { margin: var(--space-4) 0 6px; color: var(--text); font-size: var(--text-sm); font-weight: 500; }
+
+  /* Number boxes and their bars: a thin track, filled to the handle. --fill is set by number-slider.js. */
+  .num-field { display: flex; flex-direction: column; min-width: 0; }
+  input.num-slider, input[type=range] { --fill: 50%; display: block; width: 100%; min-height: 24px; height: 24px; margin: 4px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; touch-action: pan-y; -webkit-appearance: none; appearance: none; }
+  :is(input.num-slider, input[type=range])::-webkit-slider-runnable-track { height: 4px; border-radius: var(--r-mark); background: linear-gradient(to right, var(--accent) var(--fill), var(--track) var(--fill)); }
+  :is(input.num-slider, input[type=range])::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); cursor: grab; }
+  :is(input.num-slider, input[type=range]):active::-webkit-slider-thumb { cursor: grabbing; }
+  :is(input.num-slider, input[type=range]):focus-visible { outline: none; }
+  :is(input.num-slider, input[type=range]):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :is(input.num-slider, input[type=range]):disabled { opacity: var(--disabled-opacity); cursor: default; }
+
+  /* Pick one of a few: the picked one lifts off the trough. A label too long for its side wraps; a word never runs
+     into the next side. */
+  .segmented { display: inline-flex; gap: 2px; padding: 2px; }
+  .segmented > button { flex: 1; min-width: min-content; padding: 0 12px; white-space: normal; overflow-wrap: break-word; text-wrap: balance; }
+
+  /* State, said in words: a small square tag. No dot in it, no capsule. */
+  .tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 6px; line-height: 1; white-space: nowrap; }
+  /* A dot is a live signal: it shows only while it has something to say. */
+  .dot { display: none; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--quiet); }
+  .dot.live { position: relative; display: inline-block; background: var(--ok-fill); }
+  /* Live: a ring goes out from the dot now and then, so a connection reads as alive without anything blinking. */
+  .dot.live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok-fill); animation: ring-out 2.8s var(--ease-out) infinite; }
+  .dot.error { display: inline-block; background: var(--bad-fill); }
+
+  /* A strip to read first. Its ground carries the state; no stripe down the side. */
+  .notice { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--well); color: var(--muted); font-size: var(--text-sm); }
+  .notice > b { color: var(--text); white-space: nowrap; }
+  .notice.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+  .notice.bad { border-color: var(--bad-line); background: var(--bad-bg); color: var(--bad); }
+
+  /* What floats: a dialog, a menu, a toast. The only things with a shadow. */
+  dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 0; border-radius: var(--r-float); background: var(--surface); color: var(--text); box-shadow: var(--shadow); overflow: auto; }
+  dialog::backdrop { background: var(--backdrop); }
+  dialog h2 { font-size: var(--display-md); margin-bottom: 12px; }
+  dialog p { font-size: var(--text-md); overflow-wrap: anywhere; }
+  :where(:root:not([data-reduce-motion])) {
+    dialog[open] { animation: pop-in var(--dur-3) var(--ease-out); }
+    dialog[open]::backdrop { animation: fade-in var(--dur-3) linear; }
+  }
+  .menu { position: absolute; z-index: var(--z-menu); min-width: 220px; padding: 4px; border-radius: var(--r-box); background: var(--surface); box-shadow: var(--shadow); }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 10px; border: 0; background: none; color: var(--text); font-weight: 400; text-align: left; }
+  .menu button:hover:not(:where([data-touch] *)):not(:disabled) { background: var(--control); }
+  .menu .ui-icon { width: 16px; height: 16px; color: var(--muted); }
+  #toast { position: fixed; bottom: 40px; left: 50%; z-index: var(--z-dialog); translate: -50% 0; max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: var(--r-ctl); background: var(--ink); color: var(--on-ink); font-size: var(--text-md); font-weight: 500; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+
+  /* Disclosure rows: a chevron that turns, drawn with two borders. */
+  details > summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; color: var(--text); font-size: var(--text-md); font-weight: 500; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; margin-inline: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; }
+  details[open] > summary::before { rotate: 45deg; }
+
+  .loader { width: 20px; height: 20px; margin: 0 auto 16px; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: busy-turn var(--dur-turn) linear infinite; }
+  /* Waiting on something: a button whose work takes a moment carries aria-busy="true" (DeckMotion.busy, ui/motion.js),
+     and a small ring turns before its words until the work is done. Under Reduce motion the ring stands still, its lit
+     quarter still saying it is busy. A line of words that says what it waits for (.busy-line) has it before the words; a
+     place that is loading (.busy-host, the 3D field) has a larger one in its middle. */
+  :is(.primary, .secondary)[aria-busy=true]::after, .busy-host[aria-busy=true]::after { content: ""; order: -1; flex: none; display: inline-block; width: 12px; height: 12px; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: busy-turn var(--dur-turn) linear infinite; }
+  .busy-line[aria-busy=true]::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: busy-turn var(--dur-turn) linear infinite; }
+  .busy-host[aria-busy=true]::after { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-width: 2px; border-color: var(--line-strong); border-top-color: var(--accent); pointer-events: none; }
+
+  /* Scrollbars: a thin thumb, no trough. */
+  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: var(--scrollbar-thumb); background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+
+/* The shared controls, drawn one way on every screen. In the system layer, so no screen's stylesheet can give a
+   button, a pick-one row or a tag a look of its own; a screen only sizes and places them. */
+@layer system {
+  /* Buttons. One main action a view, in the theme's accent; the rest are quiet; a link-like one is underlined words. */
+  .primary, .secondary { border-radius: var(--r-ctl); box-shadow: none; }
+  .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .primary:hover:not(:where([data-touch] *)):not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
+  .primary:active:not(:disabled) { border-color: var(--accent-active); background: var(--accent-active); }
+  .primary.danger { border-color: var(--bad-fill); background: var(--bad-fill); color: #fff; }
+  .primary.danger:hover:not(:where([data-touch] *)):not(:disabled) { border-color: var(--bad-fill); background: var(--bad-fill); filter: brightness(1.08); }
+  .secondary { border-color: transparent; background: var(--control); color: var(--text); font-weight: 500; }
+  .secondary:hover:not(:where([data-touch] *)):not(:disabled) { background: var(--hover); }
+  .secondary:active:not(:disabled) { background: var(--line-strong); }
+  /* A quiet button that stays down: the accent round it, on the accent's own ground. */
+  .secondary:is([aria-pressed=true], [aria-selected=true], [aria-checked=true]) { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 600; }
+  .text-button { border: 0; border-radius: var(--r-tag); background: none; color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); box-shadow: none; }
+  .text-button:hover:not(:where([data-touch] *)):not(:disabled), .text-button:active:not(:disabled) { background: none; text-decoration-color: currentColor; }
+  /* A quiet one: what can be done with a row or a card (Edit, Export, Remove), in muted words that come up on hover. One
+     that removes something (.removes) turns red under the pointer. */
+  .text-button[aria-pressed=true] { font-weight: 600; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .text-button.quiet { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+  .text-button.quiet:hover:not(:where([data-touch] *)):not(:disabled) { color: var(--text); }
+  .text-button.quiet.removes:hover:not(:where([data-touch] *)):not(:disabled) { color: var(--bad); }
+
+  /* A field for a code, such as a colour's hex code: typed in the code face. */
+  input.code-field { font-family: var(--mono); }
+
+  /* A colour's dot, before its name: --dot (the colour as it was picked; the accent without one), ringed in a field's
+     edge, which reads at 3:1 on a surface in either mode, so a near-white dot shows on a light card and a near-black one
+     on a dark card. */
+  .colour-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--dot, var(--accent)); box-shadow: inset 0 0 0 1px var(--field); }
+
+  /* Only the selected option gets a permanent surface. */
+  .segmented { border: 0; background: transparent; box-shadow: none; }
+  .segmented > button { border: 0; border-radius: var(--r-ctl); background: none; box-shadow: none; color: var(--muted); font-weight: 500; }
+  .segmented > button:hover:not(:where([data-touch] *)):not(:disabled, [aria-pressed=true], [aria-selected=true]) { background: var(--hover); color: var(--text); }
+  .segmented > button:is([aria-pressed=true], [aria-selected=true]), .segmented > button:is([aria-pressed=true], [aria-selected=true]):hover:not(:where([data-touch] *)):not(:disabled) { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+
+  /* A tick box keeps its square wherever a screen puts it (a switch drawn from a tick box sizes itself). */
+  :is(input[type=checkbox], input[type=radio]):not(.axon-toggle input, .switch input) { flex: none; width: 18px; min-width: 18px; height: 18px; min-height: 0; }
+
+  /* State, said in words: a small square tag. No dot in it, no capsule. */
+  .tag { border: 0; border-radius: var(--r-tag); background: var(--control); color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
+  .tag.ok { background: var(--ok-bg); color: var(--ok); }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  .tag.bad { background: var(--bad-bg); color: var(--bad); }
+}
+
+@layer base {
+  #disabled-reason {
+    position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 12px));
+    box-sizing: border-box; padding: 8px 12px; background: var(--raised); color: var(--text);
+    border: 1px solid var(--line-strong); border-radius: var(--r-ctl); pointer-events: none;
+    font: inherit; font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere;
+  }
+}

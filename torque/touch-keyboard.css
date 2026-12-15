@@ -1,0 +1,14 @@
+/* The on-screen keyboard: a sheet along the bottom edge. Keys are flat, 6 px corners, ink while pressed. */
+.touch-keyboard{position:fixed;inset:auto 0 0;margin:0 auto;padding:8px 12px 12px;width:min(900px,100vw);height:310px;max-height:58dvh;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;border:0;border-top:1px solid var(--line-strong);border-radius:var(--r-float) var(--r-float) 0 0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);z-index:100;font:14px var(--font);touch-action:manipulation;user-select:none}
+.touch-keyboard-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 44px;font:500 12px var(--font);color:var(--quiet)}
+.touch-key-row{display:flex;justify-content:center;gap:4px;flex:1;min-height:0}
+.touch-keyboard button{display:flex;align-items:center;justify-content:center;flex:1;min-width:0;min-height:0;height:auto;margin:0;padding:2px;border:0;border-radius:var(--r-ctl);background:var(--control);color:var(--text);font:500 15px var(--font);touch-action:manipulation}
+.touch-keyboard button:active{background:var(--ink);color:var(--on-ink)}
+.touch-keyboard .wide{flex:1.6;min-width:min-content;font-size:12px}
+.touch-keyboard .touch-keyboard-title button{flex:0 0 88px;height:44px;background:var(--ink);color:var(--on-ink);font-weight:600}
+.touch-key-actions button:nth-child(6){flex:3}
+body[data-touch-keyboard=open]{padding-bottom:var(--touch-keyboard-height,310px)}
+body[data-touch-keyboard=open] dialog[open]{margin:12px auto auto;max-height:calc(100dvh - var(--touch-keyboard-height,310px) - 24px)}
+.native-touch-keyboard{margin:0;padding:0;background:transparent;overflow:hidden}
+.native-touch-keyboard .touch-keyboard{width:100%;height:100dvh;max-height:none}
+@media(max-width:480px){.touch-keyboard{padding-inline:6px;gap:3px}.touch-key-row{gap:3px}.touch-keyboard button{font-size:14px}.touch-keyboard .wide{font-size:10px;flex:1.4}}

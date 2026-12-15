@@ -1,0 +1,1112 @@
+@layer features {
+.driver-station #simulation-view{max-width:1200px;margin:0 auto;padding:24px 32px 20px}
+.simulation-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.simulation-heading h1{margin-bottom:4px}.simulation-heading p{margin-bottom:0}.simulation-mode{color:var(--muted);font-size:var(--text-sm)}
+.simulation-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
+.field-area{min-width:0;text-align:center}
+/* Toolbar: one tool group on the left, playback and view on the right. */
+.sim-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sim-transport{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1;justify-content:space-between}.sim-run-buttons,.sim-view-controls{display:flex;gap:6px;align-items:center}.sim-view-controls{margin-left:auto}.sim-run-buttons>button,#sim-hitboxes{min-height:36px;padding:0 14px}
+.driver-station .sim-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);grid-template-columns:none}
+.driver-station .sim-seg>button{min-height:34px;padding:0 12px;font-size:var(--text-sm)}
+.sim-seg.three>button:not([data-tool=select]):not([data-tool=drive]){display:none}
+.sim-stage{position:relative}
+#simulation-field{display:block;width:100%;max-height:calc(100dvh - 300px);min-height:260px;touch-action:none;border-radius:var(--r-tag)}
+#simulation-field[data-placing="true"],#simulation-field[data-mode=rect],#simulation-field[data-mode=circle],#simulation-field[data-mode=triangle],#simulation-field[data-mode=shape],#simulation-field[data-mode=pin]{cursor:crosshair}
+#simulation-field:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.field-floor{fill:var(--surface);stroke:none}.field-grid{fill:none;stroke:var(--line-strong);stroke-width:.35}
+.sim-walls{fill:none;stroke:var(--line-strong);stroke-width:.8}
+.field-labels{fill:var(--muted);font:3px var(--font)}
+.sim-obstacle{fill:var(--muted);fill-opacity:.35;stroke:var(--muted);stroke-width:.3}
+.sim-zone{fill:var(--danger);fill-opacity:.25;stroke:var(--danger);stroke-width:calc(.45 * var(--line-scale,1));cursor:move}.sim-zone.selected{fill-opacity:.4;stroke-width:calc(.9 * var(--line-scale,1))}.sim-zone.hit{fill-opacity:.6}.sim-zone.draft{fill-opacity:.12;stroke-dasharray:1 1;pointer-events:none}
+.sim-path{fill:none;stroke:var(--accent);stroke-width:calc(.9 * var(--line-scale,1));stroke-linejoin:round;stroke-linecap:round}
+.sim-trail{fill:none;stroke:var(--text);stroke-width:calc(.45 * var(--line-scale,1));stroke-opacity:.7}.sim-trail.estimate{stroke:var(--warning);stroke-dasharray:1.2 .9}
+.sim-start{fill:none;stroke:var(--muted);stroke-width:.4;stroke-dasharray:1.2 .9}.sim-estimate{fill:none;stroke:var(--warning);stroke-width:.45;stroke-dasharray:1 .8}.sim-target{fill:var(--accent)}
+/* What moves during a run gets a layer of its own, so moving it does not re-raster the field's tiles under it. */
+#field-robot,#sim-elements,#sim-estimate,#sim-target,#sim-trail{will-change:transform}
+.sim-pin circle{fill:var(--accent);stroke:var(--bg);stroke-width:.5;cursor:move}.sim-pin.stop circle{fill:var(--warning)}.sim-pin text{fill:var(--bg);font:600 3px var(--font);pointer-events:none}.sim-pin.selected circle{stroke:var(--text);stroke-width:.9}
+#field-robot rect{fill:var(--text);fill-opacity:.85;stroke:var(--muted);stroke-width:.4}#field-robot path{fill:none;stroke:var(--bg);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+#field-robot.has-model rect{fill:none;stroke:var(--text);stroke-width:.35;stroke-dasharray:1 .8}#field-robot.has-model path{stroke:var(--accent)}
+#simulation-field[data-placing="true"] #field-robot rect{fill-opacity:.55;stroke-dasharray:1.5 1}
+#field-coordinates{font-variant-numeric:tabular-nums;display:block;margin:4px 0 4px;font-size:var(--text-base)}.field-area .hint{max-width:560px;margin:0 auto}
+.sim-telemetry{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:10px auto 0;max-width:520px;text-align:left;font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.sim-telemetry dt{color:var(--muted)}.sim-telemetry dd{margin:0}.sim-telemetry dd.warn{color:var(--danger);font-weight:600}
+.sim-3d{position:relative;height:min(calc(100dvh - 300px),640px);min-height:300px;border-radius:var(--r-tag);overflow:hidden;border:1px solid var(--line)}
+.sim-3d-canvas{position:absolute;inset:0}.sim-3d-canvas canvas{display:block;width:100%;height:100%}
+.sim-3d-note{position:absolute;left:10px;top:8px;margin:0;padding:2px 8px;border-radius:var(--r-ctl);background:var(--bg)}
+/* Right panel */
+.driver-station .sim-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}.driver-station .sim-tabs>button{min-height:38px}
+.driver-station .sim-tabs>button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--line-strong)}
+.sim-panel h2{font-size:var(--text-lg);margin:18px 0 8px}.sim-panel [data-panel]>h2:first-child{margin-top:0}.sim-panel h3{font-size:var(--text-base);margin:16px 0 6px}
+.sim-panel label{display:block;margin:0 0 6px;font-size:var(--text-sm)}.sim-panel label.check{display:flex;justify-content:flex-start;gap:8px;align-items:center;margin:4px 0 8px}.sim-panel label.check input{width:auto;min-height:0;margin:0}
+.sim-panel input,.sim-panel select{width:100%;min-width:0;min-height:40px;margin:0 0 10px}
+.start-xy{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sim-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sim-grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+/* A "turns the other way" box beside a device name lines up with the name's field. */
+.driver-station .sim-setup-page .start-xy>label.check{align-self:end;margin:0 0 12px}
+.sim-row{display:flex;gap:6px;align-items:center}.sim-row select,.sim-row .sim-rename{flex:1;margin:0}.sim-row .icon-button{flex:none}
+.sim-panel form>.primary,#sim-run{width:100%}.sim-panel .button-row{margin:10px 0;flex-wrap:wrap}.sim-panel .button-row button{flex:1;white-space:nowrap;padding-inline:12px}.sim-panel .button-row .text-button{min-width:auto}
+.sim-panel .hint{font-size:var(--text-sm)}.sim-panel [role=status]{min-height:18px;margin:8px 0;color:var(--text);font-size:var(--text-md)}
+.sim-panel .sim-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;margin-bottom:12px}
+.sim-drop{border:1px dashed var(--line-strong);border-radius:var(--r-box);padding:12px;text-align:center;margin-bottom:10px}.sim-drop p{margin:0 0 8px;font-size:var(--text-md)}
+.sim-drop.over{border-color:var(--text);background:var(--well)}.sim-drop.compact{padding:8px}.sim-drop.compact p:not(.sim-import-status){display:none}
+.sim-model-preview{position:relative;height:220px;overflow:hidden;}
+.model-view,.model-canvas{position:absolute;inset:0}.model-canvas canvas{display:block;width:100%;height:100%}
+.view-cube{position:absolute;right:14px;top:10px;width:110px;height:134px;z-index:3;touch-action:none;user-select:none;-webkit-user-select:none}
+.view-cube-svg{display:block;width:110px;height:110px;overflow:visible;cursor:grab;filter:drop-shadow(0 2px 3px #0005);outline:none}
+.view-cube .cube-part{cursor:grab;outline:none}
+.view-cube .cube-part polygon{fill:#edf0f4;stroke:#8793a1;stroke-width:.65;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.view-cube .edge polygon{fill:#d9dfe6}.view-cube .corner polygon{fill:#c5ced8}
+.view-cube .cube-part:hover:not(:where([data-touch] *)) polygon,.view-cube .cube-part:focus-visible polygon{fill:#b4d9fa;stroke:#3489d0;stroke-width:1}
+.view-cube .cube-part.selected polygon{fill:#c4e2fb;stroke:#438fc9}
+.view-cube text{fill:#344353;font:600 7px var(--font);pointer-events:none;stroke:none}
+.view-cube.orbiting,.view-cube.orbiting *{cursor:none!important}
+.view-cube .cube-home{position:absolute;right:39px;top:108px;width:30px;height:26px;min-width:0;min-height:0;padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-tag);background:var(--surface);color:var(--text);display:grid;place-items:center}
+.cube-home svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.view-cube .cube-home:hover:not(:where([data-touch] *)){border-color:#438fc9;color:#438fc9}
+/* A saved model whose file is gone: the reason, where the model would be. */
+.sim-model-lost{display:flex;align-items:center;justify-content:center;min-height:140px;margin:0;padding:16px;border:1px dashed var(--line-strong);border-radius:var(--r-ctl);text-align:center;color:var(--muted);font-size:var(--text-md);line-height:1.4}.sim-robot-cad #sim-model-box>.sim-model-lost{flex:1 1 auto}
+/* A short window gives the model a short box: the cube and its home button shrink so the button stays inside it. */
+@media (max-height:640px){.view-cube{transform:scale(.8);transform-origin:top right}}
+.sim-advanced{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line)}.sim-advanced h3{margin:0 0 8px}.sim-more{margin:12px 0;font-size:var(--text-md)}.sim-more summary{cursor:pointer;color:var(--muted)}.sim-more[open] summary{margin-bottom:10px}
+.sim-project{justify-content:center}
+.sim-steps{margin:0 0 12px;padding-left:20px;font-size:var(--text-md);line-height:1.5}.sim-steps li{margin-bottom:4px}
+.sim-editor{border:1px solid var(--line);border-radius:var(--r-box);padding:10px 12px;margin-bottom:12px}.sim-editor-head{display:flex;justify-content:space-between;align-items:center}.sim-editor h3{margin:0 0 8px}
+.sim-list{list-style:none;padding:0;margin:0 0 12px;max-height:220px;overflow:auto}
+.sim-pin-row{display:grid;grid-template-columns:24px 64px 12px 1fr 30px 30px 30px;gap:4px;align-items:center;padding:2px 0}.sim-pin-summary{grid-column:2/-1;font-size:var(--text-xs);margin:-2px 0 2px}.sim-pin-summary:empty{display:none}
+.sim-pin-row input{min-height:32px;margin:0;font-size:var(--text-sm)}.sim-pin-row input.num-slider{grid-column:2/-1;grid-row:2;margin:0 0 4px}.sim-pin-row.selected .sim-badge{background:var(--text)}.sim-pin-head{font-size:var(--text-xs);margin-bottom:2px}
+.sim-badge{display:inline-grid;place-items:center;width:22px;height:22px;background:var(--accent);color:var(--on-accent);font:600 var(--text-xs) var(--font)}
+.sim-list .icon-button{width:30px;height:30px;min-height:30px;padding:0}
+.sim-tested{font-size:var(--text-sm);margin-bottom:8px}.sim-tested-row{padding:2px 0;color:var(--muted)}.sim-tested-row.best{color:var(--text);font-weight:600}
+.sim-run-row{display:grid;grid-template-columns:1fr 84px;gap:8px;}.sim-run-row select{margin:0}
+#sim-source{width:100%;min-height:260px;font:var(--text-sm)/1.45 var(--mono);white-space:pre;tab-size:4;resize:vertical;border:1px solid var(--line);border-radius:var(--r-box);padding:8px;background:var(--well);color:var(--text)}
+.sim-error{border:1px solid var(--danger);background:var(--danger-bg);border-radius:var(--r-box);padding:8px 10px;margin:8px 0;font-size:var(--text-sm)}.sim-error p{margin:0 0 4px;color:var(--text)}.sim-error pre{margin:0;white-space:pre-wrap;font:var(--text-xs) var(--mono);max-height:160px;overflow:auto}
+.sim-log{margin-top:10px;font-size:var(--text-sm)}.sim-log pre{max-height:160px;overflow:auto;font:var(--text-xs) var(--mono);white-space:pre-wrap;margin:6px 0}
+.sim-credit{margin-top:16px;font-size:var(--text-xs)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:900px){.driver-station #simulation-view{padding:16px}.simulation-layout{grid-template-columns:minmax(0,1fr);gap:20px}.simulation-heading{align-items:start;flex-wrap:wrap}.start-controls{max-width:640px;width:100%;margin:auto}#simulation-field{max-height:520px}.sim-3d{height:420px}}
+@media(max-height:720px) and (min-width:901px){.driver-station #simulation-view{padding-top:12px}.simulation-layout{grid-template-columns:minmax(0,1fr) 300px;gap:24px}#simulation-field{max-height:calc(100dvh - 250px)}.sim-telemetry{font-size:var(--text-xs)}}
+.sim-zone.wall{fill:none;stroke-width:calc(1.4 * var(--line-scale,1));stroke-linecap:round}.sim-zone.wall.selected{stroke-width:calc(2 * var(--line-scale,1))}
+.sim-handle{fill:var(--bg);stroke:var(--danger);stroke-width:.6;cursor:grab}
+.sim-shape-bar{margin:8px 0;padding:8px;border:1px dashed var(--danger);border-radius:var(--r-ctl)}.sim-shape-bar .hint{margin:0 0 6px}.sim-shape-bar .sim-row{flex-wrap:wrap}
+.sim-corner{fill:var(--danger)}.sim-corner.close{fill:var(--bg);stroke:var(--danger);stroke-width:.6}
+.sim-pin.blocked circle{fill:var(--danger)}
+/* A path the planner could not keep clear (its end point inside a barrier, a field element or against the wall) still
+   runs, on physics: it glows yellow, and so does its end point, so the robot hitting what is in the way is no surprise. */
+.sim-overlay,#sim-overlay{--sim-unclear:#ffd60a}
+.sim-path.unclear{stroke:var(--sim-unclear,#ffd60a);stroke-dasharray:none;filter:drop-shadow(0 0 .9px var(--sim-unclear,#ffd60a)) drop-shadow(0 0 2.2px color-mix(in srgb,var(--sim-unclear,#ffd60a) 70%,transparent));animation:sim-unclear-glow 1.6s ease-in-out infinite}
+.sim-path.draft.unclear{stroke:var(--sim-unclear,#ffd60a);opacity:.95}
+.sim-pin.unclear circle{fill:var(--sim-unclear,#ffd60a);filter:drop-shadow(0 0 1.2px var(--sim-unclear,#ffd60a))}.sim-pin.unclear text{fill:#1d1d1f}
+.sim-diagnostics li.sim-issue.unclear{border-color:var(--sim-unclear,#ffd60a)!important;box-shadow:0 0 0 1px var(--sim-unclear,#ffd60a), var(--sim-unclear,#ffd60a) 40%,transparent)}
+@keyframes sim-unclear-glow{50%{filter:drop-shadow(0 0 .4px var(--sim-unclear,#ffd60a))}}
+:where(:root[data-reduce-motion]) {.sim-path.unclear{animation:none}}
+.sim-list{overflow-x:hidden}.sim-list .icon-button{min-width:0}
+/* Autonomous workspace: navigation belongs to the whole view; setup gets its own page. */
+.driver-station #simulation-view{max-width:1440px}
+.sim-navigation{border-bottom:1px solid var(--line);margin-bottom:16px}
+.driver-station .sim-tabs{display:flex;margin:0;grid-template-columns:none}
+.driver-station .sim-tabs>button{display:flex;align-items:center;gap:9px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:12px 4px;color:var(--muted);font-size:var(--text-base);min-height:48px}
+.driver-station .sim-tabs>button[aria-selected=true]{border-bottom-color:var(--accent);background:none;box-shadow:none;color:var(--text)}
+.sim-tabs button span{display:inline-grid;place-items:center;width:23px;height:23px;border:1px solid var(--line-strong);border-radius:50%;font-size:var(--text-xs)}
+.sim-tabs button[aria-selected=true] span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+/* A stage's state is its number's ring: green done, amber needs changing, red still missing (the reason is the tab's tooltip and description). */
+.sim-tabs button[data-state] span{--ring:var(--line-strong)}
+/* A Setup step with something to change: amber or red, as the stage ring, and the line under the tabs says what. */
+.driver-station .sim-setup-steps button[data-state=attention]{border-color:var(--warning);box-shadow:inset 0 0 0 1px var(--warning), var(--warning) 45%,transparent)}
+.driver-station .sim-setup-steps button[data-state=incomplete]{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger), var(--danger) 45%,transparent)}
+.driver-station .sim-setup-steps button[data-state=attention]::after,.driver-station .sim-setup-steps button[data-state=incomplete]::after{content:'';display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--warning);vertical-align:middle}
+.driver-station .sim-setup-steps button[data-state=incomplete]::after{background:var(--danger)}
+.sim-setup-flags{display:flex;flex-direction:column;gap:4px;margin:-12px 0 16px}.sim-setup-flags[hidden]{display:none}
+.driver-station .sim-setup-flag{display:block;width:100%;min-height:0;text-align:left;padding:6px 10px;font-size:var(--text-md);font-weight:400;color:var(--text)}
+.sim-tabs button[data-state=done] span{--ring:var(--connected)}.sim-tabs button[data-state=attention] span{--ring:var(--warning)}.sim-tabs button[data-state=incomplete] span{--ring:var(--danger)}
+.sim-tabs button[data-state]:not([data-state='']) span{border:2px solid var(--ring);box-shadow:var(--ring) 55%,transparent)}
+.sim-tabs button[aria-selected=true][data-state]:not([data-state='']) span{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--ring)}
+/* Boxes to fill in glow red, boxes to change glow amber; the box itself carries the colour, not a mark beside it. */
+.driver-station .sim-check-input input:not([type=range]){border-color:var(--warning)!important;box-shadow:0 0 0 1px var(--warning), var(--warning) 45%,transparent)}
+.driver-station input.sim-bad-input{border-color:var(--danger)!important;box-shadow:0 0 0 1px var(--danger), var(--danger) 45%,transparent)}
+.driver-station .sim-setup-steps button:disabled,.driver-station .sim-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.sim-path-row.needs-change,.sim-diagnostics li.sim-issue,.sim-diagnostics li.warn,.sim-results-ready.blocked,.sim-live-status.has-issues{border:1px solid var(--warning)!important;box-shadow:0 0 0 1px var(--warning), var(--warning) 40%,transparent)}
+.sim-setup-bar{display:flex;margin-bottom:20px;flex-wrap:wrap}
+.sim-setup-bar>.sim-setup-label{font-size:var(--text-sm);color:var(--muted);margin-right:4px}.sim-setup-picker{position:relative;min-width:0}.sim-setup-picker>input{width:260px;min-height:44px;margin:0}
+.sim-setup-current{display:flex;align-items:center;gap:10px;width:max(min(420px,60vw),min(660px,calc(100vw - 620px)));max-width:100%;text-align:left;}
+.sim-setup-text{display:grid;min-width:0;flex:1}.sim-setup-text strong{font-size:var(--text-base);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sim-setup-text small{font-size:var(--text-xs);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sim-setup-current .ui-icon{flex:none;width:18px;height:18px}
+.sim-setup-list{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:min(460px,calc(100vw - 32px));max-height:min(60vh,520px);overflow:auto;padding:6px;}
+.sim-setup-option{display:grid;gap:4px;width:100%;padding:9px 10px;margin:0 0 4px;text-align:left;background:none;border:1px solid transparent;border-radius:var(--r-ctl);color:var(--text)}.sim-setup-option:hover:not(:where([data-touch] *)),.sim-setup-option:focus-visible{background:var(--hover)}.sim-setup-option[aria-selected=true]{border-color:var(--accent);background:var(--accent-bg)}
+.sim-setup-option>strong{font-size:var(--text-base)}.sim-setup-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;font-size:var(--text-xs);color:var(--muted)}.sim-setup-facts>b{font-weight:600;color:var(--quiet)}.sim-setup-list>.hint{font-size:var(--text-xs);margin:4px 6px 2px}
+.sim-setup-menu{position:fixed;z-index:40;display:grid;min-width:170px;padding:4px;}.sim-setup-menu>button{min-height:34px;padding:6px 12px;text-align:left;background:none;border:0;border-radius:var(--r-tag);color:var(--text);font-size:var(--text-md)}.sim-setup-menu>button:hover:not(:where([data-touch] *)):not(:disabled),.sim-setup-menu>button:focus-visible{background:var(--hover)}.sim-setup-menu>button:disabled{opacity:.45}.sim-setup-menu>.danger{color:var(--danger)}
+.sim-setup-bar>.hint.failed{color:var(--danger)}.sim-setup-bar>.hint{margin-left:auto;font-size:var(--text-sm)}
+/* Setup actions: one joined bar for the setups themselves, one for files, the same height as the picker. */
+.sim-setup-actions{display:flex;gap:2px;padding:3px;background:var(--raised);border-radius:var(--r-ctl)}
+.sim-setup-actions>button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;background:none;border:0;border-radius:var(--r-tag);color:var(--text);font:600 var(--text-md)/1 var(--font);white-space:nowrap}
+.sim-setup-actions>button .ui-icon{width:16px;height:16px;color:var(--muted)}.sim-setup-actions>button:hover:not(:where([data-touch] *)):not(:disabled),.sim-setup-actions>button:focus-visible{background:var(--hover)}
+.sim-setup-actions>.danger:hover:not(:where([data-touch] *)):not(:disabled),.sim-setup-actions>.danger:focus-visible{background:var(--danger-bg);color:var(--danger)}.sim-setup-actions>.danger:is(:hover:not(:where([data-touch] *)),:focus-visible) .ui-icon{color:var(--danger)}
+.driver-station #sim-setup-delete-confirm{max-width:460px}.driver-station .primary.danger:hover:not(:where([data-touch] *)):not(:disabled){filter:brightness(1.1)}
+
+#setup-view .sim-robot-panel{max-width:none;margin:0;width:100%;padding:0;border:0;background:none;box-shadow:none}
+.sim-setup-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto 1fr;gap:20px 32px;align-items:start}
+.sim-card{min-width:0;border-top:1px solid var(--line);padding:14px 0 0}.sim-card>h2:first-child{margin-top:0}.sim-robot-card{grid-column:2;grid-row:1 / span 2}.sim-advanced-card{grid-column:1}
+.sim-panel .sim-project{border-top:1px solid var(--line);padding-top:14px;gap:8px;justify-content:flex-end}.sim-panel .sim-project>button{flex:none;white-space:normal}
+.sim-model-preview{height:280px}.sim-panel .sim-planning-steps{display:flex;flex-wrap:wrap;margin-bottom:18px}.sim-planning-steps button{min-height:38px;padding:8px;font-size:var(--text-sm);flex:1}.sim-planning-steps [aria-pressed=true]{border-color:var(--accent);color:var(--text);background:var(--well)}
+#sim-obstacle-step>.primary,#sim-plan-next{width:100%;margin:12px 0}#sim-zone-editor{margin-top:16px}.sim-panel [id$="-note"]{line-height:1.55}
+#simulation-view[data-tab=run] .simulation-layout{grid-template-columns:minmax(0,1fr) 320px}
+#simulation-view[data-tab=plan] .sim-run-buttons{display:none}
+#simulation-view[data-tab=plan] #sim-telemetry{display:none}
+#simulation-view[data-tab=plan] #simulation-field,#simulation-view[data-tab=run] #simulation-field{max-height:calc(100dvh - 210px);min-height:300px}
+.sim-seg.three>button:not([data-tool=select]){display:none}
+.sim-toolbar [hidden],.sim-panel [hidden],.sim-setup-bar [hidden],.simulation-layout>[hidden]{display:none!important}
+/* Our own plain field: tiles, structures as outlines from above (alliance-tinted) and the planner's boundaries. */
+.sim-field-detail{pointer-events:none}.sim-field-structure{fill:var(--raised);stroke:var(--quiet);stroke-width:.35;stroke-linejoin:round}.sim-field-structure.red{fill:#e2564d;fill-opacity:.18;stroke:#e2564d}.sim-field-structure.blue{fill:#2f7fe0;fill-opacity:.18;stroke:#2f7fe0}.sim-field-ring{fill:none;stroke:var(--quiet);stroke-width:.35}
+@media(max-width:900px){.sim-setup-grid{grid-template-columns:1fr;gap:20px}.sim-robot-card,.sim-advanced-card{grid-column:1;grid-row:auto}.sim-setup-bar>.hint{display:none}#simulation-view[data-tab=run] .simulation-layout{grid-template-columns:1fr}.driver-station .sim-tabs>button{font-size:var(--text-sm)}.sim-setup-picker{flex:1 1 320px}.sim-setup-current{width:100%}#simulation-view[data-tab=plan] #simulation-field,#simulation-view[data-tab=run] #simulation-field{max-height:520px}.sim-panel .sim-project{justify-content:stretch}.sim-panel .sim-project>button{flex:1}}
+@media(max-width:450px){.sim-setup-bar>label{width:100%}.sim-tabs button span{display:none}.start-xy{gap:8px}.sim-grid3{gap:6px}.sim-panel .sim-project>button{font-size:var(--text-sm)}.sim-toolbar{gap:6px}.driver-station .sim-seg>button{padding:0 9px}.sim-row{gap:2px}}
+.sim-practice-clock{display:flex;justify-content:space-between;align-items:center;border-block:1px solid var(--line);padding:14px 0;margin:6px 0 12px;gap:8px}.sim-practice-clock>span{font-size:var(--text-sm);color:var(--muted)}.sim-practice-clock>strong{font:600 34px var(--font);font-variant-numeric:tabular-nums}
+@media(min-width:901px){.field-area{position:sticky;top:76px}}
+.sim-planning-steps{display:flex;margin-bottom:16px;flex-wrap:wrap}.sim-planning-steps button{flex:1;min-width:130px;min-height:42px}.sim-planning-steps [aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.sim-planning-steps[hidden]{display:none}#sim-start-next{width:100%;margin-top:12px}#sim-start-controls h2{margin-top:0}.sim-side-assignments{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sim-side-assignments button{padding:8px;min-height:36px;font-size:var(--text-sm)}
+.sim-physical-boundary{fill:var(--danger);fill-opacity:.06;stroke:var(--danger);stroke-width:.4;stroke-dasharray:1.4 .9;pointer-events:none}
+#field-robot:not(.has-model)>rect:first-of-type{fill:var(--accent);stroke:var(--text);fill-opacity:.93}
+#field-robot:not(.has-model)>path{stroke:var(--on-accent);stroke-width:1.3}
+#field-robot.hit>rect:first-of-type{stroke:var(--danger);stroke-width:.9;stroke-dasharray:none}
+.sim-3d{position:relative}.sim-field-cube{z-index:3;right:14px;top:10px}
+.sim-model-preview{height:310px}.sim-model-preview .view-cube{right:20px;top:20px}
+#simulation-view[data-tab=plan] #sim-hitboxes:not([hidden]){display:block}.sim-controller-setup{padding:0 0 16px}.sim-controller-setup h2{margin-top:0}.sim-controller-setup .hint{margin:10px 0 0}#sim-timed-settings{border-top:1px solid var(--line);margin-top:16px;padding-top:4px}
+@media(max-width:450px){.sim-planning-steps button{font-size:var(--text-xs);min-width:90px;padding:7px}.sim-side-assignments{grid-template-columns:repeat(2,1fr)}}
+.sim-draw-stroke{fill:none;stroke:var(--accent);stroke-width:.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.sim-turn-ghost{fill:none;stroke:var(--accent);stroke-width:.4;stroke-dasharray:1 .8;pointer-events:none}
+
+/* Paths and pins with effects: action paths dashed in the action colour; turn and spin marks. */
+.sim-path.action{stroke:var(--warning);stroke-dasharray:2.2 1.2}.sim-path.selected{stroke-width:calc(1.6 * var(--line-scale,1))}
+/* The path chosen in the run report's time bar. */
+.sim-path.reviewing{stroke-width:calc(2 * var(--line-scale,1));filter:drop-shadow(0 0 1.2px var(--text))}.sim-pin.reviewing circle{stroke:var(--text);stroke-width:.9}
+.sim-path-mark{fill:var(--text);font:700 calc(3.4px * var(--line-scale,1)) var(--font);paint-order:stroke;stroke:var(--bg);stroke-width:calc(.6px * var(--line-scale,1));pointer-events:none}
+.sim-pin-turn{stroke:var(--text);stroke-width:.8;stroke-linecap:round;pointer-events:none}
+.sim-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.sim-key{display:inline-block;width:22px;border-top:3px solid var(--accent);vertical-align:middle;margin-right:4px}.sim-key.action{border-top:3px dashed var(--warning)}
+/* Pin and path settings: beside the point pressed; a bottom sheet on narrow screens. */
+.sim-popover{position:absolute;z-index:20;width:min(340px,calc(100% - 8px));max-height:calc(100% - 8px);overflow:auto;text-align:left;color:var(--text);padding:10px 12px}
+.sim-pop-head{display:flex;justify-content:space-between;align-items:center}.sim-pop-head h3{margin:0}
+.sim-pop-sec{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.sim-pop-sec h4{margin:0 0 6px;font-size:var(--text-md)}.sim-pop-sec h4 .hint{font-weight:400}
+.sim-popover label{display:block;margin:8px 0 4px;font-size:var(--text-sm)}.sim-popover input,.sim-popover textarea{width:100%;box-sizing:border-box}.sim-popover textarea{min-height:44px;resize:vertical;font:inherit;font-size:var(--text-md)}
+.sim-popover .hint{font-size:var(--text-xs);margin:6px 0 0}.sim-popover .button-row{margin-top:10px;justify-content:space-between}
+.sim-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media(max-width:700px){.sim-popover{max-height:calc(100dvh - 8px)}}
+/* Setup runs in three steps like Path planning: field, robot controller with its sensing, robot. */
+.sim-setup-steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:0 0 20px;}.sim-setup-steps button[hidden]{display:none}
+#sim-controller-note:empty,#sim-imu-note:empty{display:none}
+.driver-station .sim-setup-steps button{min-width:0;min-height:40px;font-size:var(--text-md);padding:6px 8px}
+.driver-station .sim-setup-steps [aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.sim-setup-page{max-width:none}.sim-setup-page[hidden]{display:none!important}
+/* Field and Robot controller use the full width: two columns side by side on wide screens. */
+.sim-setup-col{min-width:0}.sim-setup-col>#sim-alliance-box{margin-top:14px}.sim-setup-col>h3{margin:24px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:var(--text-base)}
+@media(min-width:1000px){
+  .sim-setup-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:start}
+  .sim-setup-col>#sim-timed-settings:not([hidden]),.sim-setup-col>#sim-timed-settings[hidden]+.sim-advanced{margin-top:0;border-top:0;padding-top:0}
+}
+.sim-setup-page>h2{margin:0 0 4px}.sim-setup-page>h2+.hint{margin:0 0 14px}
+.sim-setup-page>h3,.sim-mech-main>h3{margin:24px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:var(--text-base)}
+.sim-setup-page .sim-advanced h3,.sim-setup-page #sim-timed-settings h3{margin-top:0}
+.sim-setup-page .sim-row{margin-bottom:6px}
+.sim-setup-nav{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;padding-top:16px;}
+.sim-setup-nav>.secondary{margin-right:auto}.driver-station .sim-setup-nav>button{min-height:40px;padding-inline:18px}
+/* Setup: every value shows its bar beside its box, like DSIM's builder. */
+#sim-panel-setup .num-field{flex-direction:row;align-items:center;gap:14px}
+#sim-panel-setup .num-field>input[type=number]{order:2;flex:none;width:96px;min-height:38px;padding:4px 10px;text-align:right;font-variant-numeric:tabular-nums}
+#sim-panel-setup .num-field>input.num-slider{order:1;flex:1;margin:0;min-width:0}
+@media(max-width:450px){.driver-station .sim-setup-steps button{font-size:var(--text-xs);padding:5px 4px}}
+
+.driver-station .sim-setup-page label.check{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:16px 0 4px;font-size:var(--text-base)}
+.driver-station .sim-setup-page label.check input{width:18px;height:18px;min-height:0;margin:0;flex:none}
+
+.sim-setup-page h4.sim-setup-group{margin:14px 0 6px;font-size:var(--text-md);color:var(--text)}
+/* Mechanisms: a live drawing, then DSIM-style parts: option cards, side chips and a 3×3 position grid.
+   With a robot model, the parts scroll on the left while the model stays in view on the right for "Place on model". */
+.sim-mech-layout{display:flex;flex-direction:column}.sim-mech-main{min-width:0}.sim-mech-aside{order:-1;min-width:0}
+@media(min-width:1100px){
+  .sim-mech-layout:has(#mech-model-box:not([hidden])){display:grid;grid-template-columns:minmax(0,760px) minmax(360px,1fr);gap:0 28px;align-items:start}
+  .sim-mech-layout .sim-mech-aside{order:0;position:sticky;top:76px;max-height:calc(100dvh - 92px);overflow-y:auto;overscroll-behavior:contain;margin-top:8px}
+  .sim-mech-aside .sim-mech-model .sim-model-preview{height:clamp(300px,100dvh - 330px,560px)}
+}
+/* Robot step: the CAD on the left, the chassis size, drivetrain and motors it fills in beside it on the right.
+   On wide screens the CAD stays in view while the page scrolls the settings beside it: one scroll for the whole page. */
+.sim-robot-layout{display:flex;flex-direction:column}.sim-robot-cad,.sim-robot-specs{min-width:0}
+.sim-robot-layout h3{margin:24px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:var(--text-base)}.sim-robot-cad>h3:first-child{margin-top:8px}
+.sim-robot-specs .sim-part-list{max-height:none;overflow:visible}
+@media(min-width:1000px){
+  .sim-robot-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:0 28px;align-items:start}
+  .sim-robot-cad{display:flex;flex-direction:column}
+  /* No model yet: the settings take the whole width instead of sitting beside an empty column. */
+  .sim-robot-cad #sim-model-box:not([hidden]){display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+  .sim-robot-cad #sim-model-box>*{flex:none}
+  .sim-robot-cad #sim-model-box>.sim-model-preview{flex:1 1 auto;height:auto;min-height:150px}
+  .sim-robot-cad .sim-side-assignments{grid-template-columns:repeat(6,minmax(0,1fr))}.driver-station .sim-robot-cad .sim-side-assignments button{min-height:32px;padding:4px 8px}
+  .sim-robot-cad #sim-units-box{display:flex;align-items:center;gap:10px;margin-top:8px}.sim-robot-cad #sim-units-box label{margin:0;white-space:nowrap}
+  .driver-station .sim-robot-cad #sim-units-box select{width:auto;min-height:36px}
+  .sim-robot-cad #sim-model-help,.sim-robot-cad #sim-orientation-summary{margin:6px 0}.sim-robot-cad #sim-orientation-summary:empty{display:none}
+  .sim-robot-cad #sim-model-status:empty{display:none}
+}
+/* Longer explanations stay one tap away instead of filling the page. */
+.sim-more{margin:8px 0 2px}.sim-more summary{width:fit-content;cursor:pointer;color:var(--muted);font-size:var(--text-sm);padding:4px 0}.sim-more summary:hover:not(:where([data-touch] *)){color:var(--text)}
+.sim-more[open] summary{color:var(--text)}.sim-more>.hint{margin:6px 0 0;padding-left:12px;border-left:2px solid var(--line)}
+.sim-mech-model{margin:0 0 10px}.sim-mech-model .sim-model-preview{height:260px}.sim-mech-model .model-canvas.picking{cursor:crosshair}
+.driver-station .sim-mech-add{display:block;width:100%;min-height:40px;margin:0 0 6px;border-style:dashed}.driver-station .sim-mech-add[hidden]{display:none}
+.sim-mech-part{border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 12px 12px;margin:0 0 10px;background:var(--surface)}
+.sim-mech-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.driver-station .sim-setup-page .sim-mech-part h4{margin:0;font-size:var(--text-base)}
+.sim-mech-label{display:block;margin:12px 0 6px;font-size:var(--text-sm);font-weight:600;color:var(--muted)}
+.sim-choice-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.driver-station .sim-choice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:64px;padding:9px 11px;text-align:left;background:var(--well);border:1px solid var(--line-strong);border-radius:var(--r-ctl);color:var(--text);font-weight:400;white-space:normal}
+.sim-choice strong{font-size:var(--text-md)}.sim-choice span{font-size:var(--text-xs);line-height:1.35;color:var(--muted)}
+.driver-station .sim-choice[aria-pressed=true]{border-color:var(--accent);background:var(--raised);box-shadow:inset 0 0 0 1px var(--accent)}
+.sim-chips{display:flex;flex-wrap:wrap;gap:6px}
+.driver-station .sim-chip{min-height:34px;padding:4px 14px;font-size:var(--text-sm);border-radius:var(--r-ctl);background:var(--well);border:1px solid var(--line-strong);color:var(--text)}
+.driver-station .sim-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.driver-station .sim-chip:disabled{opacity:.35}
+.sim-mount-grid{display:grid;grid-template-columns:repeat(3,minmax(0,92px));gap:4px;padding:6px;border:1px solid var(--line);border-radius:var(--r-ctl);width:max-content;max-width:100%;box-sizing:border-box}
+.sim-mount-front{grid-column:1/-1;text-align:center;font-size:var(--text-xs);font-weight:600;color:var(--muted)}
+.driver-station .sim-mount-grid button{min-height:34px;padding:2px 4px;font-size:var(--text-xs);background:var(--well);border:1px solid var(--line-strong);border-radius:var(--r-tag);color:var(--text)}
+.driver-station .sim-mount-grid button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.driver-station .sim-mount-grid button:disabled{opacity:.3}
+.driver-station .sim-place{display:inline-block;margin-top:8px;min-height:32px;padding:3px 12px;font-size:var(--text-sm)}.driver-station .sim-place[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.sim-mech-pieces{margin:10px 0 0}
+.sim-mech-code{margin-top:10px}.sim-mech-code summary{cursor:pointer;color:var(--muted);font-size:var(--text-sm)}
+#mech-flywheel[hidden],#mech-preloads[hidden],#mech-turret-timing[hidden],#mech-turret-code[hidden]{display:none}
+
+/* Timed driving numbers worked out from the robot settings. */
+.sim-timed-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+.sim-timed-summary dt{font-size:var(--text-xs);color:var(--muted);grid-row:1}.sim-timed-summary dd{margin:0;font-size:var(--text-base);font-weight:600;font-variant-numeric:tabular-nums;grid-row:2}
+#sim-timed-manual[hidden]{display:none}
+@media(max-width:560px){.sim-timed-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.sim-timed-summary dt,.sim-timed-summary dd{grid-row:auto}}
+.sim-mech-key{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:var(--text-sm);color:var(--muted)}.sim-mech-key li{display:flex;align-items:center;gap:6px}.sim-mech-key i{flex:none;width:12px;height:12px;border-radius:var(--r-mark)}.sim-mech-key b{color:var(--text)}
+.driver-station .sim-pin-row select{min-height:32px;margin:0;font-size:var(--text-sm);padding:2px 6px;min-width:0}
+/* 2D robot: intake boxes and shooters, dotted in their part colours. */
+#field-robot rect.sim-glyph-intake{fill:#49cbb3;fill-opacity:.15;stroke:#49cbb3;stroke-width:.6;stroke-dasharray:1 .7}
+#field-robot circle.sim-glyph-shooter{fill:#f2d14b;fill-opacity:.15;stroke:#f2d14b;stroke-width:.6;stroke-dasharray:1 .7}
+#field-robot circle.sim-glyph-shooter.nectar{fill:#e5484d;stroke:#e5484d}#field-robot circle.sim-glyph-shooter.both{fill:#f2994a;stroke:#f2994a}
+.sim-mech-cad{margin:8px 0 0}.sim-mech-cad[hidden]{display:none}.sim-mech-cad .hint{margin:4px 0 0}.sim-demo-note[hidden],.sim-pinpoint-on[hidden]{display:none}
+.sim-demo-locked{pointer-events:none;opacity:.5}
+[data-demo] #sim-start-step,[data-demo] #sim-obstacle-step,[data-demo] #sim-route-step [inert],[data-field-page] .sim-setup-cols[inert]{opacity:.7}
+[data-setup-page=controller][data-demo] :is(.sim-ctl-choice,#sim-sensor-cards,#sim-imu-cards,#sim-ctl-sensors>h3,#sim-imu-note,#sim-sensor-note,#sim-odometry,.sim-wire-hubs,#sim-ctl-ports details,#sim-config-summary,#sim-timed-settings,#ctl-preset){display:none!important}
+.sim-preset-about{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:10px 0 4px;font-size:var(--text-md)}.sim-preset-about[hidden]{display:none}.sim-preset-about dt{font-weight:600}.sim-preset-about dd{margin:0}
+.driver-station .sim-pause{min-width:48px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center}.sim-pause .ui-icon{width:20px;height:20px;fill:currentColor;stroke:none}
+.sim-presets{margin:8px 0}.sim-presets[hidden],#sim-robot-custom[hidden],.sim-mech-preset[hidden]{display:none}
+/* A preset robot: its settings shown but locked (inert), the CAD preview without its editing controls. */
+.sim-mech-preset p{flex:1 1 320px}.sim-preset-actions{display:flex;gap:8px;flex-wrap:wrap}
+#sim-robot-custom[data-locked] :is(.sim-side-assignments,#sim-units-box,#sim-model-help,#sim-orientation-summary,#sim-part-pick,#sim-model-remove){display:none!important}
+.sim-setup-page .sim-setup-cols[inert]{opacity:.72}
+.sim-mech-preset{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}.sim-mech-preset p{margin:0;font-size:var(--text-md)}
+/* Sensors list */
+.sim-robot-file{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}.sim-robot-file .hint{flex-basis:100%;margin:0}
+.sim-robot-import .sim-drop{margin-bottom:8px}.sim-robot-save{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+/* A preset robot's mechanisms are shown, not edited. */
+.sim-setup-page[data-locked] #mech-intakes,.sim-setup-page[data-locked] #mech-shooters,.sim-setup-page[data-locked] #mech-flywheel,.sim-setup-page[data-locked] #mech-preloads,.sim-setup-page[data-locked] #mech-cad{pointer-events:none;opacity:.6}.sim-setup-page[data-locked] .sim-mech-add{display:none!important}
+/* CAD import progress and errors, shown where the file was dropped. */
+.sim-import-status{margin:8px 0 0;font-size:var(--text-sm);color:var(--text)}.sim-import-status:empty{display:none}
+.sim-drop.busy{border-color:var(--accent);opacity:.9}.sim-robot-cad:has(.sim-drop.busy) #sim-model-open{pointer-events:none;opacity:.5}
+/* CAD import: detail choice, the parts list (click a part, say what it is) and the settings a person enters. */
+.sim-parts{margin-top:10px}.sim-parts h4{margin:0 0 4px}.sim-part-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;max-height:220px;overflow:auto}
+.sim-part-item{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:var(--r-tag);border:1px solid var(--line,#3334);background:transparent;color:inherit;cursor:pointer}
+.sim-part-item em{font-style:normal;opacity:.75;white-space:nowrap}.sim-part-item.selected{border-color:#ffb224;background:#ffb22422}
+.sim-part-pick{border:1px solid #ffb224;border-radius:var(--r-ctl);padding:8px;margin:6px 0}.sim-part-pick p{margin:0 0 6px}.sim-part-pick .chips{display:flex;flex-wrap:wrap;gap:6px}.sim-part-pick .chip[aria-pressed="true"]{outline:2px solid #ffb224;outline-offset:1px}
+.sim-part-nav{display:flex;justify-content:space-between;margin-top:6px}
+/* Export readiness: what Deck checked versus what the team still has to do on the robot. */
+.sim-checklist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px;font-size:var(--text-sm);color:var(--muted)}
+.sim-checklist li{padding-left:18px;position:relative;line-height:1.4}
+.sim-checklist li::before{content:'';position:absolute;left:2px;top:.45em;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--quiet)}
+.sim-checklist li[data-status=verified]::before{background:var(--connected);border-color:var(--connected)}
+.sim-checklist li[data-status=physical]::before,.sim-checklist li[data-status=calibration]::before{border-color:var(--warning)}
+.sim-checklist strong{display:block;color:var(--text);font-weight:600}
+.sim-check{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.sim-check h4{margin:0 0 4px;font-size:var(--text-md)}
+.sim-check-run{margin:8px 0;padding:10px;display:grid;gap:8px}
+.sim-check-run p{margin:0}.sim-check-step{font-weight:600;font-size:var(--text-md)}.sim-check-prompt{font-size:var(--text-base);line-height:1.45;min-height:2.9em}
+.sim-check-answers{display:flex;flex-wrap:wrap;gap:6px}.sim-check-answers button{flex:1 1 140px;min-height:40px}
+.sim-check-stop{min-height:44px;font-weight:600;color:var(--bg);background:var(--danger);border:1px solid var(--danger);border-radius:var(--r-box)}.sim-check-stop:hover:not(:where([data-touch] *)){filter:brightness(1.1)}
+/* Custom curve handles (Pedro Pathing style): dashed guides from the path's ends to its control points. */
+.sim-control{fill:var(--bg);stroke:var(--accent);stroke-width:.7;cursor:grab}
+.sim-control:hover:not(:where([data-touch] *)),.sim-control.active{fill:var(--accent);cursor:grabbing}
+.sim-control-guide{fill:none;stroke:var(--accent);stroke-width:calc(.35 * var(--line-scale,1));stroke-dasharray:1.2 1;opacity:.85;pointer-events:none}
+.sim-path.draft{stroke-dasharray:2 1.4;opacity:.7;pointer-events:none}
+.sim-path.draft.blocked{stroke:var(--danger);opacity:.9}
+/* Field zoom: − Fit + beside 2D/3D; a zoomed field pans by dragging empty floor, the middle button or Space+drag. */
+.sim-zoom button{min-width:34px}
+#simulation-field[data-zoomed=true]{cursor:default}
+#simulation-field[data-pan=true]{cursor:grab}
+#simulation-field[data-panning=true]{cursor:grabbing}
+/* The whole field in a corner while zoomed, with the part in view outlined. */
+.sim-minimap{position:absolute;right:8px;top:8px;width:min(22%,120px);z-index:2;cursor:pointer;touch-action:none;--line-scale:1.6}
+.sim-minimap[hidden]{display:none}
+.sim-minimap.asleep{transition:opacity .35s ease}
+.sim-minimap.asleep{opacity:0;pointer-events:none}
+:where(:root[data-reduce-motion]) {.sim-minimap.asleep{transition:none}}
+.sim-minimap use{pointer-events:none}
+.sim-minimap-view{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+
+/* Robot outlines along the open path. */
+.sim-onion{fill:none;stroke:var(--accent);stroke-width:calc(.25 * var(--line-scale,1));opacity:.22;pointer-events:none}
+/* A real robot's logged path beside the plan. */
+.sim-log-path{fill:none;stroke:#f08c2e;stroke-width:calc(.7 * var(--line-scale,1));stroke-linejoin:round;opacity:.9;pointer-events:none}
+.sim-log-worst{fill:none;stroke:#f08c2e;stroke-width:.5;pointer-events:none}
+.sim-log-compare{margin-top:14px}
+/* Route preview: scrubber row in the Paths step and the outline it moves along the route. */
+.sim-preview-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.sim-preview-row button{flex:none;min-height:34px;padding:4px 12px;white-space:nowrap}
+.sim-preview-row input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+#sim-preview-note{flex:none;min-width:12ch;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sim-preview-robot{fill:var(--accent);fill-opacity:.18;stroke:var(--accent);stroke-width:calc(.5 * var(--line-scale,1));pointer-events:none}
+.sim-preview-robot.acting{fill-opacity:.3}
+.sim-preview-act{fill:none;stroke:var(--accent);stroke-width:calc(.5 * var(--line-scale,1));pointer-events:none}
+.sim-preview-act.intake{stroke-width:calc(1.4 * var(--line-scale,1));stroke-linecap:round;stroke-opacity:.7}
+.sim-preview-act.aim{stroke-dasharray:2 1.4;stroke-opacity:.7}
+.sim-preview-piece{fill:var(--accent);fill-opacity:.45;stroke:var(--accent);stroke-width:calc(.3 * var(--line-scale,1));pointer-events:none}
+.sim-preview-heading{fill:none;stroke:var(--accent);stroke-width:calc(.6 * var(--line-scale,1));stroke-linecap:round;pointer-events:none}
+@media (max-width:480px){.sim-preview-row{flex-wrap:wrap}#sim-preview-note{flex-basis:100%}}
+/* A selected step or sub-tab keeps its filled look under the pointer (the generic button hover would wash it out). */
+.driver-station .sim-planning-steps [aria-selected=true]:hover:not(:where([data-touch] *)):not(:disabled),.driver-station .sim-setup-steps [aria-selected=true]:hover:not(:where([data-touch] *)):not(:disabled){background:var(--accent);color:var(--on-accent)}
+.driver-station .sim-settings-tabs [aria-selected=true]:hover:not(:where([data-touch] *)):not(:disabled){background:var(--accent);color:var(--on-accent)}
+/* The path card the route preview is on. */
+.sim-path-row.previewing{box-shadow:inset 3px 0 0 var(--accent)}
+/* Run videos: Record sits under Run; while filming it shows a red dot. */
+.sim-run-row .sim-record{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.sim-run-row .sim-record::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--danger);opacity:.75}
+.sim-run-row .sim-record[aria-pressed="true"]{border-color:var(--danger);color:var(--danger)}
+.sim-run-row .sim-record.recording::before{opacity:1;animation:sim-record-blink 1s steps(2,start) infinite}
+@keyframes sim-record-blink{to{visibility:hidden}}
+:where(:root[data-reduce-motion]) {.sim-run-row .sim-record.recording::before{animation:none}}
+#sim-video-section{margin-bottom:8px}
+#sim-video-view{margin-bottom:8px}
+.sim-run-row .sim-record.armed{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.sim-run-row .sim-record.recording{background:var(--danger);border-color:var(--danger);color:var(--bg)}
+.sim-run-row .sim-record.recording::before{background:var(--bg)}
+#sim-record-status{margin:4px 0 8px}
+/* The finished take: Edit video opens the Video editor tab; Discard drops it. */
+.sim-record-result{display:grid;gap:8px;margin:12px 0 2px;padding:8px;}
+.sim-record-result-text{display:grid;gap:1px;min-width:0;padding:0 2px}
+.sim-record-result-text strong{font-size:var(--text-md)}
+#sim-record-meta{font-size:var(--text-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+#simulation-view .sim-record-result-text .hint{margin:4px 0 0}
+.sim-record-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#simulation-view .sim-record-actions button{min-height:34px;margin:0;white-space:nowrap}
+
+/* Moving parts (sim-joints.js): the CAD's joints under the Mechanisms preview. */
+.sim-joints{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}.sim-joints[hidden]{display:none}
+.sim-joints-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.driver-station .sim-joints-head h3{margin:0;font-size:var(--text-base)}
+.sim-joint-buttons{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.driver-station .sim-joint-buttons button{min-height:32px;padding:3px 12px;font-size:var(--text-sm)}
+.driver-station .sim-joint-buttons button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.sim-joints-status:empty{display:none}
+.sim-joint-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.sim-joint{border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);overflow:hidden}
+.driver-station .sim-joint-row{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:0;background:transparent;color:var(--text);text-align:left;font-size:var(--text-md)}
+.sim-joint-row i{flex:none;width:12px;height:12px;border-radius:var(--r-mark)}.sim-joint-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.sim-joint-row[aria-expanded=true]{border-bottom:1px solid var(--line)}
+.sim-joint-badge{flex:none;font-size:var(--text-xs);padding:2px 8px;border:1px solid var(--line-strong);color:var(--muted)}
+.sim-joint-badge[data-level=likely],.sim-joint-badge[data-level=sure]{border-color:color-mix(in srgb,var(--connected) 60%,transparent);color:var(--connected)}
+.sim-joint-badge[data-level=check]{border-color:color-mix(in srgb,var(--warning,#d4a72c) 70%,transparent);color:var(--warning,#d4a72c)}
+.sim-joint-badge[data-level=user]{border-color:var(--accent);color:var(--accent)}
+.sim-joint-body{padding:6px 12px 12px;font-size:var(--text-md)}.sim-joint-body .hint{margin:6px 0}.sim-joint-body label{font-size:var(--text-sm)}
+.sim-joint-where{margin:4px 0;font-size:var(--text-sm);color:var(--text)}
+.sim-joint-needs{color:var(--warning,#d4a72c)}
+.sim-joint-try{display:flex;align-items:center;gap:10px;margin:10px 0 4px}.sim-joint-try input{flex:1}
+.sim-joint-state{display:grid;grid-template-columns:minmax(0,1fr) 90px auto auto;gap:6px;align-items:center;margin:4px 0}
+/* A gearing stage, a pose or a sensor: one line of small controls that wraps on a narrow screen. */
+.sim-joint-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.sim-joint-line>select{min-height:32px;flex:1 1 150px;min-width:0}.sim-joint-line>input:not([type=number]){flex:1 1 140px;min-width:0}
+.sim-joint-line label{display:flex;gap:4px;align-items:center;font-size:var(--text-sm);white-space:nowrap}.sim-joint-line input[type=number]{width:88px}.sim-joint-action-head label{display:flex;gap:4px;align-items:center;font-size:var(--text-sm)}.sim-joint-action-head input[type=number]{width:52px;flex:none}
+.sim-joint-alts{margin:4px 0;padding-left:18px;font-size:var(--text-sm);color:var(--muted)}
+.sim-joint-parent{display:flex;align-items:center;gap:6px}.sim-joint-parent select{min-height:32px}.sim-joint-followers{margin:6px 0 0}.sim-joints-more{margin-top:10px}
+/* + Add: what kind of moving part (sim-mechanism-types.js), grouped, with a search; and each part's type. */
+.sim-mech-types{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+.sim-mech-types input[type=search]{width:100%;min-height:36px;box-sizing:border-box}
+.sim-mech-type-group[hidden],.driver-station .sim-mech-type[hidden]{display:none}
+.sim-mech-type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.driver-station .sim-mech-type{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:7px 9px;text-align:left;background:var(--well);border:1px solid var(--line-strong);border-radius:var(--r-ctl);color:var(--text);font-weight:400;white-space:normal}
+.driver-station .sim-mech-type:hover:not(:where([data-touch] *)),.driver-station .sim-mech-type:focus-visible{border-color:var(--accent)}
+.sim-mech-type strong{font-size:var(--text-sm)}.sim-mech-type small{font-size:var(--text-xs);line-height:1.3;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sim-joint-kind{font-style:normal;font-weight:400;color:var(--muted);margin-left:6px;font-size:var(--text-sm)}
+.sim-joint-kind-pick{display:block;margin:6px 0 0}.sim-joint-kind-pick select{display:block;width:100%;min-height:32px;margin-top:2px}
+/* The Mechanisms list (sim-mechanism-list.js): + Add mechanism and Configure from CAD, the picker, and each moving
+   mechanism's card with its named positions and its actuator. */
+.sim-mech-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}.driver-station .sim-mech-toolbar button{min-height:40px}
+.sim-mech-status:empty,#mech-cad-note:empty,.sim-mech-count:empty{display:none}.sim-mech-count.over{color:var(--danger);font-weight:600}.sim-mech-status{color:var(--text)}
+#mech-picker[hidden],.sim-mech-empty[hidden]{display:none}
+.sim-mech-types-head{display:flex;gap:6px;align-items:center}.sim-mech-types-head input[type=search]{flex:1;min-width:0}
+.sim-mech-type em{font-style:normal;font-size:var(--text-xs);font-weight:600;color:var(--accent)}
+.sim-mech-moving[data-depth="1"]{margin-left:16px}.sim-mech-moving[data-depth="2"]{margin-left:32px}.sim-mech-moving[data-depth="3"]{margin-left:48px}
+.sim-mech-moving .sim-mech-head h4{flex:1;min-width:0}.sim-mech-moving .sim-joint-badge{flex:none}
+.sim-mech-pos{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px;align-items:center;margin:4px 0}
+.sim-mech-pos label{display:flex;align-items:center;gap:4px;font-size:var(--text-sm);white-space:nowrap}.sim-mech-pos input[type=number]{width:92px}
+.sim-mech-ticks{font-size:var(--text-sm);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sim-mech-devices{margin:10px 0 0}.sim-mech-devices b{color:var(--text);font-weight:600}
+@media (max-width:560px){.sim-mech-pos{grid-template-columns:minmax(0,1fr) auto auto}.sim-mech-moving[data-depth]{margin-left:0}}
+.sim-setup-page[data-locked] .sim-mech-toolbar,.sim-setup-page[data-locked] #mech-picker{display:none}.sim-setup-page[data-locked] #mech-parts{pointer-events:none;opacity:.6}
+.sim-joint-actions{margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line)}.driver-station .sim-joint-actions h4{margin:0;font-size:var(--text-md)}
+.sim-joint-action{border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);padding:8px 10px;margin:8px 0}
+.sim-joint-action-head{display:flex;gap:6px;align-items:center}.sim-joint-action-head input{flex:1;min-width:0}
+.sim-joint-action ol{margin:8px 0;padding-left:20px;display:grid;gap:6px;font-size:var(--text-sm)}
+.sim-joint-action li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sim-joint-action li select{min-height:32px;max-width:100%;width:auto;flex:1 1 130px;min-width:0}.sim-joint-action li input[type=number]{width:64px}
+
+/* Route steps: each path is followed by the pin it ends at; both carry a list of steps. */
+.sim-stop-row{margin:-4px 0 0 18px;border:1px dashed var(--line);border-top:0;border-radius:0 0 var(--r-ctl) var(--r-ctl);background:var(--surface)}
+.sim-stop-row.acts{border-style:solid}
+.sim-stop-row.selected{border:1px solid var(--line-strong);background:var(--raised)}
+.sim-stop-row .sim-path-pick{min-height:30px;font-weight:500}
+.sim-stop-row .sim-pin-summary{margin:-4px 8px 6px 34px;font-size:var(--text-xs)}
+.sim-stop-row.selected .sim-pin-summary{display:none}
+.sim-pin-badge{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;background:var(--well);border:1px solid var(--line-strong);color:var(--text);font:600 var(--text-xs) var(--font)}
+.sim-stop-row.acts .sim-pin-badge{background:var(--warning-bg);border-color:var(--warning)}
+.sim-pin-turn{width:100%;min-height:30px;font-size:var(--text-sm);text-align:left}
+.sim-steps-title{margin:10px 0 4px}
+.sim-steps-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.sim-step{display:grid;grid-template-columns:18px minmax(84px,1fr) auto auto;align-items:center;gap:4px 5px;padding:4px 5px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--well)}
+.sim-step-n{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;background:var(--accent);color:var(--on-accent);font:600 var(--text-xs) var(--font)}
+.sim-step-what{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.sim-step-name{font:600 var(--text-sm) var(--font);color:var(--text)}
+.sim-step-word,.sim-step-unit{font-size:var(--text-xs);color:var(--muted)}
+.sim-steps .sim-step input.sim-step-num{width:60px;min-height:28px;height:28px;margin:0;padding:2px 6px;font-size:var(--text-sm)}
+.sim-steps .sim-step input.sim-step-own{flex:1;min-width:90px;min-height:28px;height:28px;margin:0;padding:2px 6px;font-size:var(--text-sm)}
+.sim-steps .sim-step select.sim-step-pick{width:auto;min-height:28px;height:28px;margin:0;padding:2px 6px;font-size:var(--text-sm)}
+.sim-steps .sim-step input.num-slider{display:none}
+.sim-step-time{grid-column:3;display:flex;align-items:center;gap:3px;font-size:var(--text-xs)}
+.sim-steps .sim-step .sim-step-time input.sim-step-num{width:72px;font-size:var(--text-xs)}
+.sim-step-time.hint{margin:0}
+.driver-station .sim-steps .sim-step-cell{grid-column:2;justify-self:start;min-height:26px;padding:2px 8px;font-size:var(--text-xs)}
+.sim-step-tools{grid-column:4;grid-row:1;display:flex;gap:1px}
+.sim-step-tools .icon-button{width:24px;min-width:0;height:26px;min-height:26px;padding:0}
+.sim-steps-empty{margin:2px 0 4px;font-size:var(--text-xs)}
+.sim-steps-add{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.driver-station .sim-steps-add .sim-chip{min-height:28px;padding:2px 10px;font-size:var(--text-xs)}
+.sim-steps .sim-steps-add select.sim-step-parts{width:auto;min-height:28px;height:28px;margin:0;padding:2px 8px;font-size:var(--text-xs);border-radius:var(--r-ctl)}
+.sim-steps-hint{margin:6px 0 0;font-size:var(--text-xs)}
+#sim-effects .sim-steps select.sim-step-pick{width:auto;min-height:28px;height:28px;padding:2px 6px;font-size:var(--text-sm)}
+#sim-effects .sim-steps .sim-step-tools .icon-button{width:24px;min-width:0;height:26px;min-height:26px;padding:0}
+.sim-step-name{white-space:nowrap}
+/* Control Hub wiring: the Robot step's popup, the device rows (also on Mechanisms) and the Robot controller's summary. */
+.sim-wire-hubs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.sim-wire-hub select{width:auto;margin-left:8px}
+.sim-wire-card{display:flex;flex-direction:column;gap:6px;min-width:0;}.sim-wire-card>b{font-weight:600}.sim-wire-card>.hint{flex:1;margin:0 0 8px}.sim-wire-stepper{display:flex;}.sim-wire-stepper>output{flex:1;display:flex;align-items:center;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums}.driver-station .sim-wire-stepper>button{display:flex;align-items:center;justify-content:center;flex:0 0 48px;width:48px;min-width:0;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:var(--control);color:var(--text)}.sim-wire-stepper .ui-icon{display:block;width:16px;height:16px;margin:0}.driver-station .sim-wire-stepper>button:not(:disabled):hover:not(:where([data-touch] *)){background:var(--line-strong)}.sim-wire-stepper>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.driver-station .sim-wire-stepper>button:disabled{opacity:1;color:var(--muted);background:none}
+.sim-wire-row{border:1px solid var(--line);border-radius:var(--r-box);padding:10px 12px;margin:8px 0;background:var(--surface)}
+.sim-wire-row.red,.sim-wire-sensor.red{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger), var(--danger) 45%,transparent)}
+.sim-wire-row.amber,.sim-wire-sensor.amber{border-color:var(--warning)}
+.sim-wire-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sim-wire-head code{font:var(--text-sm) var(--mono);color:var(--muted)}.sim-wire-head .icon-button{margin-left:auto}
+.sim-wire-explain{margin:6px 0 0;font-size:var(--text-md)}.sim-wire-fixed{margin:4px 0 0;font-size:var(--text-md)}.sim-wire-why{margin:4px 0 0}
+.sim-wire-problem{margin:6px 0 0;font-size:var(--text-md)}.sim-wire-problem.red,.sim-wire-problem.limit{color:var(--danger)}.sim-wire-problem.limit{font-weight:600}.sim-wire-problem.amber{color:var(--warning)}
+.sim-wire-table{width:100%;border-collapse:collapse;font-size:var(--text-md)}.sim-wire-table th,.sim-wire-table td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}.sim-wire-table tr.red td{color:var(--danger)}
+.sim-wire-row.highlight,.sim-wire-row:focus-within{outline:2px solid var(--accent,var(--line-strong));outline-offset:1px}
+.sim-wire-hub>label:not(.check){display:inline-block;margin:0 0 0 28px;font-size:var(--text-sm)}.sim-wire-hub .hint{margin:2px 0 0}
+.sim-wire-block{margin:8px 0}.sim-wire-block:empty{display:none}
+
+.sim-robot-read{margin:8px 0 14px}.sim-robot-table code{font:var(--text-sm) var(--mono);white-space:nowrap}.sim-robot-table td:last-child{white-space:nowrap}
+.sim-robot-table input,.sim-robot-table select{min-width:0;width:100%}.sim-robot-save{margin:10px 0}
+
+/* Set up from the Control Hub, and a preset's chassis (Mechanisms) */
+.sim-hub-setup{margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}.sim-hub-setup[hidden]{display:none}.sim-hub-setup .hint{margin:6px 0 0}
+.sim-hub-result{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:3px;font-size:var(--text-md)}.sim-hub-result li{padding-left:16px;position:relative}.sim-hub-result li::before{content:'';position:absolute;left:2px;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.sim-hub-result .sim-hub-ok::before{background:#49cbb3}.sim-hub-result .sim-hub-guess::before{background:#f2d14b}.sim-hub-result .sim-hub-missing::before{background:#f2994a}.sim-hub-result .sim-hub-unused{color:var(--muted)}
+/* Setup, made plain to read: what can be pressed looks pressable, and what is on looks on. */
+#setup-tools{margin-inline-start:auto;text-align:end}
+:is([data-setup-page=robot][data-preset=adjust],[data-setup-page=robot][data-preset=fixed]) :is(.setup-task,[data-preset-plan]){display:none!important}
+[data-setup-page=mechanisms]>h2+.hint{display:none}
+[data-setup-page=mechanisms]:has(#mech-add:disabled,#mech-add[hidden])>.setup-task>span{display:none}
+.setup-task h2{margin:0 0 4px}.setup-task p{margin:0 0 14px}
+#sim-panel-setup p.setup-task{margin:0 0 10px}
+#rs-control-card{margin-block:0 var(--space-3)}
+.sim-setup-nav{flex-wrap:wrap}
+@media(min-width:1000px) and (min-height:560px){
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=robot]:not([hidden],[data-preset=adjust],[data-preset=fixed]) #sim-model-box[hidden]){height:auto}
+  [data-setup-page=robot] .sim-robot-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  [data-setup-page=robot]:has(#sim-model-box[hidden]) .sim-robot-layout{flex:0 0 auto;align-items:start}
+}
+#sim-panel-setup .segmented>button{color:var(--text)}#sim-panel-setup .segmented>button:hover:not(:where([data-touch] *)):not([aria-pressed=true]){background:var(--surface)}
+#sim-panel-setup .segmented>button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.sim-big-toggle{margin:4px 0 14px}.driver-station .sim-big-toggle .segmented>button{min-height:52px;font-size:var(--text-base)}
+.driver-station .sim-choice:hover:not(:where([data-touch] *)){border-color:var(--text)}.sim-choice[aria-pressed=true] strong::after{content:' ✓';color:var(--accent)}
+.sim-presets{margin-bottom:12px}#sim-preset-lock #sim-preset-note{margin:6px 0 0}
+/* Fixed presets show the editable measurements and controller alongside their preset information. */
+[data-setup-page=robot][data-preset=fixed] :is(.sim-robot-cad,#sim-parts){display:none}
+/* The kit: its CAD shows and turns as any robot's does, but is not swapped, re-sided or re-scaled; the numbers goBILDA lists are greyed. */
+[data-setup-page=robot][data-preset=adjust] :is(#sim-parts,.sim-drive-group,#sim-mesh-size,.sim-robot-save,.sim-cad-head .button-row,#sim-model-drop,.sim-side-assignments,#sim-units-box){display:none!important}
+[data-kit-fixed]{opacity:.6}
+[data-setup-page=robot][data-preset=adjust] .sim-robot-cad{align-self:stretch;display:flex;flex-direction:column}[data-setup-page=robot][data-preset=adjust] :is(#sim-model-box,.sim-model-preview){flex:1;min-height:460px}
+/* Custom robot: Import CAD sits on the model's own heading. */
+.sim-cad-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px}
+.sim-cad-head .button-row{margin:0;flex-wrap:wrap}
+.sim-drop.compact:has(.sim-import-status:empty){display:none}
+/* The garage: the robot's parts as tiles, the model, and the one part chosen. */
+[data-garage-off]{display:none!important}.sim-mech-part[data-garage-second]>:not(.sim-mech-head):not(.sim-mech-sub):not(.sim-box-fields){display:none!important}
+/* A shooter's turret tile: only that shooter's turret servos or motor. */
+#mech-turret[data-turret-of="0"] [data-wire-row]:not([data-wire-row^="shooters.0."]),#mech-turret[data-turret-of="0"] .sim-second:not([data-turret-second="0"]):not([data-turret-second-off="0"]),#mech-turret[data-turret-of="1"] [data-wire-row]:not([data-wire-row^="shooters.1."]),#mech-turret[data-turret-of="1"] .sim-second:not([data-turret-second="1"]):not([data-turret-second-off="1"]),#mech-turret[data-turret-of="0"] [data-turret-step]:not([data-turret-step="0"]),#mech-turret[data-turret-of="1"] [data-turret-step]:not([data-turret-step="1"]){display:none!important}
+.sim-garage>h3{margin:0 0 8px;font-size:var(--text-sm);color:var(--muted)}
+.sim-garage-rail{display:flex;gap:6px;overflow-x:auto;padding:2px}.driver-station .sim-tile{flex:none;display:flex;align-items:center;gap:10px;width:216px;min-height:58px;padding:8px 10px;margin:0;text-align:left;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.driver-station .sim-tile:hover:not(:where([data-touch] *)):not(:disabled){transform:translateX(2px);}
+.sim-tile-icon{flex:none;display:block;width:50px;height:38px}
+.sim-tile-text{min-width:0;display:flex;flex-direction:column;gap:1px}.sim-tile-text b{font-size:var(--text-md);font-weight:600;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}.sim-tile-text small{font-size:var(--text-xs);font-weight:400;color:var(--muted);line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.sim-tile-text em{font-style:normal;margin-left:4px}.sim-tile-text em[data-wired=true]{color:var(--connected)}
+.sim-garage .sim-mech-toolbar{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}.driver-station .sim-garage .sim-mech-toolbar button{width:100%;margin:0}.sim-garage .sim-mech-status,.sim-garage .sim-mech-count{margin:8px 0 0;font-size:var(--text-xs)}.sim-garage .sim-mech-status:empty,.sim-garage .sim-mech-count:empty{display:none}
+.sim-garage .sim-mech-count.sim-over{color:var(--danger)}.sim-mech-main{position:relative}.sim-mech-part[data-part^=intake]{display:flex;flex-direction:column}.sim-mech-part[data-part^=intake]>.sim-mech-head{order:-2}.sim-mech-part[data-part^=intake]>.sim-mech-sub{order:-1;margin-bottom:10px}.ma{display:block;width:100%;height:100%;--ma-body:color-mix(in srgb,var(--text) 24%,var(--surface));--ma-dark:color-mix(in srgb,var(--text) 62%,var(--surface));--t:var(--text)}.ma-intake{--t:#27b39b}.ma-pollen{--t:#dcae12}.ma-nectar{--t:#e5484d}.ma-both{--t:#ee8f3a}.ma-turret{--t:#8e5bd0}.ma-feeder{--t:#c9971c}.ma-part{--t:#3e8fd8}
+/* Where the parts list cannot be a column beside the page (Setup under 1000 × 560, Calibrate under 861 × 560), its parts
+   are a grid that wraps, one column on a phone, so every part shows without scrolling sideways. A part of a family
+   keeps its indent and the mark that joins it to the family. */
+@media not all and (min-width:1000px) and (min-height:560px){#mech-rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,216px),1fr));overflow:visible}.driver-station #mech-rail .sim-tile{width:auto;min-width:0}#mech-rail .sim-tile-fam>.sim-tile{flex:1}}
+@media not all and (min-width:861px) and (min-height:560px){:is(#calibrate-view,#export-view) .sim-garage-rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,216px),1fr));overflow:visible}.driver-station :is(#calibrate-view,#export-view) .sim-garage-rail .sim-tile{width:auto;min-width:0}:is(#calibrate-view,#export-view) .sim-garage-rail .sim-tile-fam>.sim-tile{flex:1}}
+.ma-body{fill:var(--ma-body)}.ma-dark{fill:var(--ma-dark)}.ma-hub{fill:var(--surface)}.ma-tint{fill:var(--t)}.ma-line{fill:none;stroke:var(--surface);stroke-width:1.3;stroke-linecap:round}.ma-fin{fill:none;stroke:var(--surface);stroke-width:2;stroke-linecap:round}.ma-ground{fill:none;stroke:var(--line-strong);stroke-width:1.6;stroke-linecap:round}.ma-tintline{fill:none;stroke:var(--t);stroke-width:2.6;stroke-linecap:round}.ma-arrow{fill:none;stroke:var(--t);stroke-width:2;stroke-linecap:round;stroke-dasharray:3 3}
+/* A part's store photo in its tile and above its settings: the photo on the white it was taken on, whole. */
+.sim-art-fig{display:block;width:100%;height:100%}[data-fig][data-wait]>svg{visibility:hidden}.sim-art-fig.photo{border-radius:var(--r-ctl);background:#fff;overflow:hidden}.sim-art-fig.photo img{display:block;width:100%;height:100%;object-fit:contain}
+.sim-hero{display:flex;align-items:center;gap:12px;margin:0 0 10px}.sim-hero-art{flex:none;width:76px;height:57px;}.sim-hero-text{flex:1;min-width:0}.sim-hero-text h3{margin:0;font-size:var(--text-lg);font-weight:600}.sim-hero-text p{margin:2px 0 0;font-size:var(--text-sm);line-height:1.35;color:var(--muted)}
+.sim-help-btn{display:inline-grid;place-items:center;width:17px!important;min-width:0!important;flex:none!important;height:17px!important;min-height:0!important;padding:0!important;margin:0 0 0 6px!important;border:1px solid var(--line-strong)!important;border-radius:50%!important;background:none!important;color:var(--muted)!important;font-size:var(--text-xs)!important;line-height:1;vertical-align:1px}.sim-help-btn:hover:not(:where([data-touch] *)),.sim-help-btn[aria-expanded=true]{color:var(--text)!important;border-color:var(--text)!important}.sim-help{margin:6px 0 0;padding:8px 10px;font-size:var(--text-sm);line-height:1.4;color:var(--muted)}.sim-help b{color:var(--text);font-weight:600}
+/* In the garage one part shows at a time, so its card is the page: no box in a box, no repeated title. */
+#mech-drive,#mech-feeder,#mech-turret,#mech-flywheel,.sim-mech-main [data-part],.sim-mech-main .sim-mech-sub,#mech-preloads{border:0;padding:0;margin:0;background:none;border-radius:0}#mech-drive>.sim-mech-head,#mech-feeder>.sim-mech-head,#mech-turret>.sim-mech-head,.sim-mech-main [data-part]>.sim-mech-head,.sim-mech-main .sim-mech-sub>h5,#mech-preloads>h3,#mech-feeder>.hint{display:none}.sim-mech-main .sim-mech-sub{margin-bottom:14px}
+.sim-mech-main .sim-wire-row{margin:0;padding:12px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}.sim-mech-main .sim-wire-row.red{border-top-color:var(--danger)}.sim-mech-main .sim-wire-head{margin:0 0 6px;flex-wrap:nowrap}.sim-mech-main .sim-wire-head .ce-fig{flex:none;width:44px;height:36px;border-radius:var(--r-tag)}.sim-mech-main .sim-wire-head b{font-size:var(--text-md)}.sim-drive-group .start-xy{grid-template-columns:minmax(0,1fr)}
+.sim-mech-model>.hint:empty,.sim-mech-model>#mech-model-help:empty{display:none}
+.sim-pick-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin:0 0 8px}.driver-station .sim-pick-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-height:0;margin:0;padding:8px;text-align:left;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-box);color:var(--text);font-weight:400}.driver-station .sim-pick-card:hover:not(:where([data-touch] *)):not(:disabled){background:var(--raised);border-color:var(--line-strong)}.driver-station .sim-pick-card[aria-pressed=true],.driver-station .sim-pick-card[aria-pressed=true]:hover:not(:where([data-touch] *)):not(:disabled){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.sim-pick-card>b{font-size:var(--text-md);font-weight:600}.sim-pick-card>small{font-size:var(--text-xs);line-height:1.3;color:var(--muted)}.sim-pick-card>.sim-pick-fig{display:block;width:100%;height:78px;margin:0 0 4px;border-radius:var(--r-tag);overflow:hidden}.sim-pick-fig img,.sim-pick-fig svg{display:block;width:100%;height:100%;object-fit:contain}#sim-ctl-sensors>h3{margin:14px 0 8px;padding:0;border:0;font-size:var(--text-md)}#sim-ctl-sensors>h3:first-child{margin-top:0}
+.sim-stats{margin:0 0 10px}.sim-stats[hidden]{display:none}.sim-stats>dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin:0 0 6px}.sim-stats>dl>div{padding:8px 10px;border-radius:var(--r-ctl);background:var(--well);border:1px solid var(--line)}.sim-stats dt{font-size:var(--text-xs);color:var(--muted)}.sim-stats dd{margin:2px 0 0;font-size:var(--text-lg);font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sim-stats>p{margin:0;font-size:var(--text-sm);color:var(--muted)}
+@media(min-width:1000px) and (min-height:560px){
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=mechanisms]:not([hidden])){height:calc(100dvh - var(--bar-height));box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:10px}
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=mechanisms]:not([hidden])) :is(.cal-page,.sim-robot-panel,#sim-panel-setup){flex:1;min-height:0;display:flex;flex-direction:column}
+  #sim-panel-setup .sim-setup-page[data-setup-page=mechanisms]:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column;max-width:none;width:100%}
+  #sim-panel-setup [data-setup-page=mechanisms]>h2,#sim-panel-setup [data-setup-page=mechanisms]>h2+.hint{display:none}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-layout{flex:1;min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr) minmax(380px,440px);grid-template-rows:minmax(0,1fr);gap:0 14px;align-items:stretch}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-layout:has(#mech-model-box[hidden]){grid-template-columns:232px minmax(0,1fr)}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-garage{grid-column:1;min-height:0;overflow-y:auto}.sim-garage .sim-garage-rail{flex-direction:column;overflow:visible}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-aside{grid-column:2;grid-row:1;position:static;min-height:0;max-height:none;overflow:hidden;display:flex;flex-direction:column}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-main{grid-column:3;grid-row:1;min-height:0;overflow-y:auto;padding-right:4px}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-layout:has(#mech-model-box[hidden]) .sim-mech-main{grid-column:2}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-aside .sim-mech-model{flex:1;min-height:0;display:flex;flex-direction:column;margin:0}#sim-panel-setup [data-setup-page=mechanisms] .sim-mech-aside .sim-mech-model .sim-model-preview{flex:1;min-height:min(200px,28vh);height:auto}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-mech-model>.hint,#sim-panel-setup [data-setup-page=mechanisms] .sim-mech-key{flex:none;font-size:var(--text-xs);margin:4px 0 0}
+  #sim-panel-setup [data-setup-page=mechanisms] .sim-setup-nav{flex:none;margin-top:10px;padding-top:10px}
+}
+.driver-station .sim-robot-specs .sim-hitbox{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.driver-station .sim-hitbox input.num-slider{display:none}#sim-panel-setup .sim-hitbox .num-field>input[type=number]{flex:1;width:100%;min-width:0;text-align:left}#sim-footprint:empty,.sim-robot-cad #sim-model-help:empty{display:none}.sim-robot-cad .sim-side-assignments{margin-top:8px}
+@media(max-width:540px){
+  .driver-station .sim-robot-specs .sim-hitbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.sim-robot-specs>h3:first-child{margin-top:0;padding-top:0;border-top:0}.sim-parts>h3{margin-top:14px;padding-top:12px}.sim-parts>.hint{margin:0 0 6px}
+.sim-setup-page[data-setup-page=mechanisms] .sim-mech-part .num-field>input.num-slider{display:none}.sim-setup-page[data-setup-page=mechanisms] .sim-mech-part .num-field>input[type=number],#sim-panel-setup .sim-mech-part .num-field>input[type=number]{flex:1;width:100%;min-width:0;text-align:left}.sim-gear-row{display:grid;grid-template-columns:auto minmax(0,110px) auto minmax(0,110px) auto;align-items:center;gap:8px;margin:0 0 6px}.driver-station .sim-setup-page .sim-gear-row>label{margin:0;font-weight:500}.driver-station .sim-setup-page .sim-gear-row>input{margin:0}.driver-station .sim-setup-page .sim-second{margin:0 0 10px}#mech-gear-add{margin-top:2px}#sim-drive-settings{margin:12px 0}.sim-chassis-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:12px;margin:0 0 6px}.driver-station .sim-setup-page .sim-chassis-row>label{margin:0;font-weight:500}.driver-station .sim-setup-page .sim-chassis-row>select{margin:0;min-height:38px}#mech-drive-ports>.hint{margin:2px 0 10px}#mech-drive-ports>[data-wire-row]+[data-wire-row]{margin-top:0}
+/* The CAD step is one screen: only the parts list scrolls, once it outgrows it. Below 620 px tall its columns would be too
+   short to use (the parts list a line high), so a shorter or narrower window scrolls the view as the other steps do. */
+@media(min-width:1000px) and (min-height:620px){
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=robot]:not([hidden],[data-preset=adjust],[data-preset=fixed])){height:calc(100dvh - var(--bar-height));box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:10px}
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=robot]:not([hidden],[data-preset=adjust],[data-preset=fixed])) :is(.cal-page,.sim-robot-panel,#sim-panel-setup){flex:1;min-height:0;display:flex;flex-direction:column}
+  .sim-setup-page[data-setup-page=robot]:not([hidden],[data-preset=adjust],[data-preset=fixed]){flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) #sim-robot-custom{flex:1;min-height:0;display:flex;flex-direction:column}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-robot-layout{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) :is(.sim-robot-cad,.sim-robot-specs){min-height:0;overflow:hidden}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-robot-specs{display:flex;flex-direction:column}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-parts:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-part-list{flex:1;min-height:0;overflow:auto;align-content:start;overscroll-behavior:contain}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-parts>:not(.sim-part-list){flex:none}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-robot-cad:not(:has(#sim-model-box:not([hidden]))) .sim-drop{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0}
+  [data-setup-page=robot]:not([data-preset=adjust],[data-preset=fixed]) .sim-setup-nav{flex:none;margin-top:10px;padding-top:10px}
+}
+/* The Starter Mecanum kit is one screen too: on a 1280 × 720 window its model was cut off below the page. Its card is
+   one row, the model takes the height that is left and its numbers scroll beside it. */
+@media(min-width:1000px) and (min-height:540px){
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=robot][data-preset=adjust]:not([hidden])){height:calc(100dvh - var(--bar-height));box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:10px}
+  #setup-view:has(#rs-step-robot:not([hidden]) [data-setup-page=robot][data-preset=adjust]:not([hidden])) :is(.cal-page,.sim-robot-panel,#sim-panel-setup){flex:1;min-height:0;display:flex;flex-direction:column}
+  .sim-setup-page[data-setup-page=robot][data-preset=adjust]:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  .sim-setup-page[data-setup-page=robot][data-preset=adjust]>:not(#sim-robot-custom){flex:none}
+  [data-setup-page=robot][data-preset=adjust] #sim-robot-custom{flex:1;min-height:0;display:flex;flex-direction:column}
+  [data-setup-page=robot][data-preset=adjust] .sim-robot-layout{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  [data-setup-page=robot][data-preset=adjust] .sim-robot-cad{min-height:0;overflow:hidden}
+  [data-setup-page=robot][data-preset=adjust] :is(#sim-model-box,.sim-model-preview){min-height:160px}
+  [data-setup-page=robot][data-preset=adjust] .sim-robot-specs{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+  [data-setup-page=robot][data-preset=adjust] .sim-setup-nav{flex:none;margin-top:10px;padding-top:10px}
+}
+/* A demo's card is one row on a wide window: what it is on the left, its buttons on the right. */
+@media(min-width:861px){
+  #sim-preset-lock:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+  #sim-preset-lock>:not(.sim-preset-actions){grid-column:1}
+  #sim-preset-lock>.sim-preset-actions{grid-column:2;grid-row:1/span 3;align-self:center;flex-wrap:nowrap}
+}
+/* Robot controller: the Control Hub over USB first, then the same settings by hand. */
+.sim-ctl-choice .sim-setup-sub{margin-top:0}
+.sim-ctl-card{margin:18px 0 0;padding:14px 16px;border:1px solid var(--accent);border-radius:var(--r-box);background:var(--well)}.sim-ctl-card[hidden],.sim-ctl-section[hidden]{display:none}
+.sim-ctl-card h3{margin:0 0 8px;font-size:var(--text-base)}.sim-ctl-steps{margin:0 0 12px;padding-left:20px;font-size:var(--text-md);line-height:1.45}.sim-ctl-steps li+li{margin-top:4px}.sim-ctl-or{margin:10px 0 0}
+.sim-ctl-section>h3{margin:24px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:var(--text-base)}
+/* Robot controller on a Control Hub: the ports are their own column, set apart by a rule and scrolled on their own. */
+@media(min-width:1000px){
+  #sim-ctl-cols.sim-ctl-one{grid-template-columns:minmax(0,1fr)}
+  #sim-ctl-cols.sim-ctl-one>.sim-setup-col:first-child>.sim-advanced,#sim-ctl-cols.sim-ctl-one>.sim-setup-col:first-child>#sim-timed-settings{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+}
+[data-setup-page=controller] [inert]{opacity:.72}
+/* A preset's note reads top to bottom: what it is, its numbers, then what to do. */
+#sim-preset-lock{flex-direction:column;align-items:stretch}#sim-preset-lock p{flex:none}#sim-preset-lock .sim-preset-actions{justify-content:flex-end}
+
+
+/* Diagnostics: a card for each view with its count, then the view picked. */
+.sim-diag-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+.driver-station .sim-diag-card{display:grid;gap:2px;justify-items:start;min-width:0;min-height:54px;padding:8px 10px;text-align:left;cursor:pointer}
+.sim-diag-title{font-size:var(--text-xs);}
+.sim-diag-card[data-state=ok] .sim-diag-value{color:var(--connected)}.sim-diag-card[data-state=warn] .sim-diag-value{color:var(--warning)}
+#sim-run-diagnostics ul{margin:0}#sim-run-diagnostics li.sim-clear{padding:10px 12px;border:1px solid color-mix(in srgb,var(--connected) 50%,transparent);border-radius:var(--r-ctl);background:color-mix(in srgb,var(--connected) 10%,transparent);color:var(--text)}
+#sim-run-diagnostics li.sim-clear::before{content:'✓  ';color:var(--connected);font-weight:600}
+#sim-panel-run .sim-log{margin-top:0}#sim-panel-run .sim-log pre{margin:0;padding:10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--well);line-height:1.5}
+
+/* Calibrate: the saved-setup bar on top, then Electronics (the hub's ports and devices, the send and guided check) and
+   Mechanisms (each mechanism's settings) tabs. */
+.driver-station #setup-view,.driver-station #calibrate-view,.driver-station #export-view{padding:24px 24px 40px;max-width:1200px;margin:0 auto;box-sizing:border-box}
+.flow-steps{align-items:center;}.flow-arrow{flex:none;width:22px;height:22px;color:var(--muted)}.driver-station .flow-steps button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:0;min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:none;color:var(--muted);font-weight:600}.driver-station .flow-steps button:hover:not(:where([data-touch] *)){color:var(--text)}.flow-num{align-items:center;justify-content:center;}.driver-station .flow-steps button[data-here]{color:var(--text);border-color:var(--accent)}.cal-grid[hidden]{display:none}.cal-elec{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr)}.cal-hub-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}.cal-hub-head>h2{margin:0}.cal-sensors{display:grid;gap:16px}.cal-sensors>.cal-card>h2{margin:0 0 4px}.cal-sense-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px;counter-reset:sense}.cal-sense-step{display:flex;gap:12px;padding-top:12px;border-top:1px solid var(--line);counter-increment:sense}.cal-sense-step::before{content:counter(sense);flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--line-strong);border-radius:50%;font-size:var(--text-sm);color:var(--muted)}.cal-sense-step>div{flex:1;min-width:0}.cal-sense-step h4{margin:2px 0 4px;font-size:var(--text-base)}.cal-sense-step .hint{margin:0 0 8px}.cal-sense-rows{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;font-size:var(--text-md)}.cal-sense-rows .rs-pill,.cal-sense-result .rs-pill{margin-right:6px}.cal-sense-result{margin:8px 0;font-size:var(--text-md)}.cal-sense-note{margin:0;font-size:var(--text-md)}.cal-sense-step .button-row{justify-content:flex-start;}.driver-station .cal-sense-step .button-row>button{flex:0 0 auto;min-width:120px}.cal-sense-live{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.cal-sense-live h2{margin:0 0 2px}.cal-sense-live .hint{margin:0}.cal-elec>.cal-side{position:sticky;top:12px;align-self:start}@media (max-width:860px){.cal-elec>.cal-side{position:static}}.cal-sense-note.bad,.cal-sense-rows .bad{color:var(--danger)}#cal-debug .cal-port{scroll-margin-top:96px}.cal-gate{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2)}.cal-page[data-gated]>:not(.flow-steps):not(#cal-robot-nav):not(.cal-gate):not(.sim-setup-bar):not(.sample-banner){display:none!important}.rs-debug[data-gated]>:not(.cal-gate):not(.sample-banner){display:none!important}.cal-page[data-sample] #cal-gate-run{display:none}.cal-gate[hidden]{display:none}.driver-station .flow-steps button[data-locked]:not([data-here]){opacity:.45}.cal-sim-cam{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.driver-station .cal-sim-cam>button.link{min-height:0;height:auto;padding:0;border:0;background:none;box-shadow:none;color:var(--text);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.driver-station .cal-sim-cam>button.link:hover:not(:where([data-touch] *)){background:none;color:var(--accent-hover)}.sim-pinout-dialog{width:min(1200px,calc(100vw - 32px));height:calc(100vh - 48px);max-height:calc(100vh - 48px);display:none;flex-direction:column;gap:10px;padding:16px 20px}.sim-pinout-dialog[open]{display:flex}.sim-pinout-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sim-pinout-head>h2{flex:1;min-width:200px;margin:0;font-size:var(--text-lg)}.pin-note{margin:0;padding:8px 12px;border-radius:var(--r-ctl);background:var(--raised);color:var(--muted);font-size:var(--text-md)}.pin-note.bad{background:var(--danger-bg);color:var(--danger)}.pin-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pin-zoom-label{margin-left:4px;color:var(--muted);font-size:var(--text-md)}.pin-view{flex:1;min-height:200px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-box);background:#fff}.pin-view:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pin-sheet{display:block;max-width:none;height:auto}.sim-fold-head{display:flex;align-items:center;gap:8px}.sim-fold-head>h3,.sim-fold-head>h4{flex:1;min-width:0;margin-right:auto}h5.sim-fold-head>[data-fold],h3.sim-fold-head>[data-fold]{margin-left:auto}.sim-fold{flex:none;font-size:var(--text-lg);line-height:1}[data-folded]>:not(.sim-mech-head):not(.sim-joints-head):not(h5):not(h3){display:none!important}[data-folded]>.sim-mech-head{margin-bottom:0}.sim-mech-sub{margin-top:14px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--r-ctl)}.sim-mech-sub>h5{margin:0 0 2px;font-size:var(--text-base);font-weight:600}.sim-mech-sub>.hint{margin:0 0 6px}.sim-wire-ratio{margin-top:6px;max-width:320px}.sim-wire-ratio .hint{margin:2px 0 0;font-size:var(--text-sm)}.sim-reliable{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 12px;color:var(--text);font-size:var(--text-md)}.sim-reliable[hidden]{display:none}.sim-reliable>span{flex:1}.driver-station .sim-reliable>.sim-reliable-close{display:inline-flex;align-items:center;justify-content:center;width:32px;padding:0;border:0;background:none;color:var(--muted);font-size:var(--text-lg);line-height:1;text-decoration:none}.driver-station .sim-reliable>button{flex:none;min-height:32px;padding:0 12px;font-size:var(--text-sm)}.sim-wire-unset{color:var(--warning)}#mech-drive{margin-bottom:12px}.cal-subtabs{margin-top:-4px}.driver-station .cal-subtabs>button{min-height:36px;font-size:var(--text-md)}.rs-checks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;font-size:var(--text-sm)}.rs-checks li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rs-checks li::before{content:'✓';color:var(--success);font-weight:600}.rs-checks li.bad::before{content:'✕';color:var(--danger)}.rs-checks b{font-weight:600}.rs-checks span{color:var(--muted)}.rs-configs{display:grid;}.rs-config{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rs-config>div{flex:1;min-width:90px;display:flex;align-items:center;gap:8px}.driver-station .rs-config>button{min-height:32px;height:32px;padding:0 10px;font-size:var(--text-sm)}.rs-new{display:flex;gap:6px;margin-top:6px}.rs-new input{flex:1;min-width:0;margin:0}.driver-station .ce-back{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;font-size:24px;line-height:1;}.ce-none{padding:24px 0}.ce-heading{margin:0;font-size:var(--text-xs);font-weight:600;color:var(--muted)}.ce-main,.ce-hubs{display:flex;flex-direction:column;gap:8px;padding-right:4px}.driver-station .ce-entry{display:flex;align-items:center;gap:12px;flex:none;width:100%;min-height:56px;text-align:left;font-weight:400}.ce-entry>i{font-style:normal;font-size:20px;color:var(--muted)}.ce-entry-text{flex:1;min-width:0;display:flex;flex-direction:column}.ce-entry-text b{font-size:var(--text-base);font-weight:600}.ce-entry-text small{color:var(--muted);font-size:var(--text-sm)}.ce-ports{display:flex;flex-direction:column;gap:8px}.ce-port{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised)}.ce-port.used{border-color:var(--line-strong)}.ce-port:has(.ce-del){grid-template-columns:56px minmax(0,1fr) minmax(0,1fr) auto}.ce-empty{font-size:var(--text-sm);color:var(--muted)}.driver-station .ce-pick{display:flex;align-items:center;gap:10px;min-width:0;width:100%;min-height:52px;padding:4px 10px 4px 4px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--well);color:var(--text);text-align:left}.driver-station .ce-pick:hover:not(:where([data-touch] *)){border-color:var(--accent)}.ce-pick-name{flex:1;min-width:0;font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.ce-pick>i{font-style:normal;color:var(--muted)}.ce-name{width:100%;min-height:40px;margin:0}.ce-details{grid-column:2/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:var(--text-md)}.ce-details label{display:flex;align-items:center;gap:8px;margin:0}.ce-details select{width:auto;margin:0;min-height:36px}.ce-switch input{width:auto;margin:0}.ce-add{align-self:flex-start}.ce-fig{position:relative;display:block;flex:none;border-radius:var(--r-tag);background:#eef1f5;overflow:hidden}.ce-fig svg,.ce-fig img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}.ce-fig.photo{background:#fff}.ce-fig.photo img{inset:4%;width:92%;height:92%}.ce-fig.empty{background:var(--well);border:1px dashed var(--line-strong)}.ce-fig.small{width:56px;height:42px}.ce-fig.big{width:240px;height:180px;border-radius:var(--r-ctl)}.ce-backdrop{position:fixed;inset:0;z-index:40}.ce-menu{position:fixed;z-index:41;overflow-y:auto;padding:6px;}.ce-menu h4{margin:8px 6px 4px;font-size:var(--text-xs);color:var(--muted)}.driver-station .ce-option{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:4px 8px 4px 4px;border:0;border-radius:var(--r-tag);background:none;color:var(--text);text-align:left;font-weight:400}.driver-station .ce-option:hover:not(:where([data-touch] *)),.driver-station .ce-option:focus-visible,.driver-station .ce-option.chosen{background:var(--control)}.ce-option span:last-child{display:flex;flex-direction:column;min-width:0}.ce-option b{font-weight:600}.ce-option small{color:var(--muted);font-size:var(--text-xs)}.ce-tip{position:fixed;z-index:50;pointer-events:none;padding:6px;}#rc-spm .sim-wire-hubs{display:block}#rs-scan,#rs-read,#rs-new{flex:1}
+/* Setup fits the window from 861 × 560. A step that cannot fit at some size scrolls in the view rather than being cut off
+   below it (the steps' own one-screen layouts start at 1000 px wide). */
+@media (min-width:861px) and (min-height:560px){.driver-station #setup-view:not([hidden]){height:calc(100vh - var(--bar-height));padding:12px 24px;overflow:hidden auto}#setup-view>.cal-page{display:flex;flex-direction:column;height:100%;min-height:0}#setup-view .cal-head{flex:none}#setup-view .cal-grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}.rs-configure{flex:1;min-height:0;display:flex;flex-direction:column}.rs-configure[hidden]{display:none}.ce-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}.ce-hubs,.ce-main{min-height:0;overflow-y:auto}#setup-view .cal-flow,#setup-view .cal-side{position:relative;align-content:start;gap:12px;min-height:0;overflow-y:auto}#rs-electronics{grid-template-rows:minmax(0,auto);align-content:start!important;overflow:hidden!important}#rs-electronics>.cal-card{display:flex;flex-direction:column;min-height:0;overflow:hidden}#rs-hubs{flex:1;min-height:0;display:flex;flex-direction:column}.rs-scan{flex:1;min-height:0;overflow-y:auto}#rs-problems{flex:none}#rs-problems p{margin:6px 0 0;font-size:var(--text-sm)}#setup-view .rs-plug{margin:2px 0 4px}#setup-view #rs-configs-box{margin:6px 0}#setup-view .button-row{margin-top:6px}}
+.cal-head{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:12px}#cal-saved{flex:1;margin:0}.cal-setup-slot{flex:1;min-width:0}.cal-setup-slot .sim-setup-bar{margin-bottom:0}.cal-setup-slot .sim-setup-label{font-size:var(--text-md);font-weight:600;color:var(--text)}
+.cal-tabs{display:flex;margin:0 0 16px;}
+.driver-station .cal-tabs>button{min-height:44px;padding:0 18px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font-weight:600;margin-bottom:-1px}
+.driver-station .cal-tabs>button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}.driver-station .cal-tabs>button:hover:not(:where([data-touch] *)){color:var(--text)}
+.cal-group-title{margin:14px 0 6px;font-size:var(--text-xs);font-weight:600;color:var(--muted)}.cal-card>.cal-group-title:first-of-type,.cal-devices>.cal-group-title:first-child{margin-top:4px}
+.cal-devices{display:grid;gap:8px}.cal-devices>.cal-group-title{margin-bottom:0}
+.cal-mech-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.cal-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+.cal-field{display:grid;gap:4px;align-content:start;min-width:0}.cal-field>label{font-size:var(--text-sm);font-weight:600}.cal-field>label>span{font-weight:400;color:var(--muted)}.cal-field>input{width:100%;min-height:40px;box-sizing:border-box;margin:0}.cal-field>small{font-size:var(--text-xs);color:var(--muted)}
+.cal-fact{margin:0 0 12px;font-size:var(--text-md)}
+#setup-view label.check,#calibrate-view label.check,#export-view label.check{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:8px 0 4px;font-size:var(--text-base)}#calibrate-view label.check input{width:18px;height:18px;min-height:0;margin:0;flex:none}
+.cal-table{width:100%;border-collapse:collapse;font-size:var(--text-md);margin:4px 0 8px}.cal-table th{text-align:left;font-size:var(--text-xs);font-weight:600;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.cal-table td{padding:4px 6px;border-bottom:1px solid var(--line)}.cal-table input{width:100%;min-height:36px;box-sizing:border-box;margin:0}.cal-table td:last-child{width:40px}.cal-shots td{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Live debug: the hub's ports with live readings; outputs hold-to-run. */
+.cal-debug{margin-bottom:16px}.cal-debug-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.cal-debug-head h2{margin:0 0 6px;font-size:var(--text-base)}.cal-debug-head .hint{margin:0 0 10px;max-width:70ch}
+.cal-debug-state{display:flex;align-items:center;gap:8px;font-size:var(--text-md);white-space:nowrap}.cal-debug-actions{margin-bottom:6px}.cal-debug-stats{margin:4px 0 10px;font-variant-numeric:tabular-nums}
+
+.cal-debug-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:14px}.cal-debug-tools canvas{width:100%;height:160px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+.cal-debug-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--text-xs);margin-top:4px}.cal-debug-legend i{display:inline-block;width:14px;border-top:2px solid var(--c);vertical-align:middle;margin-right:4px}
+.cal-debug-pulse{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:var(--text-sm)}.cal-debug-pulse li.cal-bound{font-weight:600}
+/* Mechanisms: the Control Hub gate, then a row of gate chips per mechanism and the open gate's panel. */
+.cal-gates{display:grid;gap:12px}.cal-g0[data-state=pass]{border-color:var(--accent)}.cal-g0[data-state=stale]{border-color:var(--warning)}.cal-gates-hint{margin:0}
+.cal-mech-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.cal-mech-head h3{margin:0 0 2px;font-size:var(--text-base)}.cal-mech-head small{font-size:var(--text-sm);color:var(--muted)}
+.cal-chips{display:flex;flex-wrap:wrap;gap:4px}.driver-station .cal-chip{min-height:32px;padding:0 10px;font-size:var(--text-sm);font-weight:600}
+.driver-station .cal-chip[data-state=pass]{color:var(--on-accent)}.driver-station .cal-chip[data-state=stale]{color:var(--warning)}.driver-station .cal-chip[data-state=locked]{opacity:.45}.driver-station .cal-chip[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
+.cal-badge{font-size:var(--text-xs);font-weight:600;padding:1px 6px;border-radius:var(--r-tag);border:1px solid}.cal-badge.danger{color:var(--danger)}
+.cal-gate{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}/* With no sub-tab list above it (Field), the tab bar already draws the line. */.cal-tuning-nav[hidden]+.cal-gate{padding-top:0;border-top:0}.cal-gate h4{margin:0 0 4px;font-size:var(--text-md)}.cal-gate>.hint{margin:0 0 8px}.cal-gate p{margin:6px 0;font-size:var(--text-md)}.cal-live{font-variant-numeric:tabular-nums}
+.cal-gate-items{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:10px}.cal-gate-items[hidden]{display:none}.cal-gate-items>li{display:grid;gap:6px}.cal-gate-items p{min-width:0;margin:0}.cal-gate-items b{color:var(--text)}
+.cal-plot{width:100%;height:140px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);margin-top:8px}.cal-plot-band{opacity:.12}.cal-plot-target{stroke:var(--muted);stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
+.cal-plot-sim{stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}.cal-plot-robot{stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
+.cal-summary{margin:6px 0;padding-left:18px;font-size:var(--text-md)}.cal-java{max-height:260px;overflow:auto;font:var(--text-xs) var(--mono);padding:10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+.cal-sim-settings>summary{cursor:pointer;font-weight:600;font-size:var(--text-base)}.cal-sim-settings[open]>summary{margin-bottom:12px}
+@media (max-width:860px){.cal-debug-tools{grid-template-columns:minmax(0,1fr)}.cal-debug-head{flex-direction:column}}.cal-head h1{margin:0 0 4px;font-size:22px}.cal-head .hint{margin:0}
+.cal-note{margin:0 0 14px;padding:10px 12px;border:1px solid var(--warning);border-radius:var(--r-ctl);background:var(--warning-bg);font-size:var(--text-md)}
+.cal-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}.cal-flow,.cal-side{display:grid;gap:16px;min-width:0}
+.cal-card{min-width:0}.cal-card h2{margin:0 0 6px;font-size:var(--text-base)}.cal-card>.hint,.cal-body>.hint{margin:0 0 10px}
+.cal-step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px}.cal-body{min-width:0}
+.cal-num{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent-text,var(--text));font-weight:600;font-size:var(--text-md)}
+.cal-card .sim-check{margin:0;padding:0;border:0}
+.cal-measures{list-style:none;margin:6px 0 0;padding:0;display:grid}
+.cal-measures li{display:grid;gap:1px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:var(--text-sm)}.cal-measures li:last-child{border-bottom:0}
+.cal-measures li>div{display:flex;align-items:baseline;gap:8px;min-width:0}.cal-measures li strong{font-size:var(--text-md);font-weight:600}
+.cal-measures li code{font:var(--text-xs) var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-measures li>span{color:var(--muted)}
+.cal-measures li.cal-group{margin-top:10px;padding:0 2px 4px;border-bottom:1px solid var(--line-strong);font-size:var(--text-xs);font-weight:600;color:var(--muted)}.cal-measures li.cal-group:first-child{margin-top:0}
+.cal-measures li.hint{border:0}
+
+.driver-station .cal-card .button-row>button.secondary,.driver-station .cal-gate .button-row>button.secondary{min-height:40px;border:1px solid var(--line-strong);}
+.cal-gate .button-row{display:flex;gap:8px;flex-wrap:wrap}.cal-gate .button-row>button{flex:0 1 auto;padding:0 14px}
+#cal-checklist .sim-more{margin:0}#cal-checklist .sim-more>summary{display:none}#cal-checklist .sim-more>.hint{padding:0;border:0}
+.cal-card .button-row{display:flex;gap:8px;flex-wrap:wrap}.cal-card .button-row>button{flex:1 1 120px}
+@media (max-width:860px){.cal-grid{grid-template-columns:minmax(0,1fr)}.driver-station #setup-view,.driver-station #calibrate-view,.driver-station #export-view{padding:16px 12px 32px}.cal-head{flex-wrap:wrap}}
+/* Range of motion test */
+.sim-motion{border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 12px 12px;margin:0 0 10px;background:var(--surface)}
+.sim-motion-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.sim-motion-row{border-top:1px solid var(--line);padding-top:8px}.sim-motion-row[data-depth="1"]{margin-left:12px}.sim-motion-row[data-depth="2"],.sim-motion-row[data-depth="3"]{margin-left:24px}
+.sim-motion-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sim-motion-range{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.sim-motion-range label{flex:1 1 110px;min-width:0}
+.sim-motion-chip{padding:1px 8px;font-size:var(--text-xs);}
+.sim-motion-chip[data-level=ok],.sim-motion-result[data-level=ok]{color:var(--success,#2fa84f)}
+.sim-motion-chip[data-level=hit],.sim-motion-result[data-level=hit]{color:var(--danger,#e5484d)}
+.sim-motion-chip[data-level=warn],.sim-motion-result[data-level=warn]{color:var(--warning,#d4a72c)}
+.sim-motion-summary{border-radius:var(--r-ctl);border:1px solid var(--line);padding:8px 10px;margin:8px 0}
+.sim-motion-summary[data-level=ok]{border-color:var(--success,#2fa84f)}.sim-motion-summary[data-level=hit]{border-color:var(--danger,#e5484d)}.sim-motion-summary[data-level=warn]{border-color:var(--warning,#d4a72c)}
+
+/* The Setup view: which electronics the robot has. */
+.rs-plug{display:flex;align-items:center;gap:8px;margin:4px 0 8px;}#rs-configs-box{margin:10px 0}#rs-configs-card .rs-new-row{margin:0 0 8px}
+/* With nothing on the hub's USB ports, Debug says so once: its own list goes, and the card under it keeps one line. */
+.cal-usb-live:has([data-usb-state=empty]){display:none}#cal-usb:has([data-usb-state=empty]) .usb-port,#cal-usb:has([data-usb-state=empty])>p.hint:not([data-usb-state]){display:none}
+/* Debug: one button and where it stands on top, then three steps that fill in by themselves. */
+.cal-debug-top{display:flex;justify-content:space-between;align-items:center;gap:12px 20px;flex-wrap:wrap;margin-bottom:12px}.cal-debug-title{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-width:0}.cal-debug-title h2{margin:0;font-size:var(--text-lg)}.cal-debug-title .cal-debug-state{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-ctl);white-space:normal}
+.cal-debug-top .cal-debug-actions{margin:0;}.cal-debug-main{min-width:210px;min-height:44px;font-size:var(--text-base);font-weight:600}.cal-debug-main.stop{background:transparent;color:inherit;border:1px solid var(--line)}.cal-debug-again{font-size:var(--text-md)}
+.cal-debug-steps{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;counter-reset:debug-step}.cal-debug-steps li{counter-increment:debug-step;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl)}
+.cal-debug-steps li::before{content:counter(debug-step);grid-row:1/3;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:var(--text-md);font-weight:600;border:1px solid var(--line);color:var(--muted)}.cal-debug-steps li b{font-size:var(--text-md)}.cal-debug-steps li span{font-size:var(--text-sm);color:var(--muted);min-height:1.3em}
+.cal-debug-steps li[data-state=done]{border-color:var(--success,#3fb950)}.cal-debug-steps li[data-state=done]::before{content:"✓";border-color:var(--success,#3fb950);color:var(--success,#3fb950)}.cal-debug-steps li[data-state=doing]{border-color:var(--warning)}.cal-debug-steps li[data-state=doing]::before{border-color:var(--warning);color:var(--warning);animation:cal-debug-pulse 1.1s ease-in-out infinite}
+@keyframes cal-debug-pulse{50%{opacity:.35}}:where(:root[data-reduce-motion]) {.cal-debug-steps li[data-state=doing]::before{animation:none}}
+.cal-debug-fixed{margin:0 0 12px;padding:10px 12px;border:1px solid var(--success,#3fb950);border-radius:var(--r-ctl);font-size:var(--text-md)}.cal-debug-safe{margin:0 0 10px}
+@media (max-width:700px){.cal-debug-steps{grid-template-columns:1fr}.cal-debug-main{flex:1 1 100%}}#rs-configs-card .rs-new{margin:0 0 8px}
+/* Calibrate → Mechanisms, the Link step: each part Simulate lists beside the configured device it is. */
+.cal-mech-link{display:grid;gap:8px;margin:10px 0}.cal-link-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:6px 16px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl)}.cal-link-row .sim-wire-head{margin:0}.cal-link-row .sim-wire-head small{color:var(--muted)}.cal-link-row select{width:100%}.cal-link-row label,.cal-link-row .sim-mech-label{display:block;font-size:var(--text-sm);color:var(--muted);margin-bottom:2px}.cal-link-row .sim-wire-fixed{margin:0}.cal-link-row>.cal-note{grid-column:1/-1;margin:0}.cal-link-row select[data-link-state=off]{border-color:var(--warning)}.cal-unlinked{color:var(--warning)}
+@media(max-width:700px){.cal-link-row{grid-template-columns:1fr}}#rs-configs-box select,#rs-test select{width:100%}#rs-details{margin-top:12px}#rs-details summary,#rs-devices-card>summary,.rs-hub>summary{cursor:pointer}#rs-devices-card>summary{font-size:var(--text-base);font-weight:600}.rs-hub>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;list-style-position:inside}.rs-hub[open]>summary{margin-bottom:10px}
+#setup-view .sim-wire-hubs select{width:100%}#rs-hubs{margin-top:12px}#rs-test p{margin:0 0 10px}
+@media (max-width:860px){.driver-station #setup-view{padding:16px 12px 32px}}
+.driver-station .rs-hub-x{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;font-size:var(--text-lg);line-height:1;}
+#hub-dropped{max-width:440px;padding:20px 22px;border:1px solid var(--danger);border-radius:var(--r-ctl);background:var(--raised);color:var(--text);text-align:center}#hub-dropped::backdrop{background:rgb(0 0 0/.3)}#hub-dropped h2{margin:0 0 8px;font-size:var(--text-lg);color:var(--danger)}#hub-dropped p{margin:0 0 14px;font-size:var(--text-base);color:var(--text)}.driver-station #hub-dropped button{min-width:110px;min-height:40px}#rs-active-confirm{max-width:460px}#rs-active-confirm h2{margin:0 0 8px;font-size:var(--text-lg)}#rs-active-confirm p{margin:0 0 14px}
+.cal-debug-params{margin:12px 0;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-ctl)}.cal-debug-params h3{margin:0 0 8px}.cal-debug-params select{width:100%}.driver-station .cal-debug-warn{color:var(--warning)}.driver-station .cal-debug-bad{color:var(--danger)}
+
+.cal-cam-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;min-height:36px}.cal-cam-head h2{margin:0;font-size:var(--text-lg)}.cal-cam-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;min-width:0}.cal-cam-head>.cal-cam-line{flex:1 1 240px;justify-content:flex-start}.cal-cam-line p{margin:0;font-size:var(--text-md)}.driver-station .cal-cam-pick{display:inline-flex;flex-wrap:wrap;grid-template-columns:none;max-width:100%;overflow-x:auto}.driver-station .cal-cam-pick>button{flex:none;min-height:30px;padding:0 14px;white-space:nowrap}.cal-cam-empty .button-row>button{flex:none}
+.cal-cam{display:grid;grid-template-columns:minmax(0,calc(max(100vh - 368px,300px)*4/3)) minmax(260px,1fr);gap:6px 16px;align-items:start}.cal-cam-under{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 24px;min-width:0}.cal-cam-under>.cal-cam-sum{flex:1 1 100%}.cal-cam-under .usb-facts{margin-top:0}.cal-cam-part:has(details[open]),details.cal-cam-part[open]{flex:1 1 100%}.cal-cam-main,.cal-cam-side{min-width:0}.cal-cam-side[hidden]{display:none}.cal-cam-side .hint{margin:4px 0 0}.cal-cam-side .button-row{margin-top:12px}.cal-cam-side .cal-group-title{margin:12px 0 2px}.cal-cam-wide{grid-column:1/-1}.cal-cam-sum{margin:0;font-size:var(--text-md)}.cal-cam-sum[hidden]{display:none}.cal-cam-sum[data-state=warn]{color:var(--warning)}.cal-cam-sum[data-state=ok]{color:var(--muted)}.cal-cam-part[hidden]{display:none}.cal-cam-view{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;}.cal-cam-view canvas,.cal-cam-view img{width:100%;height:100%;object-fit:contain;display:block}.cal-cam-view [hidden]{display:none}.cal-cam-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:16px;text-align:center;color:#c9ced6}.driver-station .cal-cam-empty .hint{color:inherit}.driver-station .cal-cam-empty .cal-debug-warn{color:#e8c267}.driver-station .cal-cam-empty .cal-debug-bad{color:#f08a80}.cal-cam-side select{width:100%}.cal-cam-side .cal-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.cal-cam-tags{list-style:none;margin:0;padding:0}.cal-cam-tags li{padding:4px 0}.cal-cam-code{margin:6px 0 0;padding:10px;overflow:auto;font-size:var(--text-sm);border:1px solid var(--line);border-radius:var(--r-ctl)}@media (max-width:860px){.cal-cam{grid-template-columns:minmax(0,1fr)}}
+.cal-cam-view[hidden],.cal-cam-lime[hidden]{display:none}.cal-cam-lime{min-width:0}.cal-cam-part{min-width:0}.cal-cam-chip{margin:0 0 6px}.cal-cam-checks{list-style:none;margin:0;padding:0;font-size:var(--text-md)}.cal-cam-checks li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;padding:3px 0}.cal-cam-checks b{font-weight:600}.cal-cam-checks li[data-state=warn] span,.usb-checks li[data-state=warn],[data-lime-cal][data-state=warn]{color:var(--warning)}.cal-cam-checks li[data-state=na] span,.cal-cam-checks li[data-state=note] span,.usb-checks li[data-state=na],[data-lime-cal][data-state=na]{color:var(--muted)}.cal-steps{margin:6px 0;padding-left:20px;font-size:var(--text-md)}.cal-steps li{padding:2px 0}.cal-cam-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:6px 0;font-size:var(--text-md)}.cal-cam-facts dt{color:var(--muted)}.cal-cam-facts dd{margin:0;overflow-wrap:anywhere}.cal-cam-distance,.cal-cam-size{max-width:240px;margin:8px 0}.cal-cam-distance input{width:100%}.cal-cam-size select{width:100%}
+.usb-port{margin-top:var(--space-4)}.usb-port>.cal-group-title{margin:0}.usb-port>.hint{margin:var(--space-1) 0 0}.usb-card{padding:var(--space-3);margin-top:var(--space-2);border-radius:var(--r-ctl);background:var(--raised)}.usb-card p{margin:var(--space-1) 0;font-size:var(--text-md)}.usb-card-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);margin-top:var(--space-2);font-size:var(--text-md)}.usb-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px}.usb-checks{list-style:none;margin:6px 0;padding:0;font-size:var(--text-md)}.usb-checks li{padding:2px 0}.usb-facts{margin-top:6px;font-size:var(--text-md)}.usb-facts>summary{cursor:pointer;color:var(--muted)}.usb-behind{margin-top:10px;padding-left:12px;border-left:2px solid var(--line)}.usb-behind>.cal-group-title{margin:0 0 4px}
+/* Setup's scan, Configure's header and USB list and Calibrate's top row, on the spacing scale in tokens.css. */
+.rs-scan{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}#rs-hubs .sim-wire-hubs{gap:var(--space-2)}
+.rs-hub-list{display:flex;flex-direction:column;min-width:0}.rs-hub-list:empty{display:none}.rs-hub-list>.hint{margin:0;font-size:var(--text-md)}
+.rs-hub-row{display:grid;grid-template-columns:minmax(0,1fr) fit-content(55%);align-items:center;gap:var(--space-1) var(--space-3);box-sizing:border-box;min-height:46px;}
+.rs-hub-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}.rs-hub-head>b{font-size:var(--text-md);font-weight:600;overflow-wrap:anywhere}.rs-hub-head .rs-pill{overflow-wrap:anywhere}
+.rs-hub-end{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);min-width:0;text-align:right}.rs-hub-end>.hint{margin:0;font-size:var(--text-sm);overflow-wrap:anywhere}.rs-hub-note{margin:0;font-size:var(--text-sm);color:var(--warning)}.driver-station .rs-hub-row>button.secondary{justify-self:end;min-height:32px;padding:0 var(--space-3);border:0;font-size:var(--text-sm)}
+@media (max-width:560px){.rs-hub-row{grid-template-columns:minmax(0,1fr)}.rs-hub-end{justify-content:flex-start;text-align:left}.driver-station .rs-hub-row>button.secondary{justify-self:start}}
+.usb-card-head .rs-pill,.cal-usb-end .rs-pill{overflow-wrap:anywhere}#setup-view :is(.cal-flow,.cal-side,.rs-scan){scrollbar-width:auto;scrollbar-color:auto}#setup-view :is(.cal-flow,.cal-side,.rs-scan)::-webkit-scrollbar{width:8px}#setup-view :is(.cal-flow,.cal-side,.rs-scan)::-webkit-scrollbar-thumb{border-radius:var(--r-tag);background:var(--line-strong)}.cal-stray{margin:var(--space-2) 0 0}.cal-stray:has(>[hidden]){display:none}
+.rs-auto{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);font-size:var(--text-md);font-weight:600}.driver-station .rs-auto>button{min-height:36px;padding:0 var(--space-3);font-size:var(--text-sm)}
+.rs-told{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--r-ctl);background:var(--raised);font-size:var(--text-md)}#cal-told{margin:0 0 var(--space-3)}
+.ce-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}.driver-station .ce-bar>h3{margin:0;font-size:var(--text-base);font-weight:600;white-space:nowrap}
+.driver-station .ce-config{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-2);margin:0;font-size:var(--text-sm);font-weight:400;color:var(--muted);white-space:nowrap}.driver-station .ce-config>span{color:var(--muted)}.driver-station .ce-config select{width:auto;min-width:160px;max-width:260px;margin:0}
+.ce-bar-end{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:auto}
+.ce-sub{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1) var(--space-4);margin:var(--space-2) 0 var(--space-3)}.ce-trail{margin:0;font-size:var(--text-sm)}.ce-note{flex:1 1 200px;margin:0;color:var(--muted);font-size:var(--text-md);text-align:right}.ce-note:empty{display:none}
+.ce-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}.driver-station .ce-hubs{gap:var(--space-5)}.ce-group>.hint{margin:0;font-size:var(--text-md)}
+.ce-usb{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-2);padding:var(--space-2) var(--space-3);}.ce-usb>b{font-size:var(--text-md);font-weight:600;overflow-wrap:anywhere}.ce-usb>small,.ce-usb>p,.ce-usb>.usb-facts{grid-column:1/-1;margin:0;overflow-wrap:anywhere}.ce-usb>small{font-size:var(--text-sm);color:var(--muted)}.ce-usb[data-absent]>small{color:var(--warning)}.ce-usb>p{font-size:var(--text-sm)}.ce-usb>.usb-facts{color:var(--muted)}
+.driver-station .ce-usb input.ce-name{field-sizing:content;width:auto;min-width:10ch;max-width:100%;min-height:36px;justify-self:start;padding:0 var(--space-2)}.driver-station .ce-usb>button.secondary,.driver-station .ce-usb-end>button.secondary{min-height:36px;padding:0 var(--space-3);border:0;font-size:var(--text-sm)}.ce-usb-end{display:flex;align-items:center;gap:var(--space-1)}.driver-station .ce-usb>[data-usb-i2c],.driver-station .ce-usb>[data-usb-axon]{grid-column:1/-1;justify-self:start}.driver-station .ce-usb .icon-button{width:32px;min-width:32px;height:32px;min-height:32px;padding:0}
+.cal-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:0 0 var(--space-3)}.driver-station .cal-bar>.cal-tabs{flex:1 1 360px;min-width:0;margin:0}.cal-bar>.cal-head{flex:none;margin:0}.cal-bar #cal-saved{flex:none}
+.cal-usb-live{display:flex;flex-direction:column;gap:var(--space-2);margin:var(--space-4) 0}.cal-usb-live>.cal-group-title{margin:0}.cal-usb-live>.hint{margin:0}.cal-usb-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--r-ctl);background:var(--raised)}.cal-usb-text{flex:1 1 240px;display:flex;flex-direction:column;gap:2px;min-width:0}.cal-usb-text b{font-size:var(--text-md);font-weight:600;overflow-wrap:anywhere}.cal-usb-text small{font-size:var(--text-sm)}.cal-usb-end{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}.driver-station .cal-usb-end>button{min-height:36px;padding:0 var(--space-3);font-size:var(--text-sm)}.driver-station .cal-usb-end>button.secondary{border:0;}
+:is(#calibrate-view,#export-view) .cal-card .button-row{margin-top:var(--space-3)}.driver-station .usb-facts>summary{color:var(--muted);font-size:var(--text-sm);font-weight:400}#setup-view .sim-big-toggle{margin:0}.driver-station .usb-card-end>button{flex:none;min-height:36px;padding:0 var(--space-3);font-size:var(--text-sm)}.driver-station .usb-card-end>button.secondary{border:0;}
+.competition-chip{flex:none;border:1px solid var(--warning);}.competition-chip[hidden]{display:none}.ce-rules{margin:0 0 var(--space-2);font-size:var(--text-md)}#rs-auto-confirm{max-width:480px}#rs-auto-confirm h2{margin:0 0 var(--space-2);font-size:var(--text-lg)}#rs-auto-confirm p{margin:0 0 var(--space-3)}#rs-auto-confirm .button-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2);margin:0}#rs-auto-confirm .button-row>button{flex:none;padding:0 var(--space-4)}
+/* Live debug: a box a device, in a grid that follows the hub: four motors and four I2C buses to a row when there is room. */
+.cal-debug-run{position:sticky;top:var(--debug-bar-top,60px);z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);margin:var(--space-3) 0 var(--space-4);padding:var(--space-2) 0;background:var(--surface);border-bottom:1px solid var(--line)}.cal-debug-run[hidden]{display:none}#cal-debug [data-debug-hubs] *{scroll-margin-top:160px}.cal-debug-run>*{box-sizing:border-box;min-width:0;min-height:60px;border-radius:var(--r-ctl)}.driver-station .cal-debug-run>button{min-height:60px;margin:0;border-radius:var(--r-ctl);font-size:var(--text-base)}.cal-run-battery{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 var(--space-3);padding:var(--space-1) var(--space-3);}.cal-run-battery>span{font-size:var(--text-sm);color:var(--muted)}.cal-run-battery>b{justify-self:end;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}.cal-run-battery>meter{grid-column:1/-1;width:100%;height:8px}@media (max-width:700px){.cal-debug-run{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-run-battery{grid-column:1/-1;min-height:44px}}
+.driver-station .cal-debug-run>.cal-debug-stop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:var(--stop);color:var(--on-stop);font-size:20px;font-weight:600}.cal-debug-stop>small{font-size:var(--text-xs);font-weight:500}.driver-station .cal-debug-run>.cal-debug-stop:hover:not(:where([data-touch] *)):not(:disabled){background:var(--stop);filter:brightness(1.1)}.driver-station .cal-debug-run>.cal-debug-stop:disabled{opacity:.4;filter:none}
+.cal-debug-hubs{container-type:inline-size;display:grid;gap:var(--space-4)}.cal-debug-hubs>.hint{margin:0}.cal-hub>h3{margin:0;font-size:var(--text-base);font-weight:600}.cal-port-group>h4{margin:var(--space-3) 0 var(--space-2);font-size:var(--text-xs);font-weight:600;color:var(--muted)}
+.cal-ports,.cal-buses{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}@container (max-width:980px){.cal-ports,.cal-buses{grid-template-columns:repeat(3,minmax(0,1fr))}}@container (max-width:700px){.cal-ports,.cal-buses{grid-template-columns:repeat(2,minmax(0,1fr))}}@container (max-width:430px){.cal-ports,.cal-buses{grid-template-columns:minmax(0,1fr)}}
+.cal-port{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;padding:var(--space-3);}.cal-port.missing{opacity:.55;}.cal-port>small{font-size:var(--text-xs);color:var(--muted)}
+.cal-port-head{display:flex;align-items:center;gap:var(--space-2);min-width:0}.cal-port-num{display:inline-grid;place-items:center;flex:none;font-variant-numeric:tabular-nums;}.cal-port-who{display:flex;flex-direction:column;gap:1px;min-width:0}.cal-port-who>b{font:600 var(--text-md) var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-port-who>small{font-size:var(--text-xs);color:var(--muted);overflow-wrap:anywhere}
+.cal-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1) var(--space-3);margin:0}.cal-stats[hidden]{display:none}.cal-stats>div{display:flex;flex-direction:column;min-width:0}.cal-stats dt{font-size:var(--text-xs);color:var(--muted)}.cal-stats dd{margin:0;font-size:var(--text-base);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:var(--r-tag);overflow-wrap:anywhere}.cal-stats dd:not([data-plot-key]){cursor:default}.cal-stats dd.plotted,.cal-lamp.plotted{outline:2px solid var(--accent);outline-offset:1px}
+.cal-spin{display:flex;flex-direction:column;gap:2px}.driver-station .cal-spin input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;padding:0;border:0;background:none;cursor:grab;touch-action:none}.cal-spin input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:var(--r-tag);background:linear-gradient(to right,var(--line-strong) var(--a,50%),var(--accent) var(--a,50%),var(--accent) var(--b,50%),var(--line-strong) var(--b,50%))}.cal-spin input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border:3px solid var(--raised);border-radius:50%;background:var(--accent)}.cal-spin input[type=range]:active{cursor:grabbing}
+.cal-spin-scale{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-1);font-size:var(--text-xs);color:var(--muted)}.cal-spin-scale>output{font-size:var(--text-base);font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.cal-dial{position:relative;width:min(100%,148px);aspect-ratio:1;margin:0 auto;border-radius:50%;cursor:grab;touch-action:none}.cal-dial:active{cursor:grabbing}.cal-dial>svg{display:block;width:100%;height:100%}.cal-dial-track,.cal-dial-fill{fill:none;stroke-width:8;stroke-linecap:round}.cal-dial-track{stroke:var(--line-strong)}.cal-dial-fill{stroke:var(--accent)}.cal-dial-knob>circle{fill:var(--accent);stroke:var(--raised);stroke-width:3}.cal-dial-knob>line{stroke:var(--accent);stroke-width:3;stroke-linecap:round}.cal-dial[data-unset] .cal-dial-fill{visibility:hidden}.cal-dial[data-unset] .cal-dial-knob>*{opacity:.45}.cal-dial-value{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.driver-station .cal-port-set{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:0;font-size:var(--text-sm);font-weight:400;color:var(--muted)}.driver-station label.cal-port-set{justify-content:space-between}.driver-station .cal-port-set label{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-1);margin:0;font-weight:400;color:var(--muted)}.driver-station .cal-port-set :is(select,input){width:auto;min-height:32px;margin:0;padding:0 var(--space-1);font-size:var(--text-sm)}.driver-station .cal-port-set input[type=number]{width:60px}.driver-station .cal-port-set select{padding-right:30px;background-position:right 6px center}.driver-station .cal-port-goto{justify-content:space-between}.driver-station .cal-port .check{flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:var(--space-2);margin:0;font-size:var(--text-sm);font-weight:400;color:var(--muted)}.driver-station .cal-port .check>input{flex:none;width:18px;height:18px;margin:0}
+.cal-port-check{display:flex;flex-direction:column;gap:var(--space-2);margin-top:auto;padding-top:var(--space-2);}.cal-port-check [data-set-box]:empty{display:none}.cal-port-check p{margin:var(--space-1) 0 0;font-size:var(--text-sm)}.cal-check-text:empty{display:none}.cal-port-go{display:flex;gap:var(--space-2)}.driver-station .cal-port-go>button{flex:1;min-height:36px;padding:0 var(--space-2);font-size:var(--text-md)}.driver-station .cal-port-go>button.secondary{border:0;}.driver-station .cal-port-zero{align-self:flex-start;min-height:24px;font-size:var(--text-sm)}.cal-port-flag{font-size:var(--text-xs);color:var(--danger)}.cal-port-flag:empty{display:none}
+.cal-port-cable{display:flex;flex-direction:column;gap:var(--space-1);align-items:flex-start}.cal-cable-text{margin:0;font-size:var(--text-sm);color:var(--muted)}.cal-cable-text:empty{display:none}.cal-cable-text[data-state=ok]{color:var(--ok)}.cal-cable-text[data-state=fix]{color:var(--bad)}.cal-cable-text[data-state=unknown]{color:var(--warn)}.cal-cable-bar{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin:0 0 var(--space-2)}.cal-cable-bar .hint{flex:1 1 240px;margin:0}.cal-cable-power{display:flex;align-items:center;gap:var(--space-1);font-size:var(--text-sm)}.cal-cable-power input{width:5.5em}.cal-cable-bar [hidden]{display:none}.cal-cable-pairs{margin:0 0 var(--space-2)}.cal-cable-pairs[hidden]{display:none}.cal-cable-pairs p{margin:0 0 var(--space-1)}.cal-cable-pairs ul{margin:0;padding-left:18px;color:var(--muted);font-size:var(--text-sm)}.cal-cable-pairs li[data-mismatch]{color:var(--bad)}
+.cal-lamp{display:grid;place-items:center;min-height:52px;padding:var(--space-1) var(--space-2);border:1px solid var(--line-strong);border-radius:var(--r-ctl);font-size:var(--text-md);font-weight:600;text-align:center;cursor:pointer}.cal-lamp[data-on=true]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}.cal-port meter{width:100%}
+.driver-station .cal-switch{display:flex;align-items:center;justify-content:center;gap:var(--space-3);width:100%;min-height:64px;margin:auto 0;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:none;color:var(--muted);font-size:var(--text-base);font-weight:600}.driver-station .cal-switch[aria-checked=true]{color:var(--text)}.cal-switch-track{position:relative;flex:none;width:48px;height:26px;border-radius:var(--r-ctl);background:var(--control)}.cal-switch-track>i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted)}.cal-switch[aria-checked=true] .cal-switch-track{background:var(--accent)}.cal-switch[aria-checked=true] .cal-switch-track>i{left:25px;background:var(--on-accent)}
+.cal-bus-device{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);min-width:0}.cal-bus .rs-pill{max-width:100%;overflow-wrap:anywhere}.cal-stray{margin:var(--space-2) 0 0}
+.cal-debug-hubs[data-idle] :is(.cal-spin,.cal-dial,.cal-switch,.cal-port-goto,.cal-port .check,.cal-port-zero){opacity:.4;pointer-events:none}.driver-station #cal-debug .cal-usb-live{margin:var(--space-5) 0 0}
+/* Calibrate → Electronics: "if this, then this" links and their cause → effect diagram (ui/sim-links.js). */
+.cal-links>.cal-hub-head{margin-bottom:4px}.cal-link-diagram{display:block;width:100%;height:auto;margin:8px 0 4px}.cal-link-node rect{fill:var(--well);stroke:var(--line-strong)}.cal-link-node.cause rect{stroke:var(--accent)}.cal-link-node text{fill:var(--text);font:var(--text-sm) var(--font)}.cal-link-edge{fill:none;stroke:var(--muted);stroke-width:1.6}.cal-link-edge.suggested{stroke-dasharray:5 4}.cal-link-edge.pass{stroke:var(--success)}.cal-link-edge.backwards,.cal-link-edge.other,.cal-link-edge.none,.cal-link-edge.moved{stroke:var(--danger)}.cal-link-tip{fill:var(--muted)}.cal-link-sign{fill:var(--muted);font:600 var(--text-sm) var(--mono)}
+.cal-link-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}.cal-link{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised)}.cal-link.suggested{border-style:dashed}.cal-link-head{display:flex;align-items:center;gap:8px}.cal-link-head b{font-size:var(--text-md)}.cal-link-cause{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cal-link-cause select{width:auto;min-width:0;max-width:100%;flex:1 1 160px;margin:0;min-height:36px}.cal-link-cause select+select{flex:0 1 auto}.cal-link-word{flex:none;width:36px;color:var(--muted);font-size:var(--text-md)}.driver-station .cal-link-more{align-self:start;margin-left:44px}.cal-link .button-row{justify-content:flex-start}.driver-station .cal-link .button-row>button{flex:0 0 auto;min-width:96px}
+/* Calibrate → Mechanisms: the chassis first, with a live map of where it is from its zero (ui/sim-chassis-cal.js). */
+.cal-chassis>.cal-hub-head{margin-bottom:4px}.cal-step-title{display:flex;align-items:center;gap:8px}.cal-step-title>h4{margin:0}.cal-chassis-steps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px}.cal-chassis-step{display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--line)}.cal-chassis-step h4{margin:0;font-size:var(--text-base)}.cal-chassis-step[data-state=locked]{opacity:.6}.cal-chassis-step p{margin:0}.cal-chassis-step .button-row{justify-content:flex-start}.driver-station .cal-chassis-step .button-row>button{flex:0 0 auto;min-width:120px}
+.cal-chassis-map{display:grid;grid-template-columns:minmax(200px,320px) minmax(0,1fr);gap:16px;align-items:start}@media (max-width:860px){.cal-chassis-map{grid-template-columns:minmax(0,1fr)}}.cal-chassis-now{display:grid;gap:8px}
+.cal-fieldmap{display:block;width:100%;height:auto;border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--well)}.cal-fieldmap-grid line{stroke:var(--line);stroke-width:.4}.cal-fieldmap-zero{fill:var(--accent)}.cal-fieldmap-trail{fill:none;stroke:var(--accent);stroke-width:.8;opacity:.7}.cal-fieldmap-bot{fill:var(--raised);stroke:var(--text);stroke-width:.8}.cal-fieldmap-nose{fill:var(--accent)}
+/* Calibrate → Electronics: zero, move one thing and watch, check off (ui/sim-links.js). Mechanisms waits for Simulate. */
+.cal-mech-body[hidden],.cal-mech-sim[hidden]{display:none}.cal-mech-body{display:grid;gap:16px}.cal-mech-sim h2{margin:0 0 4px}#cal-panel-mechanisms>.cal-card{margin-bottom:16px}
+.cal-elec-checks,.cal-seen-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;font-size:var(--text-md)}.cal-elec-checks li,.cal-seen-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cal-elec-checks small{color:var(--muted)}.cal-seen{display:grid;gap:4px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised)}.cal-seen p{margin:0}.driver-station .cal-seen-list button{min-height:32px;padding:0 12px;font-size:var(--text-sm)}.cal-link-head>span:not(.rs-pill){font-size:var(--text-md)}
+/* Calibrate → Electronics laid out like Simulate's robot: the configuration's devices as tiles on the left, the picked one on the right. */
+.cal-elec2{display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px;align-items:start}@media (max-width:860px){.cal-elec2{grid-template-columns:minmax(0,1fr)}}
+.cal-elec-list{position:sticky;top:12px;max-height:calc(100vh - 150px);padding-right:4px}@media (max-width:860px){.cal-elec-list{position:static;max-height:none}}
+.cal-elec-list>h3:not(:first-of-type){margin-top:14px}.cal-elec-listhead{display:flex;justify-content:space-between;gap:8px;margin:0 0 12px;font-size:var(--text-base)}
+.sim-tile.cal-elec-tile{width:100%}.cal-elec-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:34px;}.cal-elec-tick{font-style:normal;color:var(--success)}
+.cal-elec-main{display:grid;gap:16px;min-width:0}.cal-elec-zero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;}.cal-elec-zero small{display:block;margin-top:2px}
+.cal-elec-zero>p{flex:1 1 280px;min-width:0;margin:0;font-size:var(--text-md)}
+.cal-elec-device{display:grid;gap:12px;margin-top:12px}.cal-elec-device h3{margin:0;font-size:20px}.cal-elec-device>.cal-hub-head small{display:block}
+.cal-elec-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}.cal-elec-controls>label:not(.check){display:flex;flex-direction:column;gap:4px;margin:0;font-size:var(--text-sm);color:var(--muted)}.cal-elec-controls select{width:auto;min-width:110px;margin:0;min-height:40px}
+/* Each part of Calibrate → Electronics (Wheels, Links, a motor, a servo, a sensor, an IMU) is one box on the pane's ground,
+   with everything about it inside: the one box on the pane. It is as wide as what is in it, never wider than the pane; the
+   zero bar stays above it. What a part is moved with (Direction, Speed, Burst, Move it) is a group by its spacing. */
+.cal-elec-main .cal-elec-device{box-sizing:border-box;width:fit-content;max-width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--surface)}
+.cal-elec-controls.cal-elec-move{margin:2px 0}
+/* Calibrate → Mechanisms the same way: each part's pane (the Control Hub, each chassis step such as IMU tuning, each sensor's
+   checks, the IMU turn test, each mechanism, the simulation's settings) is one box, as wide as what is in it. ui/workspace.css (the system
+   layer) draws .cal-card and .cal-mech flat, so these win over it with !important, as a features rule can only that way. */
+.cal-mech-pane :is(#cal-hub-card, .cal-chassis-step, #cal-turn-test, #cal-sensors > section, .cal-mech, [data-cal-none], .cal-sim-settings){box-sizing:border-box!important;width:fit-content!important;max-width:100%!important;margin-top:0!important;padding:14px 16px!important;border:1px solid var(--line)!important;border-radius:var(--r-box)!important;background:var(--surface)!important}
+/* Calibrate → Camera, Export → TeleOp and Autonomous, and Simulate's side panels the same way: each section a person reads or uses is
+   one box (the pictures, the field and the video stay in their own frames, never boxed inside a box). ui/workspace.css (the
+   system layer) draws several of these flat, so these win over it with !important. */
+:is(#cal-camera, #export-teleop .rt-pane > .rt-card, #export-auto > .at-card, #export-view .export-card,
+  #simulation-view :is(#sim-panel-field > section, #sim-route-step > section, #sim-route-space, #sim-plan-diagnostics, .sim-run-controls, #sim-run-checks,
+    #sim-run-analysis, .sim-run-graphs, #sim-log-compare, #sim-run-program, #sim-run-save, .studio-side > .studio-pane)){box-sizing:border-box!important;width:fit-content!important;max-width:100%!important;padding:14px 16px!important;border:1px solid var(--line)!important;border-radius:var(--r-box)!important;background:var(--surface)!important;box-shadow:none!important}
+#export-auto > .at-card + .at-card{margin-top:16px!important}
+:is(#sim-route-space, #sim-plan-diagnostics, .sim-run-controls, #sim-run-checks){margin-bottom:12px!important}
+:is(#sim-run-analysis, .sim-run-graphs, #sim-log-compare, #sim-run-program, #sim-run-save) + *{margin-top:12px!important}
+/* Inside those boxes: nothing boxed again. The camera's picture keeps its own ground without an edge; a fold, a panel of
+   options, a leg's detail, a log tile and a check list's rows lie flat. */
+:is(#cal-camera .cal-cam-view, #sim-period-fold, #sim-export-options, .sim-report-leg-detail, #sim-run-save .sim-export-card, #sim-run-checks .sim-diag-pick,
+  .sim-diagnostics li, .sim-diagnostics p.hint){border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+:is(#sim-period-fold, #sim-export-options, .sim-report-leg-detail, #sim-run-save .sim-export-card, .sim-diagnostics li, .sim-diagnostics p.hint){padding-inline:0!important}
+:is(#cal-camera, #export-auto, #export-view .export-card, #simulation-view .sim-panel, #simulation-view .sim-field-row) :is(.cal-sense-note.bad, .cal-note){padding:0!important;border:0!important;background:none!important;color:var(--warn)}
+/* One level of boxes: inside a part's box, a warning is its colour and words, a code listing keeps its ground but no edge,
+   and a panel of its own (a port, a battery reading, a check's result) is flat. */
+:is(.cal-mech-pane :is(#cal-hub-card, .cal-chassis-step, #cal-sensors > section, .cal-mech, [data-cal-none], .cal-sim-settings), .cal-elec-main .cal-elec-device) :is(.cal-sense-note.bad, .cal-note){padding:0!important;border:0!important;background:none!important;color:var(--warn)}
+:is(.cal-mech-pane :is(#cal-hub-card, .cal-chassis-step, #cal-sensors > section, .cal-mech, [data-cal-none], .cal-sim-settings), .cal-elec-main .cal-elec-device) :is(.cal-java, .cal-cam-code){border:0!important}
+:is(.cal-mech-pane :is(#cal-hub-card, .cal-chassis-step, #cal-sensors > section, .cal-mech, [data-cal-none], .cal-sim-settings), .cal-elec-main .cal-elec-device) :is(.cal-port, .cal-run-battery, .sim-check-run, .sim-record-result, .cal-seen, .cal-link){padding-inline:0!important;border:0!important;border-radius:0!important;background:none!important}
+.cal-elec-controls>.cal-elec-enable{display:flex;align-items:center;gap:8px;min-height:40px;margin:0;font-size:var(--text-base);color:var(--text)}.driver-station .cal-elec-controls>button{flex:0 0 auto;min-width:140px;min-height:40px}.cal-elec-controls>.hint{margin:0}
+.cal-elec-main .cal-link-diagram{max-width:640px}.driver-station .cal-elec-device>.button-row>button{flex:0 0 auto}
+/* Calibrate → Electronics: the chassis's wheels, a motor's encoder, and the board that joins what moves to what it moves. */
+/* A wheel's motor: the robot from behind with that wheel marked, beside its controls and what the move did, so Move it, the
+   encoder line and the question stay in view on a small screen; under each other on a narrow pane. */
+.cal-elec-motor{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px}.cal-elec-photo{flex:0 1 280px;min-width:240px}@media (min-width:1200px){.cal-elec-photo{flex-basis:340px}}.cal-elec-photo .robot-photo{margin:0}.cal-elec-motor-side{flex:1 1 300px;min-width:0;display:grid;gap:8px}.cal-elec-motor-side>.cal-seen{margin:0;padding-top:6px;padding-bottom:6px}/* The question and its Yes and No on one line when there is room. */
+.cal-seen [data-elec-dir-ask]{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.cal-seen [data-elec-dir-ask]>p{margin:0}.cal-seen .button-row{margin:0}.cal-seen>.cal-seen-also{margin-top:8px}
+@media (min-width: 861px) and (max-height: 700px) {
+  .cal-elec-photo { flex-basis: 240px; }
+}
+.cal-elec-slots{width:100%;border-collapse:collapse;font-size:var(--text-md)}.cal-elec-slots th,.cal-elec-slots td{padding:6px 8px 6px 0;text-align:left;vertical-align:middle}.cal-elec-slots thead th{font-size:var(--text-xs);color:var(--muted);font-weight:600}.cal-elec-slots select{width:100%;min-width:120px;margin:0;min-height:38px}.cal-elec-slots tbody th{font-weight:600;white-space:nowrap}
+.cal-board-card>.cal-hub-head{margin-bottom:4px}.cal-board-meter{position:relative;height:22px;margin:10px 0 14px;border-radius:var(--r-ctl);background:var(--well);border:1px solid var(--line);overflow:hidden}.cal-board-meter>i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--success) 45%,transparent);transition:width .3s ease}.cal-board-meter>span{position:relative;display:block;text-align:center;font-size:var(--text-sm);line-height:20px;font-weight:600}
+.cal-board{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,.7fr) minmax(0,1fr);align-items:start}.cal-board-col{position:relative;z-index:1;display:grid;gap:8px}.cal-board-col:last-of-type{grid-column:3}.cal-board-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.driver-station .cal-board-node{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;min-height:46px;padding:6px 12px;margin:0;border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--raised);color:var(--text);text-align:left;font-weight:400;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.cal-board-node b{font-size:var(--text-md)}.cal-board-node small{font-size:var(--text-xs);color:var(--muted)}.driver-station .cal-board-node.cause:hover:not(:where([data-touch] *)){transform:translateX(2px);border-color:var(--accent)}
+.driver-station .cal-board-node.cause.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 35%,transparent);transform:scale(1.03)}
+.driver-station .cal-board-node.effect:disabled{opacity:1;cursor:default}.driver-station .cal-board-node.effect.target{border-style:dashed;border-color:var(--accent)}.driver-station .cal-board-node.effect.target:hover:not(:where([data-touch] *)){transform:translateX(-2px);background:color-mix(in srgb,var(--accent) 12%,var(--raised))}.driver-station .cal-board-node.effect.joined{border-style:solid;background:color-mix(in srgb,var(--accent) 18%,var(--raised))}
+.cal-board-line{fill:none;stroke-width:2.5}.cal-board-line.planned{stroke:var(--muted);stroke-dasharray:6 5}.cal-board-line.pass{stroke:var(--success)}.cal-board-line.bad{stroke:var(--danger)}.cal-board-dot.planned{fill:var(--muted)}.cal-board-dot.pass{fill:var(--success)}.cal-board-dot.bad{fill:var(--danger)}
+.cal-board-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 0}.cal-board-key .k{display:inline-block;width:22px;height:0;border-top:2.5px solid var(--muted);margin-left:8px}.cal-board-key .k.planned{border-top-style:dashed}.cal-board-key .k.pass{border-color:var(--success)}.cal-board-key .k.bad{border-color:var(--danger)}
+/* Simulate → Mechanisms → Chassis: the drivetrain picker and a card for each wheel or module. */
+.sim-drive-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.sim-drive-pick.swerve{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.sim-drive-pick>div[hidden]{display:none}.sim-drive-pick select{width:100%;margin:0}.sim-drive-parts{margin:8px 0 0;font-size:var(--text-md);color:var(--text)}.sim-drive-parts:empty{display:none}
+.sim-drive-enc{display:grid;gap:8px;margin-top:10px}.sim-drive-enc[hidden],.sim-drive-enc>div[hidden]{display:none}.sim-drive-enc select{width:100%;margin:0}.sim-drive-hint{margin:6px 0 0}.sim-drive-hint[hidden]{display:none}
+.sim-chassis-module{display:grid;gap:6px;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised)}.sim-chassis-module-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.sim-chassis-module-head b{font-size:var(--text-md)}.sim-chassis-module-head small{font-size:var(--text-xs);color:var(--muted)}.sim-chassis-module-head code{font-size:var(--text-xs)}
+/* Each chassis part's item opens with its buttons (Click it on the model, then Find … in the CAD), then what they found. */
+/* One row: a button too long for it wraps its words rather than pushing Reset onto a line of its own. */
+.driver-station .sim-item-actions.button-row{margin:0;gap:6px;flex-wrap:nowrap}.driver-station .sim-item-actions.button-row>button{flex:none;white-space:nowrap;padding-inline:10px}.driver-station .sim-item-actions.button-row>[data-sensors-find]{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:normal}#mech-drive[data-part-of] .sim-chassis-module-head{display:none}.sim-item-said{margin:0;font-size:var(--text-sm)}.sim-item-said:empty{display:none}
+/* Chassis: Find all the wheels in the CAD under Wheel RPM, and how the wheels are named. */
+.sim-wheels-find{display:grid;gap:6px;margin:4px 0 12px}.sim-wheels-find .button-row{margin:0}.driver-station .sim-wheels-find .button-row>button{flex:0 1 auto;white-space:normal}.sim-wheels-find .hint{margin:0}.sim-wheels-find .hint:empty{display:none}.sim-robot-specs .sim-wheels-find{display:none}
+/* A Pinpoint pod: X or Y, and the robot from above showing which way each pod's wheel rolls. */
+.sim-pod-said{margin:0;font-size:var(--text-sm)}
+/* The odometry seen from below, over the model while a pod's or the Pinpoint's item is open (ui/simulation.js podOverlay):
+   the arrows and the centre of rotation drawn, each label on the theme's ground so it reads over the model, the open pod's in
+   the accent. Nothing here takes the pointer: clicking a pod on the model goes through. */
+.sim-pod-view,.sim-wheel-view{position:absolute;inset:0;pointer-events:none;overflow:hidden}.sim-pod-arrows{position:absolute;inset:0;width:100%;height:100%}
+.sim-pod-arrows .axis{fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.sim-pod-arrows .halo{fill:none;stroke:var(--bg);stroke-width:6}.sim-pod-arrows .centre{fill:none;stroke:var(--text);stroke-width:2.5}.sim-pod-arrows .leader{fill:none;stroke:var(--text);stroke-width:1.5;stroke-linecap:round}.sim-pod-arrows .leader-halo{fill:none;stroke:var(--bg);stroke-width:4.5;stroke-linecap:round}.sim-pod-arrows .dot{fill:var(--text)}.sim-pod-arrows .halo-dot{fill:var(--bg)}
+.sim-pod-labels{position:absolute;inset:0}.sim-pod-label{position:absolute;left:0;top:0;white-space:nowrap;padding:2px 6px;border:1px solid var(--line-strong);border-radius:var(--r-tag);background:var(--surface);color:var(--text);font-size:var(--text-sm);font-weight:500;line-height:1.3}
+.sim-pod-label.on{border-color:var(--accent);color:var(--accent-text);font-weight:600}.sim-pod-label.sign{padding:0 5px;font-weight:700}
+.sim-pod-mark-3d{position:absolute;width:12px;height:30px;margin:-15px 0 0 -6px;border:2px solid var(--muted);border-radius:var(--r-tag);background:var(--surface)}.sim-pod-mark-3d.across{width:30px;height:12px;margin:-6px 0 0 -15px}.sim-wheel-mark{width:16px;height:34px;margin:-17px 0 0 -8px;transition:background-color calc(var(--dur-3) * 4) var(--ease),border-color calc(var(--dur-3) * 4) var(--ease)}.sim-pod-mark-3d.on{border-color:var(--accent);background:var(--accent-soft)}
+.sim-pod-caption{position:absolute;left:8px;right:8px;bottom:6px;margin:0;padding:3px 8px;border-radius:var(--r-tag);background:var(--surface);color:var(--muted);font-size:var(--text-xs);text-align:center}
+.sim-chassis-pos{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.sim-chassis-pos label{display:flex;flex-direction:column;gap:2px;margin:0;font-size:var(--text-xs);color:var(--muted)}.sim-chassis-pos input{width:110px;margin:0}.sim-chassis-pos small{font-size:var(--text-xs);color:var(--muted);padding-bottom:8px}
+
+/* Chassis in Mechanisms: each wheel, swerve module and odometry pod is a part of it, a tile under Chassis that opens that
+   part alone. Chassis itself shows the drivetrain and its settings. */
+.driver-station .sim-tile.sim-tile-sub{width:200px;min-height:44px;margin-left:16px;padding:6px 10px;position:relative}
+.driver-station .sim-tile.sim-tile-sub::before{content:"";position:absolute;left:-10px;top:-4px;bottom:50%;width:8px;border-left:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);border-bottom-left-radius:var(--r-tag)}
+.sim-tile-sub .sim-tile-icon{width:30px;height:24px}
+/* A part of a part (the Pinpoint's odometry pods) sits one step further in. */
+.driver-station .sim-tile.sim-tile-sub.sim-tile-sub2{width:184px;margin-left:32px}.driver-station .sim-tile.sim-tile-sub2::before{left:-10px}
+#mech-drive:not([data-part-of]) #mech-drive-ports{display:none}
+#mech-drive[data-part-of]>:not(.sim-mech-head):not(#mech-drive-ports){display:none!important}
+#mech-drive[data-part-of] #mech-drive-ports>:not([data-module]){display:none!important}
+#mech-drive[data-part-of] #mech-drive-ports [data-module]:not([data-module-shown]){display:none!important}
+
+/* Electronics: Skip this check beside a device's title, and an IMU, Pinpoint or OTOS moved by hand, reading by reading. */
+.cal-elec-skip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal-hand-table td,.cal-hand-table th{font-variant-numeric:tabular-nums}
+
+/* + Add to …: closes a family of tiles in the rail (Chassis, or a mechanism with parts riding on it). */
+.driver-station .sim-tile.sim-tile-add{min-height:34px;}
+.driver-station .sim-tile.sim-tile-add b{font-weight:600}.driver-station .sim-tile.sim-tile-add small{font-size:var(--text-xs)}
+/* Chassis's own add section: what tells the robot where it is. */
+.sim-chassis-add{margin-top:12px;padding:10px 12px;border:1px dashed var(--line-strong);border-radius:var(--r-ctl)}.sim-chassis-add.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sim-chassis-add-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin:6px 0}
+.sim-chassis-add-list .sim-mech-type[aria-pressed=true]{border-color:var(--connected)}
+.sim-mech-adding{margin:0 0 8px;padding:8px 10px;border-radius:var(--r-ctl);background:var(--well)}
+
+/* + Add to Chassis: Robot controller's position sensing, in a pop-up. */
+.driver-station dialog.sim-add-dialog{width:min(1040px,calc(100% - 32px));max-height:88vh;overflow:auto}
+.sim-add-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.sim-add-dialog-head h2{margin:0}
+.sim-add-dialog .sim-ctl-section{border:0;padding:0;margin:0;background:transparent}.sim-add-dialog .button-row{justify-content:flex-end;margin-top:12px}
+
+/* Add to Chassis: what kind first, then its choices; the drive encoders are each wheel's own tick, not a choice here. */
+.sim-add-dialog-head [data-add-back]{margin-right:auto}.sim-add-dialog-head h2{flex:1}
+.sim-add-kinds{margin:4px 0 8px}.sim-add-cad:empty{display:none}
+/* Keep Close in reach while the categorized parts or the odometry settings scroll. */
+#mech-add-chassis[open]{display:flex;flex-direction:column;overflow:hidden;width:min(900px,calc(100% - 32px))}
+#mech-add-chassis .sim-add-dialog-head{flex:none}
+#mech-add-chassis [data-add-odometry-cards]{grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr))}
+#mech-add-chassis [data-add-kinds],#mech-add-chassis [data-add-step]{min-height:0;overflow:auto;padding:3px}
+#mech-add-chassis [data-add-kinds]{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 20px;align-items:start}
+.sim-add-group{display:grid;gap:6px;min-width:0}
+.sim-setup-page .sim-add-group h4.sim-setup-group{margin:0}
+.driver-station .sim-add-group .sim-pick-card{display:grid;grid-template-columns:54px 1fr;gap:2px 10px;align-content:center}
+.sim-add-group .sim-pick-card>.sim-pick-fig{grid-column:1;grid-row:1/3;align-self:center;width:54px;height:42px}
+.sim-add-group .sim-pick-card>:is(b,small){grid-column:2}
+.sim-add-kinds>[data-add-limit]{grid-column:1/-1;margin:8px 0 0}.sim-add-kinds>[data-add-limit]:empty{display:none}
+
+/* + Add mechanism: a pop-up library of picture cards, by category and by where it comes from (Generic or a vendor). */
+.driver-station dialog.sim-mech-add-dialog{width:min(1120px,calc(100% - 32px));height:min(820px,88vh)}
+.sim-mech-add-dialog #mech-picker{display:block}.sim-mech-add-dialog .sim-mech-types-head{display:flex;align-items:center;gap:10px}.sim-mech-add-dialog .sim-mech-types-head h2{margin:0;flex:none}.sim-mech-add-dialog .sim-mech-types-head input{flex:1}
+.sim-mech-cats,.sim-mech-srcs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.sim-mech-cat,.sim-mech-src{padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line);background:transparent;color:var(--muted);font-size:var(--text-md);font-weight:600}
+.sim-mech-cat[aria-selected=true],.sim-mech-src[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
+.sim-mech-srcs{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sim-mech-add-dialog .sim-mech-type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
+.sim-mech-pic{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left}
+.sim-mech-type-art{display:flex;align-items:center;justify-content:center;width:100%;height:72px;margin-bottom:4px;border-radius:var(--r-ctl);background:var(--well);color:var(--text)}.sim-mech-type-art svg{height:56px;width:auto}
+.sim-mech-type-specs{font-size:var(--text-xs);color:var(--text);font-variant-numeric:tabular-nums}
+.sim-mech-product{margin:4px 0;font-size:var(--text-md)}.sim-mech-types-foot{margin-top:10px}
+.sim-mech-type-warn{color:var(--warn,#b7791f)!important}
+.sim-mech-add-dialog .sim-mech-types{border:0;padding:0;margin:0;background:none;box-shadow:none}
+/* Chassis → Robot controller: Control Hub or MotionModule, then its settings in one column. Position sensing has its own tiles. */
+#mech-controller .sim-ctl-choice,#mech-controller #sim-ctl-sensors{display:none}#mech-controller .sim-setup-cols{display:block}#mech-controller[data-unset] #mech-controller-body,#mech-controller[data-unset] #mech-controller-note{display:none}#mech-controller #sim-hub-mount{margin:4px 0 8px}
+#mech-controller .sim-imu-port{margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-box)}#mech-controller .sim-imu-port .hint{margin:6px 0 0}
+#mech-controller .sim-imu-port .start-xy{grid-template-columns:1fr}
+
+/* A real photo in place of the drawing, once it is on this computer. */
+.sim-mech-type-art.photo{background:#fff;overflow:hidden}.sim-mech-type-art.photo img{display:block;width:100%;height:100%;object-fit:contain}
+
+/* A family in the rail (Chassis, Intake, a mechanism with parts on it) folds to its own tile. */
+.sim-tile-fam{position:relative;flex:none;display:flex}.sim-tile-fam-sub{margin-left:16px}.sim-tile-fam-sub>.sim-tile.sim-tile-sub{margin-left:0}.driver-station .sim-tile.sim-tile-parent{padding-right:38px}
+.driver-station .sim-tile-fold{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;margin:0;display:grid;place-items:center;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--muted)}
+.driver-station .sim-tile-fold:hover:not(:where([data-touch] *)){background:var(--well);color:var(--text)}.sim-tile-fold svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s ease}.sim-tile-fold[aria-expanded=false] svg{transform:rotate(-90deg)}
+/* Dragging a mechanism: Intake lights up where it can be dropped. */
+/* "Your robot": the cards reach the same left and right edges as + Add mechanism and Configure from CAD under them, and
+   the card selected (its parts lit on the model) is outlined in the text colour, inside its edge. */
+#mech-rail{padding:0}.sim-clash{margin:0 0 6px}.driver-station #mech-rail .sim-tile{width:auto;max-width:none}#mech-rail .sim-tile-fam>.sim-tile{flex:1}
+.driver-station #mech-rail .sim-tile:focus-visible{outline-offset:-2px}.driver-station #mech-rail .sim-tile[data-selected]{outline:2px solid var(--text);outline-offset:-2px}
+.sim-garage-rail.sim-dragging [data-garage="group:intake"]{outline:2px dashed var(--accent);outline-offset:2px}.driver-station .sim-tile.sim-drop-on{outline:2px solid var(--accent);}.sim-tile[draggable=true]{cursor:grab}
+.sim-mech-type-art.photo{height:104px}
+.sim-mech-srcs-label{align-self:center;margin-right:4px;font-size:var(--text-sm);color:var(--muted)}
+.sim-mech-srcs[hidden]{display:none}
+.sim-mech-type .sim-mech-type-more{font-style:normal;font-size:var(--text-xs);color:var(--accent);margin-top:2px}.sim-mech-type .sim-mech-type-more[hidden]{display:none}
+
+/* + Add mechanism's reference library: a card opens what it is, how it works and its sources; Add puts it on the robot. */
+.sim-mech-lib{position:relative}.driver-station .sim-mech-lib-open{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;cursor:pointer}.sim-mech-lib-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-ctl)}
+.sim-mech-lib-foot{display:flex;align-items:center;gap:6px;width:100%;margin-top:auto;padding-top:4px}.driver-station .sim-mech-lib-add{margin-left:auto;min-height:0;padding:3px 10px;font-size:var(--text-sm)}
+.sim-mech-lib-chip{padding:2px 8px;font-size:var(--text-xs);font-weight:600}.sim-mech-lib-ref{margin-left:auto;font-size:var(--text-xs);color:var(--muted)}
+.sim-mech-lib-img{font-size:var(--text-xs);color:var(--muted)}.sim-mech-type-art:not(.photo)+.sim-mech-lib-img,figure .sim-mech-type-art:not(.photo)+.sim-mech-lib-img{display:none}
+.sim-mech-filters-toggle{margin-left:auto}.sim-mech-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:8px 0 0;font-size:var(--text-sm);color:var(--muted)}.sim-mech-filters[hidden]{display:none}.sim-mech-filters label{display:flex;flex-direction:column;gap:2px}.sim-mech-filters label.check{flex-direction:row;align-items:center;gap:6px}.sim-mech-filters select{min-height:30px}
+.sim-mech-types[data-detail]>:not(.sim-mech-types-head):not(.sim-mech-lib-detail){display:none}.sim-mech-lib-detail[hidden]{display:none}
+.sim-mech-lib-detail{margin-top:10px;font-size:var(--text-md);line-height:1.45}.sim-mech-lib-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sim-mech-lib-hero{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:16px;align-items:start}.sim-mech-lib-hero figure{margin:0}.sim-mech-lib-hero .sim-mech-type-art,.sim-mech-lib-hero .sim-mech-type-art.photo{height:180px}.sim-mech-lib-hero .sim-mech-type-art svg{height:120px}.sim-mech-lib-hero h3{margin:0 0 4px;font-size:var(--text-lg)}
+.sim-mech-lib-detail section{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.sim-mech-lib-detail h4{margin:0 0 6px;font-size:var(--text-md)}.sim-mech-lib-detail ul{margin:0 0 6px;padding-left:18px}.sim-mech-lib-detail p{margin:0 0 6px}
+.sim-mech-lib-detail dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;margin:6px 0 0}.sim-mech-lib-detail dt{color:var(--muted)}.sim-mech-lib-detail dd{margin:0}
+.sim-mech-lib-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 16px}.sim-mech-lib-est{font-style:normal;font-size:var(--text-xs);font-weight:600;color:var(--warn,#b7791f)}
+.sim-mech-lib-refs li{margin-bottom:3px}
+@media (max-width:640px){.sim-mech-lib-hero{grid-template-columns:1fr}}
+.sim-mech-type-art{position:relative}.sim-photo-kind{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);padding:1px 6px;font-size:var(--text-xs);line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The fold arrow: the whole right-hand strip of the tile is the button; hovering lights the arrow, not a box. */
+.driver-station .sim-tile-fold{top:0;bottom:0;right:0;transform:none;width:40px;height:auto;border-radius:0 var(--r-box) var(--r-box) 0;background:transparent}
+.driver-station .sim-tile-fold:hover:not(:where([data-touch] *)),.driver-station .sim-tile-fold:focus-visible{background:transparent;color:var(--accent)}.driver-station .sim-tile-fold:hover:not(:where([data-touch] *)) svg{stroke-width:2.6}
+/* More motors and servos on one intake: an extra row's own controls, and the buttons that add one. */
+.sim-more-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:-2px 0 10px}
+.sim-more-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.sim-more-add .hint{flex-basis:100%;margin:0}
+/* A mechanism part's sensors: each on its own line with its port and a remove button. */
+.sim-mech-sensors{display:grid;gap:6px;margin-top:6px}.sim-mech-sensor{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}.sim-mech-sensor>div{flex:1 1 180px;min-width:0}
+
+/* Calibrate → Mechanisms: Electronics' list and pane. One step shows at a time, picked on the list. */
+.cal-mech2[hidden]{display:none}.cal-mech-pane{display:grid;gap:16px;min-width:0}.cal-mech-pane [hidden]{display:none!important}.cal-mech-pane>.cal-card{margin:0}
+.cal-elec-tile.locked{opacity:.55}.cal-mech-pane .cal-card h2{font-size:var(--text-lg)}
+.cal-mech-pane .cal-chassis>.hint,.cal-mech-pane .cal-chassis>.cal-hub-head{display:none}.cal-mech-pane .cal-chassis-steps{margin:0}.cal-mech-pane .cal-chassis-step{padding-top:0;border-top:0;gap:10px}.cal-mech-pane .cal-chassis-step h4{font-size:var(--text-lg)}.cal-mech-pane .cal-mech-head h3{font-size:var(--text-lg)}.cal-mech-pane .cal-sim-settings>summary{font-weight:600;font-size:var(--text-lg);list-style:none;cursor:default;pointer-events:none;margin:0 0 10px}.cal-mech-pane .cal-sim-settings>summary::-webkit-details-marker{display:none}
+.sim-hub-result .sim-hub-more summary{cursor:pointer;color:var(--muted)}.sim-hub-result .sim-hub-more ul{margin:6px 0 2px}
+/* Calibrate → Camera: the same list. It picks the camera, so the row of camera buttons in the heading is not drawn. */
+.cal-cam2 .cal-cam-pick{display:none!important}.cal-cam2 .cal-cam-head h2[hidden]{display:block!important}
+.cal-chassis-code{max-height:46vh;margin:0;font:var(--text-sm)/1.5 var(--mono);white-space:pre;user-select:text;background:var(--well)}
+.cal-pod-checks{list-style:none;margin:0;padding:0;display:grid;gap:10px}.cal-pod-check{display:grid;gap:4px;padding:12px 14px;border-radius:var(--r-ctl);background:var(--well)}.cal-pod-check p{margin:0}.cal-pod-check .button-row{justify-content:flex-start;margin-top:4px}.cal-pod-check[data-state=pass]>b{color:var(--text)}
+.cal-pod-tol{grid-template-columns:repeat(2,minmax(0,220px));margin:0 0 12px}.cal-pod-tol select{width:100%}
+.cal-drive-map{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:0 0 12px}.cal-drive-map select{width:100%}
+/* Export → TeleOp */
+.rt-live{display:grid;grid-template-columns:minmax(260px,1.15fr) minmax(220px,1fr);gap:16px;align-items:start;margin:4px 0 10px}.rt-pad,.rt-chassis{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px}.rt-pad-art svg.tester-diagram{display:block;width:100%;height:200px;overflow:visible}.rt-chassis-art{display:block;width:100%;height:200px}
+.rt-body{fill:var(--raised);stroke:var(--line);stroke-width:2;stroke-linejoin:round}.rt-front{fill:var(--muted);stroke:none}.rt-front-t{font:600 var(--text-xs) var(--font);text-anchor:middle;fill:var(--muted)}.rt-wheel{fill:var(--surface);stroke:var(--text);stroke-width:2}.rt-nose{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.rt-roller{fill:none;stroke:var(--line);stroke-width:1.5;stroke-linecap:round}
+[data-rt-arrow] line{stroke-width:4;stroke-linecap:round}[data-rt-arrow].rt-fwd line{stroke:var(--connected)}[data-rt-arrow].rt-fwd path{fill:var(--connected)}[data-rt-arrow].rt-rev line{stroke:#e0a030}[data-rt-arrow].rt-rev path{fill:#e0a030}[data-rt-arrow].rt-idle line{stroke:none}
+.rt-go line{stroke:var(--muted);stroke-width:2;stroke-dasharray:3 4;stroke-linecap:round;opacity:0}.rt-go circle{fill:var(--muted)}.rt-go.on line{opacity:1}.rt-readout{font-variant-numeric:tabular-nums;margin:0}
+.rt-pick{display:flex;gap:6px;align-items:stretch;min-width:0}.rt-pick>select{flex:1;min-width:0}.rt-pick>.rt-bind{flex:none;width:auto;min-width:64px;padding-inline:12px}.rt-bind[aria-pressed=true]{border-color:var(--connected);color:var(--connected)}.rt-binding{margin:0 0 8px}.rt-binding[hidden]{display:none}
+.cal-elec-tile.rt-on{box-shadow:inset 3px 0 0 var(--connected)}.rt-jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px 12px;align-items:start}
+@media(max-width:820px){.rt-live{grid-template-columns:1fr}}
+/* Export → Autonomous: what Simulate has, and Send to robot with its naming pop-up. */
+.at-route{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:6px 0 12px}.at-facts{display:flex;flex-direction:column;gap:3px;min-width:0}.at-facts>b{font-size:var(--text-base)}.at-facts>span{font-size:var(--text-md);color:var(--muted)}.at-run.good{color:var(--connected)}.at-run.bad{color:var(--danger,#d9534f)}.at-route .button-row{margin:0;flex:none}.at-named{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.driver-station dialog.at-name{width:min(460px,calc(100% - 32px));padding:22px}dialog.at-name h2{margin:0 0 6px;font-size:var(--text-lg)}dialog.at-name .cal-field{margin:12px 0 16px}dialog.at-name input{width:100%}
+.rt{display:block}.rt-pane{display:flex;flex-direction:column;gap:12px;min-width:0}.rt-pane .cal-card h2{font-size:var(--text-lg)}
+.rt-mech-live{justify-content:flex-start}.rt-meter{display:flex;flex-direction:column;gap:8px;padding:18px 4px 4px}.rt-track{position:relative;height:14px;border-radius:var(--r-ctl);background:var(--track,rgba(127,127,127,.22));overflow:hidden}.rt-track-mid::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--muted);opacity:.6}
+.rt-track>i[data-rt-bar]{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--connected)}.rt-track>i[data-rt-bar].rt-rev{background:#e0a030}.rt-meter-servo .rt-track{overflow:visible}.rt-track>i[data-rt-dot]{position:absolute;top:50%;left:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--connected);box-shadow:0 0 0 2px var(--surface)}.rt-track>i[data-rt-dot].rt-unset{background:var(--muted)}.rt-meter p{margin:0;font-variant-numeric:tabular-nums}.rt-card .cal-fields:not(.rt-jobs){display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 12px;align-items:start}.rt-send{align-items:center}.rt-send>button{flex:0 1 320px}.rt-auto{display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;font-size:var(--text-md);color:var(--muted);cursor:pointer}.rt-auto>input{width:18px;height:18px;min-width:18px;margin:0;flex:none}.rt-card .cal-chassis-code{max-height:420px;overflow:auto}
+/* A mecanum kit's three ways of knowing where it is, each saying what Setup → Debug saw. */
+.sim-kit-sensing[hidden],#sim-kit-sensing-note[hidden]{display:none}[data-kit-sensing] #sim-sensor-cards{display:none!important}
+.sim-kit-seen{font-size:var(--text-xs);line-height:1.3;color:var(--quiet);margin-top:2px}.sim-pick-card[data-kit-checked=yes]>.sim-kit-seen{color:var(--success)}.sim-pick-card[data-kit-checked=no]>.sim-kit-seen{color:var(--danger)}
+.driver-station .sim-pick-card:disabled{opacity:.6;cursor:not-allowed}
+/* The sample robot: a banner under every step bar while it is up, a Simulated pill on its hubs, and + and − on its hub counts. */
+.sample-banner{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}.sample-banner[hidden]{display:none}.sample-banner>b{flex:none;font-size:var(--text-xs);font-weight:600;color:var(--accent)}
+
+#rs-hubs .rs-sample-stepper{gap:10px;align-items:center}.driver-station #rs-hubs .rs-sample-stepper>button{flex:0 0 32px;width:32px;height:32px;border:1px solid var(--line-strong);border-radius:50%;background:var(--control)}.driver-station #rs-hubs .rs-sample-stepper>button:disabled{opacity:.4}
+
+/* Calibrate → the map: its box only holds the drawing, filled in place with every reading. */
+.cal-fieldmap-box{display:contents}
+
+/* Step bars: a hidden step (and the arrow after it) takes no room; a step needing a look carries the same red or amber mark
+   the robot's own pages always had. The Setup header tab carries the robot setup's mark. */
+.driver-station .flow-steps button[hidden],.flow-steps button[hidden]+.flow-arrow{display:none!important}
+.driver-station .flow-steps button[data-state=attention]::after,.driver-station .flow-steps button[data-state=incomplete]::after,.driver-station header .tab[data-state=attention]::after,.driver-station header .tab[data-state=incomplete]::after{content:'';display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--warning);vertical-align:middle}
+.driver-station .flow-steps button[data-state=incomplete]::after,.driver-station header .tab[data-state=incomplete]::after{background:var(--danger)}
+.driver-station .flow-steps button[data-state=incomplete]:not([data-here]){border-color:color-mix(in srgb,var(--danger) 60%,var(--line-strong))}
+/* Setup's robot pages sit under its step bar, as wide as the page. */
+#setup-view #rs-step-robot[hidden]{display:none}#setup-view .sim-robot-panel>#sim-panel-setup{padding:0}
+/* Simulate → Field: the field's settings in the side panel beside the field, one column. */
+#sim-panel-field .sim-setup-cols{display:block}#sim-panel-field .sim-setup-col+.sim-setup-col{margin-top:12px}#sim-panel-field>.sim-field-page>h2{margin-top:0}
+
+/* The robot bar heads Setup, Calibrate and Export; in Simulate the Robot and Path chips stand for it. */
+#setup-view .sim-setup-bar,#calibrate-view .sim-setup-bar,#export-view .sim-setup-bar{margin:0 0 12px}
+/* Export's line about the robot (exportLink), between the steps and the pane: the shared notice, spaced like Calibrate's Simulated robot line. */
+#export-view .export-link{margin:0 0 12px}
+/* Calibrate's line under its steps: which of them are manual and which automatic. */
+#sim-active-path{margin-top:-2px}.sim-path-facts{display:block;font-size:var(--text-xs)}
+
+/* Hubs with no Control Hub: this robot's own hubs, + and − on the counts. */
+#rs-hubs .rs-sample-stepper{gap:10px;align-items:center}.driver-station #rs-hubs .rs-sample-stepper>button{flex:0 0 32px;width:32px;height:32px;border:1px solid var(--line-strong);border-radius:50%;background:var(--control)}.driver-station #rs-hubs .rs-sample-stepper>button:disabled{opacity:.4}
+/* What runs the robot is picked once, in Setup → Robot. */
+/* Setup → Robot opens with the control system on one row, so the model keeps its room on a Steam Deck. A narrow window
+   puts the choice under its title instead of squeezing it. */
+#setup-view #rs-control-card{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:0}#setup-view #rs-control-card>h2{flex:none;margin:0}#setup-view #rs-control-card>.sim-big-toggle{flex:0 1 28rem;min-width:0;margin:0}
+
+/* The standalone programmers use their own USB device. Keep just Setup's title and tools above them. */
+#setup-view:has(:is(#rs-step-axon,#rs-step-swyft):not([hidden])) :is(.sim-setup-bar > :not(#workspace-title),.sample-banner){display:none}
+#setup-view :is(.rs-axon,.rs-swyft)[hidden]{display:none}
+/* Every Calibrate tab fits the window, as Setup and Simulate do (a laptop's maximized window is about 1280×718): the robot
+   bar, the steps and the banner stay put, and what is long scrolls in its own place, never the page. A list scrolls beside
+   its pane; Electronics keeps "Is everything at zero?" over the part that scrolls; Camera keeps its picture still, sized to
+   the room left, while the settings beside it scroll; TeleOp scrolls in its own panel. The view clips rather than hides its overflow, so scrolling a part into view never slides
+   the robot bar and steps away. */
+@media (min-width:861px) and (min-height:560px){
+  .driver-station :is(#calibrate-view,#export-view):not([hidden]){height:calc(100vh - var(--bar-height));padding-bottom:12px;overflow:clip}
+  :is(#calibrate-view,#export-view)>.cal-page{display:flex;flex-direction:column;height:100%;min-height:0}
+  :is(#calibrate-view,#export-view)>.cal-page>*{flex:none}
+  :is(#calibrate-view,#export-view)>.cal-page>:is([role=tabpanel],[data-cal-top-panel]):not([hidden]),#cal-panel-calibrate>[data-cal-panel]:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+  #cal-electronics,#cal-links{flex:1;min-height:0;display:flex;flex-direction:column}
+  :is(#calibrate-view,#export-view) .cal-elec2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  :is(#calibrate-view,#export-view) .cal-elec-list,#cal-mech-pane,#cal-links .cal-elec-main>.cal-links,#cal-camera,#cal-camera .cal-cam-side,#export-auto-pane-send,#export-auto-pane-files,#export-teleop-pane-files,#export-teleop .rt-pane{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  /* Export's sub-tabs: the tab row stays put and the pane under it takes the room left. */
+  #export-view .export-subtabs{flex:none}#export-view [data-export-pane]:not([hidden]){flex:1;min-height:0}#export-teleop-pane-controls:not([hidden]){display:flex;flex-direction:column}
+  #export-teleop{flex:1;min-height:0;display:flex;flex-direction:column}#export-teleop .rt-pane{max-height:100%;padding-right:4px}
+  :is(#calibrate-view,#export-view) .cal-elec-list,#cal-mech-pane,#cal-links .cal-elec-main,#cal-camera{position:static;max-height:100%}
+  :is(#calibrate-view,#export-view) .cal-elec-list .sim-garage-rail{flex-direction:column;overflow:visible}
+  #cal-mech-pane{align-content:start}
+  #cal-links .cal-elec-main{display:flex;flex-direction:column;min-height:0}
+  #cal-links .cal-elec-main>.cal-links{flex:0 1 auto;padding-top:0}
+  #cal-links .cal-elec-zero{position:sticky;top:0;z-index:3;padding-top:16px;background:inherit}
+  #cal-panel-camera{container-type:size}
+  #cal-camera .cal-cam{grid-template-columns:minmax(0,calc(max(100cqh - 132px,200px)*4/3)) minmax(260px,1fr)}
+  #cal-camera .cal-cam-side{contain:size;align-self:stretch}
+  /* Setup → Debug scrolls inside Setup's own view, so its Stop bar sticks at that view's top. */
+  #rs-step-debug{--debug-bar-top:0px}
+}
+/* A desktop camera can put its tabs beside the webcam status, leaving more height for the live picture. */
+@media (min-width:1200px) and (min-height:560px){
+  #cal-camera:has(> .cal-cam-tabs:not([hidden])) { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--space-3); align-content:start; }
+  #cal-camera > [data-cam-pane] { grid-column:1/-1; }
+  #cal-camera:has(> .cal-cam-tabs:not([hidden])) .cal-cam { grid-template-columns:minmax(0,calc(max(100cqh - 104px,200px)*4/3)) minmax(260px,1fr); }
+}
+/* + Add mechanism glows when Calibrate → Mechanisms sends someone here to add one (ui/simulation.js nudgeMechAdd). */
+@keyframes mech-add-nudge{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--accent) 0%,transparent)}}
+#mech-add.nudge{animation:mech-add-nudge 1.2s ease-out infinite;outline:2px solid var(--accent);outline-offset:2px}
+:where(:root[data-reduce-motion]) {#mech-add.nudge{animation:none}}
+.sim-sense-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.sim-sense-head .sim-mech-label{margin-bottom:0}.sim-sense-head .text-button{min-width:var(--h-lg);text-align:right}.sim-sense-board{display:grid;gap:8px;margin-top:4px}.sim-sense-board .hint{margin:0;font-size:var(--text-sm)}.sim-sense-board .cal-sense-note{font-size:var(--text-sm)}.sim-sense-faces select{min-width:150px}.ce-role{grid-column:2/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:var(--text-md);color:var(--muted)}.ce-role label{margin:0}.ce-role select{width:auto;max-width:100%;min-width:0;margin:0;min-height:36px}
+/* Configure: a port's problem under it, and what Setup has on no port yet under a hub's list. */
+.ce-port-note{grid-column:2/-1;margin:0}.ce-unplaced{margin:12px 0 0}
+/* A picker's width is the words in it, in whatever font Settings → Text has, and it wraps below its label before it would cut them. */
+.ce-details select,.ce-role select{field-sizing:content;max-width:100%}.ce-details label{flex-wrap:wrap;min-width:0;max-width:100%}
+/* Setup → Configure's motor check (ui/motor-check.js): Check motors above a hub's motor ports, and each motor's Check with what it found. */
+.ce-check-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}.ce-check-bar .hint{flex:1 1 240px;margin:0}
+.ce-check{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}.ce-check-result{color:var(--muted)}.ce-check-result[data-state=ok]{color:var(--ok)}.ce-check-result[data-state=fix]{color:var(--bad)}.ce-check-result[data-state=unknown]{color:var(--warn)}
+.ce-power{display:inline-flex;align-items:center;gap:8px;margin:0}.ce-power input[type=range]{width:140px;margin:0}.ce-power output{min-width:5ch;font-variant-numeric:tabular-nums;color:var(--text)}.ce-debug{grid-column:2/-1;min-width:0;max-width:560px}.ce-debug>.cal-port{padding:0}.ce-debug>.hint{margin:0}
+
+/* What Torque worked out for a mechanism (Setup → Mechanisms): its sentences, where it came from, and Change, which shows the
+   fields under it. Rows, not a box. */
+.sim-worked{display:grid;gap:4px;margin:0 0 14px;justify-items:start}.sim-worked>p{margin:0;max-width:62ch}.sim-worked>.hint{margin-top:2px}.sim-worked>[data-worked-change]{margin-top:6px}
+.sim-mech-part[data-part^=intake]>.sim-box-fields{order:-1}.sim-worked-fields{margin:0 0 14px}.sim-worked-fields[hidden]{display:none}.sim-worked-fields>.sim-mech-label:first-child{margin-top:0}
+/* A part's motors or servos as a count (Setup → Mechanisms): its label over the shared stepper, before its devices. */
+.sim-mech-count-step{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.sim-mech-count-step>.sim-mech-label{margin:0}
+/* Calibrate's Torque Debug banner (simulation.js debugBanner): one sentence under the tab row, the same on every tab, large and in
+   the state's colour on its ground (.notice.warn / .notice.bad). The panes it locks are dimmed. */
+.cal-debug-banner{align-items:center;flex-wrap:wrap;margin:0 0 var(--space-3);padding:14px 16px}.cal-debug-banner[hidden]{display:none}
+.cal-debug-banner>p{flex:1 1 320px;margin:0;color:inherit;font-size:var(--text-xl);font-weight:700;line-height:1.25}.cal-debug-banner>button{flex:none}
+[data-debug-locked]{opacity:.45;transition:opacity var(--dur-slow) ease-out}:where(:root[data-reduce-motion]) {[data-debug-locked]{transition:none}}
+/* Calibrate → Camera's two sub-tabs (ui/sim-camera.js), Export → Autonomous' and TeleOp's drawn the same way (ui/simulation.js), and Export → Autonomous' route picker (ui/sim-auto-tab.js). */
+#export-view [data-export-pane][hidden]{display:none}#export-view .export-subtabs{width:fit-content;max-width:100%}#export-view .export-subtabs>button{min-width:min(11rem,40vw)}.cal-cam-tabs{margin:0 0 var(--space-3)}.cal-cam-tabs>button{white-space:nowrap}.cal-cam[hidden],.cal-cam-lens[hidden]{display:none}.cal-cam-lens{max-width:720px}
+.at-pick{max-width:360px;margin:0 0 var(--space-3)}.at-pick select{width:100%}
+/* Setup → Debug opened from a pop-up (ui/debug-prompt.js): the part it names keeps an accent outline for a moment, and a
+   second outline swells out from it twice. Under Reduce motion only the steady outline shows. */
+.debug-flash{position:relative;outline:2px solid var(--accent);outline-offset:2px}
+.debug-flash::after{content:'';position:absolute;inset:-2px;border:2px solid var(--accent);border-radius:inherit;pointer-events:none;animation:flash-out var(--dur-turn) ease-out 2}
+.debug-prompt{max-width:460px}
+.debug-port-table{inline-size:100%;border-collapse:collapse;table-layout:fixed}
+.debug-port-table :is(th,td){text-align:start;vertical-align:top;padding:var(--space-2) var(--space-2) var(--space-2) 0;border-block-end:1px solid var(--line);overflow-wrap:anywhere}
+.debug-port-table th,.debug-port-table small{font-size:var(--text-sm);color:var(--muted)}
+.debug-port-table :is(strong,small){display:block}
+.debug-port-table button{margin-block-start:var(--space-2)}
+.debug-port-table + p{margin-block-start:var(--space-3)}
+.debug-fault-list{list-style:none;margin:0 0 var(--space-3);padding:0}
+.debug-fault-list li{padding-block:var(--space-3);border-block-end:1px solid var(--line);overflow-wrap:anywhere}
+.debug-fault-list p{margin-block:var(--space-1) var(--space-2)}
+/* Setup → Configure for a MotionModule (ui/sim-mm-setup.js): names sized for MotionModule's 32 characters, the wiring on one line. */
+.mm-config .cal-table td{vertical-align:middle}.mm-config .cal-table td:last-child{width:auto}.mm-config .cal-table:has([data-mm-servo]) td:first-child{width:9rem}.mm-config .ce-name{max-width:260px}.mm-config td.mm-wire{white-space:nowrap}
+.mm-config .cal-table select{width:auto;max-width:100%}:root[data-font-wide] .mm-config td.mm-wire{white-space:normal}
+}

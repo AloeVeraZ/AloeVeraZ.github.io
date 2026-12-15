@@ -1,0 +1,273 @@
+/* Torque's design language. Every screen, shell and Driver Station alike, reads these tokens; robot websites such as
+   Program & Manage keep their own styles.
+
+   The rules the tokens stand for:
+   1. Ink and one accent. Structure is type, space and hairlines. The colour's accent (Settings → App colour,
+      ui/themes.js) marks the main action, where you are and what is picked. Two looks the user asked for also use it:
+      the Simulated robot banner's edge, and DEV's caret and text-character background. Other colour is the robot's
+      state (green live, amber look here, red stop) and the two alliances on a field.
+   2. One level of boxes. A surface holds rows; nothing boxed sits inside another box.
+   3. Shape follows the job: marks, tags and keys, controls, surfaces, what floats, each a step softer (--r-*). Every
+      corner is continuous (corner-shape: squircle, ui/base.css): its curve eases out of the straight edge with no kink, as
+      Apple draws them, so the radii are about 1.75 times what a plain round corner would need to look as soft. Only round
+      things are round, exactly (a dot, a knob, STOP: corner-shape round).
+   4. Inter reads; Barlow Condensed is for readings (numbers that matter) and titles. Sentence case, no tracked capitals.
+   5. Motion explains: a press (100 ms), something opening (180 ms), a page arriving (260 ms), all easing out; a list
+      arrives a row at a time. What is live may breathe; what waits on something turns once a second (a ring, or its own
+      arrow). Nothing bounces, and Reduce motion (the three-dot menu) turns it all off, leaving each state shown still.
+   6. Say a thing once. No subtitle that repeats its heading, no arrows on buttons. */
+@font-face{font-family:Inter;font-style:normal;font-weight:300 700;font-display:swap;src:url('fonts/inter-latin.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/barlow-condensed-700-latin.woff2') format('woff2')}
+/* OpenDyslexic is drawn at Inter's size, so changing the font changes no screen: at 82% its capitals stand about as
+   tall as Inter's, and the letter and word spacing below (:root[data-font=dyslexic]) brings its gaps close to Inter's,
+   so a line takes about the same room. Its own line metrics are 1.82 em for letters 1.15 em tall; these hold the line
+   to its letters. */
+@font-face{font-family:OpenDyslexic;font-style:normal;font-weight:400;font-display:swap;src:url('fonts/opendyslexic-regular.woff2') format('woff2');size-adjust:82%;ascent-override:100%;descent-override:30%;line-gap-override:0%}
+@font-face{font-family:OpenDyslexic;font-style:normal;font-weight:700;font-display:swap;src:url('fonts/opendyslexic-bold.woff2') format('woff2');size-adjust:82%;ascent-override:100%;descent-override:30%;line-gap-override:0%}
+
+/* Later layers win whatever their selectors: base is each element's default look, features is each screen's own layout,
+   system is the shared components and the screens drawn with them. */
+@layer base, features, system;
+
+:root {
+  color-scheme: dark;
+  /* Neutrals lean a little green, as the app icon's ink does, and never reach pure black or white. Hex, not oklch(): the
+     3D view hands these to three.js, which reads hex only. */
+  --bg: #0c0f0d;
+  --surface: #131715;
+  --well: #0f1311;
+  --raised: #1d221f;
+  --control: #1d221f;
+  --hover: #282d2a;
+  --line: #242926;
+  --line-strong: #393f3b;
+  --field: #5e6561;
+  --edge-top: var(--line);
+  --input-hover: #8d9490;
+  --text: #ebf0ed;
+  --muted: #acb3af;
+  --quiet: #8d9490;
+  --placeholder: #8d9490;
+  /* Ink: strong text and lines. The accent: the main action, where you are and what is picked. These are the default
+     theme's, Torque's green; another colour (ui/themes.js) replaces them and the neutrals above. */
+  --ink: #ebf0ed;
+  --ink-hover: #fafcfb;
+  --ink-active: #cdd3cf;
+  --on-ink: #0c0f0d;
+  --accent: #31d78c;
+  --accent-text: #31d78c;
+  --accent-soft: #122f21;
+  --accent-bg: var(--accent-soft);
+  --accent-hover: #45e498;
+  --accent-active: #05c77d;
+  --accent-fill: var(--accent);
+  --on-accent: #0c0f0d;
+  --selected: #232825;
+  --thumb: #ebf0ed;
+  --track: #343a36;
+  --ring: #31d78c80;
+  --bar: var(--bg);
+  --card-shadow: none;
+  /* State. Each has the word's colour, a quiet ground for a strip of it, the ground's edge, and a solid fill. */
+  --ok: #5dda99;
+  --ok-bg: #0d291a;
+  --ok-line: #175437;
+  --ok-fill: #24c27d;
+  --warn: #f2af48;
+  --warn-bg: #312108;
+  --warn-line: #664610;
+  --warn-fill: #f2a635;
+  --bad: #fd7468;
+  --bad-bg: #391714;
+  --bad-line: #7e302a;
+  --bad-fill: #d72828;
+  --connected: var(--ok);
+  --connected-bg: var(--ok-bg);
+  --success: var(--ok);
+  --warning: var(--warn);
+  --warning-bg: var(--warn-bg);
+  --danger: var(--bad);
+  --danger-bg: var(--bad-bg);
+  --go: #24c27d;
+  --on-go: #06140d;
+  --stop: #d72828;
+  --on-stop: #fff;
+  /* The alliances, on a field and nowhere else. */
+  --red: #f75e54;
+  --blue: #659ff4;
+  --blue-text: #7aacf6;
+  --blue-bg: #14243c;
+  /* Series in a chart, in this order and never cycled: identity only, never state. Each step is chosen for its surface
+     (checked for colour-blind separation between neighbours); a chart with more than one always carries a legend. */
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+
+  /* Corners, by job. */
+  /* Continuous (squircle) corners: about 1.75 times the round radius that looks as soft (2, 4, 6, 10 and 14 px round). */
+  --r-mark: 3px;
+  --r-tag: 7px;
+  --r-ctl: 10px;
+  --r-box: 18px;
+  --r-float: 24px;
+  --r-round: 999px;
+  --radius: var(--r-box);
+  --radius-panel: var(--r-box);
+  --radius-sheet: var(--r-float);
+  --radius-hero: var(--r-float);
+  --radius-control: var(--r-ctl);
+  --radius-detail: var(--r-tag);
+  --radius-pill: var(--r-round);
+
+  /* A 4 px grid: 8 between controls, 12 between rows, 16 inside a surface, 24 between sections, 32 between groups. */
+  --space: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --gap-card: 12px;
+  --pad-card: 16px;
+  /* Control heights: compact toolbars, regular buttons and fields, a finger's size. */
+  --h-sm: 32px;
+  --h-md: 36px;
+  --h-lg: 44px;
+
+  /* Type. Inter: captions, labels, body, lead, titles. Barlow Condensed: titles and readings. */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --display-sm: 20px;
+  --display-md: 26px;
+  --display-lg: 38px;
+  --display-xl: 60px;
+  --font: Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', Inter, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --scrollbar-thumb: #ebf0ed2e;
+  --scrollbar-thumb-hover: #ebf0ed52;
+  --z-bar: 5;
+  --z-popover: 40;
+  --z-menu: 60;
+  --z-dialog: 100;
+  /* Motion: one curve that eases out and never overshoots. */
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --ease-press: var(--ease);
+  --ease-step: var(--ease);
+  --dur-fast: 100ms;
+  --dur: 140ms;
+  --dur-slow: 180ms;
+  --dur-press: 100ms;
+  --dur-step: 180ms;
+  --dur-1: 100ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --dur-turn: 1s;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --press-scale: 1;
+  --press-opacity: 1;
+  --disabled-opacity: .45;
+  --bar-height: 52px;
+  --page-gutter: 24px;
+  /* Pages use the whole window; only past a 2560 px window does the page stop growing, so a line never runs a whole
+     4K screen wide. */
+  --page-max: 2560px;
+  --shadow: 0 0 0 1px #393f3b, 0 14px 40px #000000a6;
+  --backdrop: #000000a6;
+  --grid-major: transparent;
+  --grid-minor: transparent;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23acb3af' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230c0f0d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+}
+/* Light theme: chosen in Settings, or followed from the system when set to System. */
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #e4e9e5; --surface: #f2f5f2; --well: #dce3de; --raised: #d6ded8; --control: #d6ded8; --hover: #cfd5d1;
+  --line: #cdd4cf; --line-strong: #aeb5b0; --field: #737a75; --input-hover: #59605b;
+  --text: #141a16; --muted: #4a524d; --quiet: #59605b; --placeholder: #59605b;
+  --ink: #141a16; --ink-hover: #28302b; --ink-active: #060a08; --on-ink: #f2f5f2;
+  --accent: #006e43; --accent-text: #006e43; --accent-soft: #d0e4d9; --accent-bg: #d0e4d9; --accent-hover: #005f39; --accent-active: #005330; --on-accent: #ffffff;
+  --selected: #d2d9d4; --thumb: #f2f5f2; --track: #bfc5c1; --ring: #006e4366;
+  --ok: #006d42; --ok-bg: #def8e7; --ok-line: #b1dec2; --ok-fill: #007e4c;
+  --warn: #8d5400; --warn-bg: #ffeed3; --warn-line: #eecb95; --warn-fill: #d78c00;
+  --bad: #b51f1f; --bad-bg: #ffe9e6; --bad-line: #fcc0ba; --bad-fill: #d72828;
+  --go: #007e4c; --on-go: #fff;
+  --red: #d73431; --blue: #276ed2; --blue-text: #1a57ad; --blue-bg: #e6f1ff;
+  --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100; --series-5: #e87ba4;
+  --scrollbar-thumb: #141a1633; --scrollbar-thumb-hover: #141a1659;
+  --shadow: 0 0 0 1px #141a1614, 0 10px 30px #141a1626; --backdrop: #141a1666;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a524d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme=dark]) {
+    color-scheme: light;
+    --bg: #e4e9e5; --surface: #f2f5f2; --well: #dce3de; --raised: #d6ded8; --control: #d6ded8; --hover: #cfd5d1;
+    --line: #cdd4cf; --line-strong: #aeb5b0; --field: #737a75; --input-hover: #59605b;
+    --text: #141a16; --muted: #4a524d; --quiet: #59605b; --placeholder: #59605b;
+    --ink: #141a16; --ink-hover: #28302b; --ink-active: #060a08; --on-ink: #f2f5f2;
+    --accent: #006e43; --accent-text: #006e43; --accent-soft: #d0e4d9; --accent-bg: #d0e4d9; --accent-hover: #005f39; --accent-active: #005330; --on-accent: #ffffff;
+    --selected: #d2d9d4; --thumb: #f2f5f2; --track: #bfc5c1; --ring: #006e4366;
+    --ok: #006d42; --ok-bg: #def8e7; --ok-line: #b1dec2; --ok-fill: #007e4c;
+    --warn: #8d5400; --warn-bg: #ffeed3; --warn-line: #eecb95; --warn-fill: #d78c00;
+    --bad: #b51f1f; --bad-bg: #ffe9e6; --bad-line: #fcc0ba; --bad-fill: #d72828;
+    --go: #007e4c; --on-go: #fff;
+    --red: #d73431; --blue: #276ed2; --blue-text: #1a57ad; --blue-bg: #e6f1ff;
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100; --series-5: #e87ba4;
+    --scrollbar-thumb: #141a1633; --scrollbar-thumb-hover: #141a1659;
+    --shadow: 0 0 0 1px #141a1614, 0 10px 30px #141a1626; --backdrop: #141a1666;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a524d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+  }
+}
+
+/* What every page needs before any look is drawn. Not in a layer: nothing may undo these. */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* Reduce motion (the three-dot menu, ui/motion.js) stops it all: nothing slides, spins, pulses or fades in, and each
+   change of state shows at once. ui/motion.js starts it from the computer's own setting; a page without that script
+   follows the computer's setting directly. */
+:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after, :root[data-reduce-motion] ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion-known]) *, :root:not([data-motion-known]) *::before, :root:not([data-motion-known]) *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Motion the screens share (rule 5). Transform and opacity only, so it costs no layout. */
+@keyframes rise-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; scale: .97; translate: 0 -4px; } }
+@keyframes rule-in { from { scale: 0 1; } }
+/* A rail's mark is its bottom border: it arrives as a colour, from the line's own. */
+@keyframes rail-in { from { border-bottom-color: transparent; } }
+@keyframes breathe { 50% { opacity: .55; } }
+/* The DEV theme's cursor after the wordmark: on, then off, with no fade, as a terminal's does. */
+@keyframes caret-blink { 50% { opacity: 0; } }
+@keyframes ring-out { from { opacity: .7; scale: 1; } to { opacity: 0; scale: 2.6; } }
+/* A part being pointed at (Setup → Debug opened from a pop-up): an accent outline swells out from it and fades. */
+@keyframes flash-out { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 1.08; } }
+/* While joining, the bars rise and light from the shortest to the tallest. */
+@keyframes wifi-seek { 0%, 100% { color: var(--wifi-off); scale: 1 .55; } 25%, 50% { color: var(--text); scale: 1 1; } 80% { color: var(--wifi-off); scale: 1 .55; } }
+@keyframes link-seek { 0%, 100% { opacity: .55; scale: .94; } 55% { opacity: 1; scale: 1; } }
+@keyframes view-in { from { opacity: 0; } }
+@keyframes toast-in { from { opacity: 0; translate: -50% 8px; } }
+/* Waiting: a ring, or an icon's own arrow, turning round (--dur-turn a turn, linear). */
+@keyframes busy-turn { to { rotate: 1turn; } }
+
+/* Settings → Text: the computer's own face instead of Inter. Barlow Condensed stays for titles and readings. */
+:root[data-font=system] { --font: system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif; }
+/* OpenDyslexic, for readers with dyslexia, is every face: words, titles and readings, at Inter's size (above). */
+:root[data-font=dyslexic] { --font: OpenDyslexic, system-ui, sans-serif; --font-display: OpenDyslexic, system-ui, sans-serif; }
+/* Its own spaces are three times as wide as Inter's and its letters stand further apart: this brings the spaces to
+   Inter's and the letters closer, over any tracking a screen sets, but never so close that a decimal point or a colon
+   runs into the digits beside it. */
+:root[data-font=dyslexic] :is(body, body *:not(canvas)) { letter-spacing: -.06em !important; word-spacing: -.36em !important; }
+/* A canvas draws its words with its element's letter and word spacing. Every canvas sets its own face (the video, its
+   overlays, the field's labels, the moving ground), so none takes the page's spacing: OpenDyslexic's, above, crushed
+   Inter on the video's end card into "Editedwith". */
+canvas { letter-spacing: 0 !important; word-spacing: 0 !important; }

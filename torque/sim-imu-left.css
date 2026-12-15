@@ -1,0 +1,35 @@
+/* The left turn by hand (ui/sim-imu-left.js): the robot seen from behind with one wheel marked, or the team's film of it
+   turning to its left, in Calibrate → Electronics and in the pop-up that measures the turn. The photo is a cutout on
+   transparency, so it sits on whatever ground the theme has; the marks are the accent. */
+@layer features {
+.robot-photo { position: relative; width: 100%; max-width: 360px; margin: 0 0 12px; }
+/* The robot itself, at the photo's own shape: the marks are drawn in its pixels (960×521). */
+.robot-photo-robot { position: relative; aspect-ratio: 960 / 521; }
+.robot-photo-body { position: absolute; inset: 0; }
+.robot-photo img { display: block; width: 100%; height: 100%; user-select: none; }
+.robot-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.robot-photo-ring, .robot-photo-way { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+/* Turning, it is the team's film from above: square, a surface's corners, small enough that the words and buttons lead. Its
+   arrow is for the still under reduced motion only, where nothing shows which way it went. */
+.robot-photo[data-turn] { width: min(100%, 240px, 36dvh); aspect-ratio: 1; border-radius: var(--r-box); overflow: clip; }
+.robot-photo[data-turn] video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.robot-photo-still { display: none; }
+.robot-photo[data-turn] .robot-photo-way { stroke-width: 14; }
+:where(:root[data-reduce-motion]) { .robot-photo-still { display: block; } }
+/* A ringed wheel is drawn small beside a motor's controls: a heavier ring and arrow so the wheel is easy to find. */
+.robot-photo[data-wheel] .robot-photo-ring, .robot-photo[data-wheel] .robot-photo-way { stroke-width: 16; }
+/* A ringed wheel's ring reaches past the photo's edge: room for it. */
+.robot-photo[data-wheel] .robot-photo-robot { margin: 3% 8%; }
+.robot-photo:not([data-turn]) .robot-photo-robot { margin-bottom: 9%; }
+/* Back: a word on a small plate, as a label over a photo is: the theme's ground, mostly opaque so it reads on the busy picture,
+   a hairline edge, a tag's padding and its continuous corners. On the photo it sits under the near crossbar; on the film,
+   ui/sim-imu-left.js moves it with the robot's back (left, top, opacity), and until the film has played, and under reduced
+   motion, it stands where the back is in the poster (720×720: 443, 458). */
+.robot-photo-back { position: absolute; z-index: 1; left: 51%; top: 92%; translate: -50% 0; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-tag); corner-shape: squircle; background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--text); font-size: var(--text-sm); font-weight: 600; line-height: 1.35; white-space: nowrap; pointer-events: none; }
+.robot-photo[data-turn] .robot-photo-back { left: 47.22%; top: 56.94%; translate: -50% -50%; }
+:where(:root[data-reduce-motion]) { .robot-photo[data-turn] .robot-photo-back { left: 61.53%; top: 63.61%; } }
+.cal-left-step > .hint { margin: 0 0 8px; }
+.cal-left-dialog .robot-photo { margin: 4px auto 8px; }
+.cal-left-turned { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; color: var(--muted); }
+.cal-left-turned .reading { color: var(--text); font-size: var(--display-md); }
+}

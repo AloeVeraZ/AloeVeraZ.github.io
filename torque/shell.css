@@ -1,0 +1,630 @@
+/* The app shell: the bar, Drive, Settings and the shell's dialogs. Never injected into a robot website. */
+@layer system {
+  /* ---- The bar ----------------------------------------------------------------------------------------------------
+     The name, the four places, then what the station is connected to. The place you are in has the accent under it. */
+  body.driver-station > header { position: sticky; top: 0; z-index: var(--z-bar); display: flex; align-items: center; gap: 20px; height: var(--bar-height); padding: 0 max(12px, calc((100vw - var(--page-max)) / 2 + 12px)) 0 max(var(--page-gutter), calc((100vw - var(--page-max)) / 2 + var(--page-gutter))); background: var(--bg); border-bottom: 1px solid var(--line); }
+  .brand { flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: var(--h-lg); color: var(--text); font: 700 22px/1 var(--font-display); letter-spacing: .01em; text-decoration: none; }
+  /* An app theme's logo (docs/THEMES.md) sits before the name, 24 px tall. */
+  /* The DEV theme (ui/themes.js) types its name at a prompt: a cursor that blinks after it. Reduced motion holds it on. */
+  :root[data-look=dev] .brand::after { content: "_" / ""; margin-left: -6px; color: var(--accent); animation: caret-blink 1.06s steps(1) infinite; }
+  :root[data-theme-logo] .brand::before { content: ""; width: 72px; height: 24px; background: var(--theme-logo) left center / contain no-repeat; }
+  header nav { display: flex; align-self: stretch; flex-shrink: 0; gap: 2px; }
+  .tab { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0 12px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--text-md); font-weight: 500; transition: color var(--dur-1) var(--ease); }
+  .tab:hover:not(:where([data-touch] *)):not(:disabled), .tab:active:not(:disabled) { background: none; color: var(--text); }
+  .tab:active:not(:disabled) { transform: none; }
+  .tab.active { color: var(--text); }
+  /* The rule under the place you are in is ::before, and it grows from its middle when you arrive; ::after is the mark a
+     tab carries when its place needs a look. */
+  .tab.active::before { content: ""; position: absolute; inset: auto 12px -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); animation: rule-in var(--dur-3) var(--ease-out); }
+  .tab:focus-visible { outline-offset: -4px; }
+  .tab .ui-icon { display: none; }
+  .header-right { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: auto; }
+  .header-right > button { flex-shrink: 0; }
+  :root[data-theme-logo] .brand img { display: none; }
+  body.driver-station > header { background: var(--surface); }
+  header nav .tab.active { background: var(--accent-soft); color: var(--accent-text); }
+  #update-ready:not(.has-update) { display: none; }
+  @media (min-width: 1181px) {
+    header nav .tab .ui-icon { display: block; width: 16px; height: 16px; }
+  }
+  @media (max-width: 1120px) {
+    .header-right .controller small { display: none; }
+    .header-right .controller:has(.dot.live,.dot.error) .dot { display: inline-block; }
+  }
+  @media (max-width: 820px) {
+    .brand img { display: none; }
+    .header-right .network-chip { width: var(--h-lg); justify-content: center; }
+    .header-right .network-chip span { display: none; }
+  }
+
+  /* Wi-Fi: the network's name. Its glyph is green while the station is on it, and it opens the list of networks. */
+  .wifi-anchor { position: relative; display: flex; flex-shrink: 1; min-width: var(--h-lg); }
+  .network-chip { display: flex; align-items: center; gap: 8px; max-width: 220px; min-width: var(--h-lg); padding: 0 10px; border: 0; background: none; color: var(--text); font-weight: 500; }
+  .network-chip:hover:not(:where([data-touch] *)):not(:disabled), :is(button.controller, .more):hover:not(:where([data-touch] *)):not(:disabled), .network-chip[aria-expanded=true] { background: var(--control); }
+  .network-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .network-chip .dot { display: none; }
+  /* Fill bars to the measured signal level. Outline them when Wi-Fi is connected but strength is unavailable. */
+  .network-icon { --wifi-off: color-mix(in srgb, var(--text) 24%, transparent); width: 18px; height: 18px; color: var(--text); }
+  .network-icon .bar { fill: currentColor; stroke: none; transform-box: fill-box; transform-origin: center bottom; }
+  .network-icon .bar { color: var(--wifi-off); transition: color var(--dur-3) var(--ease-out); }
+  .network-icon .bar[data-on] { color: var(--text); }
+  .network-chip[data-signal-unknown] .bar { fill: none; stroke: var(--text); stroke-width: 1; }
+  .network-icon .bar-2 { transition-delay: 60ms; }
+  .network-icon .bar-3 { transition-delay: 120ms; }
+  .network-icon .bar-4 { transition-delay: 180ms; }
+  .network-chip[data-joining] .network-icon .bar { transition: none; }
+  :where(:root:not([data-reduce-motion])) {
+    .network-chip[data-joining] .network-icon .bar { animation: wifi-seek calc(var(--dur-3) * 5) var(--ease) infinite; }
+    .network-chip[data-joining] .network-icon .bar-2 { animation-delay: calc(var(--dur-3) * .5); }
+    .network-chip[data-joining] .network-icon .bar-3 { animation-delay: var(--dur-3); }
+    .network-chip[data-joining] .network-icon .bar-4 { animation-delay: calc(var(--dur-3) * 1.5); }
+  }
+  /* Reduced motion: a still "connecting" icon, the first two bars lit. */
+  :where(:root[data-reduce-motion]) {
+    .network-chip[data-joining] .network-icon :is(.bar-1, .bar-2) { color: var(--text); }
+  }
+  .network-chip:not(:has(.dot.live)) span { color: var(--muted); }
+  .wifi-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-popover); width: 340px; max-width: calc(100vw - 16px); max-height: calc(100dvh - var(--bar-height) - 8px); overflow-y: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--r-float); background: var(--surface); box-shadow: var(--shadow); transform-origin: top right; animation: pop-in var(--dur-2) var(--ease-out); }
+  .wifi-head { display: flex; align-items: flex-start; gap: 8px; padding: 8px 6px 10px 10px; }
+  .wifi-head > div { flex: 1; min-width: 0; }
+  .wifi-head h2 { margin: 0; font-size: var(--display-sm); }
+  .wifi-head p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .wifi-head .icon-button { flex-shrink: 0; }
+  #refresh-wifi:disabled .ui-icon { animation: busy-turn var(--dur-turn) linear infinite; }
+  /* Checking for updates: the icon's arrow turns round its clock hands (about the icon's middle, 12 12). */
+  .update-icon:is([data-state=checking], [data-checking]) .ui-icon { transform-origin: center; animation: busy-turn var(--dur-turn) linear infinite; }
+  .wifi-list { display: flex; flex-direction: column; gap: 2px; max-height: min(300px, 46vh); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+  .wifi-group { display: flex; flex-direction: column; gap: 2px; }
+  .wifi-group h3 { margin: 0; padding: 8px 10px 4px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+  .wifi-group:not([hidden]) + .wifi-group:not([hidden]) { margin-top: 6px; border-top: 1px solid var(--line); }
+  .wifi-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 10px; border: 0; background: none; text-align: left; animation: rise-in var(--dur-3) var(--ease-out) both; }
+  .wifi-row > div { min-width: 0; }
+  .wifi-row > span { flex-shrink: 0; color: var(--quiet); font-size: var(--text-sm); }
+  .wifi-row:hover:not(:where([data-touch] *)):not(:disabled) { background: var(--control); }
+  .wifi-row.selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .wifi-row strong { font-size: var(--text-md); font-weight: 500; overflow-wrap: anywhere; }
+  .wifi-row.selected strong { font-weight: 600; }
+  .wifi-row small { display: block; color: var(--quiet); font-size: var(--text-xs); }
+  .wifi-row.active small { color: var(--ok); }
+  #wifi-connect-panel:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding: 8px 10px; border-top: 1px solid var(--line); }
+  #wifi-selection { min-width: 0; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+  #wifi-scan-message { margin: 0; padding: 8px 10px; }
+  #wifi-scan-message:empty { display: none; }
+  #system-wifi { margin: 4px 4px 2px; }
+
+  /* A controller slot: a pad, its number, then what is in it. The pad turns green while one is in the slot. */
+  button.controller { display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; background: none; text-align: left; }
+  .pad-icon { flex: none; width: 20px; height: 20px; color: var(--quiet); transition: color var(--dur-2) var(--ease); }
+  .controller:has(.dot.live) .pad-icon { color: var(--ok); }
+  .controller:has(.dot.error) .pad-icon { color: var(--warn); }
+  .controller > span { min-width: 10px; margin-right: 2px; color: var(--text); font: 700 18px/1 var(--font-display); }
+  .controller.standby > span { color: var(--quiet); }
+  .controller b { display: none; }
+  .controller small { display: block; max-width: 150px; overflow: hidden; color: var(--muted); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  .controller:has(.dot.live) small { color: var(--text); }
+  .controller .dot { display: none; }
+  .more { display: inline-grid; place-items: center; min-width: var(--h-lg); height: var(--h-lg); padding: 0; border: 0; background: none; color: var(--muted); }
+  .more:hover:not(:where([data-touch] *)):not(:disabled) { color: var(--text); }
+  #more .ui-icon { stroke-width: 2.6; }
+  #theme-cycle svg { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #theme-cycle[data-mode=system] [data-for=system], #theme-cycle[data-mode=light] [data-for=light], #theme-cycle[data-mode=dark] [data-for=dark] { display: block; }
+  #theme-cycle svg [data-fill] { fill: currentColor; stroke: none; }
+
+  /* The update icon (ui/app.js offerUpdate): quiet until there is a version to take, then it carries an amber mark. */
+  .update-icon { position: relative; }
+  .update-icon[data-state=current]:is(:hover:not(:where([data-touch] *)), :focus-visible) { color: var(--ok); }
+  .update-icon[data-state=available] { color: var(--warn); }
+  .update-dot { position: absolute; top: 9px; right: 9px; display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn-fill); box-shadow: 0 0 0 2px var(--bg); }
+  .update-icon.has-update .update-dot { display: block; animation: breathe 2.4s var(--ease) infinite; }
+  .update-icon::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-popover); width: max-content; max-width: 280px; padding: 6px 10px; border-radius: var(--r-ctl); background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); font-weight: 500; line-height: 1.35; text-align: left; white-space: normal; pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease-out); transition-delay: 0s; }
+  .update-icon:is(:hover:not(:where([data-touch] *)), :focus-visible)::after { opacity: 1; transform: none; transition-delay: .3s; }
+  body:has(dialog[open]) .update-icon::after { opacity: 0; }
+
+  /* The three-dot menu, and the shortcut list that opens beside it. */
+  header > .menu { position: fixed; top: calc(var(--bar-height) - 4px); right: max(8px, calc((100vw - var(--page-max)) / 2 + 8px)); width: 248px; overflow: visible; transform-origin: top right; animation: pop-in var(--dur-2) var(--ease-out); }
+  .menu-version { margin: 0; padding: 4px 10px; color: var(--quiet); font-size: var(--text-sm); }
+  .menu-group + .menu-group { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); }
+  .menu [aria-current=page] { font-weight: 600; }
+  .menu-check { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--field); border-radius: var(--r-tag); background: center / 13px 13px no-repeat; transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
+  .menu button[aria-checked=true] .menu-check { border-color: var(--accent); background-color: var(--accent); background-image: var(--tick); }
+  @media (max-height: 640px) {
+    header > .menu { max-height: calc(100dvh - var(--bar-height) - 8px); overflow-y: auto; }
+    .menu-sub-wrap .menu-sub-arrow { display: none; }
+  }
+  /* The list hangs from the menu's top edge, not the button's, so it has the window's height to show its groups in. */
+  .menu-sub-wrap { position: static; }
+  .menu-sub-wrap > button { width: 100%; }
+  .menu-sub-arrow { width: 14px; height: 14px; margin-left: auto; color: var(--quiet); }
+  .menu-sub { position: absolute; top: 0; right: calc(100% + 8px); display: none; width: 300px; max-height: calc(100dvh - var(--bar-height) - 12px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-float); background: var(--surface); box-shadow: var(--shadow); transform-origin: top right; }
+  /* Hovering or focusing Keyboard shortcuts shows the list beside the menu; clicking it opens the whole list. */
+  @media (min-height: 641px) { .menu-sub-wrap:is(:hover, :focus-within) > .menu-sub { display: block; animation: pop-in var(--dur-2) var(--ease-out); } }
+  /* Every group, at a smaller size; the list scrolls when it runs taller than the window. */
+  .menu-sub .shortcut-group + .shortcut-group { margin-top: 8px; }
+  .menu-sub .shortcut-group h3 { margin-bottom: 0; font-size: var(--text-sm); }
+  .menu-sub .shortcut-list > div { gap: 12px; padding: 4px 0; font-size: var(--text-sm); }
+  .menu-sub .shortcut-list dt { flex: 0 1 auto; }
+  .menu-sub-hint { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); color: var(--quiet); font-size: var(--text-xs); }
+
+  /* ---- Drive ------------------------------------------------------------------------------------------------------ */
+  #drive-view { display: flex; flex-direction: column; height: calc(100dvh - var(--bar-height)); }
+  .browser-toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px 0 calc(var(--page-gutter) - 12px); border-bottom: 1px solid var(--line); }
+  .browser-actions { display: flex; flex-shrink: 0; }
+  .browser-actions button, #robot-fullscreen { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
+  :is(.browser-actions button, #robot-fullscreen):hover:not(:where([data-touch] *)):not(:disabled) { background: var(--control); color: var(--text); }
+  .url-display { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--text-md); }
+  .url-display span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini { color: var(--quiet); font-size: var(--text-sm); white-space: nowrap; }
+  #close-page, #manager-close, #robots-page, .zoom-reset { flex-shrink: 0; white-space: nowrap; }
+  .zoom-reset { padding: 0 10px; font-weight: 600; }
+  .input-notice { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--page-gutter); border-bottom: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn); font-size: var(--text-sm); }
+  .input-notice .text-button { flex-shrink: 0; max-width: 50%; color: var(--warn); text-align: right; }
+  #robot-mount { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
+  #preview-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  #drive-view > footer { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 28px; padding: 0 var(--page-gutter); border-top: 1px solid var(--line); color: var(--quiet); font-size: var(--text-xs); }
+  #drive-view > footer > span { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* While the Driver Station shows, its own bar replaces the toolbar and footer. A robot's website keeps them. */
+  #drive-view.station-view > :is(.browser-toolbar, footer, .input-notice) { display: none; }
+  /* Opening, or stopped: centred while it fits, and scrolled from its top (never cut off) when a long address makes it tall. */
+  #robot-mount:has(> .page-status:not([hidden])) { align-items: flex-start; overflow-y: auto; }
+  .page-status { width: min(520px, 100%); margin: auto; padding: 24px; text-align: center; animation: rise-in var(--dur-3) var(--ease-out); }
+  .page-status h2 { font-size: var(--display-md); }
+  .page-status p { font-size: var(--text-md); overflow-wrap: anywhere; }
+  .page-status[data-kind=error] h2 { color: var(--bad); }
+  .page-status .secondary { margin: 4px; }
+
+  /* An app theme's picture (docs/THEMES.md) lies behind Drive, faded so the words stay readable. */
+  #connect-view { position: relative; isolation: isolate; max-width: 1040px; min-height: calc(100dvh - var(--bar-height)); margin: 0 auto; padding: 24px var(--page-gutter); }
+  :root[data-theme-image] #connect-view::before { content: ""; position: fixed; inset: var(--bar-height) 0 0; z-index: -1; background: var(--theme-image) var(--theme-image-position, center) / cover no-repeat; opacity: var(--theme-image-opacity, .3); pointer-events: none; }
+  .connect-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin-bottom: 24px; }
+  .connect-head h1 { margin: 0; font-size: var(--display-lg); line-height: 1.02; }
+  .connect-back { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--ok-line); border-radius: var(--r-box); background: var(--ok-bg); }
+  .connect-back p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-weight: 500; }
+  .connect-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 0 48px; align-items: start; }
+  .connect-grid > * { min-width: 0; }
+  .recent-robot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); text-align: left; }
+  .recent-robot strong, .recent-robot small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-robot small { margin-left: auto; color: var(--muted); max-width: 36%; }
+  .recent-robot > span { color: var(--accent-text); font-size: var(--text-sm); }
+  .connect-grid h2 { margin: 0; font-size: var(--display-sm); }
+  .connect-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--h-lg); margin-bottom: 8px; }
+  .connect-title input { max-width: 220px; }
+  .connect-add { padding-right: 32px; border-right: 1px solid var(--line); }
+  .connect-add > h2 { min-height: var(--h-lg); display: flex; align-items: center; margin-bottom: 8px; }
+  /* A saved robot is a row: what it is, its name and where it is, and Connect. Rows arrive one after another. */
+  .robot-list { display: grid; }
+  .saved-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; padding: 12px 4px; border-top: 1px solid var(--line); animation: rise-in var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); transition: background-color var(--dur-1) var(--ease); }
+  .saved-row:last-child { border-bottom: 1px solid var(--line); }
+  .saved-row.stays { animation: none; }
+  .saved-row:hover:not(:where([data-touch] *)) { background: var(--hover-soft, transparent); }
+  .robot-kind-mark, .hub-picture { display: inline-grid; place-items: center; width: 44px; height: 40px; flex: none; color: var(--muted); }
+  .hub-picture img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: var(--r-ctl); }
+  .hub-picture .ui-icon, .robot-kind-mark .ui-icon { width: 26px; height: 26px; }
+  #connect-title { gap: var(--space-2); }
+  .connect-add .button-row button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+  .connection-icon { display: none; width: 40px; height: 40px; margin: 0 auto var(--space-3); color: var(--muted); }
+  .page-status[data-kind=loading] .connection-icon.seeking { display: block; animation: link-seek var(--dur-turn) var(--ease) infinite; }
+  .page-status[data-kind=error] .connection-icon.disconnected { display: block; color: var(--warn); }
+  .saved-name { min-width: 0; }
+  .saved-row strong { display: block; overflow: hidden; font-size: var(--text-lg); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-row small { display: block; margin-top: 3px; overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
+  .saved-row.here small { color: var(--muted); }
+  .saved-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
+  .saved-actions > :first-child { margin-right: 6px; }
+  .saved-row :is(.edit, .delete) { min-height: var(--h-lg); padding-inline: 8px; font-size: var(--text-md); }
+  .saved-row.open { background: var(--ok-bg); }
+  /* A face for an empty library. Search results still explain how to find a saved robot. */
+  .connect-empty { display: flex; align-items: center; gap: 20px; padding: 20px 4px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .connect-empty:has(.connect-empty-art:not([hidden])) { justify-content: center; align-items: center; }
+  .connect-empty-art { flex: none; width: 60px; height: 60px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .connect-empty-art circle { fill: var(--muted); stroke: none; }
+  .connect-empty p { display: grid; gap: 4px; margin: 0; }
+  .connect-empty b { font-size: var(--text-lg); }
+  .connect-empty span { color: var(--muted); }
+  .connect-note { margin: 16px 0 0; }
+  .connect-add .button-row { justify-content: flex-start; }
+  .connect-add .button-row > button { flex: 0 1 auto; }
+  #other-connection { margin-top: 4px; }
+  #library-panel .saved-name strong { white-space: normal; overflow-wrap: anywhere; }
+  @media (max-width: 670px) {
+    .connect-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .connect-add { padding: 0; border: 0; }
+    .connect-head { margin-bottom: 8px; }
+    .connect-add > h2 { min-height: 0; }
+    .connect-title { margin-bottom: 0; }
+  }
+
+  @media (max-width: 410px) {
+    .connect-add .button-row { margin-top: 8px; }
+    .connect-add .button-row > button { flex: 1 1 auto; padding-inline: 8px; }
+    .connect-add .button-row .ui-icon { display: none; }
+    .connect-note { margin-top: 6px; }
+    .connect-grid { gap: 8px; }
+  }
+
+  @media (max-height: 600px) and (min-width: 671px) {
+    #connect-view { padding-block: 12px; }
+    .connect-head { margin-bottom: 8px; }
+    .connect-head h1 { font-size: var(--display-md); }
+  }
+
+  /* The robot to open. */
+  #robot-form > :first-child { margin-top: 0; }
+  .segmented.robot-kind { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 8px; }
+  .network-binding { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 0; color: var(--quiet); font-size: var(--text-sm); }
+  .network-binding > :first-child { flex-shrink: 0; }
+  .network-binding strong { color: var(--text); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+  .robot-discovery { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); }
+  .robot-discovery h3 { margin: 0 0 4px; }
+  #discovery-results { display: grid; gap: 8px; }
+  #discovery-results:not(:empty) { margin-top: 12px; }
+  #discovery-results button { text-align: left; white-space: normal; overflow-wrap: anywhere; animation: rise-in var(--dur-3) var(--ease-out) both; }
+  :is(.connect-add, dialog) :is(h1, h2, h3, p, .network-binding, .hint, summary) { overflow-wrap: anywhere; }
+
+  /* ---- Settings: Torque's own settings across the window's width. Each group has its title and a line on the left and
+     what it sets on the right. The page scrolls as one under the bar. ---- */
+  .settings-page { max-width: var(--page-max); margin: 0 auto; padding: 24px var(--page-gutter) 48px; }
+  .settings-heading { padding-bottom: 14px; border-bottom: 1px solid var(--line); animation: rise-in var(--dur-3) var(--ease-out) both; }
+  .settings-heading h1 { margin: 0; font-size: var(--display-lg); line-height: 1; }
+  .settings-sheet { display: grid; }
+  .settings-sections { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-block: var(--space-3); }
+  .settings-sections button { text-align: start; border: 0; background: transparent; color: var(--muted); }
+  .settings-sections button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .settings-sections[hidden], .settings-group[hidden] { display: none; }
+  @media (min-width: 861px) {
+    .settings-layout { display: grid; grid-template-columns: minmax(9em,12em) minmax(0,1fr); gap: var(--space-6); }
+    .settings-sections { position: sticky; top: 0; align-self: start; display: grid; padding-block: var(--space-5); }
+  }
+  @media (min-width: 861px) and (min-height: 560px) {
+    #settings-view:not([hidden]) { height: calc(100dvh - var(--bar-height)); overflow-y: auto; overscroll-behavior: contain; }
+  }
+  .settings-group { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 28px 0; border-bottom: 1px solid var(--line); animation: rise-in var(--dur-3) var(--ease-out) both; }
+  .settings-group:nth-child(2) { animation-delay: 40ms; } .settings-group:nth-child(3) { animation-delay: 80ms; } .settings-group:nth-child(n+4) { animation-delay: 120ms; }
+  .settings-group:last-child { border-bottom: 0; }
+  .settings-group-head { display: grid; align-content: start; justify-items: start; gap: 6px; min-width: 0; }
+  .settings-group-head h2 { margin: 0; font-size: var(--display-sm); }
+  .settings-group-head p { margin: 0; color: var(--muted); font-size: var(--text-md); }
+  .settings-group-body { display: grid; align-content: start; gap: 14px; min-width: 0; }
+  .settings-status { margin: 0; }
+  .settings-status:empty { display: none; }
+  /* Light or dark, at the top of App colour: its name, then the three to pick from. The bar's button picks the same. */
+  .mode-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .mode-pick .setting-label { margin: 0; }
+  /* Each of the three as wide as its words, so Match the device stays on one line wherever the row has room for it. */
+  .mode-pick > .segmented > button { flex: 1 1 auto; }
+  .about-version { margin: 0; color: var(--muted); }
+  /* A theme is a small window in its own colours: its ground, a line of text and its accent. A font shows its letters.
+     Picking one rings it; the last card in each list adds one of your own. */
+  /* A card is never narrower than its Edit, Export and Remove on one line, each a finger wide, so they never take two
+     lines under it. */
+  :is(.theme-grid, .font-grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); align-items: start; gap: 12px; }
+  :is(.theme-card, .font-card) { display: grid; gap: 8px; align-content: start; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--r-box); background: none; color: var(--text); text-align: left; font-weight: 500; }
+  :is(.theme-card, .font-card):hover:not(:where([data-touch] *)):not(:disabled) { border-color: var(--line-strong); background: none; }
+  :is(.theme-card, .font-card)[aria-checked=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .theme-card { padding: 6px 6px 8px; }
+  .font-card { padding: 10px 12px 12px; }
+  .theme-preview { --p-bg: var(--pd-bg); --p-surface: var(--pd-surface); --p-text: var(--pd-text); --p-accent: var(--pd-accent); position: relative; display: block; height: 64px; overflow: hidden; border-radius: var(--r-ctl); background: var(--p-image, none) center / cover, var(--p-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-text) 12%, transparent); }
+  :root[data-theme=light] .theme-preview { --p-bg: var(--pl-bg); --p-surface: var(--pl-surface); --p-text: var(--pl-text); --p-accent: var(--pl-accent); }
+  @media (prefers-color-scheme: light) { :root:not([data-theme=dark]) .theme-preview { --p-bg: var(--pl-bg); --p-surface: var(--pl-surface); --p-text: var(--pl-text); --p-accent: var(--pl-accent); } }
+  .theme-preview > i { position: absolute; display: block; border-radius: 2px; }
+  .theme-preview .p-bar { inset: 0 0 auto; height: 12px; background: var(--p-surface); }
+  .theme-preview .p-line { top: 22px; left: 10px; width: 56%; height: 5px; background: var(--p-text); opacity: .85; }
+  .theme-preview .p-line.short { top: 32px; width: 34%; opacity: .45; }
+  .theme-preview .p-button { right: 10px; bottom: 9px; width: 34px; height: 12px; border-radius: 3px; background: var(--p-accent); }
+  :is(.theme-name, .font-name) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; font-size: var(--text-md); overflow-wrap: break-word; }
+  .theme-name { padding: 0 4px; }
+  .font-sample { display: flex; align-items: center; height: 44px; font-size: 32px; font-weight: 400; line-height: 1; }
+  :is(.theme-card, .font-card).add-card { border-style: dashed; color: var(--muted); }
+  :is(.theme-card, .font-card).add-card:hover:not(:where([data-touch] *)):not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .add-card .theme-preview { display: grid; place-items: center; background: none; box-shadow: none; }
+  .add-card .ui-icon { width: 24px; height: 24px; }
+  .choice-item { display: grid; align-content: start; justify-items: start; min-width: 0; }
+  /* What you added starts a row of its own after the built-in ones, so its Edit, Export and Remove never leave a gap
+     under a built-in card in the same row. */
+  :is(.theme-grid, .font-grid) > :not(.choice-item) + .choice-item { grid-column-start: 1; }
+  .choice-item > :is(.theme-card, .font-card) { justify-self: stretch; }
+  /* Under a card of your own: Edit, Export, then Remove at the far end, each a whole finger wide. */
+  .choice-item > .choice-actions { justify-self: stretch; }
+  .choice-actions { display: flex; flex-wrap: wrap; padding-inline: 2px; }
+  .choice-action { min-width: var(--h-lg); min-height: var(--h-lg); padding: 0 4px; text-align: center; }
+  .choice-action + .choice-remove { margin-left: auto; }
+  /* A colour's dot (ui/base.css) sits before its name, and a name that wraps carries on under its first word, not under
+     the dot (4 px of the name's own inset, then the dot's 12 and its 7). */
+  .theme-name > .colour-dot { margin-right: 7px; vertical-align: -1px; }
+  .theme-name:has(> .colour-dot) { padding-left: 23px; text-indent: -19px; }
+  /* DEV's preview: rows of the characters its background is drawn in, faint in the accent, under the bar and words. */
+  /* FIRST's and NYC FIRST's cards: their logo in their own inks, at the right of the preview, with its grey depth in the
+     preview's own text colour; the preview's accent button moves to the left to make room. */
+  .theme-preview .p-inks { inset: 7px 8px auto auto; width: 84px; height: 50px; border-radius: 0; background: none; --p-ink0: var(--pd-ink0); --p-ink1: var(--pd-ink1); --p-ink2: var(--pd-ink2); }
+  :root[data-theme=light] .theme-preview .p-inks { --p-ink0: var(--pl-ink0); --p-ink1: var(--pl-ink1); --p-ink2: var(--pl-ink2); }
+  @media (prefers-color-scheme: light) { :root:not([data-theme=dark]) .theme-preview .p-inks { --p-ink0: var(--pl-ink0); --p-ink1: var(--pl-ink1); --p-ink2: var(--pl-ink2); } }
+  .theme-preview .p-inks svg { display: block; width: 100%; height: 100%; }
+  .theme-preview .p-inks .stroke { fill: none; stroke-linejoin: miter; }
+  .theme-preview .p-inks .ink0.stroke { stroke: var(--p-ink0); } .theme-preview .p-inks .ink0.fill { fill: var(--p-ink0); }
+  .theme-preview .p-inks .ink1.stroke { stroke: var(--p-ink1); } .theme-preview .p-inks .ink1.fill { fill: var(--p-ink1); }
+  .theme-preview .p-inks .ink2.stroke { stroke: var(--p-ink2); } .theme-preview .p-inks .ink2.fill { fill: var(--p-ink2); }
+  .theme-preview .p-inks .shade.stroke { stroke: var(--p-text); opacity: .35; } .theme-preview .p-inks .shade.fill { fill: var(--p-text); opacity: .35; }
+  .theme-preview.has-inks .p-line { width: 34%; }
+  .theme-preview.has-inks .p-line.short { width: 22%; }
+  .theme-preview.has-inks .p-button { right: auto; left: 10px; }
+  .theme-preview .p-ascii { inset: 0; overflow: hidden; border-radius: 0; color: var(--p-accent); font: 400 8px/9px var(--mono); letter-spacing: 1px; white-space: pre; opacity: .5; }
+  /* Making a colour: its fields, and beside them how it looks, under the list it goes in. */
+  .colour-editor { display: grid; padding: 16px 20px 20px; border: 1px solid var(--line); border-radius: var(--r-box); background: var(--surface); animation: rise-in var(--dur-2) var(--ease-out) both; }
+  .colour-editor[hidden] { display: none; }
+  .colour-editor h3 { margin: 0; }
+  .colour-editor-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(160px, 240px); gap: 0 40px; align-items: start; }
+  .colour-editor-fields { display: grid; min-width: 0; }
+  .colour-editor-fields .check-row { margin-top: 0; }
+  .colour-field { display: flex; align-items: center; gap: 8px; }
+  .colour-field input[type=color] { flex: none; }
+  .colour-field input:not([type=color]) { flex: 1; min-width: 0; }
+  /* An edge round it, so its bar does not run into the editor's own ground. */
+  .colour-preview { height: 120px; margin-top: var(--space-4); outline: 1px solid var(--line-strong); outline-offset: 0; }
+  .colour-editor .error { margin: 12px 0 0; }
+  .colour-editor .button-row { margin-top: 16px; }
+  .colour-editor #colour-import { margin-left: auto; }
+  @media (max-width: 860px) { .settings-group { grid-template-columns: minmax(0, 1fr); } }
+  /* Shortcuts are grouped by where they work: the place's name, then its rows. */
+  .shortcut-group + .shortcut-group { margin-top: 16px; }
+  .shortcut-group h3 { margin-bottom: 4px; }
+  .shortcut-list { margin: 0; }
+  .shortcut-list > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--text-md); }
+  .shortcut-list > div:first-child { border-top: 0; }
+  .shortcut-list dt { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--quiet); }
+  .shortcut-list dd { flex: 0 1 auto; min-width: 0; margin: 0; text-align: right; }
+  .shortcut-list .key-combo { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .info-dialog .shortcut-group:last-of-type { margin-bottom: 16px; }
+  .credit-list { margin: 0 0 8px; padding: 0; list-style: none; }
+  .credit-list li { padding: 8px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-md); overflow-wrap: anywhere; }
+  .credit-list li b { color: var(--text); }
+  .info-dialog { width: min(640px, calc(100vw - 32px)); }
+  .info-dialog .button-row { justify-content: flex-end; margin-top: 16px; }
+
+  /* ---- Dialogs ---------------------------------------------------------------------------------------------------- */
+  .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dialog-actions button:last-child { margin-left: auto; }
+  #bug-dialog { width: min(560px, calc(100% - 32px)); }
+  #bug-dialog form > .button-row:has(#bug-send) { justify-content: flex-end; }
+  #bug-dialog form > .button-row #bug-send { order: 2; }
+  .bug-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; padding: 0; list-style: none; }
+  .bug-images:empty { display: none; }
+  .bug-images li { position: relative; }
+  .bug-images img { display: block; width: 96px; height: 72px; border: 1px solid var(--line); border-radius: var(--r-ctl); object-fit: cover; }
+  .bug-images .icon-button { position: absolute; top: -6px; right: -6px; min-width: 28px; min-height: 28px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); }
+
+  #update-dialog { width: min(760px, calc(100vw - 32px)); }
+  #update-version { margin: 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: var(--text-md); }
+  #update-channel-label { margin: 16px 0 6px; color: var(--text); font-weight: 500; }
+  .update-channels { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--control); }
+  .update-channels > button { flex: 1 1 160px; background: none; color: var(--muted); }
+  .update-channels > button:hover:not(:where([data-touch] *)):not(:disabled, [aria-pressed=true]) { background: none; color: var(--text); }
+  .update-channels > button[aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line-strong); }
+  .testing-warning { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--warn-line); border-radius: var(--r-ctl); background: var(--warn-bg); }
+  .testing-warning h3 { color: var(--warn); }
+  .testing-warning p { color: var(--text); }
+  #update-status { margin: 16px 0 0; color: var(--text); }
+  #update-status:empty { margin: 0; }
+  #update-progress { margin: 12px 0 0; }
+  #update-changelog { margin-top: 20px; }
+  #update-notes { max-height: 180px; margin: 0; padding: 12px; overflow: auto; border-radius: var(--r-ctl); background: var(--well); color: var(--muted); font: var(--text-sm)/1.6 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* The controller test: a heading that stays, a body that scrolls, the actions that stay. */
+  #controller-dialog { display: none; flex-direction: column; width: min(960px, calc(100vw - 24px)); max-width: 960px; max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+  #controller-dialog[open] { display: flex; }
+  #controller-dialog .dialog-heading { flex-shrink: 0; padding: 16px 12px 12px 24px; }
+  #controller-dialog .dialog-heading h2 { margin: 0; }
+  .controller-scroll { min-height: 0; padding: 4px 24px 16px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; touch-action: pan-y pinch-zoom; }
+  #controller-dialog .dialog-actions { flex-shrink: 0; padding: 12px 24px; border-top: 1px solid var(--line); }
+  .segmented.input-source { margin-bottom: 12px; }
+  .controller-identity { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .controller-identity > .dot { margin-top: 6px; }
+  .controller-identity > div { flex: 1; min-width: 0; }
+  .controller-identity strong { display: block; font-size: var(--text-base); overflow-wrap: anywhere; }
+  .controller-identity p { margin: 2px 0 0; font-size: var(--text-sm); }
+  .role-badge { flex-shrink: 0; padding: 3px 7px; border-radius: var(--r-tag); background: var(--control); color: var(--muted); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
+  #controller-driver-details summary { min-height: var(--h-lg); color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+  .capture-status { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--ink); color: var(--on-ink); font-size: var(--text-md); font-weight: 500; }
+  .controller-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; padding: 2px; border-radius: 8px; background: var(--control); }
+  .controller-tabs > button { flex: 1; background: none; color: var(--muted); }
+  .controller-tabs > button:hover:not(:where([data-touch] *)):not(:disabled, [aria-pressed=true]) { background: none; color: var(--text); }
+  .controller-tabs > button[aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line-strong); }
+  /* The pad and its sticks on the left; every button's reading on the right, as rows. */
+  .controller-test-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0; }
+  .controller-visual-panel { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding-right: 24px; }
+  .controller-buttons-panel { min-width: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+  .controller-buttons-panel > .hint { margin: 0 0 8px; }
+  #controller-visual svg.tester-diagram { height: 230px; }
+  .axis-readings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .axis-reading { text-align: center; }
+  .axis-reading span, .axis-reading small { display: block; color: var(--quiet); font-size: var(--text-xs); }
+  .axis-reading output { display: block; margin: 2px 0; color: var(--text); font: 700 22px/1.1 var(--font-display); }
+  .controller-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; }
+  .input-button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 6px; min-width: 0; padding: 6px 6px; border-top: 1px solid var(--line); }
+  .input-button > span { grid-column: 1 / -1; font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
+  .input-button small { grid-column: 1; grid-row: 2; color: var(--quiet); font-size: var(--text-xs); }
+  .input-button output { grid-column: 2; grid-row: 2; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
+  .input-button.pressed { background: var(--ok-bg); }
+  .input-button.pressed :is(span, output) { color: var(--ok); }
+  .input-help { margin-top: 12px; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  .input-help p { margin-bottom: 8px; font-size: var(--text-sm); }
+  #controller-robot-note { margin: 10px 0 0; }
+  .keyboard-bindings { margin: 4px 0 12px; }
+
+  /* One screen each, no scrolling: the title, Controller or Keyboard, the view's tabs and the keybind controls share the
+     heading's row; the drawing gives up height before anything else does. */
+  #controller-dialog .controller-heading { flex-wrap: wrap; justify-content: flex-start; gap: 10px 20px; }
+  #controller-dialog .controller-heading h2 { flex: none; }
+  .controller-bar { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+  #controller-cancel { margin-left: auto; }
+  .segmented.input-source { margin-bottom: 0; }
+  .controller-bar .controller-tabs { flex: none; margin: 0; }
+  .controller-bar .controller-tabs > button { flex: none; padding: 0 14px; }
+  .keybind-bar:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+  .keybind-bar label { color: var(--muted); font-size: var(--text-sm); }
+  .keybind-bar select { width: 180px; min-width: 0; }
+  .controller-scroll { display: flex; flex-direction: column; }
+  .controller-identity { margin-bottom: 8px; }
+  #controller-input-view:not([hidden]) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  #controller-visual svg.tester-diagram { height: clamp(112px, calc(100dvh - 460px), 230px); }
+  .stick-plots { margin-top: 0; }
+  .stick-plot svg { width: 64px; height: 64px; }
+  .axis-readings { margin-top: 6px; padding-top: 6px; }
+  .input-button { padding: 3px 6px; }
+  .input-button > span { line-height: 1.3; }
+  .input-button :is(small, output) { line-height: 1.3; }
+  .controller-buttons-panel > h3 { margin: 0 0 6px; }
+  .controller-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 8px; border-top: 1px solid var(--line); }
+  .controller-foot .input-help { flex: none; margin: 0; border-top: 0; }
+  .controller-foot .input-help[open] { flex-basis: 100%; }
+  .controller-foot #controller-robot-note { flex: 1 1 260px; margin: 8px 0; }
+  @media (max-height: 760px) { .controller-buttons-panel > .hint { display: none; } }
+  /* Calibration: the two plots on the left, what to do and the deadzone on the right. */
+  @media (min-width: 801px) {
+    #controller-calibration-view:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-content: start; column-gap: 24px; }
+    #controller-calibration-view > * { grid-column: 2; margin-top: 0; }
+    #controller-calibration-view > #calibration-plots { grid-column: 1; grid-row: 1 / span 9; align-self: start; }
+    #controller-calibration-view > p { margin-bottom: 8px; }
+    #controller-calibration-view > .button-row { margin: 0 0 10px; }
+    #calibration-status { margin: 0 0 8px; }
+    #controller-calibration-view .button-row { gap: 8px; }
+  }
+  #controller-dialog[data-view=calibration] .controller-foot { display: none; }
+
+  /* The keyboard: one list of its keys, each lit while it is held, beside the drawing. */
+  #controller-dialog[data-source=keyboard] :is(.controller-buttons, .controller-buttons-panel > .hint) { display: none; }
+  .keyboard-bindings { margin: 0; }
+  .keyboard-bindings > div { padding: 5px 0; }
+  .keyboard-bindings kbd.pressed { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok); }
+  .keyboard-bindings kbd.unbound { color: var(--quiet); }
+  .keyboard-bindings > div.pressed dd { color: var(--ok); }
+
+  /* Change keybinds: the profile's tools, what to do next, and every control with its key in three columns. */
+  #controller-dialog[data-editing] :is(.controller-identity, .controller-foot) { display: none; }
+  .keybind-editor:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+  .keybind-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #keybind-name { flex: 1 1 180px; min-width: 0; max-width: 260px; }
+  #keybind-status { min-height: 1.5em; margin: 0; color: var(--muted); font-size: var(--text-sm); outline: none; }
+  .keybind-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .keybind-list > section { min-width: 0; padding: 0 20px; }
+  .keybind-list > section:first-child { padding-left: 0; }
+  .keybind-list > section:last-child { padding-right: 0; }
+  .keybind-list > section + section { border-left: 1px solid var(--line); }
+  .keybind-list h3 { margin: 0 0 4px; font-size: var(--text-md); }
+  .keybind-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; border-top: 1px solid var(--line); font-size: var(--text-sm); }
+  .keybind-row > span { min-width: 0; }
+  .keybind-key { flex: none; min-width: 84px; height: 28px; min-height: 28px; padding: 0 10px; font-size: var(--text-sm); }
+  .keybind-key kbd { border: 0; padding: 0; background: none; color: inherit; font-size: var(--text-sm); }
+  .keybind-key kbd.unbound { color: var(--quiet); font-family: inherit; }
+  @media (max-width: 800px) { .keybind-list { grid-template-columns: minmax(0, 1fr); } .keybind-list > section { padding: 8px 0 0; } .keybind-list > section + section { border-left: 0; } .keybind-bar:not([hidden]) { margin-left: 0; } }
+  /* The pad drawing and the stick plots: line drawings on the dialog's own surface. Pressed is the live green. */
+  .tester-shell-shadow { fill: none; stroke: none; }
+  .tester-shell { fill: var(--well); stroke: var(--line-strong); }
+  .tester-zone { stroke: var(--quiet); }
+  .tester-key.pressed text { fill: var(--on-go); }
+  .tester-meta.pressed > path { stroke: var(--on-go); }
+  .calibration-plot { padding: 0; border: 0; border-radius: 0; background: none; }
+  @media (min-width: 641px) { .calibration-plot + .calibration-plot { padding-left: 16px; border-left: 1px solid var(--line); } }
+  .calibration-plot output { color: var(--muted); font: var(--text-sm)/1.4 var(--font); }
+  .calibration-plot .calibration-zone { fill: var(--selected); stroke: var(--quiet); }
+
+  /* ---- Narrow windows --------------------------------------------------------------------------------------------- */
+  @media (max-width: 1100px) {
+    body.driver-station > header { gap: 12px; padding-left: 16px; }
+    /* Light or dark gives its place in the bar to the others: Settings → App colour has the same choice. */
+    #theme-cycle { display: none; }
+    .controller small { max-width: 96px; }
+    .network-chip { max-width: 160px; }
+    /* A wide face leaves no room for the controllers' words here: their dots say it, as in a narrower window. */
+    :root[data-font-wide] .controller small { display: none; }
+    :root[data-font-wide] .controller:has(.dot.live, .dot.error) .dot { display: inline-block; }
+  }
+  @media (max-width: 860px) {
+    /* A wide face runs out of bar sooner: the network shows as its icon and the places have a row of their own, as on a
+       phone (--bar-rows, at the end of this file). OpenDyslexic, though drawn at Inter's size, sets the places' words a
+       little wider too: it gets the two rows as well (in one, the network was left a sliver, its icon crushed against the
+       controllers). */
+    :root[data-font-wide] .network-chip { justify-content: center; max-width: var(--h-lg); padding: 0; }
+    :root[data-font-wide] .network-chip span { display: none; }
+    .controller small { display: none; }
+    .controller:has(.dot.live, .dot.error) .dot { display: inline-block; }
+    .browser-toolbar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; }
+    .url-display { order: -1; flex: 1 0 100%; min-height: 28px; }
+    .browser-actions { margin-right: auto; }
+    .browser-toolbar .mini { display: none; }
+  }
+  @media (max-width: 800px) {
+    .controller-test-grid { grid-template-columns: minmax(0, 1fr); }
+    .controller-visual-panel { padding-right: 0; }
+    .controller-buttons-panel { margin-top: 16px; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+    #controller-visual svg.tester-diagram { height: 210px; }
+  }
+  @media (max-width: 720px) {
+    .network-chip { justify-content: center; max-width: var(--h-lg); padding: 0; }
+    .network-chip span { display: none; }
+  }
+  @media (max-width: 640px) {
+    button.controller { gap: 4px; padding: 0 4px; }
+    header > .menu { right: 4px; }
+    #connect-view { padding: 12px 16px; }
+    .connect-head h1 { font-size: var(--display-md); }
+    .connect-back { width: 100%; }
+    .settings-page { padding: 16px 16px 32px; }
+    .colour-editor { padding: 14px; }
+    .colour-editor-grid { grid-template-columns: minmax(0, 1fr); }
+    .colour-preview { height: 72px; }
+    .colour-editor #colour-import { margin-left: 0; }
+    .settings-heading h1 { font-size: var(--display-md); }
+    .connect-title { flex-wrap: wrap; }
+    .connect-title input { max-width: none; }
+    .saved-row { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+    .saved-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    .connect-empty { flex-direction: column; align-items: flex-start; }
+    .wifi-popover { left: 8px; width: auto; }
+    .menu-sub-wrap { position: relative; }
+    .menu-sub { right: 0; left: auto; top: calc(100% + 4px); width: min(300px, calc(100vw - 24px)); max-height: max(160px, calc(100dvh - 344px)); }
+    #drive-view > footer > #device { display: none; }
+    #drive-view > footer > span { max-width: 100%; }
+    .dialog-actions > button { flex: 1 1 140px; }
+    .dialog-actions > button:last-child { margin-left: 0; }
+    #controller-dialog .dialog-heading { padding: 12px 8px 8px 16px; }
+    .controller-scroll { padding: 4px 16px 12px; }
+    #controller-dialog .dialog-actions { padding: 12px 16px; }
+    #controller-dialog .dialog-actions > button { flex: 1 1 110px; }
+    #controller-dialog .dialog-actions > .primary { flex-basis: 100%; }
+    .controller-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .calibration-plots { grid-template-columns: minmax(0, 1fr); }
+    dialog { padding: 20px; }
+  }
+  @media (max-width: 430px) {
+    .header-right #update-ready { display: none; }
+    .header-right { gap: 0; }
+    /* A theme's logo gives the name the room it would take from the bar's buttons. */
+    :root[data-theme-logo] .brand::before { display: none; }
+    /* A wide face's words for the places would not fit a quarter of a phone: they show their icons, and the words stay
+       as each one's name for a screen reader. */
+    :root[data-font-wide] .tab { font-size: 0; gap: 0; }
+    :root[data-font-wide] .tab .ui-icon { display: block; width: 20px; height: 20px; }
+    /* The name in OpenDyslexic (drawn at Inter's height, but "Torque" half as wide again) or a wide face of the user's own
+       gives way too, so it never reaches the controls beside it: on some systems the face's letters come out a pixel or two
+       wider than on others. */
+    :root:is([data-font-wide], [data-font=dyslexic]) .brand { font-size: 18px; }
+  }
+
+  /* A narrow window's bar has two rows (--bar-rows, set below with its height): the name and what the station is
+     connected to, then the four places across the whole width, each a quarter of it, so none is ever out of sight or
+     needs scrolling to. Menus open below both rows. */
+  @container style(--bar-rows: 2) {
+    body.driver-station > header { display: grid; grid-template: "brand right" minmax(0, 1fr) "nav nav" var(--h-lg) / minmax(0, 1fr) auto; gap: 0 8px; padding: 0 4px 0 12px; }
+    .brand { grid-area: brand; justify-self: start; min-width: 0; overflow: hidden; }
+    .header-right { grid-area: right; }
+    header nav { grid-area: nav; gap: 0; margin: 0 -4px 0 -12px; }
+    .tab { flex: 1 1 0; justify-content: center; padding: 0 4px; text-align: center; }
+    header > .menu { top: var(--bar-height); right: 4px; }
+    .wifi-popover { position: fixed; top: var(--bar-height); right: 8px; }
+  }
+}
+
+/* The bar's height, which every page sizes itself by (ui/tokens.css), with a second row for the places where one row has
+   no room for them (above). Outside the layers, as the token is, so it wins over it. */
+@media (max-width: 810px) { :root { --bar-rows: 2; --bar-height: 96px; --debug-bar-top: calc(var(--bar-height) + 8px); } }
+@media (max-width: 860px) { :root:is([data-font-wide], [data-font=dyslexic]) { --bar-rows: 2; --bar-height: 96px; --debug-bar-top: calc(var(--bar-height) + 8px); } }

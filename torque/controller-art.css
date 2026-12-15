@@ -1,0 +1,60 @@
+/* Flat, standard-layout tester. No physical-model illustration or remote assets. */
+@layer features {
+#controller-visual{display:grid;place-items:center;padding:0}
+#controller-visual svg.tester-diagram{display:block;width:100%;height:258px;overflow:visible}
+.tester-diagram{color:var(--text);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tester-shell-shadow{stroke-width:2}
+.tester-shell{stroke-width:2}
+.tester-seam{fill:none;stroke:var(--line);stroke-width:1.5}
+.tester-zone{fill:none;stroke-width:1.5}
+.tester-crosshair{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.tester-cap{fill:var(--surface);stroke:var(--text);stroke-width:2}
+.tester-center{fill:var(--text);stroke:none}
+.tester-key path,.tester-meta circle,.tester-shoulder rect,.tester-trigger-bed{fill:var(--well);stroke:var(--text);stroke-width:2}
+.tester-meta>path{fill:none;stroke:var(--text);stroke-width:1.1}
+.tester-diagram text{font:600 var(--text-xs) var(--font);text-anchor:middle;fill:var(--muted);stroke:none;pointer-events:none}
+.tester-key text{font-size:8px}
+.tester-trigger text{font-size:var(--text-xs);fill:var(--text)}
+.tester-trigger-fill{fill:var(--connected);stroke:none}
+.tester-key.pressed path,.tester-meta.pressed circle,.tester-shoulder.pressed rect,.tester-stick.pressed .tester-cap{fill:var(--connected);stroke:var(--connected)}
+.tester-key.pressed text{fill:#072015}
+.tester-meta.pressed>path{stroke:#072015}
+.tester-trigger.pressed .tester-trigger-bed{stroke:var(--connected)}
+.stick-plots{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px}
+.stick-plot{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+.stick-plot svg{width:76px;height:76px;flex-shrink:0;fill:none;stroke:var(--line-strong);stroke-width:1}
+.stick-plot svg .scope-unit{stroke:var(--muted)}
+.stick-plot svg .scope-ticks{stroke:var(--line)}
+.stick-plot svg .scope-point{fill:var(--connected);stroke:none}
+.stick-plot span{font-size:var(--text-xs);color:var(--muted);line-height:1.4}
+.controller-tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.calibration-plots{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.calibration-plot{min-width:0}
+.calibration-plot svg{display:block;width:100%;height:160px;fill:none;stroke:var(--line-strong)}
+.calibration-plot h3{font-size:var(--text-base);margin:0}
+#controller-dialog[data-view=calibration] :is(#controller-mode-help,#steamdeck-controls,#controller-robot-note,#controller-driver-details){display:none}
+.calibration-plot .calibration-zone{fill:var(--accent-bg);stroke:var(--accent)}
+.calibration-plot .calibration-trail{stroke:var(--connected);opacity:.5;stroke-width:1.5}
+.calibration-plot .calibration-dot{fill:var(--connected);stroke:none}
+.calibration-plot output{display:block;font:var(--text-xs) var(--mono)}
+.calibration-travel{font-size:var(--text-xs)!important;margin:4px 0!important}
+#calibration-status{font-size:var(--text-sm);margin:12px 0}
+#calibration-deadzone{width:100%;accent-color:var(--accent)}
+.deck-control-guide{padding:0 12px 12px;font-size:var(--text-sm);line-height:1.6}
+.deck-control-guide ul{padding-left:20px}
+@media(max-width:540px){.calibration-plots{gap:8px}.calibration-plot svg{height:140px}.calibration-plot output{font-size:var(--text-xs)}}
+.axis-reading{padding:4px 2px}
+.axis-reading output{font-size:var(--text-base)}
+.controller-identity{position:relative}
+.controller-identity strong{padding-right:100px}
+#controller-driver-details{font-size:var(--text-xs);margin:0}
+#controller-driver-details summary{position:absolute;right:99px;top:16px;font-size:var(--text-xs);color:var(--muted);cursor:pointer}
+#controller-driver-details[open] summary{color:var(--accent-text)}
+#controller-driver-details code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:var(--text-xs)/1.5 var(--mono);color:var(--muted);padding:12px 0 3px}
+#controller-driver-details p{font-size:var(--text-xs);max-width:580px;margin:3px 0 0;color:var(--muted)}
+details.input-help summary{padding:10px 12px;font-size:var(--text-sm);font-weight:600;color:var(--accent-text);cursor:pointer;min-height:40px}
+details.input-help p{padding:0 12px 12px}
+#controller-dialog .dialog-actions{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+@media(max-width:800px){#controller-visual svg.tester-diagram{height:248px}.stick-plots{margin-top:8px}}
+@media(max-width:540px){#controller-visual svg.tester-diagram{height:238px}.controller-identity strong{padding-right:0}#controller-driver-details summary{position:static;margin-top:7px}.stick-plot{gap:4px}.stick-plot svg{width:64px;height:64px}.stick-plot span{font-size:var(--text-xs)}}
+}
