@@ -137,12 +137,15 @@ function metalFace(material, kind, scale, along) {
 }
 // OmniBot is printed all through but its STEP is flat grey (and "bearing side" reads as hardware):
 // its three panels, the electronics plate, the screen mount, the wheels with their hubs and the
-// rollers are printed. Separate the petrol blue panels from the black wheel hubs
-// and white TPU rollers. The bearing placeholder,
-// motors, servo and the Pi are not printed.
+// rollers are printed. All are black, with different sheens on the satin
+// body panels, recessed hubs and flexible rollers. Leave the bearing
+// placeholder, motors, servo and the Pi alone.
 const OMNIBOT_PRINTED = /(battery|screen|bearing) side|screen placement|compound( \d+)? electronics|omni wheel better|roller( \d+)? omni bot/;
-const BLACK = new T.Color(0x2b2b2e);   // a plain black filament, not the deepest
-const OMNIBOT_FILAMENT = {body: new T.Color(0x185670), wheel: BLACK, roller: new T.Color(0xe8e7e3)};
+const OMNIBOT_FILAMENT = {
+    body:   {color: 0x202123, roughness: .57},
+    wheel:  {color: 0x111214, roughness: .69},
+    roller: {color: 0x242426, roughness: .46}
+};
 const omnibotPrint = own => !OMNIBOT_PRINTED.test(own) || /placeholder/.test(own) ? null
     : /roller( \d+)? omni bot/.test(own) ? 'roller' : /omni wheel better/.test(own) ? 'wheel' : 'body';
 // Where two of OmniBot's body prints meet, a fine dark line along the joint, as two bolted-together
@@ -228,16 +231,25 @@ function kiwiPod(names) {
 // One print profile for the coaxial fork, OmniBot and the desk enclosures.
 // Both pitches are in metres, independent of the CAD export's quantisation.
 // The fine print uses a smaller Z step, with a separate bead width on the flats.
-export function filamentPrint(color, front, {scale = 1, side = T.FrontSide, fine = false, height = fine ? .00008 : .0003, tread = false, edge = false, sleeve = false} = {}) {
+export function filamentPrint(color, front, {scale = 1, side = T.FrontSide, fine = false, height = fine ? .00008 : .0003, tread = false, edge = false, sleeve = false, strata = false} = {}) {
     const pitch = fine ? .00032 : .00045;
     const material = instancedPei(pei({color, side}, front, {
         roughness: sleeve ? .32 : tread ? .81 : fine ? .76 : .68, depth: tread ? .26 : fine ? .17 : sleeve ? .29 : .46,
         layer: +(height / scale).toPrecision(5), pitch: +(pitch / scale).toPrecision(5),
         unit: 1 / scale, satin: true, raster: true, edge, specular: sleeve ? .92 : fine ? .28 : edge ? .5 : 1,
-        bed: !edge, sand: fine, smoothFace: fine
+        bed: !edge, sand: fine, smoothFace: fine, strata
     }));
     material.userData = {finish: tread ? 'tpu' : 'printed', layerHeight: height};
     return material;
+}
+
+function omniFilament(kind, front, side, scale) {
+    const {color, roughness} = OMNIBOT_FILAMENT[kind];
+    const plastic = filamentPrint(color, front, {side, scale, tread: kind === 'roller', strata: true});
+    plastic.roughness = roughness;
+    // Catch the room's strip lights on the black sidewalls under the desk.
+    plastic.envMapIntensity = kind === 'roller' ? 1.35 : 1.8;
+    return plastic;
 }
 
 // Four disconnected shells share one indexed mesh in full case.step. The TPU
@@ -514,7 +526,7 @@ export function realistic(root, { envMap = null, software = false } = {}) {
         const key = source.uuid + finish + filament + front.toArray() + layer + (along ? along.toArray() + scale.toPrecision(3) : '');
         if (!made.has(key)) {
             const material = filament && filament !== 'lavender'
-                ? filamentPrint(OMNIBOT_FILAMENT[filament], front, {side: source.side, scale})
+                ? omniFilament(filament, front, source.side, scale)
                 : finish === 'printed'
                 ? instancedPei(pei(filament === 'lavender' ? {color: LAVENDER, side: source.side} : source, front, { roughness: .6, layer, depth: .5 }))
                 : Object.assign(source.clone(), FINISHES[finish](source));

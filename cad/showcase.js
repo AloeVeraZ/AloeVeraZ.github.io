@@ -19,13 +19,13 @@ export const ON_DESK = {
 // `layer` is the layer height in metres; `rough` above 0 prints it as a cheap printer does: each
 // layer a little off in width and shade, so the lines read from further off. `depth` is how deep the
 // layers' ridges read (.4 plain); `satin` gives the bed face the smooth sheen a textured PEI sheet leaves.
-export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1, raster = false, pitch = layer * 1.5, edge = false, smoothFace = false} = {}) {
+export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1, raster = false, pitch = layer * 1.5, edge = false, smoothFace = false, strata = false} = {}) {
     // A grain's size in the part's own units (`unit` of them to the metre).
     const g = m => (m * unit).toExponential(4);
     const options = {color: material.color ?? 0x161618, roughness, metalness: .1, side: material.side ?? T.FrontSide};
     const plastic = specular < 1 ? new T.MeshPhysicalMaterial({...options, specularIntensity: specular}) : new T.MeshStandardMaterial(options);
     plastic.name = material.name;
-    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}-${raster}-${pitch}-${edge}-${smoothFace}`;
+    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}-${raster}-${pitch}-${edge}-${smoothFace}-${strata}`;
     plastic.onBeforeCompile = shader => {
         shader.uniforms.uFront = {value: front};
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFront;\nvarying vec3 vLocal;\nvarying vec3 vFront;')
@@ -56,7 +56,19 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 // Each layer squeezed out a little wider or narrower and a shade off the next.
                 float sway = grain(vec3(floor(layer), 3., 7.)).x - .5, seen = clamp(1. - fwidth(layer) * .8, 0., 1.);
                 ridge = ridge * (1. + ${rough.toFixed(3)}) + sway * ${(rough * 1.5).toFixed(3)} * seen;
-                diffuseColor.rgb *= 1. + sway * ${(rough * .22).toFixed(3)} * seen;` : ''}
+                diffuseColor.rgb *= 1. + sway * ${(rough * .22).toFixed(3)} * seen;` : ''}${strata ? `
+                // A slight change in extrusion over several adjacent layers
+                // catches the light even when one bead is smaller than a pixel.
+                float band = layer / 6., footprint = fwidth(layer);
+                float flow = mix(grain(vec3(floor(band), 4., 2.)).y, grain(vec3(floor(band) + 1., 4., 2.)).y,
+                                 smoothstep(.24, .76, fract(band))) - .5;
+                // Blend to groups of three beads where separate ridges would alias.
+                float grouped = smoothstep(.30, .58, footprint) * (1. - smoothstep(1., 1.65, footprint));
+                float relief = .28 * flow * (1. - smoothstep(2., 7., footprint))
+                             + .43 * sin(2.0943951 * layer + flow) * grouped;
+                relief *= 1. - abs(dot(normal, vFront));
+                ridge += relief;
+                diffuseColor.rgb *= 1. + .38 * relief;` : ''}
                 // Filled with glass fibre the plastic is matte and sandy on every face, its layers fainter.
                 float sandy = ${sand ? '.6' : '0.'}, grit = max(bed, sandy);
                 normal = normalize(normal + (speck - .5) * .25 * grit * sharp + vFront * ridge * ${depth.toFixed(3)} * (1. - bed) * (1. - sandy * .6));
