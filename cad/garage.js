@@ -1,5 +1,5 @@
 // The garage behind the door right of the desk (trainui-room.js): every robot rendered for the site that
-// is not on the desk or under it, each at its true size. In view, and nothing else: a red Husky tool chest
+// is not on the desk or under it, each at its true size. In view, and nothing else: a black Husky workbench
 // in the corner against the left wall with the ZeroG printer on it, right beside it a black steel shelf
 // with oak shelves and warm light strips, the robots on it, and right of the shelf the door back to the
 // room, the room's own door (door.js). Round them brick walls and a pebble epoxy floor. A click takes
@@ -9,6 +9,7 @@ import { realistic } from './finish.js';
 import { merged, standRobot, settle, ftcField, FIELD } from './floor-robots.js';
 import { deskLaptop } from './desk-laptop.js';
 import { door } from './door.js';
+import { huskyBench } from './husky.js';
 import { dressHydra } from './hydra-print.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 
@@ -210,18 +211,8 @@ export async function garage(loader, revision, lite = false) {
         if (kind === 'led') mesh.castShadow = false;
     }
 
-    // The red Husky rolling tool chest in the corner, left of the shelf: its drawers, their brushed handles, its casters.
-    const red = new T.MeshStandardMaterial({color: 0x9e1c1c, roughness: .35, metalness: .4, envMap: env});
-    const chrome = new T.MeshStandardMaterial({color: 0xd8d8d8, roughness: .2, metalness: 1, envMap: env});
-    const chest = new T.Group(); chest.position.set(CHEST.x, 0, CHEST.z); scene.add(chest);
-    add(new T.BoxGeometry(.68, .86, .46), red, 0, .53, 0, chest);
-    add(new T.BoxGeometry(.7, .02, .48), new T.MeshStandardMaterial({color: 0x161616, roughness: .8}), 0, .97, 0, chest);
-    [.14, .14, .1, .1, .08, .08].reduce((y, h) => {
-        add(new T.BoxGeometry(.64, h - .012, .004), red, 0, y - h / 2, .232, chest);
-        add(new T.BoxGeometry(.5, .012, .016), chrome, 0, y - .025, .245, chest);
-        return y - h;
-    }, .95);
-    for (const cx of [-.3, .3]) for (const cz of [-.18, .18]) add(new T.CylinderGeometry(.04, .04, .03, 16).rotateZ(Math.PI / 2), steel, cx, .05, cz, chest);
+    const chest = huskyBench(env);
+    chest.position.set(CHEST.x, 0, CHEST.z); scene.add(chest);
 
     // Light: a dim fill, two lamps in the ceiling down on the chest and the shelf (the first casting the
     // shadows), and a warm wash grazing down the brick.

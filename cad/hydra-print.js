@@ -1,5 +1,5 @@
-// Scrappy, Aloe's ZeroG Hydra, on the garage's tool chest (garage.js), made to print: a second click on it while it
-// is looked at prints a little tugboat in five seconds, the toolhead tearing round each layer as the bed
+// Scrappy, Aloe's ZeroG Hydra, on the garage's tool chest (garage.js), made to print: a click on it while it
+// is looked at (the first click looks at it and brings its card, trainui-room.js) prints a little tugboat in five seconds, the toolhead tearing round each layer as the bed
 // steps down under it. The machine works as the real one does: the head on its MGN12 cart along the X
 // rail, the X axis on its two Y carriages, driven CoreXY by two GT2 belts (one over the other) round the
 // motor pulleys at the front, the idlers at the back and on the axis ends, the teeth riding the pulleys
@@ -7,9 +7,8 @@
 // screws, the screws turning under it. Under the Sherpa Mini hangs a Mosquito-style hot end (black
 // finned frame, finned heat break, two pins down to a steel heater block, hex nozzle); beside it on the
 // right stands a box filament dryer, its spool of rainbow silk under a clear rounded lid, the filament
-// out of its back in a clear PTFE tube, away behind the printer (Aloe didn't want it seen going in). The
-// spool turns as it feeds, the filament running along the tube; now and then a new colour comes off it
-// and up the print, and between prints the colour may change. Done, a click opens the two front doors
+// lifting off the reel through the lid and following clear PTFE to the extruder. The winding,
+// strand and deposited layers sample the same run of colour. Done, a click opens the two front doors
 // and the print flies out to the viewer, the doors shutting behind it; held there it is turned by a drag
 // and a click chucks it off. The front doors keep their own smoke; the top and the side panels are
 // black. The screen runs a KlipperScreen-style menu, then the print's progress. Its prints are white and
@@ -20,16 +19,14 @@ import * as T from 'three';
 import { merged } from './floor-robots.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { pei } from './showcase.js';
-import { dryer } from './sunlu.js';
+import { silkFeed } from './hydra-filament.js';
+import { hydraHardware } from './hydra-hardware.js';
+import { refineHydra } from './hydra-finish.js';
 
 const NOZZLE = new T.Vector3(-.0785, .431, .036);   // the nozzle's tip with the head parked
 const BED = {top: .276, x: 0, z: -.009};           // the sheet's top and middle, the bed at rest (cad/blender/scrappy.py)
 const LEAD = .9, PRINT = 5, PARK = .9;              // seconds: homing, printing, parking
 const LAYERS = 60;
-// Rainbow silk PLA: the colours it runs through, each change blended over a share of a print (BLEND),
-// INSIDE and TUBE the shares of a print's filament inside the printer and in the tube from the dryer.
-const SILK = [0xd3203f, 0xf2691c, 0xf3bd22, 0x3cb957, 0x1f93d8, 0x6a44d6, 0xd944a8].map(c => new T.Color(c));
-const BLEND = .06, INSIDE = .1, TUBE = .4;
 // Seconds: the doors opening, the print flying out, the doors shutting, the print chucked.
 const OPEN = .55, BRING = 1.2, CLOSE = .55, THROW = 1.3, SWING = 1.75;
 const HINGE = {x: .1571, z: .1466};                 // the front doors' hinges, at their outer edges
@@ -69,7 +66,11 @@ async function benchy() {
         const loop = far.filter(Boolean);
         laps.push(loop.length ? [...loop, loop[0]] : [middle, middle]);
     }
-    geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(p.count * 3), 3));
+    // Texture coordinate in print heights. Sampling per fragment keeps colour
+    // bands level even on the tall, sparsely tessellated sides of the cabin.
+    const uv = new T.BufferAttribute(new Float32Array(p.count * 2), 2);
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getY(i) / tall, .5);
+    geometry.setAttribute('uv', uv);
     return {geometry, tall, laps};
 }
 // The head's place over the bed at height h, u of the way round that layer's lap, into out.
@@ -196,7 +197,7 @@ function belt(turns, y, material) {
 // `pitch` is given, by its material's ring texture repeated along it. With `rib` ({pitch, radius,
 // material}) a rib coils round it in geometry, as a CPAP hose's does round its clear wall: the same
 // turns whatever its length, so the coil squeezes and stretches as the head comes and goes.
-function hose(from, out, top, to, radius, material, pitch = 0, rib = null) {
+function hose(from, out, top, to, radius, material, pitch = 0, rib = null, feed = null) {
     const a = new T.Vector3(), b = new T.Vector3(), mid = new T.Vector3();
     const path = new T.CatmullRomCurve3([a, b, mid, to.clone().add(new T.Vector3(0, 0, .035)), to]);
     const mesh = new T.Mesh(new T.BufferGeometry(), material); mesh.frustumCulled = false; mesh.castShadow = !material.transparent;
@@ -209,12 +210,32 @@ function hose(from, out, top, to, radius, material, pitch = 0, rib = null) {
         for (const k of ['position', 'normal']) { g.attributes[k].array.set(fresh.attributes[k].array); g.attributes[k].needsUpdate = true; }
         fresh.dispose();
     };
+    const core = feed && new T.Mesh(new T.BufferGeometry(), feed.filament);
+    if (core) {
+        core.name = 'Feed to extruder'; core.frustumCulled = false; mesh.add(core);
+    }
     let turns = 0, coilPath = null;
     function update(headAt) {
         a.copy(from).add(headAt); b.copy(a).add(out); mid.lerpVectors(b, to, .5).setY(top);
         path.needsUpdate = true;   // its cached arc lengths are stale once the points move
         set(mesh, new T.TubeGeometry(path, 64, radius, 12));
         if (pitch) material.map.repeat.x = path.getLength() / pitch;
+        if (core) {
+            // Follow the same centreline as the moving PTFE without a second
+            // curve solve. Only positions and normals change as the head moves.
+            const {position, normal, uv} = mesh.geometry.attributes;
+            if (!core.geometry.attributes.position) {
+                core.geometry.dispose();
+                core.geometry = mesh.geometry.clone();
+                const u = core.geometry.attributes.uv;
+                for (let i = 0; i < u.count; i++) u.setX(i, uv.getX(i) * feed.headSpan);
+            }
+            const dst = core.geometry.attributes;
+            for (let i = 0; i < position.array.length; i++)
+                dst.position.array[i] = position.array[i] - (radius - feed.radius) * normal.array[i];
+            dst.normal.array.set(normal.array);
+            dst.position.needsUpdate = dst.normal.needsUpdate = true;
+        }
         if (!helix) return;
         turns ||= Math.round(path.getLength() / rib.pitch);
         const steps = turns * 10, frames = path.computeFrenetFrames(steps, false);
@@ -231,6 +252,7 @@ function hose(from, out, top, to, radius, material, pitch = 0, rib = null) {
 
 export async function dressHydra(model) {
     model.updateMatrixWorld(true);
+    refineHydra(model);
     const inverse = model.matrixWorld.clone().invert(), rig = new T.Group();
     rig.position.copy(model.position); rig.quaternion.copy(model.quaternion); rig.scale.copy(model.scale);
     let env = null; model.traverse(node => { env ??= node.material?.envMap ?? null; });
@@ -278,6 +300,11 @@ export async function dressHydra(model) {
     const ys = await piece(['MGN9H_Carriage_Right_Y', 'MGN9H_Carriage_Right_Y(Mirror)']);
     const bed = await piece(['bed_plate', 'bed_sheet', 'bed_sheet_tab', 'MGN_Carriage_(1)', 'MGN_Carriage_(1)(Mirror)', 'MGN_Carriage_(2)', 'MGN_Carriage_(2)(Mirror)',
         'Z_Carriage_Left(Mirror)', 'Scrappy_Z_joints', ...above('COMPOUND003', .15), ...above('COMPOUND004', .15), ...above('COMPOUND005', .15)]);
+    hydraHardware(rig, axis, bed, env);
+    // Short-range work light behind the front crossbar, inside the smoked doors.
+    const workLight = new T.PointLight(0xf1f6ff, .34, .46, 1.45);
+    workLight.position.set(-.035, .411, .124);
+    rig.add(workLight);
     const pulleyA = await piece(['GT2_Timing_Pulley'], new T.Vector3(.1406, 0, .0966)), pulleyB = await piece(['GT2_Timing_Pulley(Mirror)'], new T.Vector3(-.1404, 0, .0966));
     // Each door with its hinges' leaves and their tape, top and bottom (cad/blender/scrappy.py).
     const doors = [await piece(['left_door', 'Scrappy_left_hinge_leaves', 'Scrappy_left_hinge_tape'], new T.Vector3(-HINGE.x, 0, HINGE.z)),
@@ -313,7 +340,7 @@ export async function dressHydra(model) {
     for (const name of ['NEMA17_Leadscrew_300mm_(1)', 'NEMA17_Leadscrew_300mm_(1)(Mirror)', 'NEMA17_Leadscrew_300mm_(2)', 'NEMA17_Leadscrew_300mm_(2)(Mirror)']) for (const rod of above(name, .1)) rod.removeFromParent();
     const thread = stripes(8, i => i < 4 ? 205 : 120); thread.repeat.set(1, 1);
     const rod = new T.MeshStandardMaterial({color: 0xd9dade, map: thread, metalness: 1, roughness: .3, envMap: env});
-    const rodGeometry = new T.CylinderGeometry(.004, .004, SCREW.top - SCREW.foot, 16, 1);
+    const rodGeometry = new T.CylinderGeometry(.004, .004, SCREW.top - SCREW.foot, 36, 1);
     // The thread climbs the rod: u round it and a turn up it every lead.
     const ruv = rodGeometry.attributes.uv;
     for (let i = 0; i < ruv.count; i++) ruv.setX(i, ruv.getY(i) * (SCREW.top - SCREW.foot) / SCREW.lead + ruv.getX(i));
@@ -339,72 +366,27 @@ export async function dressHydra(model) {
     const panel = new T.Mesh(new T.PlaneGeometry(.104, .064), new T.MeshBasicMaterial({map: display.texture, toneMapped: false}));
     panel.rotation.x = -Math.PI / 4; panel.position.set(0, .0428 + .0012 * .707, .1675 + .0012 * .707); rig.add(panel);
 
-    // The filament: where it is in the run (`fed`, a print's worth a unit) and the colours coming, each
-    // change taking over at its place in the run.
-    const pick = () => Math.floor(Math.random() * SILK.length);
-    let fed = 0, last = 2; // Start with the yellow silk on the reference reel.
-    const base = SILK[last].clone(), ahead = [];
-    const colourAt = (f, out) => {
-        out.copy(base);
-        for (const change of ahead) {
-            if (f <= change.at) break;
-            if (f < change.at + BLEND) return out.lerp(change.colour, (f - change.at) / BLEND);
-            out.copy(change.colour);
-        }
-        return out;
-    };
-    const next = () => { let i = pick(); while (i === last) i = pick(); last = i; return SILK[i]; };
-    const silk = map => new T.MeshStandardMaterial({color: 0xffffff, map, metalness: .55, roughness: .22, envMap: env});
-    // The spool's winding, the colour coming off it, its sheen streaked round it so it is seen to turn.
-    const winding = silk(stripes(128, i => 189 + 21 * Math.cos(i * .32))); winding.metalness = .18; winding.roughness = .31;
-    // Turn the controls towards the room and expose the broad face of the reel.
-    const box = dryer(winding);
-    box.position.set(.267, 0, .02); box.rotation.y = -.315;
-    rig.add(box); box.updateMatrix();
-    // In the tube the filament's colour and sheen along it, from the dryer (u 0) to behind the printer.
-    const LENGTH = 256, run = new Uint8Array(LENGTH * 4), feed = new T.DataTexture(run, LENGTH, 1);
-    feed.colorSpace = T.SRGBColorSpace; feed.magFilter = feed.minFilter = T.LinearFilter;
-    const glint = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return .8 + .35 * (s - Math.floor(s)); };
-    const colour = new T.Color(), shade = new T.Color();
-    function flow() {
-        for (let i = 0; i < LENGTH; i++) {
-            const f = fed + INSIDE + (1 - i / (LENGTH - 1)) * TUBE, hex = colourAt(f, colour).getHex(), g = glint(Math.floor(f * 35));
-            run[i * 4] = Math.min(255, (hex >> 16 & 255) * g); run[i * 4 + 1] = Math.min(255, (hex >> 8 & 255) * g); run[i * 4 + 2] = Math.min(255, (hex & 255) * g); run[i * 4 + 3] = 255;
-        }
-        feed.needsUpdate = true;
-        winding.color.copy(colourAt(fed + INSIDE + TUBE, colour));
-        box.userData.spool.rotation.x = -fed * 12.5;
-    }
-    flow();
-    const ptfe = new T.MeshPhysicalMaterial({color: 0xf2f0ea, roughness: .2, transparent: true, opacity: .3, depthWrite: false});
-    const out = box.userData.out.clone().applyMatrix4(box.matrix), path = new T.CatmullRomCurve3([out, out.clone().add(new T.Vector3(0, .02, -.05)), new T.Vector3(.17, .45, -.25), new T.Vector3(.06, .55, -.2)]);
-    const tube = new T.Mesh(new T.TubeGeometry(path, 40, .002, 8), ptfe); tube.castShadow = false;
-    rig.add(new T.Mesh(new T.TubeGeometry(path, 120, .0009, 6), silk(feed)), tube);
-    // From the head, as on the real one: the CPAP hose off the duct's inlet, white as the prints, its rib round it; the wiring
-    // in black split loom off its back; the black PTFE out of the extruder's top, on from where the
-    // dryer's tube comes in at the back. Each over the X axis and into the back panel, under the lid.
+    const feed = silkFeed(rig, env), box = feed.box;
+    let fed = 0;
+    // The corrugated CPAP hose, wiring loom and clear filament guide all
+    // follow the carriage. The guide joins the dryer's line at the back panel.
     const ribbed = (base, ridge) => { const t = stripes(8, i => i < 5 ? ridge : base); return new T.MeshStandardMaterial({map: t, bumpMap: t, roughness: .55}); };
     const white = new T.MeshStandardMaterial({color: new T.Color(.86, .85, .8), roughness: .72, ...glow});   // printed_white's matte (finish.js)
     const coil = {pitch: .0045, radius: .0017, material: white};
     const hoses = [hose(new T.Vector3(NOZZLE.x, .53, .068), new T.Vector3(0, .022, -.006), .571, new T.Vector3(-.105, .56, -.199), .0094, white, 0, coil),
         hose(new T.Vector3(-.062, .528, .004), new T.Vector3(0, .02, -.012), .561, new T.Vector3(-.03, .555, -.199), .0065, ribbed(10, 40), .003),
-        hose(new T.Vector3(NOZZLE.x, .534, .038), new T.Vector3(0, .014, -.004), .552, path.points.at(-1), .002, new T.MeshStandardMaterial({color: 0x0e0e10, roughness: .25}))];
+        hose(new T.Vector3(NOZZLE.x, .534, .038), new T.Vector3(0, .014, -.004), .552, feed.inlet, .002, feed.ptfe, 0, null, feed)];
     for (const h of hoses) rig.add(h.mesh);
 
     // The Benchy, on the bed, cut off above the layer the nozzle is on (a clipping plane in the world,
     // kept on the part's own up), its layer lines showing, in the silk it is printed from.
     const boat = await benchy(), cutAt = new T.Plane(), up = new T.Vector3(), point = new T.Vector3();
     const plastic = pei({color: new T.Color(0xffffff), side: T.DoubleSide}, new T.Vector3(0, 1, 0), {bed: false, roughness: .26, layer: .0002, depth: .5});
-    Object.assign(plastic, {vertexColors: true, metalness: .45, envMap: env});
+    Object.assign(plastic, {map: feed.printed, metalness: .32, envMap: env,
+        emissive: new T.Color(0xffffff), emissiveMap: feed.printed, emissiveIntensity: .095});
     plastic.clippingPlanes = [cutAt];
     const part = new T.Mesh(boat.geometry, plastic);
     part.castShadow = true; part.visible = false; bed.add(part);
-    // Each height of the print in the filament that came out there.
-    const tint = () => {
-        const p = boat.geometry.attributes.position, c = boat.geometry.attributes.color;
-        for (let i = 0; i < p.count; i++) { colourAt(fed + p.getY(i) / boat.tall, colour); c.setXYZ(i, colour.r, colour.g, colour.b); }
-        c.needsUpdate = true;
-    };
     const home = () => { bed.add(part); part.position.set(BED.x, BED.top, BED.z); part.quaternion.identity(); part.scale.setScalar(1); };
     home();
     const shown = h => {
@@ -421,7 +403,7 @@ export async function dressHydra(model) {
     const yAxis = new T.Vector3(0, 1, 0), xAxis = new T.Vector3(1, 0, 0), turn = new T.Quaternion(), v = new T.Vector3(), spin = new T.Vector3();
     const from = new T.Vector3(), via = new T.Vector3(), to = new T.Vector3(), fromQ = new T.Quaternion();
     let state = 'idle', start = -1, then = -1, drawn = -1, fed0 = 0, touched = false, away = false;
-    const icon = () => '#' + colourAt(fed, shade).getHexString();
+    const icon = () => feed.icon(fed);
     function place(headAt, bedDrop) {
         head.position.copy(headAt); cart.position.copy(headAt); axis.position.z = ys.position.z = headAt.z; bed.position.y = bedDrop;
         for (const h of hoses) h.update(headAt);
@@ -444,18 +426,16 @@ export async function dressHydra(model) {
             const p = (s - LEAD) / PRINT, h = p * tall, q = lap(h, ((s - LEAD) * 12) % 1);
             at.set(BED.x + q.x - NOZZLE.x, 0, BED.z + q.y - NOZZLE.z);
             place(at, -rise - h); shown(h);
-            fed = fed0 + p; flow();
+            fed = fed0 + p; feed.advance(fed);
             const step = Math.floor(p * 40);
             if (step !== drawn) { drawn = step; display.draw('printing', p, 215, 60, icon()); }
         } else {
             const e = T.MathUtils.smootherstep(s, LEAD + PRINT, LEAD + PRINT + PARK), q = lap(tall, 0);
             at.set(BED.x + q.x - NOZZLE.x, 0, BED.z + q.y - NOZZLE.z).multiplyScalar(1 - e);
             place(at, (-rise - tall) * (1 - e)); shown(tall + .001);
-            if (fed !== fed0 + 1) { fed = fed0 + 1; flow(); }
+            if (fed !== fed0 + 1) { fed = fed0 + 1; feed.advance(fed); }
             if (e >= 1) {
                 state = 'done'; drawn = -1; display.draw('done', 1, 210, 60, icon());
-                // The changes gone by forgotten, the colour now on the nozzle the base.
-                while (ahead.length && ahead[0].at + BLEND <= fed) base.copy(ahead.shift().colour);
             }
         }
     }
@@ -469,11 +449,9 @@ export async function dressHydra(model) {
         // A click on the printer: print; open the doors and bring the print out; chuck it.
         press() {
             if (state === 'idle') {
-                // Now and then a new colour comes off the spool partway up, and now and then before the next.
                 fed0 = fed;
-                if (Math.random() < .4) ahead.push({at: fed0 + .5 + Math.random() * .35, colour: next()});
-                if (Math.random() < .45) ahead.push({at: fed0 + 1, colour: next()});
-                tint(); state = 'printing'; start = -1; home(); shown(-1);
+                feed.startPrint(fed0);
+                state = 'printing'; start = -1; home(); shown(-1);
             } else if (state === 'done') { state = 'opening'; start = -1; }
             else if (state === 'showing') {
                 // Off to either side or up, never back into the printer nor straight at the viewer.

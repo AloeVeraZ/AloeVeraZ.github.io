@@ -1,8 +1,10 @@
 import * as T from 'three';
 
-// SUNLU dryer and reusable reel. Geometry in millimetres, groups in scene metres,
+// Filament dryer and reusable reel. Geometry in millimetres, groups in scene metres,
 // +Z facing the room. Keep the reel a separate node so the printer can drive it.
 const TAU = 2 * Math.PI;
+// Metres, relative to the dryer. The two central turns meet at x = 0.
+export const REEL_RADIUS = .09084;
 const plastic = (color, envMap, roughness = .46) =>
     new T.MeshStandardMaterial({color, roughness, envMap, envMapIntensity: .55});
 
@@ -102,7 +104,7 @@ function revolve(profile) {
 
 export function filamentSpool(winding = plastic(0xffbb0d, null, .31)) {
     const spool = new T.Group(), rim = plastic(0x373946, winding.envMap);
-    spool.name = 'SUNLU reusable reel';
+    spool.name = 'Reusable reel';
     const map = reelFace(), face = new T.MeshStandardMaterial({map, bumpMap: map, bumpScale: .0003, roughness: .47, envMap: winding.envMap});
     const plate = cheek();
     for (const side of [-1, 1]) add(spool, plate, [face, rim], 31.6 * side);
@@ -119,7 +121,9 @@ export function filamentSpool(winding = plastic(0xffbb0d, null, .31)) {
         profile.push([90, x], [90.63, x + .32], [90.84, x + .88], [90.63, x + 1.43]);
     }
     profile.push([90, 29.75], ...sideFace);
-    add(spool, revolve(profile), winding);
+    const coil = add(spool, revolve(profile), winding);
+    coil.name = 'Silk winding';
+    spool.userData.coil = coil;
     return spool;
 }
 
@@ -155,21 +159,10 @@ function display() {
     return new T.MeshBasicMaterial({map, toneMapped: false});
 }
 
-function badge() {
-    const map = texture(1024, 280, c => {
-        const marks = new Path2D('M183 31H62Q26 31 26 69V98Q26 133 62 133H142Q175 133 175 171V201Q175 238 138 238H24 M228 30V200Q228 238 264 238H342Q378 238 378 200V30 M432 238V68Q432 31 468 31H546Q582 31 582 68V238 M636 30V201Q636 238 674 238H786 M833 30V200Q833 238 870 238H945Q982 238 982 200V30');
-        c.lineWidth = 31;
-        for (const [dy, colour] of [[6, '#87878a'], [-5, '#09090e'], [0, '#202024']]) {
-            c.save(); c.translate(0, dy); c.strokeStyle = colour; c.stroke(marks); c.restore();
-        }
-    });
-    return new T.MeshStandardMaterial({map, alphaTest: .4, roughness: .6});
-}
-
 export function dryer(winding = plastic(0xffbb0d, null, .31)) {
     const group = new T.Group(), env = winding.envMap;
     const graphite = plastic(0x343438, env), seam = plastic(0x17171b, env), button = plastic(0x242427, env, .34);
-    group.name = 'SUNLU filament dryer';
+    group.name = 'Filament dryer';
     const spool = filamentSpool(winding);
     spool.position.y = .128; group.add(spool);
     group.userData.spool = spool;
@@ -180,10 +173,9 @@ export function dryer(winding = plastic(0xffbb0d, null, .31)) {
     const sidePanel = new T.Shape().absarc(0, 0, 104, Math.PI, TAU);
     sidePanel.closePath();
     const moulding = new T.ExtrudeGeometry(sidePanel, {depth: 2, bevelThickness: .65, bevelSize: .65, bevelSegments: 3, curveSegments: 48});
-    const logo = badge(), foot = new T.CylinderGeometry(6, 6, 3, 20);
+    const foot = new T.CylinderGeometry(6, 6, 3, 20);
     for (const side of [-1, 1]) {
         add(group, moulding, graphite, side * 47, 125.5).rotation.y = side * Math.PI / 2;
-        add(group, new T.PlaneGeometry(114, 31), logo, side * 49.75, 85).rotation.y = side * Math.PI / 2;
         for (const z of [-78, 78]) add(group, foot, seam, side * 32, 1.5, z);
     }
     add(group, panel(65, 80, 6, 3, 1), button, 0, 52, 110);
@@ -214,7 +206,14 @@ export function dryer(winding = plastic(0xffbb0d, null, .31)) {
         add(group, bead, edge, side * 44);
         add(group, new T.TorusGeometry(103, .96, 8, 72, Math.PI), edge, side * 46.5, 128).rotation.y = Math.PI / 2;
     }
-    add(group, new T.CylinderGeometry(3.5, 4.7, 3.6, 20).rotateX(-Math.PI / 2), seam, 0, 213, -109);
-    group.userData.out = new T.Vector3(0, .213, -.111);
+    // Guide through the flat part of the lid. A hollow eyelet leaves the
+    // strand visible right up to the PTFE tube on the other side.
+    const guide = new T.LatheGeometry([[1.12, -3], [3.1, -3], [3.35, -2.6], [3.35, -.9],
+        [4.5, -.9], [4.5, .55], [4.15, .95], [2.9, .95], [2.9, 3.6],
+        [2.55, 4], [2.04, 4], [2.04, .5], [1.12, .5], [1.12, -3]].map(t => new T.Vector2(...t)), 32);
+    add(group, guide, seam, 0, 246, -57);
+    add(group, new T.TorusGeometry(2.87, .32, 8, 32).rotateX(Math.PI / 2),
+        plastic(0xafb4ba, env, .23), 0, 248.7, -57);
+    group.userData.out = new T.Vector3(0, .25, -.057);
     return group;
 }
