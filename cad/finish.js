@@ -137,13 +137,12 @@ function metalFace(material, kind, scale, along) {
 }
 // OmniBot is printed all through but its STEP is flat grey (and "bearing side" reads as hardware):
 // its three panels, the electronics plate, the screen mount, the wheels with their hubs and the
-// rollers are printed: the body and wheels in one black filament, as built (assets/omnibot-assembled.webp),
-// and the TPU rollers white, so they never read as the chassis. The bearing placeholder,
+// rollers are printed. Separate the petrol blue panels from the black wheel hubs
+// and white TPU rollers. The bearing placeholder,
 // motors, servo and the Pi are not printed.
 const OMNIBOT_PRINTED = /(battery|screen|bearing) side|screen placement|compound( \d+)? electronics|omni wheel better|roller( \d+)? omni bot/;
 const BLACK = new T.Color(0x2b2b2e);   // a plain black filament, not the deepest
-// The body in a charcoal, lighter than the wheels' black, so the bought parts on it read apart from it.
-const OMNIBOT_FILAMENT = {body: new T.Color(0x5c5f66), wheel: BLACK, roller: new T.Color(0xe8e7e3)};
+const OMNIBOT_FILAMENT = {body: new T.Color(0x185670), wheel: BLACK, roller: new T.Color(0xe8e7e3)};
 const omnibotPrint = own => !OMNIBOT_PRINTED.test(own) || /placeholder/.test(own) ? null
     : /roller( \d+)? omni bot/.test(own) ? 'roller' : /omni wheel better/.test(own) ? 'wheel' : 'body';
 // Where two of OmniBot's body prints meet, a fine dark line along the joint, as two bolted-together
@@ -226,21 +225,62 @@ function kiwiPod(names) {
     if (/button head|cup head/.test(own)) return 'aluminium';
     return null;
 }
-// Slate blue pod, black motor cap and a charcoal TPU tread. The walls
-// show the deposited layers. Across the flat faces the nozzle travels on a
-// diagonal at a 0.45 mm pitch. Fade the lines before they alias in motion.
-function podFilament(side, layer, axis, color = 0x438cab, tread = false) {
-    const material = instancedPei(pei({color, side},
-        new T.Vector3().setComponent(axis, 1),
-        {roughness: tread ? .81 : .68, layer, depth: tread ? .26 : .46, satin: true, raster: true, unit: layer / .0003}));
+// One print profile for the coaxial fork, OmniBot and the desk enclosures.
+// Both pitches are in metres, independent of the CAD export's quantisation.
+// The fine print uses a smaller Z step, with a separate bead width on the flats.
+export function filamentPrint(color, front, {scale = 1, side = T.FrontSide, fine = false, height = fine ? .00008 : .0003, tread = false, edge = false, sleeve = false} = {}) {
+    const pitch = fine ? .00032 : .00045;
+    const material = instancedPei(pei({color, side}, front, {
+        roughness: sleeve ? .32 : tread ? .81 : fine ? .76 : .68, depth: tread ? .26 : fine ? .17 : sleeve ? .29 : .46,
+        layer: +(height / scale).toPrecision(5), pitch: +(pitch / scale).toPrecision(5),
+        unit: 1 / scale, satin: true, raster: true, edge, specular: sleeve ? .92 : fine ? .28 : edge ? .5 : 1,
+        bed: !edge, sand: fine, smoothFace: fine
+    }));
+    material.userData = {finish: tread ? 'tpu' : 'printed', layerHeight: height};
+    return material;
+}
+
+// Four disconnected shells share one indexed mesh in full case.step. The TPU
+// sleeve wraps the three rigid inserts. Detect it by its span, not triangle order.
+// Keep a single pick target and the original vertex buffer for all four pieces.
+export function fitCameraCase(mesh, reflection) {
+    const up = new T.Vector3(0, 0, 1);
+    const rigid = filamentPrint(0x101011, up, {edge: true});
+    const sleeve = filamentPrint(0x38373d, up, {edge: true, sleeve: true});
+    rigid.name = 'Camera · rigid print';
+    sleeve.name = 'Camera · TPU sleeve';
+    sleeve.userData.finish = 'tpu';
+    rigid.envMap = sleeve.envMap = reflection;
+    rigid.envMapIntensity = .24;
+    sleeve.envMapIntensity = .55;
+    const geometry = mesh.geometry.clone();
+    const p = geometry.attributes.position, point = new T.Vector3();
+    geometry.computeBoundingBox();
+    const width = geometry.boundingBox.getSize(new T.Vector3()).x;
+    const indices = [];
+    geometry.clearGroups();
+    for (const shell of solidGeometries(geometry)) {
+        const box = new T.Box3(), start = indices.length;
+        for (const i of shell.index.array) {
+            box.expandByPoint(point.fromBufferAttribute(p, i));
+            indices.push(i);
+        }
+        geometry.addGroup(start, indices.length - start, box.max.x - box.min.x >= width - .00001 ? 1 : 0);
+    }
+    geometry.setIndex(indices);
+    mesh.geometry = geometry;
+    mesh.material = [rigid, sleeve];
+}
+function podFilament(side, scale, axis, color = 0x298798, tread = false) {
+    const material = filamentPrint(color, new T.Vector3().setComponent(axis, 1), {scale, side, tread});
     material.userData.kiwiFilament = true;
     return material;
 }
 const POD_FINISHES = {
-    print: (side, layer) => podFilament(side, layer, 2),
-    printY: (side, layer) => podFilament(side, layer, 1),
-    encoderCap: (side, layer) => podFilament(side, layer, 1, 0x191919),
-    tyre: (side, layer) => podFilament(side, layer, 2, 0x45535e, true),
+    print: (side, scale) => podFilament(side, scale, 2),
+    printY: (side, scale) => podFilament(side, scale, 1),
+    encoderCap: (side, scale) => podFilament(side, scale, 1, 0x191919),
+    tyre: (side, scale) => podFilament(side, scale, 2, 0x363f46, true),
     can: () => new T.MeshStandardMaterial({color: 0xb7bcc2, roughness: .42, metalness: .9}),
     steel: () => new T.MeshStandardMaterial(FINISHES.steel()),
     aluminium: () => new T.MeshStandardMaterial(FINISHES.aluminium()),
@@ -248,7 +288,7 @@ const POD_FINISHES = {
 };
 // A pod's bottom plate in the mill-finish sheet of the A301's (`sheet`); the V2's chassis polished.
 // (Any glossier and it mirrors the room's dark ceiling and reads navy, not metal.)
-const KIWI_SHEET = {belly: {}, shiny: {roughness: .3, color: new T.Color(.95, .96, .98)}};
+const KIWI_SHEET = {belly: {roughness: .31, color: new T.Color(.78, .81, .84)}, shiny: {roughness: .27, color: new T.Color(.95, .96, .98)}};
 const SMOKED = color => new T.MeshPhysicalMaterial({color, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04,
     transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide});
 const CLEAR = () => new T.MeshPhysicalMaterial({color: 0xeef4f6, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03,
@@ -424,8 +464,8 @@ export function realistic(root, { envMap = null, software = false } = {}) {
             }
             const key = POD_FINISHES[kiwi] ? kiwi + layer : source.uuid + kiwi + (along ? along.toArray() + scale.toPrecision(3) : '');
             if (!made.has(key)) {
-                const material = kiwi === 'acrylic' ? SMOKED(0xe2620f) : kiwi === 'clear' ? CLEAR()
-                    : POD_FINISHES[kiwi] ? POD_FINISHES[kiwi](source.side, layer)
+                const material = kiwi === 'acrylic' ? Object.assign(SMOKED(0xef640d), {opacity: .81, roughness: .21, clearcoatRoughness: .17}) : kiwi === 'clear' ? CLEAR()
+                    : POD_FINISHES[kiwi] ? POD_FINISHES[kiwi](source.side, scale)
                     : KIWI_SHEET[kiwi] ? Object.assign(source.clone(), FINISHES.sheet(), KIWI_SHEET[kiwi])
                     : kiwi === 'pan' ? Object.assign(source.clone(), FINISHES.aluminium(source), {roughness: .34})
                     // The V1's electronics box in white PLA, a soft satin sheen over its layers (Aloe).
@@ -448,8 +488,7 @@ export function realistic(root, { envMap = null, software = false } = {}) {
         if (node.userData.roller) filament = 'roller';
         // A printed part is taken to have lain on the bed on a face along its CAD z axis; an OmniBot
         // wheel or hub on its face, its axle (its mesh's thinnest way) up, and its body parts upside
-        // down, their tops on the PEI sheet. OmniBot's layers are 0.4 mm, their ridges shallow, so
-        // they read as a fine even texture up every side, as on a good print, not as stripes. The
+        // down, their tops on the PEI sheet. All use the coaxial pod's 0.3 mm print profile. The
         // export stores positions quantized and scales them back in the node, so lengths are divided
         // by its scale.
         let front = new T.Vector3(0, 0, 1), layer = .0002, along = null;
@@ -469,18 +508,19 @@ export function realistic(root, { envMap = null, software = false } = {}) {
             const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray(), thin = size.indexOf(Math.min(...size)), scale = node.matrixWorld.getMaxScaleOnAxis();
             front = filament !== 'body' ? new T.Vector3().setComponent(thin, 1)
                 : new T.Vector3(0, 0, 1).transformDirection(new T.Matrix4().copy(root.matrixWorld).invert().multiply(node.matrixWorld).invert()).normalize();
-            layer = +(.0004 / scale).toPrecision(4);
+            layer = +(.0003 / scale).toPrecision(4);
             if (filament === 'body') bodyPrints.push(node);
         }
         const key = source.uuid + finish + filament + front.toArray() + layer + (along ? along.toArray() + scale.toPrecision(3) : '');
         if (!made.has(key)) {
-            const material = finish === 'printed'
-                ? instancedPei(pei(filament === 'lavender' ? {color: LAVENDER, side: source.side} : filament ? {color: OMNIBOT_FILAMENT[filament], side: source.side} : source, front,
-                    filament && filament !== 'lavender' ? { roughness: .68, layer, depth: .28, satin: true } : { roughness: .6, layer, depth: .5 }))
+            const material = filament && filament !== 'lavender'
+                ? filamentPrint(OMNIBOT_FILAMENT[filament], front, {side: source.side, scale})
+                : finish === 'printed'
+                ? instancedPei(pei(filament === 'lavender' ? {color: LAVENDER, side: source.side} : source, front, { roughness: .6, layer, depth: .5 }))
                 : Object.assign(source.clone(), FINISHES[finish](source));
             if (along && !software) metalFace(material, finish === 'sheet' ? 'brushed' : 'blast', scale, along);
-            if (envMap && material.metalness > .5) material.envMap = envMap;
-            material.userData = { ...source.userData, finish };
+            if (envMap && (material.metalness > .5 || material.userData.layerHeight)) material.envMap = envMap;
+            material.userData = { ...source.userData, ...material.userData, finish };
             made.set(key, material);
         }
         node.material = made.get(key);

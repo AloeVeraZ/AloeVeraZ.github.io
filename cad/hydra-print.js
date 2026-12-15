@@ -20,6 +20,7 @@ import * as T from 'three';
 import { merged } from './floor-robots.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { pei } from './showcase.js';
+import { dryer } from './sunlu.js';
 
 const NOZZLE = new T.Vector3(-.0785, .431, .036);   // the nozzle's tip with the head parked
 const BED = {top: .276, x: 0, z: -.009};           // the sheet's top and middle, the bed at rest (cad/blender/scrappy.py)
@@ -78,7 +79,7 @@ function lapAt(laps, tall, h, u, out) {
 }
 
 // The hot end, its nozzle's tip at the origin.
-function mosquito() {
+function mosquito(envMap) {
     const group = new T.Group(), add = (geometry, material, x, y, z) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = true; group.add(m); return m; };
     const black = new T.MeshStandardMaterial({color: 0x141416, metalness: .7, roughness: .38});
     const steel = new T.MeshStandardMaterial({color: 0xb8bcc2, metalness: 1, roughness: .28});
@@ -92,18 +93,13 @@ function mosquito() {
     }
     add(new T.CylinderGeometry(.0011, .0011, .029, 10), dark, 0, top - .019, 0);
     for (let i = 0; i < 6; i++) add(new T.CylinderGeometry(.0042, .0042, .0006, 20), dark, 0, top - .011 - i * .0018, 0);
-    add(new T.BoxGeometry(.021, .0095, .011), steel, 0, top - .0395, 0);
-    add(new T.CylinderGeometry(.0035, .0035, .0035, 6), dark, 0, .005, 0);
-    add(new T.CylinderGeometry(.0035, .0006, .003, 6), dark, 0, .0015, 0);
+    const brass = new T.MeshStandardMaterial({color: new T.Color(.86, .466, .117), metalness: .83, roughness: .24, envMap});
+    add(new T.BoxGeometry(.021, .0095, .011), brass, 0, top - .0395, 0);
+    add(new T.CylinderGeometry(.0035, .0035, .0035, 6), brass, 0, .005, 0);
+    add(new T.CylinderGeometry(.0035, .0006, .003, 6), brass, 0, .0015, 0);
     return group;
 }
 
-// A tight dark weave, the dryer's lower body.
-function weave() {
-    const c = Object.assign(document.createElement('canvas'), {width: 32, height: 32}), x = c.getContext('2d');
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#202125' : '#2c2d32'; x.fillRect(i * 4, j * 4, 4, 4); }
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(12, 16); t.colorSpace = T.SRGBColorSpace; return t;
-}
 // Stripes across a texture's width, each column its own grey between low and high (0-255): the wound
 // filament's sheen, a belt's teeth.
 function stripes(width, shade) {
@@ -111,33 +107,6 @@ function stripes(width, shade) {
     for (let i = 0; i < width; i++) { const g = Math.round(shade(i)); x.fillStyle = `rgb(${g},${g},${g})`; x.fillRect(i, 0, 1, 2); }
     const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t;
 }
-// The dryer on the printer's right, its front to the room: x across, its bottom on the chest; the
-// spool's winding in the material given.
-function dryer(x0, winding) {
-    const group = new T.Group(), w = .1, d = .22, body = .16, add = (geometry, material, x, y, z, parent = group) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-    group.position.set(x0 + w / 2, 0, -.02);
-    add(new T.BoxGeometry(w, body, d), new T.MeshStandardMaterial({map: weave(), roughness: .5, metalness: .2}), 0, body / 2, 0);
-    // The lid: a clear box with a half-round top, the spool standing in it.
-    const clear = new T.MeshPhysicalMaterial({color: 0xdfe6ec, roughness: .04, metalness: 0, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide});
-    const lid = add(new T.BoxGeometry(w, .065, d), clear, 0, body + .0325, 0); lid.castShadow = false;
-    const dome = add(new T.CylinderGeometry(w / 2, w / 2, d, 32, 1, true, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), clear, 0, body + .065, 0); dome.castShadow = false;
-    // The front's small screen and its knob.
-    add(new T.BoxGeometry(.05, .026, .002), new T.MeshStandardMaterial({color: 0x8c9784, roughness: .3, emissive: 0x262c22}), 0, .1, d / 2 + .001);
-    add(new T.CylinderGeometry(.011, .012, .012, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({color: 0x111113, roughness: .45}), 0, .045, d / 2 + .006);
-    // The spool, on its side across the box: two card flanges with their windows, the hub and the
-    // filament wound on.
-    const card = new T.MeshStandardMaterial({color: 0xc9a77a, roughness: .85}), spool = new T.Group();
-    spool.position.set(0, body + .005, 0); group.add(spool);
-    const flange = new T.Shape().absarc(0, 0, .1, 0, Math.PI * 2);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; flange.holes.push(new T.Path().absarc(Math.cos(a) * .05, Math.sin(a) * .05, .012, 0, Math.PI * 2, true)); }
-    for (const s of [-1, 1]) add(new T.ExtrudeGeometry(flange, {depth: .004, bevelEnabled: false, curveSegments: 24}).translate(0, 0, -.002).rotateY(Math.PI / 2), card, s * .032, 0, 0, spool);
-    add(new T.CylinderGeometry(.088, .088, .06, 48).rotateZ(Math.PI / 2), winding, 0, 0, 0, spool);
-    add(new T.CylinderGeometry(.03, .03, .064, 32).rotateZ(Math.PI / 2), card, 0, 0, 0, spool);
-    group.userData.out = new T.Vector3(x0 + w / 2, body + .09, -.02 - d / 2);   // the tube's way out at the back
-    group.userData.spool = spool;
-    return group;
-}
-
 // KlipperScreen-style: the menu while idle, the print's page while it prints, its boat in the filament's colour.
 function screen() {
     const canvas = Object.assign(document.createElement('canvas'), {width: 400, height: 240}), c = canvas.getContext('2d');
@@ -315,8 +284,30 @@ export async function dressHydra(model) {
         await piece(['right_door', 'Scrappy_right_hinge_leaves', 'Scrappy_right_hinge_tape'], new T.Vector3(HINGE.x, 0, HINGE.z))];
     // The doors' backs lie on the frame's front, where the printed parts end too: set out 1.5 mm, so those
     // parts are behind the glass, not flickering through it.
-    for (const door of doors) door.position.z += .0015;
-    const hotend = mosquito(); hotend.position.copy(NOZZLE); head.add(hotend);
+    const edge = new T.MeshStandardMaterial({color: new T.Color(.012, .015, .021), metalness: .24, roughness: .22, envMap: env});
+    for (const door of doors) {
+        // The cut acrylic catches light around its perimeter. Carry the edge on
+        // the hinge and measure just the pane, excluding the hinge leaves.
+        const pane = door.children[0];
+        if (pane) {
+            door.updateWorldMatrix(true, true);
+            const bounds = new T.Box3().setFromObject(pane, true);
+            const min = door.worldToLocal(bounds.min), max = door.worldToLocal(bounds.max);
+            const outline = new T.Shape(), hole = new T.Path(), r = .00065;
+            outline.moveTo(min.x-r, min.y-r).lineTo(min.x-r, max.y+r)
+                .lineTo(max.x+r, max.y+r).lineTo(max.x+r, min.y-r).closePath();
+            hole.moveTo(min.x+r, min.y+r).lineTo(max.x-r, min.y+r)
+                .lineTo(max.x-r, max.y-r).lineTo(min.x+r, max.y-r).closePath();
+            outline.holes.push(hole);
+            const rim = new T.Mesh(new T.ExtrudeGeometry(outline, {
+                depth: max.z - min.z + .0001, bevelSize: .0003, bevelThickness: .0003, bevelSegments: 2
+            }), edge);
+            rim.position.z = min.z - .00005;
+            door.add(rim);
+        }
+        door.position.z += .0015;
+    }
+    const hotend = mosquito(env); hotend.position.copy(NOZZLE); head.add(hotend);
     // The lead screws: the model's own, their threads a glitter of broken triangles, cut off at the deck
     // over their motors and made again as T8 rods, a thread round each, turning as the bed rides them.
     for (const name of ['NEMA17_Leadscrew_300mm_(1)', 'NEMA17_Leadscrew_300mm_(1)(Mirror)', 'NEMA17_Leadscrew_300mm_(2)', 'NEMA17_Leadscrew_300mm_(2)(Mirror)']) for (const rod of above(name, .1)) rod.removeFromParent();
@@ -351,7 +342,7 @@ export async function dressHydra(model) {
     // The filament: where it is in the run (`fed`, a print's worth a unit) and the colours coming, each
     // change taking over at its place in the run.
     const pick = () => Math.floor(Math.random() * SILK.length);
-    let fed = 0, last = pick();
+    let fed = 0, last = 2; // Start with the yellow silk on the reference reel.
     const base = SILK[last].clone(), ahead = [];
     const colourAt = (f, out) => {
         out.copy(base);
@@ -365,8 +356,11 @@ export async function dressHydra(model) {
     const next = () => { let i = pick(); while (i === last) i = pick(); last = i; return SILK[i]; };
     const silk = map => new T.MeshStandardMaterial({color: 0xffffff, map, metalness: .55, roughness: .22, envMap: env});
     // The spool's winding, the colour coming off it, its sheen streaked round it so it is seen to turn.
-    const winding = silk(stripes(64, () => 175 + Math.random() * 80)); winding.map.repeat.set(3, 1);
-    const box = dryer(.176 + .014, winding); rig.add(box);
+    const winding = silk(stripes(128, i => 189 + 21 * Math.cos(i * .32))); winding.metalness = .18; winding.roughness = .31;
+    // Turn the controls towards the room and expose the broad face of the reel.
+    const box = dryer(winding);
+    box.position.set(.267, 0, .02); box.rotation.y = -.315;
+    rig.add(box); box.updateMatrix();
     // In the tube the filament's colour and sheen along it, from the dryer (u 0) to behind the printer.
     const LENGTH = 256, run = new Uint8Array(LENGTH * 4), feed = new T.DataTexture(run, LENGTH, 1);
     feed.colorSpace = T.SRGBColorSpace; feed.magFilter = feed.minFilter = T.LinearFilter;
@@ -383,7 +377,7 @@ export async function dressHydra(model) {
     }
     flow();
     const ptfe = new T.MeshPhysicalMaterial({color: 0xf2f0ea, roughness: .2, transparent: true, opacity: .3, depthWrite: false});
-    const out = box.userData.out, path = new T.CatmullRomCurve3([out, out.clone().add(new T.Vector3(0, .02, -.05)), new T.Vector3(.17, .45, -.25), new T.Vector3(.06, .55, -.2)]);
+    const out = box.userData.out.clone().applyMatrix4(box.matrix), path = new T.CatmullRomCurve3([out, out.clone().add(new T.Vector3(0, .02, -.05)), new T.Vector3(.17, .45, -.25), new T.Vector3(.06, .55, -.2)]);
     const tube = new T.Mesh(new T.TubeGeometry(path, 40, .002, 8), ptfe); tube.castShadow = false;
     rig.add(new T.Mesh(new T.TubeGeometry(path, 120, .0009, 6), silk(feed)), tube);
     // From the head, as on the real one: the CPAP hose off the duct's inlet, white as the prints, its rib round it; the wiring

@@ -92,7 +92,7 @@ function aluminum(name, color, roughness, assembled=false) {
 }
 function printed(name, color, axis, flexible=false) {
   // Resin has fine, nearly smooth sidewalls. Leave its broad flat faces clean.
-  return finish(name,{color,metalness:0,roughness:flexible ? .46 : .43,envMapIntensity:.68},`
+  return finish(name,{color,metalness:0,roughness:flexible ? .58 : .43,envMapIntensity:.68},`
     float depth = ${name==='Hub resin' ? 'dot(mm,vec3(.0,.94,.342))' : 'mm.'+axis} / ${flexible?'.195':'.065'};
     float widthPx = fwidth(depth);
     float band = smoothstep(.0001,.009,widthPx)*(1. - smoothstep(.14,.71,widthPx));
@@ -104,7 +104,7 @@ function printed(name, color, axis, flexible=false) {
 }
 const center = p => p.box.getCenter(new T.Vector3());
 
-function palette(envMap) {
+function palette(envMap, chassis) {
     const sheet = aluminum('3003 sheet', 0xacb1be, .46);
     const stock = aluminum('3003 channel', 0xb8bdc8, .43);
     const cap = aluminum('3003 fittings', 0xb6bac4, .425, true);
@@ -119,8 +119,10 @@ function palette(envMap) {
         engraving:black, ratchet:black, hub:steel, collar:steel, base:sheet, cover:sheet,
         carrier:resin, shim:resin, red3:red, red5:red, red32:red, red44:red,
         washerGear:washer, washerOuter:washer, forkGear:fork, forkOuter:fork,
-        pulley:printed('Pulley',0x99825e,'z'), tread:printed('Sky TPU',0x69bce6,'y',true),
-        rim:printed('Hub resin',0x303236,'y')
+        // The standalone test pod has a blue tire. The reversible chassis
+        // has a pale tread outside the bright green printed hub.
+        pulley:printed('Pulley',0x99825e,'z'), tread:printed('Sky TPU',chassis ? 0xc4c6ca : 0x69bce6,'y',true),
+        rim:printed('Hub resin',chassis ? 0x07db1d : 0x303236,'y')
     };
     gear.userData.finish = 'gear';
     for (const m of Object.values(materials)) {
@@ -251,7 +253,7 @@ export async function detailA301(batches,id,parts) {
             }
         }
     }
-    const materials=palette(envMap);
+    const materials=palette(envMap,id==='swechanum');
     for (const batch of batches.values()) for (const p of batch.pieces) {
         let {geometry,material}=batch;
         const pod=frames.get(owner(p)), n=p.part.name;

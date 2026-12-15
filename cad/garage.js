@@ -18,7 +18,7 @@ import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 // share of half its depth forward).
 // The A301 mac chassis is the Swechanum under the desk, so it is not here again.
 export const GARAGE = [
-    {id: 'zerog-hydra', file: 'models/$/zerog-hydra/light.glb', about: 'scrappy', on: 'chest', at: [0, 0, 0]},
+    {id: 'zerog-hydra', file: 'models/$/zerog-hydra/assembly.glb', light: 'models/$/zerog-hydra/light.glb', about: 'scrappy', on: 'chest', at: [-.04, 0, 0]},
     // The chassis, as the robots under the desk are (floor-robots.js `FLOOR`): each its simulation (`sim`),
     // driven on the FTC field (`field`).
     {id: 'mecanum', file: 'models/mecanum.glb', zUp: true, sim: 'drive', field: true, viewer: true, about: 'mecanum', on: 0, at: [-.667, 0, 0]},
@@ -127,7 +127,7 @@ function robotReflection() {
 
 // The garage's scene and, once its robots are in, what a click picks: {id, about, viewer, box, object};
 // the doorway back's box, and `view(camera)`, the whole garage's view.
-export async function garage(loader, revision) {
+export async function garage(loader, revision, lite = false) {
     const scene = new T.Scene();
     scene.background = new T.Color(0x070707);
     const env = reflection();
@@ -262,7 +262,10 @@ export async function garage(loader, revision) {
 
     // The robots, each finished as its real metals and plastics and merged into a few draws, stood on
     // the floor or a shelf at their true size.
-    const loaded = await Promise.all(GARAGE.map(entry => loader.loadAsync(entry.file.replace('$', revision)).catch(error => { console.warn('Not in the garage:', entry.id, error); return null; })));
+    const loaded = await Promise.all(GARAGE.map(entry => {
+        const file = lite && entry.light ? entry.light : entry.file;
+        return loader.loadAsync(file.replace('$', revision)).catch(error => { console.warn('Not in the garage:', entry.id, error); return null; });
+    }));
     const items = [];
     for (const [i, entry] of GARAGE.entries()) {
         if (!loaded[i]) continue;

@@ -12,6 +12,8 @@ import { fitOmnibotParts, fitKiwiV1Parts, fitKiwiV2Parts } from './bought-parts.
 import { fitM18Battery } from './m18-battery.js';
 import { assemblyMotion } from './assembly-motion.js';
 import { wireRobot } from './wiring/index.js';
+import { fitKiwiStudio } from './kiwi-studio.js';
+import { finishDrivetrain } from './drivetrain-studio.js';
 import { look } from './floor-grid.js';
 import { fitDashboard } from './pi-dashboards.js';
 import { createViewCube } from './view-cube.js';
@@ -46,6 +48,7 @@ export async function readDetailedAssembly(gltf, entry, plate) {
         const {detailA301} = await import('./a301.js');
         await detailA301(assembly.batches, entry.id);
     }
+    finishDrivetrain(assembly.batches, entry.id);
     return assembly;
 }
 
@@ -75,6 +78,7 @@ export function readAssembly(gltf,entry,plate,wiring) {
     if (entry.id==='kiwi-v2') fitKiwiV2Parts(gltf.scene);
     if (entry.id==='mecanum' || entry.id==='swechanum') fitM18Battery(gltf.scene);
     wireRobot(entry.id,gltf.scene,wiring);
+    fitKiwiStudio(gltf.scene, entry.id);
     gltf.scene.updateMatrixWorld(true);
     function addPart(name,parent) {
         const part={name,parent,children:[],box:new T.Box3()};

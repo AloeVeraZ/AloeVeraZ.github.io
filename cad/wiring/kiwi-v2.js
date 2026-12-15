@@ -101,7 +101,8 @@ const HUB={
 // riser in the deck's rear pocket, up through it, across the deck to the hub's +x edge and up to
 // its motor and encoder ports. The three runs cross the deck at their own heights (`floor`) and
 // rise at their own depths (`drop`), lowest port nearest the hub, so none crosses another. The
-// bullets and the XH pair (the goBILDA-to-REV adapters) sit at `joint`, on a straight.
+// bullets sit at `joint`, on a straight. In the assembled robot each encoder's four wires
+// run directly through that straight to the Control Hub.
 // Their servo leads run just under the deck (y -42.5), above the motor runs, and rise through the
 // pocket to their servo header; the Axon's fourth wire leaves there for the analog port.
 const ROUTES={
@@ -146,8 +147,10 @@ function hubModule(w,plan,route) {
     const y=HUB.motor[k], ye=HUB.encoder[k];
     const pin=encoderPort(w,plan,slot);
     LANES.forEach(({offset,color,radius,encoder},n)=>{
-        // at the joint: bullets side by side (red out at -9, black -3), the XH pair beyond (+8)
-        const off=encoder ? 8+(n-3.5)*2.5 : color===RED ? -9 : -3, gap=encoder ? 7 : [16,17], ease=route.ease ?? 8;
+        // The loose pod fans out to a JST XH. Installed, the encoder lanes keep
+        // their normal pitch beside the two power bullets (red -9, black -3).
+        const off=encoder ? (w.userData.deckless ? 8+(n-3.5)*2.5 : offset*1.2) : color===RED ? -9 : -3;
+        const gap=encoder ? 7 : [16,17], ease=route.ease ?? 8;
         const [g0,g1]=encoder ? [gap,gap] : gap;
         // a bullet's wires go straight in along its axis (IN mm before its face) and end SEATED inside its sleeve
         const IN=encoder ? 0 : 5, SEATED=encoder ? 0 : 3;
@@ -163,7 +166,7 @@ function hubModule(w,plan,route) {
             const sweep=A[4].clone().setY(drop.y);
             A.splice(0,5,exit[0],exit[1],drop,sweep);
         }
-        cable(w,A.map(p=>p.toArray()),{radius,color,sag:0});
+        if (!encoder || w.userData.deckless) cable(w,A.map(p=>p.toArray()),{radius,color,sag:0});
         if(w.userData.deckless) {
             if(!encoder) bulletSocket(w,along(-g0,off).toArray(),dir.toArray()); // the wire's end 3 mm inside it
             return;
@@ -172,7 +175,7 @@ function hubModule(w,plan,route) {
         const tail=encoder ? [end.clone().setY(ye),v(61-(n-2)*2,ye,-.4+SEAT.ph)] :
             [end.clone().setY(color===RED ? y+2 : y-2),v(63,color===RED ? y+1.98 : y-1.98,-10.6+SEAT.vh),v(63,color===RED ? y+1.98 : y-1.98,-7.7+SEAT.vh)];
         const B=[along(g1-SEATED,off),...(IN ? [along(g1+IN,off)] : []),along(g1+IN+ease,offset*1.2),...centre.slice(J+1).map((p,i)=>at(J+1+i,offset)),...tail];
-        cable(w,B.map(p=>p.toArray()),{radius,color,sag:0});
+        cable(w,(encoder ? [...A,...B] : B).map(p=>p.toArray()),{radius,color,sag:0});
         if (!encoder) bullet(w,along(0,off).toArray(),dir.toArray(),color);
     });
     // Below the cap the six lanes are gathered in a flat bunch by two plain ties.
@@ -180,14 +183,12 @@ function hubModule(w,plan,route) {
         const a=centre[i], b=centre[i+1];
         if (a.distanceTo(b)>=14) strap(w,a.clone().lerp(b,.5).addScaledVector(sides[i],.5).toArray(),b.clone().sub(a).toArray(),[0,1,0],5.4,1.3,0);
     }
-    const up=dir.clone().cross(sides[J]);
-    const connector=along(0,8).toArray();
-    jst(w,connector,dir.toArray(),up.toArray(),{ways:4,pitch:2.5});
     if(w.userData.deckless) {
+        const up=dir.clone().cross(sides[J]);
+        jst(w,along(0,8).toArray(),dir.toArray(),up.toArray(),{ways:4,pitch:2.5});
         axonPlugs(w,servoLead(w,plan.servo.slice(0,route.servoKeep),AXON,{radius:.55,sag:.02},plan.servoCase));
         return;
     }
-    jst(w,connector,dir.clone().negate().toArray(),up.toArray(),{ways:4,pitch:2.5});
     // the VH header's pins stand 4.8 mm proud of the face (to z 0.2): the plug goes down over them to the hub
     jst(w,[63,y,-.5+SEAT.vh],[0,0,1],[1,0,0],{ways:2,pitch:3.96}).userData.connectorOwner='REV-31-1595';
     jst(w,[58,ye,5+SEAT.ph],[0,0,1],[0,1,0],{ways:4,pitch:2}).userData.connectorOwner='REV-31-1595';
@@ -224,11 +225,11 @@ const PODS=[
         [-112.8,-30,-43],[-110,-30,-48],[-96,-30,-58],[-62,-30,-69],[-46,-30,-70],[-38,-30,-75],[-33,-29.5,-80],[-27,-25,-81],
         [-22.5,-12,-81],[-18,-8,-79],[-7,-6,-75],[1,-4,-76],[PINPOINT.Y,-7,-81],[PINPOINT.Y,-13,-81]],
         ties:[[-106,-51,-32.1],[-78,-66,-32.1],[-40,-75,-32.1]]},
-    // over the bracket block beside the right slot (top y -28, x 65..74, z -29..-55), as the deck
+    // Over the bracket block beside the right slot and the nut at z -36.4 (top y -25.46), as the deck
     // between it and the hub carries the motor runs' turn up to the hub
     {plug:[84.05,-57.9,-7.65], up:[-1,0,0], side:[0,0,1], run:[
         [84.05,-55,-7.65],[84.05,-52,-7.65],[82.5,-49.5,-7.65],[79.6,-46,-7.65],[79.6,-36,-7.65],[79.2,-31.2,-7.65],
-        [77,-30,-7.65],[75,-30,-10],[74,-30,-16],[73.5,-29.5,-22],[70.5,-26,-27],[69,-25.5,-31],[69,-25.5,-53],[69,-28,-57],
+        [77,-30,-7.65],[75,-30,-10],[74,-30,-16],[73.5,-29.5,-22],[70.5,-26,-27],[69,-24,-32],[69,-24,-40],[69,-25.5,-53],[69,-28,-57],
         [67,-30,-62],[60,-30,-69],[34,-30,-74],[29,-29,-80],[25,-24,-81],[22,-12,-81],[18,-5,-86],[7,-2,-89],[-1,-3,-87],[PINPOINT.X,-7,-81],[PINPOINT.X,-13,-81]],
         ties:[[74,-18,-32.1],[69,-53.5,-28],[42,-72.5,-32.1]]},
 ];

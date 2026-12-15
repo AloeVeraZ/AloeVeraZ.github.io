@@ -4,7 +4,8 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { OrbitControls } from './vendor/controls/OrbitControls.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { braided } from './braid.js';
-import { usbLead, poseLead, screenTexture, mm, pei, nylon, DESK_TOP, MAT, ON_DESK, LENS_ONLY } from './showcase.js';
+import { usbLead, poseLead, screenTexture, mm, pei, DESK_TOP, MAT, ON_DESK, LENS_ONLY } from './showcase.js';
+import { finishTrainXL, finishModule } from './electronics-studio.js';
 import { createTrainScreen, TRAIN_SCREEN } from './trainui-screen.js';
 import { trainCase } from './trainui-case.js';
 import { createMiniScreen } from './trainui-mini-screen.js';
@@ -19,7 +20,7 @@ import { driveSticks } from './drive-sticks.js';
 import { door } from './door.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { ConvexHull } from './vendor/math/ConvexHull.js';
-import { realistic } from './finish.js';
+import { realistic, filamentPrint, fitCameraCase } from './finish.js';
 import { seatSteeringBearings } from './kiwi-bearings.js';
 import { solidGeometries } from './drivetrain.js';
 import { quick } from './quick-pick.js';
@@ -1107,21 +1108,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     board.traverse(node => { if (node.isMesh) node.castShadow = node.receiveShadow = true; });
     scene.add(board);
     board.updateMatrixWorld(true);
-    // The case was printed face down on a textured sheet: its front, the way the room looks at it.
-    board.traverse(node => {
-        if (!node.isMesh || !/^COMPOUND/.test(node.name || node.parent?.name)) return;
-        const front = new T.Vector3(0, 0, 1).applyMatrix3(new T.Matrix3().setFromMatrix4(node.matrixWorld).invert()).normalize();
-        node.material = pei(node.material, front);
-    });
-    // The export assigned a single dark finish to the Pi, chips and sockets.
-    // Give the solder mask and plated connectors their own finishes for the cutaway.
-    const mask = new T.MeshStandardMaterial({color: 0x177c53, emissive: 0x073b27, roughness: .58});
-    const nickel = new T.MeshStandardMaterial({color: 0xbac3cf, metalness: .45, roughness: .38, emissive: 0x26292f});
-    board.traverse(mesh => {
-        if (!mesh.isMesh) return;
-        if (/pizero_PCB/i.test(mesh.name)) mesh.material = mask;
-        else if (/^(hdmi|micro.usb|micro.sd|crystal)/i.test(mesh.name)) mesh.material = nickel;
-    });
+    finishTrainXL(board, reflection);
     const display = named(board, /^display_screen/);
     const surface = Object.assign(document.createElement('canvas'), {width: TRAIN_SCREEN.width, height: TRAIN_SCREEN.height});
     const train = createTrainScreen(surface);
@@ -1150,7 +1137,8 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         outline.absarc(x, y, r, a, a + Math.PI / 2);
     const shell = new T.ExtrudeGeometry(outline, {depth: md - .002, bevelEnabled: true, bevelThickness: .001, bevelSize: .001, bevelSegments: 3, curveSegments: 6});
     shell.translate(0, 0, -md / 2 + .001);
-    const caseMesh = new T.Mesh(shell, pei({color: new T.Color(0x18181b)}, new T.Vector3(0, 0, 1)));
+    const caseMesh = new T.Mesh(shell, filamentPrint(0x25262a, new T.Vector3(0, 0, 1)));
+    caseMesh.material.envMap = reflection;
     mini.add(caseMesh);
     const bezel = new T.Mesh(new T.BoxGeometry(.058, .03, .001), new T.MeshStandardMaterial({color: 0xe8e8e4, roughness: .6}));
     bezel.position.set(-.001, -.001, md / 2 + .0002);
@@ -1176,8 +1164,26 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
     // The camera and Star where their own viewers put them; Star on its printed stand, its face live
     // and its lead plugged in.
     const ticks = [];
-    // Star's body and the camera's case both in the same black nylon.
-    for (const prop of [props.glowlings, props['digital-camera']]) prop?.traverse(node => { if (node.isMesh && (node.material.name === 'Case black PLA' || /^full.case$/.test(node.name))) node.material = nylon(); });
+    // Camera Z runs up the shell. On the star it runs through the face.
+    // Use the printed body only, keeping the display, lens, switches and clip independent.
+    props.glowlings?.traverse(node => {
+        if (!node.isMesh) return;
+        if (node.material.name === 'Case black PLA') {
+            node.material = filamentPrint(0x080808, new T.Vector3(0, 0, 1), {fine: true, edge: true});
+            node.material.envMap = reflection;
+            node.material.envMapIntensity = .28;
+        }
+        if (node.name === 'Carabiner')
+            node.material = new T.MeshStandardMaterial({color: 0x262629, metalness: .79, roughness: .35, envMap: reflection});
+    });
+    props['digital-camera']?.traverse(node => {
+        if (!node.isMesh) return;
+        if (node.name === 'full_case') fitCameraCase(node, reflection);
+        if (node.name === 'lens_glass')
+            node.material = new T.MeshPhysicalMaterial({color: 0x1e243a, roughness: .085, clearcoat: 1, clearcoatRoughness: .04, envMap: reflection});
+        if (node.name === 'joystick_housing')
+            node.material = new T.MeshStandardMaterial({color: 0xe7ce9d, roughness: .32, metalness: .76, envMap: reflection});
+    });
     // The two leads a click pulls out and pushes back in when their project is looked at (`plugs`):
     // the plug slid out of its socket, the cable drawn again from it, and the device told as its own
     // firmware finds out (`react`, after how long that takes).
@@ -1336,6 +1342,7 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         model.userData.wired = {id, motors: MOTORS[id].flatMap((pair, driver) => pair.map((spot, channel) => ({out: driver * 2 + channel, spot}))),
             servos: id === 'motion-module' ? [] : [{channel: 0, file: '2004-0025-0002', spot: [.467, .544, -67.5]}]};
         wireModule(model, loader, MOTORS[id], model.userData.wired.servos.map(s => [s.file, s.spot, s.channel]), id === 'motion-module' ? 0 : -53.3);
+        finishModule(model, reflection);
     }
 
     // The swerve modules in a row in the middle of the mat, each lying on its side with its wheel
@@ -1863,7 +1870,7 @@ function wireModule(model, loader, motors, servos, shift, boards = true) {
         // The board behind the slot, its three terminals in a row along the wall: Vin, M2, M1 read
         // from outside, so the front's run up x and the back's down it.
         const at = name => terminalX(driver, name);
-        if (boards) box(34, 30, 1.6, middle, inner - side * 15, 3.2, board);
+        if (boards) box(34, 30, 1.6, middle, inner - side * 15, 3.2, board).userData.driverSide = side;
         if (boards) for (const name of ['Vin', 'M2', 'M1']) {
             const x = at(name), y = inner - side * 3.9;
             box(10, 7.6, 8, x, y, 8, name === 'Vin' ? terminal : blue);
@@ -3440,7 +3447,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     let garageLoad = null, theGarage = null, inGarage = false, passing = false, doorOpen = 0, doorTo = 0;
     const garageView = {middle: new T.Vector3(), eye: new T.Vector3(), about: 'garage'};
     const garageIn = () => garageLoad ??= import('./garage.js')
-        .then(m => m.garage(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), revision))
+        .then(m => m.garage(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), revision, LITE))
         .then(async g => {
             const printer = g.items.find(item => item.print);
             if (printer) g.duck = printerDuck(g.scene, printer);

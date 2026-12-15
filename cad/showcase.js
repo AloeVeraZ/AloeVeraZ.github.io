@@ -19,13 +19,13 @@ export const ON_DESK = {
 // `layer` is the layer height in metres; `rough` above 0 prints it as a cheap printer does: each
 // layer a little off in width and shade, so the lines read from further off. `depth` is how deep the
 // layers' ridges read (.4 plain); `satin` gives the bed face the smooth sheen a textured PEI sheet leaves.
-export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1, raster = false} = {}) {
+export function pei(material, front, {bed = true, roughness = .72, sand = false, specular = 1, layer = .0002, rough = 0, depth = .4, satin = false, unit = 1, raster = false, pitch = layer * 1.5, edge = false, smoothFace = false} = {}) {
     // A grain's size in the part's own units (`unit` of them to the metre).
     const g = m => (m * unit).toExponential(4);
     const options = {color: material.color ?? 0x161618, roughness, metalness: .1, side: material.side ?? T.FrontSide};
     const plastic = specular < 1 ? new T.MeshPhysicalMaterial({...options, specularIntensity: specular}) : new T.MeshStandardMaterial(options);
     plastic.name = material.name;
-    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}-${raster}`;
+    plastic.customProgramCacheKey = () => `pei-${bed}-${sand}-${layer}-${rough}-${depth}-${satin}-${unit}-${raster}-${pitch}-${edge}-${smoothFace}`;
     plastic.onBeforeCompile = shader => {
         shader.uniforms.uFront = {value: front};
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFront;\nvarying vec3 vLocal;\nvarying vec3 vFront;')
@@ -36,6 +36,11 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 varying vec3 vFront;
                 vec3 grain(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }`)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                ${smoothFace ? `
+                // Glowlings' textured rim blends into the smooth face at the bevel.
+                // Both vectors follow the part through the hand and assembly views.
+                vec3 cleanNormal = normal, cleanColor = diffuseColor.rgb;
+                float rimWeight = 1. - smoothstep(.12, .85, abs(dot(normal, normalize(vFront))));` : ''}
                 float bed = ${bed ? 'smoothstep(.8, .95, dot(normal, vFront))' : '0.'};
                 // Grains a quarter millimetre across, faded where they are smaller than a pixel.
                 vec3 cell = floor(vLocal / ${g(.00025)}), speck = grain(cell);
@@ -46,7 +51,7 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 // Tool paths across the flat faces. Fade both patterns near two pixels
                 // per line to avoid moiré on the spinning parts.
                 float skin = smoothstep(.86, .97, abs(dot(normal, vFront)));
-                float hatch = dot(vLocal, (vec3(1.) - uFront) * .707107) / ${(layer * 1.5).toFixed(6)};
+                float hatch = dot(vLocal, (vec3(1.) - abs(uFront)) * .707107) / ${pitch.toFixed(6)};
                 diffuseColor.rgb *= 1. + .135 * skin * cos(hatch * 6.2831853) * (1. - smoothstep(.22, .55, fwidth(hatch)));` : ''}${rough ? `
                 // Each layer squeezed out a little wider or narrower and a shade off the next.
                 float sway = grain(vec3(floor(layer), 3., 7.)).x - .5, seen = clamp(1. - fwidth(layer) * .8, 0., 1.);
@@ -55,44 +60,53 @@ export function pei(material, front, {bed = true, roughness = .72, sand = false,
                 // Filled with glass fibre the plastic is matte and sandy on every face, its layers fainter.
                 float sandy = ${sand ? '.6' : '0.'}, grit = max(bed, sandy);
                 normal = normalize(normal + (speck - .5) * .25 * grit * sharp + vFront * ridge * ${depth.toFixed(3)} * (1. - bed) * (1. - sandy * .6));
-                diffuseColor.rgb *= mix(1. - ${(depth * .15).toFixed(3)} + ${(depth * .15).toFixed(3)} * ridge, 1. + (speck.x - .5) * .14 * sharp, grit);${sand ? `
+                diffuseColor.rgb *= mix(1. - ${(depth * .15).toFixed(3)} + ${(depth * .15).toFixed(3)} * ridge, 1. + (speck.x - .5) * .14 * sharp, grit);${sand && smoothFace ? `
+                // Break up the rim's stipple at two angles so the grains don't form rows.
+                vec3 q = vLocal / ${g(.00027)};
+                vec3 tilted = q - (2. / 3.) * vec3(q.x + q.y + q.z);
+                vec3 pebble = grain(floor(tilted)) + grain(floor(q * 1.37 + 7.)) - 1.;
+                float resolved = 1. - smoothstep(.48, 1.65, max(length(dFdx(q)), length(dFdy(q))));
+                normal = normalize(normal + pebble * .32 * resolved);
+                diffuseColor.rgb *= 1. + pebble.z * .37 * resolved;` : sand ? `
                 // Glass-fibre nylon from further off: coarser grit and a faint mottle that stay when the
                 // quarter-millimetre grains are under a pixel; on the PEI face a finer, brighter pebble.
                 float px = length(fwidth(vLocal));
                 vec3 g2 = grain(floor(vLocal / ${g(.0008)}) + 3.), g3 = grain(floor(vLocal / ${g(.0024)}) + 11.);
                 float s2 = clamp(1. - px / ${g(.0008)} * 2., 0., 1.), s3 = clamp(1. - px / ${g(.0024)} * 2., 0., 1.);
                 normal = normalize(normal + (g2 - .5) * .14 * s2 * (1. - bed * .5));
-                diffuseColor.rgb *= 1. + ((g2.y - .5) * s2 * .1 + (g3.z - .5) * s3 * .07) * (1. - bed * .4) + bed * .05;` : ''}`)
+                diffuseColor.rgb *= 1. + ((g2.y - .5) * s2 * .1 + (g3.z - .5) * s3 * .07) * (1. - bed * .4) + bed * .05;` : ''}${smoothFace ? `
+                normal = normalize(mix(cleanNormal, normal, rimWeight));
+                diffuseColor.rgb = mix(cleanColor, diffuseColor.rgb, rimWeight);` : ''}`)
             .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
                 // A few grains catch the light, as the glitter in the filament does.
                 roughnessFactor = mix(roughnessFactor, .18, step(.93, grain(floor(vLocal / ${g(.00025)}) + 7.).y) * clamp(1. - length(fwidth(vLocal)) / ${g(.00025)} * 3., 0., 1.) * ${bed ? 'smoothstep(.8, .95, dot(normalize(vNormal), vFront))' : '0.'});${(sand || satin) && bed ? `
                 // The PEI face is a satin pebble against the matte sides, its glints large enough to see.
                 float onBed = smoothstep(.8, .95, dot(normalize(vNormal), vFront));
                 roughnessFactor = mix(roughnessFactor, .55, onBed);
-                roughnessFactor = mix(roughnessFactor, .2, step(.9, grain(floor(vLocal / ${g(.0008)}) + 5.).x) * onBed * clamp(1. - length(fwidth(vLocal)) / ${g(.0008)} * 2., 0., 1.));` : ''}`);
+                vec3 surface = (vLocal - uFront * dot(vLocal, uFront)) / ${g(.00052)};
+                vec3 spot = grain(floor(surface + .5) + 5.);
+                vec3 delta = fract(surface + .5) - .5 + (spot - .5) * .38;
+                float glint = (1. - smoothstep(.01, .16, dot(delta, delta))) * smoothstep(.6, 1., spot.x);
+                roughnessFactor = mix(roughnessFactor, .29, glint * onBed * (1. - smoothstep(.18, .74, length(fwidth(surface)))));` : ''}`);
     };
     // A soft cool edge on the two hand-held black cases. Use their existing
     // view-space normals so the shell still reads against the unlit side of the desk.
-    if (sand && !bed && specular < 1) {
+    if (edge) {
         const compile = plastic.onBeforeCompile;
         plastic.onBeforeCompile = shader => {
             compile(shader);
             shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
                 float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-                outgoingLight += vec3(.032, .036, .049) * (.08 + edge * edge);
+                ${sand && smoothFace ? `
+                outgoingLight += vec3(.012) * (.055 + edge * edge + .32 * rimWeight);
+                outgoingLight *= 1. + pebble.x * .52 * resolved * rimWeight;` : `
+                outgoingLight += vec3(.032, .036, .049) * (.08 + edge * edge);`}
                 #include <opaque_fragment>`);
         };
-        plastic.customProgramCacheKey = () => 'handheld-nylon';
     }
     return plastic;
 }
 export const mm = n => n / 1000;
-// Star's body, printed in glass-fibre nylon: jet black, matte and sandy all over. Matte and not
-// metallic, with no satin PEI pebble on its face and no studio reflections (`deepBlack`), so close up
-// it stays the deep black it is from across the room: the satin face and a shinier finish caught the
-// lamps and greyed it. Its reflection of the room's orange lamps is turned well down too: spread over
-// the matte face it turned the whole body brown.
-export const nylon = () => Object.assign(pei({color: new T.Color(0x22242b)}, new T.Vector3(0, 0, 1), {bed: false, roughness: .74, sand: true, specular: .5}), {metalness: 0, userData: {deepBlack: true}});
 
 // A USB-C lead as they are made: a steel shell with the plastic tongue inside its mouth, a plain
 // squared housing in matte black with its front edge softly chamfered, a narrower neck stepping down
