@@ -1075,7 +1075,7 @@
       const d = await hub.choose({ reuse });
       showUSB(d, d.rc ? "Version check complete. Torque released the USB connection." : "No Robot Controller version was reported.");
     } catch (e) {
-      if (e.code !== "cancelled") showUSB(e.device, e.message);
+      if (e.code !== "cancelled") showUSB(e.device, e.message, e.code);
       else if (modal.open) modal.close();
     } finally {
       inspecting = false;
