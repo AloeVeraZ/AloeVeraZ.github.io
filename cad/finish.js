@@ -137,14 +137,14 @@ function metalFace(material, kind, scale, along) {
 }
 // OmniBot is printed all through but its STEP is flat grey (and "bearing side" reads as hardware):
 // its three panels, the electronics plate, the screen mount, the wheels with their hubs and the
-// rollers are printed. All are black, with different sheens on the satin
-// body panels, recessed hubs and flexible rollers. Leave the bearing
+// rollers are printed. The flexible rollers are white TPU. The satin
+// body panels and recessed hubs are black. Leave the bearing
 // placeholder, motors, servo and the Pi alone.
 const OMNIBOT_PRINTED = /(battery|screen|bearing) side|screen placement|compound( \d+)? electronics|omni wheel better|roller( \d+)? omni bot/;
 const OMNIBOT_FILAMENT = {
     body:   {color: 0x202123, roughness: .57},
     wheel:  {color: 0x111214, roughness: .69},
-    roller: {color: 0x242426, roughness: .46}
+    roller: {color: 0xeeeeeb, roughness: .43}
 };
 const omnibotPrint = own => !OMNIBOT_PRINTED.test(own) || /placeholder/.test(own) ? null
     : /roller( \d+)? omni bot/.test(own) ? 'roller' : /omni wheel better/.test(own) ? 'wheel' : 'body';
@@ -247,8 +247,8 @@ function omniFilament(kind, front, side, scale) {
     const {color, roughness} = OMNIBOT_FILAMENT[kind];
     const plastic = filamentPrint(color, front, {side, scale, tread: kind === 'roller', strata: true});
     plastic.roughness = roughness;
-    // Catch the room's strip lights on the black sidewalls under the desk.
-    plastic.envMapIntensity = kind === 'roller' ? 1.35 : 1.8;
+    // Keep detail in the white TPU under the lamp and lift the black sidewalls in shadow.
+    plastic.envMapIntensity = kind === 'roller' ? .8 : 1.8;
     return plastic;
 }
 
@@ -436,8 +436,14 @@ export function realistic(root, { envMap = null, software = false } = {}) {
         for (const mesh of meshes) {
             // The shells share the mesh's whole vertex buffer, so each is measured by its own triangles.
             const shells = solidGeometries(mesh.geometry), at = mesh.geometry.attributes.position, scale = new T.Vector3().setFromMatrixScale(mesh.matrixWorld);
-            const size = g => { const box = new T.Box3(), p = new T.Vector3(); for (const i of g.index.array) box.expandByPoint(p.fromBufferAttribute(at, i)); return box.getSize(p).multiply(scale); };
-            const small = shells.filter(g => Math.max(...size(g).toArray()) < .065);
+            const small = shells.filter(g => {
+                const box = new T.Box3(), p = new T.Vector3();
+                for (const i of g.index.array) box.expandByPoint(p.fromBufferAttribute(at, i));
+                if (Math.max(...box.getSize(p).multiply(scale).toArray()) >= .065) return false;
+                // Keep the roller's own centre for its print axis below.
+                g.boundingBox = box;
+                return true;
+            });
             if (!small.length || small.length === shells.length) continue;
             const rest = mesh.geometry.clone();
             rest.setIndex(shells.filter(g => !small.includes(g)).flatMap(g => Array.from(g.index.array)));
@@ -517,11 +523,19 @@ export function realistic(root, { envMap = null, software = false } = {}) {
         }
         if (filament && filament !== 'lavender') {
             if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
-            const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray(), thin = size.indexOf(Math.min(...size)), scale = node.matrixWorld.getMaxScaleOnAxis();
-            front = filament !== 'body' ? new T.Vector3().setComponent(thin, 1)
-                : new T.Vector3(0, 0, 1).transformDirection(new T.Matrix4().copy(root.matrixWorld).invert().multiply(node.matrixWorld).invert()).normalize();
+            if (filament === 'roller') {
+                // The wheel turns about local Y. Each TPU roller is printed
+                // standing on its end, with the spindle tangent to the rim.
+                const radial = node.geometry.boundingBox.getCenter(new T.Vector3()).applyMatrix4(node.matrix);
+                front.set(radial.z, 0, -radial.x).normalize().applyQuaternion(node.quaternion.clone().invert());
+            } else if (filament === 'body') {
+                front.transformDirection(new T.Matrix4().copy(node.matrixWorld).invert().multiply(root.matrixWorld));
+                bodyPrints.push(node);
+            } else {
+                const size = node.geometry.boundingBox.getSize(new T.Vector3()).toArray();
+                front = new T.Vector3().setComponent(size.indexOf(Math.min(...size)), 1);
+            }
             layer = +(.0003 / scale).toPrecision(4);
-            if (filament === 'body') bodyPrints.push(node);
         }
         const key = source.uuid + finish + filament + front.toArray() + layer + (along ? along.toArray() + scale.toPrecision(3) : '');
         if (!made.has(key)) {
@@ -532,7 +546,7 @@ export function realistic(root, { envMap = null, software = false } = {}) {
                 : Object.assign(source.clone(), FINISHES[finish](source));
             if (along && !software) metalFace(material, finish === 'sheet' ? 'brushed' : 'blast', scale, along);
             if (envMap && (material.metalness > .5 || material.userData.layerHeight)) material.envMap = envMap;
-            material.userData = { ...source.userData, ...material.userData, finish };
+            material.userData = { ...source.userData, ...material.userData, finish: filament === 'roller' ? 'tpu' : finish };
             made.set(key, material);
         }
         node.material = made.get(key);
