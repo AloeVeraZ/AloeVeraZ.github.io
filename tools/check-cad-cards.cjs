@@ -78,6 +78,9 @@ async function check() {
                     const r = image.getBoundingClientRect();
                     if (!image.naturalWidth || !r.width || !r.height || r.bottom >= top() || Math.abs(top()-initial) > 1)
                         issues.push(id + ' photograph moved the text or obscured the heading');
+                    // The whole photograph, in its own proportions, at the card's width where the card is beside the view.
+                    if (Math.abs(r.width / r.height - image.naturalWidth / image.naturalHeight) > .02) issues.push(id + ' photograph is cropped or stretched');
+                    if (stage.dataset.card === 'right' && Math.abs(r.width - image.parentElement.parentElement.clientWidth + 2 * r.left - 2 * image.parentElement.parentElement.getBoundingClientRect().left) > 1.5) issues.push(id + ' photograph does not fill the width');
                     const before = card.scrollTop;
                     image.click();
                     const dialog = document.querySelector('dialog.project-original[open]');
@@ -100,6 +103,7 @@ async function check() {
                     cards.stops(cues);
                     cards.scrub(12, () => {}, 0, true);
                     const {at, end} = cards.places();
+                    if (parseFloat(getComputedStyle(card).paddingTop)) issues.push(id + ' has blank space above its photograph');
                     let previous = null;
                     for (const {quote, phase} of cues) {
                         const start = at.get(quote), stop = end.get(quote);
@@ -116,10 +120,11 @@ async function check() {
                         if (!mark || mark.top >= box.bottom || mark.bottom <= box.top)
                             issues.push(id + ' offscreen highlight for ' + phase);
                         else {
-                            // At the footer, a phrase can sit below center only by
-                            // the distance that would have required empty padding.
+                            // At the footer a phrase can sit below center, and at the top above it,
+                            // only by the distance that would have required empty padding.
                             const remaining = card.scrollHeight - card.clientHeight - card.scrollTop;
-                            const error = Math.abs(Math.min(remaining, mark.top + mark.height / 2 - box.top - box.height / 2));
+                            const offset = mark.top + mark.height / 2 - box.top - box.height / 2;
+                            const error = offset > 0 ? Math.min(remaining, offset) : Math.min(card.scrollTop, -offset);
                             if (error > 1.5) issues.push(id + ' ' + phase + ' is off center by ' + error.toFixed(1));
                         }
                     }

@@ -3771,7 +3771,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
     // The desk's projects by their boxes, the robots on the floor by their own parts: whichever is nearer.
     // The whole desk, or closed in a first time (the pieces together, a project looked at).
     const first = () => spot === whole || spot === pair || !!spot.peek;
-    // The printer printing: its card down the right, and the view from the chest's front left corner at its
+    // The printer looked at: its card down the right, and the view from the chest's front left corner at its
     // left edge to past the dryer, framed in what the card leaves free (`resize` has set the aspect for it).
     const printView = item => {
         const box = item.box.clone().expandByPoint(theGarage.chestCorner), middle = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
@@ -3992,7 +3992,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (passing || fading || sink || turning) return;
         const toy = toyHit();
         if (toy && event.button === 0) { toy.press(still); return; }
-        // A shelf robot goes to the field. The printer keeps its close-up and press-to-print sequence.
+        // A shelf robot goes to the field. The printer: one click looks at it and brings its card (the frame
+        // loop, `printCard`), the next prints.
         if (inGarage) {
             // The finished print held out in front of the printer: any click chucks it.
             // The print out of the printer: any click chucks it (on its way out, once it is out); nothing else answers.
@@ -4001,7 +4002,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
             const hit = garageHit();
             if (hit?.back) fromGarage();
             else if (hit?.floor) toField(hit);
-            else if (hit?.print && spot.peek === hit.id) { hit.print.press(); if (hit.print.state === 'printing') showPrinting(hit); }
+            else if (hit?.print && spot.peek === hit.id) hit.print.press();
             else if (hit) { spot = {...robots.closeUp(hit, camera), peek: hit.id, about: hit.about}; outline(null); }
             else if (eye.distanceTo(goal) < .005) spot = garageView;
             return;
@@ -4660,9 +4661,11 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (!inGarage && eye.z < ROOM_FRONT + RUN - .05 && Math.abs(eye.x) < RIGHT && eye.y < 2.4 - DROP)
             camera.layers.enable(LENS_ONLY);
         else camera.layers.disable(LENS_ONLY);
-        // The garage's printer, printing; its card gone once the view leaves it.
+        // The garage's printer: its card up as soon as it is looked at (before any print, however the view
+        // got there), gone once the view leaves it.
         if (inGarage) for (const item of theGarage.items) item.print?.tick(time);
         if (printCard && (!inGarage || spot.peek !== printCard.id)) { printCard = null; cards.hide(); }
+        else if (!printCard && inGarage && !field) { const printer = theGarage.items.find(item => item.print && item.id === spot.peek); if (printer) showPrinting(printer); }
         // Both TrainUIs looked at on the desk, and the camera and Star held up to the view: their card down the
         // right, the model framed in what it leaves free. Scrolled (debrief.js `scrub`), a TrainUI is turned
         // round, out to each side and back. The camera keeps its screen in view.

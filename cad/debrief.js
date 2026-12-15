@@ -8,34 +8,24 @@ const site = portfolioData().catch(() => null);
 const at = url => /^(https?:|\/|data:|#)/.test(url) ? url : '../' + url;
 const make = (tag, className, text) => Object.assign(document.createElement(tag), {className, ...(text !== undefined && {textContent: text})});
 
-// Keep the actual build in frame in the short header crop. Where the main
-// gallery has a clearer close-up, use its photo and its own alt text.
+// Where the main gallery has a clearer close-up, use its photo and its own alt text. A `cutout`
+// is the same photo with its background taken out, to stand on the card itself.
 const photoCrops = {
-    'digital-camera': {y: 28},
-    glowlings: {y: 65, detail: 'assets/glowlings-star-neutral.webp'},
-    motionmodule: {y: 33},
-    trainui: {y: 3},
-    'trainui-mini': {y: 86},
-    'zerog-hydra-3d-printer': {y: 25},
-    'simple-swerve-drive': {y: 29},
-    'kiwi-swerve-drivetrain': {y: 56},
+    glowlings: {detail: 'assets/glowlings-star-neutral.webp', cutout: 'assets/glowlings-star-neutral-cutout.webp'},
+    'trainui-mini': {cutout: 'assets/train-ui-mini-desk-cutout.webp'},
     'kiwi-v2': {
-        y: 64,
         image: 'assets/kiwi-swerve-v2.webp',
         imageSrcset: 'assets/kiwi-swerve-v2-900.webp 900w, assets/kiwi-swerve-v2.webp 1448w',
         imageAlt: 'Kiwi Swerve V2 on a wooden floor with its pocketed aluminum belly pan, drive belts and upright battery holder.'
     },
-    'coaxial-swerve-drive': {y: 55},
-    'internship-project-01': {y: 29},
-    'internship-project-02': {y: 48, detail: 'assets/a301-swerve-module-gearing.webp'},
-    'internship-project-04': {y: 65}
+    'internship-project-02': {detail: 'assets/a301-swerve-module-gearing.webp'}
 };
 function buildPhoto(project) {
     const crop = photoCrops[project.model] || photoCrops[project.id] || {};
-    const {y = 50, detail} = crop;
+    const {detail, cutout} = crop;
     const photoSource = crop.image ? crop : project;
     const closeup = detail && project.media?.find(m => m.src === detail);
-    const src = closeup?.src || photoSource.image;
+    const src = cutout || closeup?.src || photoSource.image;
     if (!src) return null;
     const button = make('button', 'project-image-wrapper');
     button.type = 'button';
@@ -43,10 +33,9 @@ function buildPhoto(project) {
     button.setAttribute('aria-haspopup', 'dialog');
     const photo = make('img', 'project-image');
     photo.alt = closeup?.alt || photoSource.imageAlt || project.title;
-    photo.style.objectPosition = '50% ' + y + '%';
     photo.decoding = 'async';
     photo.draggable = false;
-    if (!closeup && photoSource.imageSrcset) {
+    if (!cutout && !closeup && photoSource.imageSrcset) {
         photo.sizes = '(max-width: 700px) 95vw, 416px';
         photo.srcset = photoSource.imageSrcset.split(',').map(part => at(part.trim())).join(', ');
     }
@@ -74,7 +63,7 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
     const card = make('aside', 'debrief');
     card.hidden = true;
     stage.append(card);
-    let cardFor = null, marked = null;
+    let cardFor = null, marked = null, arriving = true;
     // A run is scrubbed by scrolling, as a 3D product page plays its animation down the page: the wheel or
     // a finger anywhere over the view moves it on and back, the bar beside the card shows how far (drag it
     // to go anywhere in the run), and the card's words scroll along with it. The top replays it, the
@@ -94,7 +83,6 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
     // Give even two phrases on one line distinct travel. A paragraph may stay put while
     // the highlight advances, including when the last paragraph already fits on screen.
     const MIN_BEAT = 290;
-    const clearInsets = () => { card.style.paddingBlock = ''; };
     const along = (q, from, to) => {
         let a = knots[0];
         for (const b of knots) { if (q <= b[from]) return a[to] + (b[to] - a[to]) * (q - a[from]) / Math.max(1e-6, b[from] - a[from]); a = b; }
@@ -133,7 +121,6 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
     };
     // Where the words lie now (0 to 1 of the card's scroll) against where the run is.
     const measure = () => {
-        if (scrub?.even) clearInsets();
         const max = card.scrollHeight - card.clientHeight, line = card.clientHeight / 3, box = card.getBoundingClientRect();
         knots = null;
         if (!scrub || !planned?.length || card.hidden || (max <= 0 && !scrub.even)) return (placed = null, []);
@@ -166,20 +153,22 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
             });
             const visible = centers.filter(c => c !== null);
             if (!visible.length) { placed = null; return stops = []; }
-            const before = Math.ceil(Math.max(0, 48 - visible[0]));
-            card.style.paddingBlock = before + 'px 0px';
             const travel = Math.max(1, card.scrollHeight - card.clientHeight);
             // The next center ends the current animation. If two phrases share a
             // line, give each its own short movement while that line stays centered.
             let next = travel;
             const starts = centers.map(() => 0);
             for (let i = centers.length - 1; i >= 0; --i) {
-                if (centers[i] !== null) next = Math.min(next, Math.max(0, centers[i] + before));
+                if (centers[i] !== null) next = Math.min(next, Math.max(0, centers[i]));
                 starts[i] = next;
             }
             const at = new Map(), end = new Map(), settle = new Map();
-            const points = [[0, 0], [starts[0], starts[0]]];
-            let distance = starts[0];
+            // Nothing plays for the first 48px of a stroke, also on a card whose first phrase is at or
+            // above the middle as it opens: that phrase then starts where it lies, as the last ones do
+            // at the footer. (The card used to be padded to bring it down: a blank block over the photo.)
+            const lead = Math.max(starts[0], 48);
+            const points = [[0, 0], [lead, starts[0]]];
+            let distance = lead;
             planned.forEach(({quote}, i) => {
                 const to = starts[i + 1] ?? travel, gap = to - starts[i];
                 at.set(quote, distance);
@@ -278,10 +267,10 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
         stage.style.setProperty('--strip', strip + 'px');
         if (Math.abs(strip - was) > .5) onLayout();
     };
-    new ResizeObserver(() => {
-        layout();
-        if (scrub) want(scrub.want);
-    }).observe(stage);
+    const remeasure = () => { layout(); if (scrub) want(scrub.want); };
+    new ResizeObserver(remeasure).observe(stage);
+    // A photo takes its height as it loads, moving every word under it (load doesn't bubble: capture).
+    card.addEventListener('load', remeasure, true);
     const find = (model, phase) => (words.debriefs || []).find(d => d.model === model && d.phase === phase);
     // (`only`: every card here is that project's, a model opened from its sheet that the room files under another.)
     const projectOf = model => only || words.models.find(m => m.id === model)?.project || model;
@@ -291,7 +280,7 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
     const draw = async id => {
         const study = studies.get(id);
         const key = id?.id ?? study?.model ?? projectOf(id);
-        if (cardFor === key) return true;
+        if (cardFor === key) return arriving;
         known = (await site)?.projects || known;
         const p = typeof id === 'object' ? id : known.find(p => p.id === (study?.project || key));
         if (!p) return false;
@@ -369,12 +358,17 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
         if (related.children.length) foot.append(related), foot.classList.add('has-related');
         return foot;
     };
-    const place = (...parts) => {
+    // A card shows once its photo's shape is known, so no word under the photo moves as it loads. A slow
+    // photo is not waited for past a moment (its `load`, above, measures the card again).
+    const place = (...parts) => arriving = (async () => {
+        const mine = cardFor, photo = parts[0].querySelector?.('.project-image');
+        if (photo && !photo.naturalWidth) await Promise.race([photo.decode().catch(() => {}), new Promise(done => setTimeout(done, 700))]);
+        if (cardFor !== mine) return true; // another card, or none, took its place meanwhile
         card.replaceChildren(...parts);
         // A new project starts at its photo, even if the previous one was at the footer.
         stay(); card.hidden = false; card.scrollTop = 0; layout(); stops = null;
         return true;
-    };
+    })();
     // The project's words as its 2D sheet has them (portfolio.js `openModal`), in the same order and by the same
     // rules. A single photograph above the title takes the place of the full media gallery.
     const drawSheet = p => {
@@ -568,7 +562,7 @@ export function debriefs(stage, words, onLayout = () => {}, only = null) {
             return scrub?.even && knots ? along(q, 0, 1) : q;
         },
         places() { if (!stops) measure(); return placed; },
-        unscrub() { clearInsets(); planned = stops = placed = knots = null; scrub = null; bar.hidden = true; card.removeAttribute('data-scrub'); stage.removeAttribute('data-scrub'); },
+        unscrub() { planned = stops = placed = knots = null; scrub = null; bar.hidden = true; card.removeAttribute('data-scrub'); stage.removeAttribute('data-scrub'); },
         scrubbing: () => !!scrub,
         progress: () => scrub?.shown ?? 0,
         seek: want,
