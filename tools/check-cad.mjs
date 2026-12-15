@@ -200,11 +200,17 @@ for (const quality of ['assembly','light']) {
             imported ? dir+quality+'.glb' : 'models/'+(quality==='light' ? 'software/' : '')+id+'.glb');
         const plate=id==='kiwi-v2' ? await glb('models/2026-12-04/kiwi-plate/assembly.glb') :
             id==='kiwi-v1' && quality==='light' ? await glb('models/2026-12-04/kiwi-v1-deck.glb') : null;
-        if (id.startsWith('kiwi-')) realistic(gltf.scene,{software:quality==='light'});
+        if (id.startsWith('kiwi-') || id==='omnibot') realistic(gltf.scene,{software:quality==='light'});
         const assembly=readAssembly(gltf,entry,plate), {root,parts,batches}=assembly, scene=new T.Scene();
         if (id==='swerve' || id==='swechanum') await detailA301(batches,id,a301);
         const simulation=imported ? createImportedSimulation(id,entry.drive ? (await json(dir+'joints.json')).slice(0,id==='kiwi-pod' ? 1 : 3) : [],batches,root.box,scene,parts) :
             createSimulation(id,batches,root.box,scene);
+        if (id==='omnibot') {
+            assert.deepEqual(simulation.stations.map(m=>m.rollers.length),[14,14,14]);
+            const rollers=new Set(simulation.stations.flatMap(m=>m.rollers));
+            const tpu=[...batches.values()].filter(b=>b.material.userData.finish==='tpu' && b.material.userData.layerHeight);
+            assert.deepEqual(new Set(tpu.flatMap(b=>b.pieces.map(p=>p.joint))),rollers,'Each printed TPU roller spins on its own axle');
+        }
         checkPower(entry,simulation,batches);
         checkSteeringBearings(id,batches,simulation);
         if (id.startsWith('kiwi')) models[id]={...assembly,gltf,scene,simulation};

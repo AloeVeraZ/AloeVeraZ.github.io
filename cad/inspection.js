@@ -128,7 +128,9 @@ export function readAssembly(gltf,entry,plate,wiring) {
             }
             for (const geometry of shells) {
                 const box = new T.Box3(), position = geometry.attributes.position;
-                if (shells.length===1) box.setFromObject(node,true);
+                // A roller split out by realistic() still shares the wheel's
+                // position buffer. Only its own indexed vertices locate its axle.
+                if (shells.length===1 && !node.userData.roller) box.setFromObject(node,true);
                 else for (const index of geometry.index.array) {
                     box.expandByPoint(vertex.fromBufferAttribute(position,index).applyMatrix4(node.matrixWorld));
                 }
