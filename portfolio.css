@@ -823,7 +823,12 @@ html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
     background-color: var(--surface-press);
     transition-duration: 0s;
 }
-:is(.about-highlight, .skill-group):focus-within { border-color: var(--accent); }
+/* The purple edge is for focus from the keyboard: a card clicked keeps its focus, and the edge stayed lit after it. */
+:is(.about-highlight, .skill-group):is(:focus-visible, :has(:focus-visible)) { border-color: var(--accent); }
+/* Under the pointer, a card's link line ("View classwork") turns the page's purple. */
+@media (hover: hover) {
+    .about-highlight-link:hover .about-highlight-cta { color: var(--tint); }
+}
 
 .collection-toggle { border-radius: var(--radius-control); }
 
