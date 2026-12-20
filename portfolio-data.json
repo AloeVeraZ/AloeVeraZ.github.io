@@ -1344,9 +1344,15 @@
         {
             "label": "Education",
             "title": "City Tech, New York City College of Technology",
-            "summary": "Mechanical Engineering Technology, 2024 to present.",
-            "roles": [],
-            "subline": "John Dewey High School, 2022 to 2024",
+            "summary": "Mechanical Engineering Technology, 2024 to present",
+            "roles": [
+                {
+                    "title": "John Dewey High School",
+                    "position": "",
+                    "period": "2022 to 2024"
+                }
+            ],
+            "subline": "",
             "link": {
                 "type": "section",
                 "label": "View classwork",
@@ -1356,15 +1362,25 @@
         {
             "label": "Robotics Experience",
             "title": "NYC FIRST STEM Center at Cornell Tech",
-            "summary": "I work at the New York City FIRST STEM Center on Roosevelt Island.",
+            "summary": "July 2026 to present",
             "roles": [
                 {
                     "title": "AI & Automation Club at City Tech",
                     "position": "President",
-                    "period": "2026 to 2028"
+                    "period": "Fall 2026"
+                },
+                {
+                    "title": "FTC Team 9384",
+                    "position": "Captain, then co-captain",
+                    "period": "2022 to 2024"
+                },
+                {
+                    "title": "FRC Team 333",
+                    "position": "Team member",
+                    "period": "2021 to 2024"
                 }
             ],
-            "subline": "FTC Team 9384, 2022 to 2024. FRC Team 333, 2021 to 2024. FTC captain in 2022 to 2023 and co captain in 2023 to 2024",
+            "subline": "",
             "link": {
                 "type": "section",
                 "label": "View internship and work projects",
@@ -1373,8 +1389,8 @@
         },
         {
             "label": "Hands On Work",
-            "title": "Robotics, 3D printers & prototyping",
-            "summary": "I have been building and modifying 3D printers since high school, which eventually led me to designing many robots from scratch. Through those projects, I learned CAD, electronics, programming, fabrication, CNC machining, CAM, and how to use shop tools to turn a design into a working machine.",
+            "title": "Robots, electronics & software",
+            "summary": "I design and build my own machines: swerve drivetrains, robot controllers, a large 3D printer, an animatronic eye, a digital camera and a screen that shows when my next train is coming. I also write the software that runs them, like Torque, a free app for FTC teams. Along the way I learned CAD, electronics, programming, CNC machining and CAM.",
             "roles": [],
             "subline": "",
             "link": {
