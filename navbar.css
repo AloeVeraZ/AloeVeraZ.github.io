@@ -185,6 +185,13 @@ html[data-primary-input="touch"] .navbar .logo {
 @media (max-width: 359px) {
     .navbar :is(.logo, .nav-links > li > a, .view-3d-link) { font-size: .8125rem; }
 }
+/* Under 340px (an iPhone SE's 320, a folded phone's 280) the name, View site in 3D and the
+   menu button only keep to one line smaller and closer, the button a little narrower. */
+@media (max-width: 339px) {
+    .navbar { --nav-pad: .5rem; }
+    html .navbar .nav-content > :is(.logo, .view-3d-link) { font-size: .65rem; }
+    html .navbar .nav-content > .logo { margin-right: .3125rem; }
+}
 
 /* "View site in 3D" at the right end of the bar, where the effects slider stood (#3d in portfolio.js). */
 .navbar .view-3d-link {

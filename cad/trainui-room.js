@@ -1529,7 +1529,7 @@ function splitPlates(mesh, wheel, envMap) {
     if (flat.length < 2) return;
     const top = flat.at(-1);
     // Smoked acrylic, grey and only half see-through: clear, the pods read as empty frames.
-    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide});
+    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide, ...FLUSH});
     const parent = mesh.parent;
     for (const shell of shells) {
         const part = new T.Mesh(shell.geometry, shell === top ? clear : mesh.material);
@@ -1540,6 +1540,8 @@ function splitPlates(mesh, wheel, envMap) {
     }
     parent.remove(mesh);
 }
+// Acrylic laid flush on a part is drawn a hair toward the eye: at the same depth the two flickered as the view moved.
+const FLUSH = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4};
 // The differential pod as built. Its blue parts are printed (layer lines, finish.js); its bottom
 // plate is aluminium, its top clear acrylic, its side plates tinted acrylic, its V-groove bearings
 // steel, its Colson AndyMark's grey hub and black tread. Each of its
@@ -1605,8 +1607,8 @@ function finishDiffPod(model, envMap) {
     const meshes = []; model.traverse(node => { if (node.isMesh) meshes.push(node); });
     const under = (node, re) => { for (let n = node; n && n !== model; n = n.parent) if (re.test(n.name)) return true; return false; };
     // Smoked acrylic, grey and only half see-through: clear, the pods read as empty frames.
-    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide});
-    const tinted = new T.MeshPhysicalMaterial({color: 0x2c3137, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .7, depthWrite: false, envMap, side: T.DoubleSide});
+    const clear = new T.MeshPhysicalMaterial({color: 0x3c4249, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .62, depthWrite: false, envMap, side: T.DoubleSide, ...FLUSH});
+    const tinted = new T.MeshPhysicalMaterial({color: 0x2c3137, roughness: .06, metalness: 0, clearcoat: 1, transparent: true, opacity: .7, depthWrite: false, envMap, side: T.DoubleSide, ...FLUSH});
     const steel = new T.MeshStandardMaterial({color: 0xb9bdc3, roughness: .3, metalness: 1, envMap});
     steel.userData.finish = 'steel';
     let top = null, bottom = null;
