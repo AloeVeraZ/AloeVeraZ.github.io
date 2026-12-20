@@ -1390,7 +1390,8 @@ export async function furnish(scene, revision, {except = null, detail = []} = {}
         // Let go on the mat, it tips over on to the face its weight sits over (`settle`).
         tip.quaternion.premultiply(settle(holder));
         holder.rotation.y = turn; holder.updateMatrixWorld(true);
-        const box = new T.Box3().setFromObject(holder);
+        // Measured on its points (`precise`): turned parts' own boxes reach below them, and the goBILDA pod stood 11 mm up.
+        const box = new T.Box3().setFromObject(holder, true);
         holder.position.set(x - (box.min.x + box.max.x) / 2, DESK_TOP + MAT - box.min.y, z - (box.min.z + box.max.z) / 2);
         scene.add(holder); props[id] = holder;
         holder.traverse(node => { if (node.isMesh) { node.receiveShadow = true; node.castShadow = !node.userData.clear; } });
