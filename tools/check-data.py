@@ -64,7 +64,7 @@ FORMATS = {
     'about': [('label', 'str'), ('title', 'str'), ('summary', 'str'), ('roles', ['role']),
               ('subline', 'str'), ('link', 'link')],
     'role': [('title', 'str'), ('position', 'str'), ('period', 'str')],
-    'skill': [('title', 'str'), ('items', ['str'])],
+    'skill': [('title', 'str'), ('items', ['str']), ('project', 'str')],
     'collection': [('id', 'str'), ('title', 'str'), ('summary', 'str'), ('itemNoun', 'str'),
                    ('itemNounPlural', 'str'), ('carousel', 'bool'), ('categories', ['str'])],
     'project': [('id', 'str'), ('title', 'str'), ('category', 'str'), ('additionalCategories', ['str']),
@@ -323,6 +323,11 @@ for (category, order), count in collection_orders.items():
         problem('projects', '%d projects in "%s" share collectionOrder %s' % (count, category, order))
 
 viewer = data.get('cadViewer') if isinstance(data.get('cadViewer'), dict) else {}
+for i, group in enumerate(listed(data.get('skills'))):
+    pid = group.get('project') if isinstance(group, dict) else ''
+    if pid and pid not in project_ids:
+        problem('skills[%d]' % i, 'project %r does not identify a project' % pid)
+
 study_ids = set()
 for i, entry in enumerate(listed(viewer.get('caseStudies'))):
     if not isinstance(entry, dict) or not isinstance(entry.get('project'), str):

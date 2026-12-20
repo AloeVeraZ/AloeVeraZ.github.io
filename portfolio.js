@@ -995,6 +995,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupImageRecovery();
     setupLinkPeek();
     setupSectionLinks();
+    setupSkillLinks();
     // `no-cache` revalidates rather than trusting the cached copy: a stale data
     // file naming images that have since been renamed is the one way a correct
     // deploy can still render a grid full of broken pictures.
@@ -1087,6 +1088,33 @@ function setupSectionLinks() {
         } else if (revealLinkedSection(id, false)) {
             event.preventDefault();
         }
+    });
+}
+
+// A skill card leads to the project that shows it best: its folder opens, the
+// page scrolls to the card and turns the ring to it, and the card is left for
+// the visitor to open.
+function setupSkillLinks() {
+    const show = group => {
+        const card = document.querySelector(`.project-collection .project-card[data-project-id="${CSS.escape(group.dataset.showProject)}"]:not(.carousel-clone)`);
+        const folder = card?.closest('.project-collection');
+        if (!folder || !revealLinkedSection(folder.id, false)) return;
+        // The folder opens over a few frames; wait for it before turning the ring.
+        window.setTimeout(() => {
+            const ring = card.closest('.project-carousel');
+            ring?._showCard?.(Number(card.dataset.carouselIndex));
+            // Scroll the ring itself, not the card: the card's own scrollIntoView would also slide the ring sideways.
+            (ring || card).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }, 350);
+    };
+    const container = document.getElementById('skills-container');
+    container?.addEventListener('click', event => {
+        const group = event.target.closest('.skill-group[data-show-project]');
+        if (group) show(group);
+    });
+    container?.addEventListener('keydown', event => {
+        const group = event.target.closest?.('.skill-group[data-show-project]');
+        if (group && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); show(group); }
     });
 }
 
@@ -1606,7 +1634,7 @@ function renderAbout(cards = []) {
 
 function renderSkills(groups = []) {
     const container = document.getElementById('skills-container');
-    container.innerHTML = groups.map(group => `<div class="skill-group"><h3 class="skill-group-title">${escapeAttribute(group.title)}</h3><div class="skill-tags">${group.items.map(skill => `<span class="tag">${escapeAttribute(skill)}</span>`).join('')}</div></div>`).join('');
+    container.innerHTML = groups.map(group => `<div class="skill-group"${group.project ? ` role="link" tabindex="0" data-show-project="${escapeAttribute(group.project)}"` : ''}><h3 class="skill-group-title">${escapeAttribute(group.title)}</h3><div class="skill-tags">${group.items.map(skill => `<span class="tag">${escapeAttribute(skill)}</span>`).join('')}</div></div>`).join('');
     setupResponsiveCardSlider(container, {
         cardSelector: '.skill-group',
         controlLabel: 'Browse skill categories',
@@ -1884,6 +1912,7 @@ function showDeferredPictures(root) {
 function createProjectCard(project, options = {}) {
     const card = document.createElement('article');
     card.className = 'project-card';
+    card.dataset.projectId = project.id;
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
     card.setAttribute('aria-label', `View ${project.title} details`);
@@ -2547,6 +2576,8 @@ function setupCarousel(carousel, controls, options = {}) {
         move(1, next);
         pauseAfterInteraction();
     });
+    // showProject turns the ring to a card from outside it.
+    carousel._showCard = index => { if (isEnabled()) { settleOnCard(cloneCount + index); pauseAfterInteraction(); } };
     indicators?.querySelectorAll('.carousel-indicator').forEach((indicator, targetIndex) => {
         indicator.addEventListener('click', () => {
             if (!isEnabled()) return;

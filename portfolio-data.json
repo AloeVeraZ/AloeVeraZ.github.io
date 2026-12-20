@@ -1394,7 +1394,7 @@
             "roles": [
                 {
                     "title": "Mechanical",
-                    "position": "I design parts in CAD and make them with CAM, CNC machining, laser cutting and 3D printing, for my personal and team projects.",
+                    "position": "I design parts in CAD and make them myself on CNC machines, laser cutters and 3D printers, for my personal and team projects.",
                     "period": ""
                 },
                 {
@@ -1409,7 +1409,7 @@
                 },
                 {
                     "title": "Software",
-                    "position": "I write the code that runs my robots, plus dashboards and apps like Torque for FTC teams.",
+                    "position": "I write the code that runs my robots, plus dashboards and apps like Torque for robotics teams.",
                     "period": ""
                 }
             ],
@@ -1435,7 +1435,8 @@
                 "FEA",
                 "Rendering",
                 "Animation"
-            ]
+            ],
+            "project": "internship-project-01"
         },
         {
             "title": "Manufacturing & Fabrication",
@@ -1452,7 +1453,8 @@
                 "Hand Tools",
                 "Punches",
                 "Rapid Prototyping"
-            ]
+            ],
+            "project": "internship-project-02"
         },
         {
             "title": "Software & Controls",
@@ -1467,7 +1469,8 @@
                 "Geany",
                 "Klipper",
                 "Block Coding"
-            ]
+            ],
+            "project": "torque-robot-controller"
         }
     ],
     "collections": [

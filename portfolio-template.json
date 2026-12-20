@@ -298,7 +298,8 @@
             "items": [
                 "Skill",
                 "Another skill"
-            ]
+            ],
+            "project": ""
         }
     ],
     "collections": [
