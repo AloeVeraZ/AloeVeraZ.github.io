@@ -312,13 +312,16 @@ export async function garage(loader, revision, lite = false) {
 }
 
 // Fit both dimensions of the workbench wall, including the printer and the
-// door. A narrower viewport moves the eye back, never above the ceiling.
+// door. A view narrower than a laptop's is panned across it rather than moving the eye back.
 function overview(camera, top) {
     const left = ROOM.x0, right = DOOR.x + DOOR.width / 2 + .14;
     const high = Math.max(top, SHELF_TOP);
     const front = SHELF.z + SHELF.depth / 2;
     const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const away = 1.045 * Math.max(high, (right - left) / camera.aspect) / (2 * reach);
+    // A view narrower than a 16:10 laptop's keeps the laptop's closeness, as the room's desk does, and is cut
+    // at the sides: it pans along the wall instead (`span` either way of the middle, trainui-room.js `panGarage`).
+    const away = 1.045 * Math.max(high, (right - left) / Math.max(camera.aspect, 1.6)) / (2 * reach);
     const middle = new T.Vector3((left + right) / 2, high / 2, front);
-    return {middle, eye: middle.clone().add(new T.Vector3(0, 0, away))};
+    const span = Math.max(0, 1.045 * (right - left) / 2 - away * reach * camera.aspect);
+    return {middle, eye: middle.clone().add(new T.Vector3(0, 0, away)), span};
 }

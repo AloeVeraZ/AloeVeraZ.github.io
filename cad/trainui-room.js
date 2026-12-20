@@ -3457,7 +3457,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
             const printer = g.items.find(item => item.print);
             if (printer) g.duck = printerDuck(g.scene, printer);
             g.arena.visible = true; await compiled(gl, g.scene, camera);
-            theGarage = g; Object.assign(garageView, g.view(camera)); return g;
+            theGarage = g; fitGarage(g.view(camera)); return g;
         });
     // Asked for whole (`preload`, the site's #3d, which waits for the garage too): it loads alongside the desk's
     // robots rather than only once they are in. (Not the light room's: it builds the garage only at the door.)
@@ -3554,6 +3554,16 @@ export async function room3d(entry, revision, words, peekAt = null) {
         wholePan = T.MathUtils.clamp(wholePan + by, Math.min(low, 0), Math.max(high, 0));
         whole.middle.copy(wholeBase.target).x += wholePan; whole.eye.copy(wholeBase.eye).x += wholePan;
     };
+    // The garage's view the same: fitted (`theGarage.view`), panned along its wall where the view is narrow.
+    const garageBase = {middle: new T.Vector3(), eye: new T.Vector3(), span: 0};
+    let garagePan = 0;
+    const panGarage = by => {
+        garagePan = T.MathUtils.clamp(garagePan + by, -garageBase.span, garageBase.span);
+        garageView.middle.copy(garageBase.middle).x += garagePan; garageView.eye.copy(garageBase.eye).x += garagePan;
+    };
+    const fitGarage = v => { garageBase.middle.copy(v.middle); garageBase.eye.copy(v.eye); garageBase.span = v.span || 0; panGarage(0); };
+    // What a sideways drag or the pointer held at an edge pans, if anything: the whole desk or the whole garage.
+    const panner = () => trip || hop ? null : spot === whole && wholeBase.span ? panWhole : inGarage && !field && spot === garageView && garageBase.span ? panGarage : null;
     const middle = new T.Vector3(), eye = new T.Vector3();
     let yaw = 0, yawTarget = 0, roomDirty = true;
     let fullRatio = 1, resolution = 1, slowFrames = 0, fastFrames = 0;
@@ -3605,7 +3615,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
         const {target, eye: from, span} = overview(camera);
         Object.assign(wholeBase, {target, eye: from, span});
         panWhole(0);
-        if (theGarage) { Object.assign(garageView, theGarage.view(camera)); if (field) theGarage.place(field.seat); }
+        if (theGarage) { fitGarage(theGarage.view(camera)); if (field) theGarage.place(field.seat); }
         if (theGarage && spot?.peek === 'zerog-hydra') {
             const printer = theGarage.items.find(item => item.print);
             if (printer) Object.assign(spot, printCard ? printView(printer) : robots.closeUp(printer, camera));
@@ -3693,9 +3703,10 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const clearOfPlant = p => p.y > PLANT.top || Math.hypot(p.x - PLANT.x, p.z - PLANT.z) > PLANT.clear;
     const turn = by => {
         // On the whole desk a sideways drag pans along it, where the view is too narrow to show all of it.
-        if (spot === whole && !trip && !hop && wholeBase.span) {
+        const pan = panner();
+        if (pan) {
             const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-            panWhole(by / .004 * 2 * whole.eye.distanceTo(whole.middle) * reach * camera.aspect / Math.max(1, canvas.clientWidth));
+            pan(by / .004 * 2 * spot.eye.distanceTo(spot.middle) * reach * camera.aspect / Math.max(1, canvas.clientWidth));
             return;
         }
         if (spot !== pair) return;
@@ -4585,7 +4596,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
     // looks at, up to twice as close, drawn again at the screen's own pixels instead of the page magnified (which
     // blurred it); `frame` puts it back as it was on going anywhere else. Over a card's words the page still zooms.
     let closer = 1, closerAt = null, pinchedFrom = 1;
-    const pinchTo = k => { closer = Math.min(1, Math.max(.5, k)); };
+    // Never out past the fitted view, and in no closer than two thirds of the way.
+    const pinchTo = k => { closer = Math.min(1, Math.max(.65, k)); };
     canvas.addEventListener('wheel', event => { if (!field?.orbit && event.ctrlKey && !event.defaultPrevented) { event.preventDefault(); pinchTo(closer * Math.exp(event.deltaY * .01)); } }, {passive: false});
     canvas.addEventListener('gesturestart', event => { event.preventDefault(); pinchedFrom = field?.orbit?.getDistance() ?? closer; });
     canvas.addEventListener('gesturechange', event => {
@@ -4694,7 +4706,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
             detailTarget.z += xlGap * T.MathUtils.smoothstep(caseTravel, .2, .87);
         }
         // (Up to 0.45 m a second at the very edge, from a slow drift where the tenth begins.)
-        if (edgePush && spot === whole && !trip && !hop && wholeBase.span && drag === null) panWhole(edgePush * Math.abs(edgePush) ** .5 * .45 * dt);
+        if (edgePush && drag === null) panner()?.(edgePush * Math.abs(edgePush) ** .5 * .45 * dt);
         glide(middle, middleSpeed, going ? trip.target : focus || side ? detailTarget : spot.middle, speed, dt);
         if (going) goal.copy(trip.eye);
         else if (spot.eye) goal.copy(spot.eye);
