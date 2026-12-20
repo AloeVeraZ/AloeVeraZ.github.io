@@ -1344,12 +1344,12 @@
         {
             "label": "Education",
             "title": "City Tech, New York City College of Technology",
-            "summary": "Mechanical Engineering Technology, 2024 to present",
+            "summary": "Mechanical Engineering Technology\n2024–present",
             "roles": [
                 {
                     "title": "John Dewey High School",
                     "position": "",
-                    "period": "2022 to 2024"
+                    "period": "2022–2024"
                 }
             ],
             "subline": "",
@@ -1362,7 +1362,7 @@
         {
             "label": "Robotics Experience",
             "title": "NYC FIRST STEM Center at Cornell Tech",
-            "summary": "July 2026 to present",
+            "summary": "July 2026–present",
             "roles": [
                 {
                     "title": "AI & Automation Club at City Tech",
@@ -1372,12 +1372,12 @@
                 {
                     "title": "FTC Team 9384",
                     "position": "Captain, then co-captain",
-                    "period": "2022 to 2024"
+                    "period": "2022–2024"
                 },
                 {
                     "title": "FRC Team 333",
                     "position": "Team member",
-                    "period": "2021 to 2024"
+                    "period": "2021–2024"
                 }
             ],
             "subline": "",
@@ -1390,7 +1390,7 @@
         {
             "label": "Hands On Work",
             "title": "Robots, electronics & software",
-            "summary": "I design and build my own machines: swerve drivetrains, robot controllers, a large 3D printer, an animatronic eye, a digital camera and a screen that shows when my next train is coming. I also write the software that runs them, like Torque, a free app for FTC teams. Along the way I learned CAD, electronics, programming, CNC machining and CAM.",
+            "summary": "I design and build my own machines, from the first sketch to a working prototype, and write the software that runs them. I also mentor and teach FTC teams at the NYC FIRST STEM Center. Along the way I learned CAD, CAM, electronics, programming, CNC machining, and laser cutting.",
             "roles": [],
             "subline": "",
             "link": {

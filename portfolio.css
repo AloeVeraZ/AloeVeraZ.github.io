@@ -409,6 +409,8 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
    the first role a step smaller; every role after it smaller again, closer
    together. */
 .about-highlight:has(.about-highlight-role) h3 + p { color: var(--ink-soft); font-size: var(--type-intro); }
+/* A line break in the data (the degree, then its dates) is kept. */
+.about-highlight h3 + p { white-space: pre-line; }
 .about-highlight-role h4 { --lh: var(--leading-title); line-height: var(--lh); color: var(--ink); font-family: var(--font-display); font-size: clamp(1.25rem, 1.05rem + .5vw, 1.5rem); letter-spacing: var(--tracking-title); text-transform: uppercase; }
 .about-highlight-role p { --lh: var(--leading-text); line-height: var(--lh); margin-top: var(--rhythm-heading); color: var(--muted); font-size: var(--type-small); font-weight: 600; }
 .about-highlight-role ~ .about-highlight-role { margin-top: var(--rhythm-heading); }
