@@ -76,14 +76,16 @@ export function overview(camera) {
     // Nearly square on to the desk, close in on it: it and the robots under it filling the view's height, the photos
     // over it cut, the garage door in the right wall at the view's edge. A narrow view still takes the desk's whole
     // length (the first term), its front corners standing wider than its middle.
+    // A view narrower than a 16:10 laptop's keeps the laptop's closeness and is cut at the sides; it pans
+    // along the desk instead (`span`, a drag in the room).
     const target = new T.Vector3(.07, .61, .35), reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const away = Math.max(1.16 / (reach * camera.aspect), .66 / reach);
+    const away = Math.max(1.16 / (reach * Math.max(camera.aspect, 1.6)), .66 / reach);
     // From above the desk, looking down on it: the desk's feet at the bottom of the view, the TrainUI
     // on the wall about the top and the window cut across its middle, the floor lamp out of view.
     const eye = target.clone().add(new T.Vector3(-.26, .32, 1).normalize().multiplyScalar(away));
     // The desk stands a quarter lower than it did when this was framed: the view comes down with it.
     target.y *= .75; eye.y *= .75;
-    return {target, eye};
+    return {target, eye, span: Math.max(0, 1.16 - away * reach * camera.aspect)};
 }
 
 // A lead's route from a device on to its port: `points` from the boot down to the desk at the
@@ -3536,6 +3538,33 @@ export async function room3d(entry, revision, words, peekAt = null) {
     };
     about(entry);
     const whole = {middle: new T.Vector3(), eye: new T.Vector3()};
+    // The desk view as fitted (`overview`) and how far along the desk it is panned.
+    const wholeBase = {target: new T.Vector3(), eye: new T.Vector3(), span: 0};
+    let wholePan = 0, edgePush = 0;
+    // It pans only as far as brings the end project on either side into view (the desk's props; the laptop
+    // on the right), and never so far left that the view stands in the bamboo's leaves.
+    let projectsX = null;
+    const panRange = () => {
+        if (!projectsX) {
+            const box = new T.Box3();
+            for (const [id, object] of Object.entries(desk.props || {})) if (object) box.union(ownBox(object));
+            if (box.isEmpty()) return [0, 0];
+            // (On the right, as far as the laptop that shows the projects' cards: its screen is about 0.33 m across, set at x 0.724.)
+            projectsX = [box.min.x, Math.max(box.max.x, .724 + .17)];
+        }
+        const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+        const half = wholeBase.eye.distanceTo(wholeBase.target) * reach * camera.aspect, at = wholeBase.target.x;
+        let low = projectsX[0] - .03 + half - at, high = projectsX[1] + .03 - half - at;
+        const dz = wholeBase.eye.z - PLANT.z;
+        if (wholeBase.eye.y < PLANT.top) low = Math.max(low, PLANT.x + Math.sqrt(Math.max(0, (PLANT.clear + .03) ** 2 - dz * dz)) - wholeBase.eye.x);
+        if (low > high) high = low; // (the plant wins: the far right end is cut instead)
+        return [Math.max(low, -wholeBase.span), Math.min(high, wholeBase.span)];
+    };
+    const panWhole = by => {
+        const [low, high] = wholeBase.span ? panRange() : [0, 0];
+        wholePan = T.MathUtils.clamp(wholePan + by, Math.min(low, 0), Math.max(high, 0));
+        whole.middle.copy(wholeBase.target).x += wholePan; whole.eye.copy(wholeBase.eye).x += wholePan;
+    };
     const middle = new T.Vector3(), eye = new T.Vector3();
     let yaw = 0, yawTarget = 0, roomDirty = true;
     let fullRatio = 1, resolution = 1, slowFrames = 0, fastFrames = 0;
@@ -3584,8 +3613,9 @@ export async function room3d(entry, revision, words, peekAt = null) {
         const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
         for (const s of [pair, ...pieces.map(p => p.spot)]) if (s.size)
             s.close = s.margin * Math.max(s.size.y / 2 / reach, Math.max(s.size.x, s.size.z) / 2 / (reach * camera.aspect)) + s.size.z / 2;
-        const {target, eye: from} = overview(camera);
-        whole.middle.copy(target); whole.eye.copy(from);
+        const {target, eye: from, span} = overview(camera);
+        Object.assign(wholeBase, {target, eye: from, span});
+        panWhole(0);
         if (theGarage) { Object.assign(garageView, theGarage.view(camera)); if (field) theGarage.place(field.seat); }
         if (theGarage && spot?.peek === 'zerog-hydra') {
             const printer = theGarage.items.find(item => item.print);
@@ -3673,6 +3703,12 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const turnedTo = (yaw, s) => new T.Vector3(Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(yaw) * Math.cos(s.pitch)).multiplyScalar(s.close).add(s.middle);
     const clearOfPlant = p => p.y > PLANT.top || Math.hypot(p.x - PLANT.x, p.z - PLANT.z) > PLANT.clear;
     const turn = by => {
+        // On the whole desk a sideways drag pans along it, where the view is too narrow to show all of it.
+        if (spot === whole && !trip && !hop && wholeBase.span) {
+            const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+            panWhole(by / .004 * 2 * whole.eye.distanceTo(whole.middle) * reach * camera.aspect / Math.max(1, canvas.clientWidth));
+            return;
+        }
         if (spot !== pair) return;
         const want = T.MathUtils.clamp(yawTarget + by, -TURN, TURN);
         if (Math.abs(want) < Math.abs(yawTarget) || clearOfPlant(turnedTo(want, spot))) yawTarget = want;
@@ -3765,6 +3801,7 @@ export async function room3d(entry, revision, words, peekAt = null) {
         try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
     }); // capture throws for a pointer already gone
     canvas.addEventListener('pointercancel', () => { drag = downAt = grabbed = aimLamp = null; });
+    canvas.addEventListener('pointerleave', () => { edgePush = 0; });
     const ray = new T.Raycaster(), at = new T.Vector2();
     const aimAt = event => {
         const r = canvas.getBoundingClientRect();
@@ -3839,6 +3876,11 @@ export async function room3d(entry, revision, words, peekAt = null) {
         return picked.distance < robot.distance ? box : robot.item;
     };
     canvas.addEventListener('pointermove', event => {
+        // A mouse held in the outer tenth of either side pans the desk view that way, faster the nearer the edge.
+        if (event.pointerType === 'mouse') {
+            const r = canvas.getBoundingClientRect(), u = (event.clientX - r.left) / r.width;
+            edgePush = u < .1 ? -(1 - u / .1) : u > .9 ? (u - .9) / .1 : 0;
+        }
         if (aimLamp) { aimAt(event); aimLamp(ray); canvas.style.cursor = 'grabbing'; showTip(null); return; }
         if (grabbed && drag !== null) { grabbed(event.clientX - downAt[0], event.clientY - downAt[1]); canvas.style.cursor = 'grabbing'; return; }
         // The garage printer's finished print, held out, turned in the hand by a drag (hydra-print.js).
@@ -4655,6 +4697,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
             detailTarget.copy(spot.middle);
             detailTarget.z += xlGap * T.MathUtils.smoothstep(caseTravel, .2, .87);
         }
+        // (Up to 0.45 m a second at the very edge, from a slow drift where the tenth begins.)
+        if (edgePush && spot === whole && !trip && !hop && wholeBase.span && drag === null) panWhole(edgePush * Math.abs(edgePush) ** .5 * .45 * dt);
         glide(middle, middleSpeed, going ? trip.target : focus || side ? detailTarget : spot.middle, speed, dt);
         if (going) goal.copy(trip.eye);
         else if (spot.eye) goal.copy(spot.eye);
