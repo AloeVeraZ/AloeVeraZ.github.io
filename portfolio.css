@@ -2513,6 +2513,8 @@ html[data-effects="none"] .slit-lids { display: none !important; }
     text-transform: uppercase;
 }
 :is(.collection-index, .tag, .project-period, .modal-period, .hero-badge, .project-category-badge) { color: var(--tint); }
+/* The skill lists stay grey: a wall of purple tags read as noise. */
+.skill-group .tag { color: var(--muted); }
 .picture-slot { display: block; }
 
 
