@@ -1580,7 +1580,7 @@ function renderAbout(cards = []) {
     highlights.innerHTML = cards.map(card => {
         const roles = (card.roles || []).map(role => `<div class="about-highlight-role"><h4>${escapeAttribute(role.title)}</h4><p>${escapeAttribute([role.position, role.period].filter(Boolean).join(', '))}</p></div>`).join('');
         const link = card.link?.url ? card.link : null;
-        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span><h3>${escapeAttribute(card.title)}</h3><p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link?.label ? `<span class="about-highlight-cta">${escapeAttribute(link.label)}${link.url.startsWith('#') ? '' : ` <i class="${linkIcon(link)}" aria-hidden="true"></i>`}</span>` : ''}`;
+        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span>${card.title ? `<h3>${escapeAttribute(card.title)}</h3>` : ''}<p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link?.label ? `<span class="about-highlight-cta">${escapeAttribute(link.label)}${link.url.startsWith('#') ? '' : ` <i class="${linkIcon(link)}" aria-hidden="true"></i>`}</span>` : ''}`;
         return link
             ? `<a class="about-highlight about-highlight-link" href="${escapeAttribute(link.url)}"${link.url.startsWith('#') ? ` data-collection-target="${escapeAttribute(link.url.slice(1))}"` : ' target="_blank" rel="noopener"'} aria-label="${escapeAttribute(link.label || `View ${card.label}`)}">${content}</a>`
             : `<article class="about-highlight">${content}</article>`;

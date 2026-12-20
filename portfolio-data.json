@@ -1389,27 +1389,27 @@
         },
         {
             "label": "Hands On Work",
-            "title": "Mechanical, robots, electronics & software",
+            "title": "",
             "summary": "",
             "roles": [
                 {
                     "title": "Mechanical",
-                    "position": "CAD, CAM, CNC machining, laser cutting and 3D printing.",
+                    "position": "I design parts in CAD and make them with CAM, CNC machining, laser cutting and 3D printing, for my personal and team projects.",
                     "period": ""
                 },
                 {
-                    "title": "Robots",
-                    "position": "FTC, FRC, club and personal robots. I also mentor FTC teams.",
+                    "title": "Robotics",
+                    "position": "Personal robots, FTC, FRC and club projects.\nI mentor FTC teams at the NYC FIRST STEM Center at Cornell Tech.",
                     "period": ""
                 },
                 {
                     "title": "Electronics",
-                    "position": "Wiring, sensors and microcontrollers, up to my own robot controller.",
+                    "position": "I wire and power my builds with motors, sensors and microcontrollers, up to a robot controller of my own.",
                     "period": ""
                 },
                 {
                     "title": "Software",
-                    "position": "Robot code, dashboards and apps for my projects.",
+                    "position": "I write the code that runs my robots, plus dashboards and apps like Torque for FTC teams.",
                     "period": ""
                 }
             ],
