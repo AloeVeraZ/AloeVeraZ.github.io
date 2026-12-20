@@ -1389,9 +1389,30 @@
         },
         {
             "label": "Hands On Work",
-            "title": "Robots, electronics & software",
-            "summary": "I design and build my own machines, from the first sketch to a working prototype. I’m also active in the robotics community: I built robots on FTC and FRC teams in high school, made projects for City Tech’s AI & Automation Club and Mechatronics Club, and now mentor and teach FTC teams at the NYC FIRST STEM Center. Along the way I learned CAD, CAM, electronics, programming, CNC machining, and laser cutting.",
-            "roles": [],
+            "title": "Mechanical, robots, electronics & software",
+            "summary": "",
+            "roles": [
+                {
+                    "title": "Mechanical",
+                    "position": "CAD, CAM, CNC machining, laser cutting and 3D printing.",
+                    "period": ""
+                },
+                {
+                    "title": "Robots",
+                    "position": "FTC, FRC, club and personal robots. I also mentor FTC teams.",
+                    "period": ""
+                },
+                {
+                    "title": "Electronics",
+                    "position": "Wiring, sensors and microcontrollers, up to my own robot controller.",
+                    "period": ""
+                },
+                {
+                    "title": "Software",
+                    "position": "Robot code, dashboards and apps for my projects.",
+                    "period": ""
+                }
+            ],
             "subline": "",
             "link": {
                 "type": "section",

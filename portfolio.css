@@ -416,6 +416,11 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
 .about-highlight-role ~ .about-highlight-role { margin-top: var(--rhythm-heading); }
 .about-highlight-role ~ .about-highlight-role h4 { font-size: 1.0625rem; }
 .about-highlight-role ~ .about-highlight-role p { font-size: var(--type-meta); }
+/* A card with no line under its name (Hands On Work) lists its roles as equals: each the first role's size. */
+.about-highlight h3 + p:empty { display: none; }
+.about-highlight:has(h3 + p:empty) .about-highlight-role ~ .about-highlight-role { margin-top: var(--rhythm-rule); }
+.about-highlight:has(h3 + p:empty) .about-highlight-role ~ .about-highlight-role h4 { font-size: clamp(1.25rem, 1.05rem + .5vw, 1.5rem); }
+.about-highlight:has(h3 + p:empty) .about-highlight-role ~ .about-highlight-role p { font-size: var(--type-small); }
 .about-highlight-link { display: flex; color: inherit; text-decoration: none; cursor: pointer; }
 .about-highlight-cta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--rhythm-rule); color: var(--ink); font-size: var(--type-small); font-weight: 600; transition: color .18s ease; }
 #about > .section-header, #about > .bio-text, #contact > .contact-links { margin-left: 0; }
