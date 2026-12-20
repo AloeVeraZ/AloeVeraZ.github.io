@@ -534,7 +534,7 @@ html[data-effects="none"] .modal-overlay > .modal-card {
 .modal-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: 0 0 var(--rhythm-block); }
 .modal-quick-link { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); border: 1px solid var(--line); font-size: var(--type-label); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; transition: transform .25s var(--ease), background .25s, color .25s, border-color .25s; }
 @media (hover: hover) {
-    .modal-quick-link:hover { background: var(--surface-hover); border-color: var(--line-strong); }
+    .modal-quick-link:hover { background: var(--surface-hover); border-color: var(--tint); }
 }
 .modal-quick-link[hidden] { display: none; }
 .modal-period { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--rhythm-heading); color: var(--muted); font-size: var(--type-meta); font-weight: 600; }
@@ -659,7 +659,7 @@ p:has(> .words[hidden]) { display: none; }
 .projects-grid { border: 0; }
 .project-card { background: var(--surface); border: 1px solid var(--line); transition: transform .2s var(--ease), border-color .2s ease, background .2s ease; }
 @media (hover: hover) {
-    .project-card:hover { border-color: var(--line-strong); }
+    .project-card:hover { border-color: var(--tint); }
     .project-card:hover .project-image.is-motion-active { object-fit: contain; transform: none; background: transparent; }
     /* A featured card's animation is its cover, so it keeps filling the frame. */
     .project-card:hover .project-image.is-motion-active.is-motion-autoplay { object-fit: cover; }
@@ -670,7 +670,7 @@ p:has(> .words[hidden]) { display: none; }
 .project-title { --lh: var(--leading-display); font-size: clamp(1.85rem, 2.25vw, 2.15rem); line-height: var(--lh); }
 .project-action-links { border-color: var(--line); }
 @media (hover: hover) {
-    .link-btn:hover { background: var(--surface-hover); border-color: var(--line-strong); }
+    .link-btn:hover { background: var(--surface-hover); border-color: var(--tint); }
 }
 .project-library { border-top: 1px solid var(--line); }
 .collection-toggle > .collection-index,
@@ -810,7 +810,7 @@ html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
 
 /* ---- Surfaces -------------------------------------------------------------
    Flat at every level: a solid near-black fill (--surface), a 1px hairline (--line)
-   and the one corner. Under the cursor the hairline brightens and a control's fill
+   and the one corner. Under the cursor the hairline turns the page's purple and a control's fill
    lifts a step; a press darkens it at once; focus is the one purple (--accent).
    Nothing shows through, nothing is blurred, and nothing throws a shadow. */
 :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
@@ -827,7 +827,7 @@ html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
 @media (hover: hover) {
     :is(.about-highlight, .skill-group, .project-card, .hero-buttons > .btn,
         .social-links > a, .contact-links > .btn, .carousel-arrow, .icon-control):not(:disabled):hover {
-        border-color: var(--line-strong);
+        border-color: var(--tint);
     }
     :is(.hero-buttons > .btn, .social-links > a, .contact-links > .btn,
         .carousel-arrow, .icon-control):not(:disabled):hover {
