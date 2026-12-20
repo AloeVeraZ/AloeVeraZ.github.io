@@ -4104,6 +4104,15 @@ export async function room3d(entry, revision, words, peekAt = null) {
     };
     async function toField(item, previous = null) {
         if (field !== previous || field?.leaving || fading || sink || turning || trip || passing) return;
+        // A phone's light room (`LITE`) keeps a robot on the floor where it stands and looks at it there: the
+        // garage and its field built on top of the room took an iPhone past what it allows a tab (measured
+        // 0.95 GB for the room, 1.5 GB with the field), and iOS reloaded the page twice and gave up.
+        if (LITE && !inGarage) {
+            item.box ??= new T.Box3().setFromObject(item.object);
+            go({...robots.closeUp(item, camera), peek: item.id, about: item.about});
+            visiting = () => !trip && !field && (spot.peek === item.id || hop?.to?.peek === item.id);
+            return;
+        }
         cancelEntry = false; fading = true; outline(null); showTip(null); hop = null;
         const g = await garageIn().catch(error => { console.warn('No garage', error); return null; });
         try {
@@ -4357,10 +4366,23 @@ export async function room3d(entry, revision, words, peekAt = null) {
     const jump = (to, from) => { middle.copy(to); eye.copy(from); goal.copy(eye); middleSpeed.set(0, 0, 0); eyeSpeed.set(0, 0, 0); };
     // Into the garage: up to the door, it swings open on white light, the view goes through it into the
     // white, and comes out of the white through the garage's doorway back, on the whole garage.
+    // A phone's light room (`LITE`) cannot hold the room and the garage at once (measured: 0.46 GB of graphics
+    // memory for the room, 0.71 GB with the garage; iOS reloads the page past about 1.5 GB in all). Going in, the
+    // room lets its graphics memory go behind the white (the garage is drawn as a scene of its own, so nothing of
+    // the room is drawn while in it); coming back, the room is built again from the start (`fromGarage`).
+    const releaseRoom = () => scene.traverse(node => {
+        node.geometry?.dispose();
+        for (const material of [node.material].flat()) {
+            if (!material) continue;
+            for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+            material.dispose();
+        }
+    });
     async function toGarage() {
         if (passing || field || trip) return;
         passing = true; outline(null); showTip(null);
-        const load = garageIn(), at = door.middle;
+        const at = door.middle;
+        let load = LITE ? null : garageIn();
         spot = {middle: at.clone(), eye: at.clone().addScaledVector(door.out, 1.3).add(new T.Vector3(0, .12, 0)), about: null};
         await wait(800);
         doorTo = 1;
@@ -4368,7 +4390,19 @@ export async function room3d(entry, revision, words, peekAt = null) {
         spot = {middle: at.clone().addScaledVector(door.out, -2), eye: at.clone().addScaledVector(door.out, -.3), about: null};
         white(1, 500);
         await wait(520);
+        if (LITE) { releaseRoom(); load = garageIn(); }
         const g = await load.catch(error => { console.warn('No garage', error); return null; });
+        if (!g && LITE) { location.reload(); return; }
+        // And its geometry and pictures, all but what the garage shares with it, for the collector to take.
+        if (LITE) {
+            const kept = new Set();
+            g.scene.traverse(node => { kept.add(node.geometry); for (const m of [node.material].flat()) if (m) { kept.add(m); for (const v of Object.values(m)) if (v?.isTexture) kept.add(v); } });
+            const none = new T.BufferGeometry();
+            scene.traverse(node => {
+                if (node.geometry && !kept.has(node.geometry)) node.geometry = none;
+                for (const m of [node.material].flat()) if (m && !kept.has(m)) for (const v of Object.values(m)) if (v?.isTexture && !kept.has(v)) v.image = null;
+            });
+        }
         if (!g) { white(0, 400); doorTo = 0; spot = whole; passing = false; return; }
         inGarage = true; doorTo = doorOpen = 0; door.open(0);
         // Landed well inside, so nothing past the walls' edges (the empty black round the set) shows as the white clears.
@@ -4392,6 +4426,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         spot = {middle: at.clone().add(new T.Vector3(0, 0, -2)), eye: at.clone().add(new T.Vector3(0, 0, -.3)), about: 'garage'};
         white(1, 500);
         await wait(520);
+        // The light room let itself go on the way in (`releaseRoom`): built again, at the whole desk.
+        if (LITE) { const url = new URL(location.href); url.searchParams.delete('floor'); url.searchParams.set('at', 'desk'); location.replace(url); return; }
         theGarage.door.open(0);
         inGarage = false; doorOpen = 1; door.open(1); doorTo = 0;
         jump(door.middle.clone().addScaledVector(door.out, 1.6).add(new T.Vector3(0, -.2, .3)), door.middle.clone().addScaledVector(door.out, .7).add(new T.Vector3(0, .05, 0)));
@@ -4494,6 +4530,8 @@ export async function room3d(entry, revision, words, peekAt = null) {
         const robot = floor.find(item => item.id === id);
         const run = item => { toField(item); visiting = () => field?.item === item; };
         if (robot) { run(robot); return; }
+        // (The light room goes through the door before the garage is built: it lets itself go on the way, `toGarage`.)
+        if (LITE && !inGarage) { await toGarage(); if (!inGarage) return; }
         const there = (await garageIn().catch(() => null))?.items.find(item => item.id === id);
         if (!there) return;
         if (!inGarage) await toGarage();

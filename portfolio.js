@@ -1133,8 +1133,11 @@ function setupImageRecovery() {
 // Below 900px the nav links collapse behind a toggle. Without this they were
 // simply hidden, leaving a phone with no way to reach a section.
 // Hovering a profile link (the hero's row, Contact & Links) shows a small box to
-// the right of the pointer: the link's icon and word, and where it goes. Only
-// where there is a pointer to hover with; the résumé has no box.
+// the right of the pointer: a look at where it goes over the link's icon, word
+// and address. The look is assets/previews/<type>.webp, a picture of the page
+// taken logged out (none for a page with no picture there); an email gets a
+// drawn compose window to the address; the résumé, its PDF. Only where there is
+// a pointer to hover with.
 function setupLinkPeek() {
     if (!window.matchMedia('(hover: hover)').matches) return;
     const box = document.createElement('div');
@@ -1157,7 +1160,13 @@ function setupLinkPeek() {
         if (link !== current) {
             current = link;
             const icon = link.querySelector('i')?.className || '';
-            box.innerHTML = `<i class="${escapeAttribute(icon)}" aria-hidden="true"></i><span><strong>${escapeAttribute(link.textContent.trim())}</strong><small>${escapeAttribute(link.dataset.peek)}</small></span>`;
+            const type = link.dataset.peekType;
+            const look = type === 'email'
+                ? `<div class="link-peek-mail"><span class="link-peek-mail-bar"><i></i><i></i><i></i></span><span class="link-peek-mail-to"><i class="fa-solid fa-envelope"></i>${escapeAttribute(link.dataset.peek)}</span><span class="link-peek-mail-line"></span><span class="link-peek-mail-body"><i></i><i></i><i></i></span><span class="link-peek-mail-send"><i class="fa-solid fa-paper-plane"></i></span></div>`
+                : type === 'resume'
+                ? `<iframe class="link-peek-look" src="${escapeAttribute(link.href)}#toolbar=0&navpanes=0&view=FitH" tabindex="-1" title=""></iframe>`
+                : `<img class="link-peek-look" src="assets/previews/${escapeAttribute(type)}.webp" alt="" onerror="this.remove()">`;
+            box.innerHTML = `${look}<div class="link-peek-name"><i class="${escapeAttribute(icon)}" aria-hidden="true"></i><span><strong>${escapeAttribute(link.textContent.trim())}</strong><small>${escapeAttribute(link.dataset.peek)}</small></span></div>`;
             box.hidden = false;
         }
         place(event);
@@ -1525,17 +1534,17 @@ function renderProfile(profile) {
         // pointer (setupLinkPeek) shows where it goes instead of a title tooltip.
         const nameAttribute = className ? '' : ` aria-label="${escapeAttribute(named)}"`;
         const peek = address || String(link.url).trim().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-        const hint = className ? ` data-peek="${escapeAttribute(peek)}"` : ` title="${escapeAttribute(named)}"`;
+        const hint = className ? ` data-peek="${escapeAttribute(peek)}" data-peek-type="${escapeAttribute(link.type)}"` : ` title="${escapeAttribute(named)}"`;
         return `<a href="${escapeAttribute(url)}"${externalAttributes}${classAttribute}${hint}${nameAttribute}><i class="${linkIcon(link)}" aria-hidden="true"></i>${className ? ` ${escapeAttribute(linkLabel(link))}` : ''}</a>`;
     };
     const resumeUrl = String(resume?.url || '').trim();
     const resumeButton = !resume ? ''
         : resumeUrl
-        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" class="btn secondary-btn"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</a>`
+        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" class="btn secondary-btn" data-peek="${escapeAttribute(resumeUrl.split('/').pop())}" data-peek-type="resume"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</a>`
         : `<span class="btn secondary-btn resume-unavailable" aria-disabled="true" title="Add a résumé PDF to activate this button"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</span>`;
     const resumeIcon = !resume ? ''
         : resumeUrl
-        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" class="btn hero-link"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</a>`
+        ? `<a href="${escapeAttribute(resumeUrl)}" target="_blank" rel="noopener" class="btn hero-link" data-peek="${escapeAttribute(resumeUrl.split('/').pop())}" data-peek-type="resume"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</a>`
         // Reads as a live control beside the other icons rather than a dead one,
         // because the résumé is coming. It still carries aria-disabled and still
         // goes nowhere, so nothing is promised to a screen reader that the page
@@ -3320,12 +3329,13 @@ const site3dFit = (() => {
     const write = (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch {} };
     // A tab holds this lock while it has a 3D view open, and the browser lets it go when the tab dies.
     const LOCK = 'site3d-open', marked = read('site3dOpen');
-    let fell = read('site3dFell'), died = false;
+    // (`site3dFell2`: marks left before the light room stopped loading the garage on top of itself are not kept.)
+    let fell = read('site3dFell2'), died = false;
     const fit = () => fell === 'lite' ? 'none' : (apple || inApp || small || fell === 'full' || window.__site3dForce === 'lite') ? 'lite' : 'full';
     // Marked open and no tab holding the lock: the tab it was open in died with it (a crash). Held, it is open in another
     // tab now (a second one, a View 3D CAD opened in a new one), and no crash. Without Web Locks, a crash as before.
     const settled = (marked && navigator.locks ? navigator.locks.query().then(({held}) => held.some(lock => lock.name === LOCK), () => false) : Promise.resolve(false)).then(elsewhere => {
-        if (marked && !elsewhere) { died = true; fell = marked === 'lite' || fell === 'lite' ? 'lite' : 'full'; write('site3dFell', fell); write('site3dOpen', null); }
+        if (marked && !elsewhere) { died = true; fell = marked === 'lite' || fell === 'lite' ? 'lite' : 'full'; write('site3dFell2', fell); write('site3dOpen', null); }
         if (fit() === 'none') document.documentElement.dataset.no3d = '';
     });
     // How many 3D views are open (the site's and a project's can be at once), and which room they are.
