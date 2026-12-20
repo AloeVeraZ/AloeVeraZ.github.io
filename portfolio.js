@@ -1136,7 +1136,8 @@ function setupImageRecovery() {
 // the right of the pointer: a look at where it goes over the link's icon, word
 // and address. The look is assets/previews/<type>.webp, a picture of the page
 // taken logged out (none for a page with no picture there); an email gets a
-// drawn compose window to the address; the résumé, its PDF. Only where there is
+// drawn compose window to the address; the résumé, its PDF. With no picture to
+// show, the box is just the icon and the handle (`is-bare`). Only where there is
 // a pointer to hover with.
 function setupLinkPeek() {
     if (!window.matchMedia('(hover: hover)').matches) return;
@@ -1150,7 +1151,7 @@ function setupLinkPeek() {
         const gap = 16;
         const { offsetWidth: w, offsetHeight: h } = box;
         const x = event.clientX + gap + w > innerWidth - 8 ? event.clientX - gap - w : event.clientX + gap;
-        const y = Math.min(Math.max(8, event.clientY - h / 2), innerHeight - h - 8);
+        const y = Math.max(8, Math.min(event.clientY - 20, innerHeight - h - 8));
         box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     };
     const hide = () => { current = null; box.hidden = true; };
@@ -1165,8 +1166,8 @@ function setupLinkPeek() {
                 ? `<div class="link-peek-mail"><span class="link-peek-mail-bar"><i></i><i></i><i></i></span><span class="link-peek-mail-to"><i class="fa-solid fa-envelope"></i>${escapeAttribute(link.dataset.peek)}</span><span class="link-peek-mail-line"></span><span class="link-peek-mail-body"><i></i><i></i><i></i></span><span class="link-peek-mail-send"><i class="fa-solid fa-paper-plane"></i></span></div>`
                 : type === 'resume'
                 ? `<iframe class="link-peek-look" src="${escapeAttribute(link.href)}#toolbar=0&navpanes=0&view=FitH" tabindex="-1" title=""></iframe>`
-                : `<img class="link-peek-look" src="assets/previews/${escapeAttribute(type)}.webp" alt="" onerror="this.remove()">`;
-            box.innerHTML = `${look}<div class="link-peek-name"><i class="${escapeAttribute(icon)}" aria-hidden="true"></i><span><strong>${escapeAttribute(link.textContent.trim())}</strong><small>${escapeAttribute(link.dataset.peek)}</small></span></div>`;
+                : `<img class="link-peek-look" src="assets/previews/${escapeAttribute(type)}.webp" alt="" data-recovered="bare" onerror="this.parentNode.classList.add('is-bare'); this.remove()">`;
+            box.innerHTML = `${look}<div class="link-peek-name"><i class="${escapeAttribute(icon)}" aria-hidden="true"></i><span><strong>${escapeAttribute(link.textContent.trim())}</strong><small>${escapeAttribute(link.dataset.peek)}</small><b class="link-peek-handle">${escapeAttribute(link.dataset.peek.split('/').pop())}</b></span></div>`;
             box.hidden = false;
         }
         place(event);

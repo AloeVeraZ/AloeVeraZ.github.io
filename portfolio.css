@@ -2626,3 +2626,8 @@ img.link-peek-look { background: var(--bg); }
 .link-peek-mail-body > i:nth-child(2) { width: 85%; }
 .link-peek-mail-body > i:nth-child(3) { width: 60%; }
 .link-peek-mail-send { position: absolute; right: var(--space-3); bottom: var(--space-3); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .85rem; }
+/* No picture of the page (setupLinkPeek's `is-bare`): the icon and the handle only. */
+.link-peek-handle { display: none; }
+.link-peek.is-bare { width: auto; }
+.link-peek.is-bare :is(strong, small) { display: none; }
+.link-peek.is-bare .link-peek-handle { display: block; color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
