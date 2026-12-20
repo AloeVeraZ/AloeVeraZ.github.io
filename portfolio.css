@@ -2614,7 +2614,7 @@ html[data-effects="none"] .slit-lids { display: none !important; }
     left: 0;
     z-index: 2100;
     width: 20rem;
-    max-width: calc(100vw - 16px);
+    max-width: min(calc(100vw - 16px), 60vh);
     overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--line-strong);

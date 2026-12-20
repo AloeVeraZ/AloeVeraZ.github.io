@@ -3541,24 +3541,13 @@ export async function room3d(entry, revision, words, peekAt = null) {
     // The desk view as fitted (`overview`) and how far along the desk it is panned.
     const wholeBase = {target: new T.Vector3(), eye: new T.Vector3(), span: 0};
     let wholePan = 0, edgePush = 0;
-    // It pans only as far as brings the end project on either side into view (the desk's props; the laptop
-    // on the right), and never so far left that the view stands in the bamboo's leaves.
-    let projectsX = null;
+    // It pans across exactly what the full-width view shows (`span` either way of the middle), its left end
+    // that view's left edge and its right end that view's right edge, by the door; never into the bamboo's leaves.
     const panRange = () => {
-        if (!projectsX) {
-            const box = new T.Box3();
-            for (const [id, object] of Object.entries(desk.props || {})) if (object) box.union(ownBox(object));
-            if (box.isEmpty()) return [0, 0];
-            // (On the right, as far as the laptop that shows the projects' cards: its screen is about 0.33 m across, set at x 0.724.)
-            projectsX = [box.min.x, Math.max(box.max.x, .724 + .17)];
-        }
-        const reach = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-        const half = wholeBase.eye.distanceTo(wholeBase.target) * reach * camera.aspect, at = wholeBase.target.x;
-        let low = projectsX[0] - .03 + half - at, high = projectsX[1] + .03 - half - at;
-        const dz = wholeBase.eye.z - PLANT.z;
+        let low = -wholeBase.span;
+        const high = wholeBase.span, dz = wholeBase.eye.z - PLANT.z;
         if (wholeBase.eye.y < PLANT.top) low = Math.max(low, PLANT.x + Math.sqrt(Math.max(0, (PLANT.clear + .03) ** 2 - dz * dz)) - wholeBase.eye.x);
-        if (low > high) high = low; // (the plant wins: the far right end is cut instead)
-        return [Math.max(low, -wholeBase.span), Math.min(high, wholeBase.span)];
+        return [Math.min(low, high), high];
     };
     const panWhole = by => {
         const [low, high] = wholeBase.span ? panRange() : [0, 0];
@@ -3788,7 +3777,9 @@ export async function room3d(entry, revision, words, peekAt = null) {
         robots.rest(field.item);
     });
     canvas.addEventListener('pointerdown', event => {
-        drag = event.clientX; downAt = [event.clientX, event.clientY];
+        edgePush = 0;
+        // (A second finger is a pinch: it never moves where the drag counts from.)
+        if (event.isPrimary) { drag = event.clientX; downAt = [event.clientX, event.clientY]; }
         // A press on a wheel or swerve pod of the robot in hand takes hold of it, to work it.
         const robot = event.button === 0 && event.isPrimary && !event.shiftKey && !event.ctrlKey && !event.metaKey && inHand();
         aimAt(event);
@@ -3800,7 +3791,9 @@ export async function room3d(entry, revision, words, peekAt = null) {
         if (field?.orbit) field.orbit.enableRotate = !grabbed;
         try { canvas.setPointerCapture(event.pointerId); } catch {} canvas.focus();
     }); // capture throws for a pointer already gone
-    canvas.addEventListener('pointercancel', () => { drag = downAt = grabbed = aimLamp = null; });
+    canvas.addEventListener('pointercancel', () => { drag = downAt = grabbed = aimLamp = null; edgePush = 0; });
+    // A second finger, or the capture lost (the window left mid-drag), never carries the drag on from where it was.
+    canvas.addEventListener('lostpointercapture', () => { drag = null; edgePush = 0; });
     canvas.addEventListener('pointerleave', () => { edgePush = 0; });
     const ray = new T.Raycaster(), at = new T.Vector2();
     const aimAt = event => {
@@ -3877,9 +3870,12 @@ export async function room3d(entry, revision, words, peekAt = null) {
     };
     canvas.addEventListener('pointermove', event => {
         // A mouse held in the outer tenth of either side pans the desk view that way, faster the nearer the edge.
+        // A press let go off the page (its pointerup lost) ends the drag here, not on the next press.
+        if (event.pointerType === 'mouse' && !event.buttons && drag !== null) drag = downAt = grabbed = aimLamp = null;
+        // (Only with no button held, and only over the canvas: a drag carried off the page pans by the drag alone.)
         if (event.pointerType === 'mouse') {
             const r = canvas.getBoundingClientRect(), u = (event.clientX - r.left) / r.width;
-            edgePush = u < .1 ? -(1 - u / .1) : u > .9 ? (u - .9) / .1 : 0;
+            edgePush = event.buttons || u < 0 || u > 1 ? 0 : u < .1 ? -(1 - u / .1) : u > .9 ? (u - .9) / .1 : 0;
         }
         if (aimLamp) { aimAt(event); aimLamp(ray); canvas.style.cursor = 'grabbing'; showTip(null); return; }
         if (grabbed && drag !== null) { grabbed(event.clientX - downAt[0], event.clientY - downAt[1]); canvas.style.cursor = 'grabbing'; return; }

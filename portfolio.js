@@ -1178,8 +1178,16 @@ function setupLinkPeek() {
     const place = event => {
         const gap = 16;
         const { offsetWidth: w, offsetHeight: h } = box;
-        const x = event.clientX + gap + w > innerWidth - 8 ? event.clientX - gap - w : event.clientX + gap;
-        const y = Math.max(8, Math.min(event.clientY - 20, innerHeight - h - 8));
+        const clampX = x => Math.max(8, Math.min(x, innerWidth - w - 8));
+        const clampY = y => Math.max(8, Math.min(y, innerHeight - h - 8));
+        let x, y;
+        // Beside the pointer where it fits on either side; in a narrow window, above or below it instead, on screen.
+        if (event.clientX + gap + w <= innerWidth - 8) { x = event.clientX + gap; y = clampY(event.clientY - 20); }
+        else if (event.clientX - gap - w >= 8) { x = event.clientX - gap - w; y = clampY(event.clientY - 20); }
+        else {
+            x = clampX(event.clientX - w / 2);
+            y = event.clientY + gap + h <= innerHeight - 8 ? event.clientY + gap : clampY(event.clientY - gap - h);
+        }
         box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     };
     const hide = () => { current = null; box.hidden = true; };
@@ -1188,6 +1196,7 @@ function setupLinkPeek() {
         if (!link) { if (current) hide(); return; }
         if (link !== current) {
             current = link;
+            box.classList.remove('is-bare'); // (left by a link with no picture, it let the next one's picture spill to full size)
             const icon = link.querySelector('i')?.className || '';
             const type = link.dataset.peekType;
             const look = type === 'email'
