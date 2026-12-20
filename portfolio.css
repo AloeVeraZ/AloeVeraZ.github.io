@@ -628,6 +628,8 @@ footer { padding: var(--space-7) var(--page-inline-end) max(var(--space-7), var(
 }
 .hero-content { width: min(100%, var(--hero-content-max-width)); max-width: var(--hero-content-max-width); text-align: left; }
 /* The line under the hero name: what Aloe does, in plain words at the lead's size. */
+/* A line whose words the data leaves empty takes no room, as the words did when they were the line. */
+p:has(> .words[hidden]) { display: none; }
 .hero-badge { display: block; margin-top: var(--rhythm-heading); color: var(--ink-soft); background: transparent; border: 0; padding: 0; font-size: var(--type-lead); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .hero-name, .section-title, .library-heading h3, .modal-title { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; }
 .hero-name { --lh: var(--leading-display); max-width: var(--hero-content-max-width); margin: 0; font-size: clamp(4.5rem, 11.5vw, 10.25rem); letter-spacing: var(--tracking-display); line-height: var(--lh); }
@@ -1929,19 +1931,12 @@ html :is(.nav-links a, .logo, .view-3d-link, .footer-links a, .carousel-indicato
     flex-wrap: wrap;
     overflow: visible;
 }
-#contact > .contact-links > .btn {
-    flex: 0 1 calc((100% - var(--gutter) * 2) / 3);
-    min-width: min(100%, 14rem);
-}
-@media (max-width: 1080px) {
-    #contact > .contact-links > .btn {
-        flex-basis: calc((100% - var(--gutter)) / 2);
-    }
-}
+/* Small buttons sized to their words, as the hero's links are. */
+#contact > .contact-links { gap: var(--space-3); }
+#contact > .contact-links > .btn { flex: 0 0 auto; }
 @media (max-width: 639px) {
-    #contact > .contact-links > .btn {
-        flex-basis: 100%;
-    }
+    #contact > .contact-links { gap: var(--space-2); }
+    #contact > .contact-links > .btn { flex: 1 1 auto; gap: var(--space-2); padding-inline: var(--space-3); }
 }
 
 /* The archive rings get the same room as the featured slider. A ring is a
@@ -2583,3 +2578,37 @@ html[data-effects="none"] .slit-lids { display: none !important; }
     60% { color: var(--tint); text-shadow: 0 0 .9em rgba(180, 156, 255, .7); }
 }
 
+
+/* The box by the pointer over a profile link (setupLinkPeek): a control's
+   surface and border, the link's icon in a tile, its word and where it goes. */
+.link-peek {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2100;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: min(22rem, calc(100vw - 16px));
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+    pointer-events: none;
+}
+.link-peek[hidden] { display: none; }
+.link-peek > i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--tint);
+    font-size: 1.1rem;
+}
+.link-peek > span { display: grid; min-width: 0; gap: 2px; }
+.link-peek strong { color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.25; }
+.link-peek small { color: var(--muted); font-size: var(--type-small); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -993,6 +993,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('current-year').textContent = new Date().getFullYear();
     setupMobileNav();
     setupImageRecovery();
+    setupLinkPeek();
+    setupSectionLinks();
     // `no-cache` revalidates rather than trusting the cached copy: a stale data
     // file naming images that have since been renamed is the one way a correct
     // deploy can still render a grid full of broken pictures.
@@ -1049,20 +1051,43 @@ document.addEventListener('DOMContentLoaded', () => {
 // there now, opening a collection on the way. Every section is drawn for the
 // jump, so it is measured against their real heights rather than
 // content-visibility's 800px guess (portfolio.css); they keep those heights
-// once they go back to being skipped off screen.
-function revealLinkedSection() {
+// once they go back to being skipped off screen. The address keeps no #section:
+// one that came in is dropped once the page is there (setupSectionLinks).
+function revealLinkedSection(id = location.hash.slice(1), arriving = true) {
     let target = null;
-    try { target = document.getElementById(decodeURIComponent(window.location.hash.slice(1))); } catch (error) { return; }
-    if (!target || !target.closest('main')) return;
+    try { target = document.getElementById(decodeURIComponent(id)); } catch (error) { return false; }
+    if (!target || !target.closest('main')) return false;
+    if (arriving && location.hash && !/^#3d/i.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
     const toggle = target.matches('.project-collection') ? target.querySelector('.collection-toggle') : null;
     if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
     const sections = [...document.querySelectorAll('main .section')];
     sections.forEach(section => { section.style.contentVisibility = 'visible'; });
     // Correct an incoming deep link immediately; let an in-page click follow the CSS motion preference.
-    target.scrollIntoView({ block: 'start', behavior: location.hash === portfolioEntryHash ? 'instant' : 'auto' });
+    target.scrollIntoView({ block: 'start', behavior: arriving && '#' + id === portfolioEntryHash ? 'instant' : arriving || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
         sections.forEach(section => section.style.removeProperty('content-visibility'));
     }));
+    return true;
+}
+
+// A link to a part of the page (the bar's About, Skills, Projects, Contact, the
+// hero's Explore Projects, the name back to the top) goes there without writing
+// a # into the address. #3d is a route of its own (setupSite3d) and keeps its hash.
+function setupSectionLinks() {
+    document.addEventListener('click', event => {
+        const link = event.target.closest?.('a[href^="#"]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const id = link.getAttribute('href').slice(1);
+        if (/^3d/i.test(id)) return;
+        if (!id) {
+            event.preventDefault();
+            window.scrollTo({ top: 0 });
+        } else if (link.classList.contains('skip-link')) {
+            return;
+        } else if (revealLinkedSection(id, false)) {
+            event.preventDefault();
+        }
+    });
 }
 
 // If the project data cannot be fetched the page would otherwise sit there with
@@ -1107,6 +1132,41 @@ function setupImageRecovery() {
 
 // Below 900px the nav links collapse behind a toggle. Without this they were
 // simply hidden, leaving a phone with no way to reach a section.
+// Hovering a profile link (the hero's row, Contact & Links) shows a small box to
+// the right of the pointer: the link's icon and word, and where it goes. Only
+// where there is a pointer to hover with; the résumé has no box.
+function setupLinkPeek() {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const box = document.createElement('div');
+    box.className = 'link-peek';
+    box.setAttribute('aria-hidden', 'true');
+    box.hidden = true;
+    document.body.appendChild(box);
+    let current = null;
+    const place = event => {
+        const gap = 16;
+        const { offsetWidth: w, offsetHeight: h } = box;
+        const x = event.clientX + gap + w > innerWidth - 8 ? event.clientX - gap - w : event.clientX + gap;
+        const y = Math.min(Math.max(8, event.clientY - h / 2), innerHeight - h - 8);
+        box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    };
+    const hide = () => { current = null; box.hidden = true; };
+    document.addEventListener('pointermove', event => {
+        const link = event.pointerType === 'mouse' && event.target.closest?.('a[data-peek]');
+        if (!link) { if (current) hide(); return; }
+        if (link !== current) {
+            current = link;
+            const icon = link.querySelector('i')?.className || '';
+            box.innerHTML = `<i class="${escapeAttribute(icon)}" aria-hidden="true"></i><span><strong>${escapeAttribute(link.textContent.trim())}</strong><small>${escapeAttribute(link.dataset.peek)}</small></span>`;
+            box.hidden = false;
+        }
+        place(event);
+    }, { passive: true });
+    document.addEventListener('pointerleave', hide);
+    window.addEventListener('scroll', hide, { passive: true });
+    document.addEventListener('pointerdown', hide);
+}
+
 function setupMobileNav() {
     const navbar = document.querySelector('.navbar');
     const toggle = document.getElementById('nav-toggle');
@@ -1384,7 +1444,7 @@ function describeImage(project, variant = 'still') {
 // kind picks the icon, so a new link needs no markup. A link with no url is
 // left off the page, except the résumé, which says it is coming.
 const LINK_ICONS = {
-    github: 'fa-brands fa-github', linkedin: 'fa-brands fa-linkedin', cad: 'fa-solid fa-cube',
+    github: 'fa-brands fa-github', linkedin: 'fa-brands fa-linkedin', instagram: 'fa-brands fa-instagram', cad: 'fa-solid fa-cube',
     video: 'fa-solid fa-play', resume: 'fa-solid fa-file-arrow-down', email: 'fa-solid fa-envelope',
     link: 'fa-solid fa-arrow-up-right-from-square', projects: 'fa-solid fa-cubes',
     contact: 'fa-solid fa-paper-plane', section: 'fa-solid fa-arrow-down'
@@ -1461,9 +1521,12 @@ function renderProfile(profile) {
         const named = address ? `Email ${address}` : linkLabel(link);
         const externalAttributes = url.startsWith('mailto:') ? '' : ' target="_blank" rel="noopener"';
         const classAttribute = className ? ` class="${className}"` : '';
-        // With its word showing, the link is named by the word (the address stays in the title).
+        // With its word showing, the link is named by the word, and the box by the
+        // pointer (setupLinkPeek) shows where it goes instead of a title tooltip.
         const nameAttribute = className ? '' : ` aria-label="${escapeAttribute(named)}"`;
-        return `<a href="${escapeAttribute(url)}"${externalAttributes}${classAttribute} title="${escapeAttribute(named)}"${nameAttribute}><i class="${linkIcon(link)}" aria-hidden="true"></i>${className ? ` ${escapeAttribute(linkLabel(link))}` : ''}</a>`;
+        const peek = address || String(link.url).trim().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+        const hint = className ? ` data-peek="${escapeAttribute(peek)}"` : ` title="${escapeAttribute(named)}"`;
+        return `<a href="${escapeAttribute(url)}"${externalAttributes}${classAttribute}${hint}${nameAttribute}><i class="${linkIcon(link)}" aria-hidden="true"></i>${className ? ` ${escapeAttribute(linkLabel(link))}` : ''}</a>`;
     };
     const resumeUrl = String(resume?.url || '').trim();
     const resumeButton = !resume ? ''
@@ -1479,17 +1542,18 @@ function renderProfile(profile) {
         // cannot deliver -- give the résumé link a url in portfolio-data.json and
         // it becomes a real link with no other change.
         : `<span class="btn hero-link" aria-disabled="true" title="Résumé coming soon"><i class="${linkIcon(resume)}" aria-hidden="true"></i> ${escapeAttribute(linkLabel(resume))}</span>`;
-    // One row in the hero: the first action, the profile links ending with the
-    // résumé, then the other actions.
+    // One row in the hero: the first action, then the profile links in the
+    // order the data lists them, then any other actions.
     actionRow.querySelectorAll('.hero-link').forEach(link => link.remove());
     const firstAction = actionRow.querySelector('.hero-action');
-    const heroLinks = others.map(link => renderProfileLink(link, 'btn hero-link')).join('') + resumeIcon;
+    const heroLinks = links
+        .map(link => link === resume ? resumeIcon : others.includes(link) ? renderProfileLink(link, 'btn hero-link') : '')
+        .join('');
     if (firstAction) firstAction.insertAdjacentHTML('afterend', heroLinks);
     else actionRow.insertAdjacentHTML('afterbegin', heroLinks);
 
-    // Resume, GitHub and Email Me are one row of equal buttons, in the order
-    // the data lists them, and they fill the three cells of the same page grid
-    // every other region uses. Email was briefly promoted to a louder primary
+    // The profile links are one row of small equal buttons, in the order the
+    // data lists them. Email was briefly promoted to a louder primary
     // button above this row; that read as a competing control rather than as
     // the close of the section, so it sits back here in the same weight.
     document.getElementById('contact-links-container').innerHTML = links
@@ -1904,9 +1968,9 @@ function renderProjectCollections(collections, projects) {
         const countLabel = `${collectionProjects.length} ${collectionProjects.length === 1 ? nounSingular : nounPlural}`;
         const cueWords = (pageWords.folderCue || '{count}').replace('{count}', countLabel);
         const cueMarkup = collectionProjects.length
-            ? `<span class="collection-cue">${escapeAttribute(cueWords)}</span>`
+            ? `<span class="collection-cue"><span class="words">${escapeAttribute(cueWords)}</span></span>`
             : '';
-        group.innerHTML = `<button class="collection-toggle" aria-expanded="false"><span class="collection-index">${String(index + 1).padStart(2, '0')}</span><span class="collection-copy"><strong>${escapeAttribute(collection.title)}</strong><small>${escapeAttribute(collection.summary)}</small>${cueMarkup}</span><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button><div class="collection-content" hidden></div>`;
+        group.innerHTML = `<button class="collection-toggle" aria-expanded="false"><span class="collection-index"><span class="words">${String(index + 1).padStart(2, '0')}</span></span><span class="collection-copy"><strong><span class="words">${escapeAttribute(collection.title)}</span></strong>${collection.summary ? `<small><span class="words">${escapeAttribute(collection.summary)}</span></small>` : ''}${cueMarkup}</span><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button><div class="collection-content" hidden></div>`;
         const content = group.querySelector('.collection-content');
         const gallery = document.createElement('div');
         const useCarousel = collection.carousel !== false && collectionProjects.length > 3;

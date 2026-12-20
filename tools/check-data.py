@@ -23,7 +23,7 @@ os.chdir(REPO)
 FIX = '--fix' in sys.argv[1:]
 
 # Every link is { type, label, url }; the type picks its icon (LINK_ICONS in portfolio.js).
-LINK_TYPES = ['github', 'linkedin', 'cad', 'viewer', 'video', 'resume', 'email', 'link', 'projects', 'contact', 'section']
+LINK_TYPES = ['github', 'linkedin', 'instagram', 'cad', 'viewer', 'video', 'resume', 'email', 'link', 'projects', 'contact', 'section']
 SECTION_IDS = ['about', 'skills', 'projects', 'archive', 'contact']
 
 # The format: for each kind of object, its fields in order and what each holds.

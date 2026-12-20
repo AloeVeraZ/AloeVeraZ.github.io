@@ -1,8 +1,8 @@
 /*!
  * Font Awesome 6.4.0 -- subset for this site only.
  * Icons: CC BY 4.0 | Fonts: SIL OFL 1.1 | Code: MIT -- https://fontawesome.com
- * A subset of 17 glyphs, self-hosted so no third party sees a request on page
- * load; the 14 this portfolio draws have a rule below. Regenerate with
+ * A subset of 18 glyphs, self-hosted so no third party sees a request on page
+ * load; the 15 this portfolio draws have a rule below. Regenerate with
  * tools/build-icons.py (see README) if the markup starts using a new icon.
  */
 @font-face {
@@ -56,5 +56,6 @@
 .fa-github::before { content: '\f09b'; }
 .fa-image::before { content: '\f03e'; }
 .fa-linkedin::before { content: '\f08c'; }
+.fa-instagram::before { content: '\f16d'; }
 .fa-paper-plane::before { content: '\f1d8'; }
 .fa-play::before { content: '\f04b'; }

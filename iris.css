@@ -31,13 +31,15 @@ html[data-effects="medium"][data-iris] :is(.hero-badge, .hero-tagline, .section-
     text-shadow: 0 0 .2em rgba(4, 2, 9, .98), 0 0 .6em rgba(4, 2, 9, .92);
 }
 /* A halo alone left the smaller words hard to read over the eye's brightest characters, so
-   they sit on a patch of the page's black, its edge feathered out into the eye. */
-html[data-effects="medium"][data-iris] :is(.hero-badge, .hero-tagline, .section-subtitle, .bio-text,
-    .library-heading p, .contact-desc, .collection-toggle) {
+   they sit on a patch of the page's black, its edge feathered out into the eye. The patch
+   is laid line by line under the words themselves (.words, cloned on every line), never a
+   box round the paragraph: that one blacked out the eye beside a short last line. */
+html[data-effects="medium"][data-iris] .words {
     background: rgba(4, 2, 9, .86);
-    box-shadow: 0 0 24px 16px rgba(4, 2, 9, .86);
+    box-shadow: 0 0 10px 4px rgba(4, 2, 9, .86);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
-html[data-effects="medium"][data-iris] .hero-badge { width: fit-content; }
 /* The big names take theirs as one shadow under the whole block: a text-shadow is drawn
    line by line, and the second line's spilled over the foot of the first. */
 html[data-effects="medium"][data-iris] :is(.hero-name, .section-title, .library-heading h3) {

@@ -9,11 +9,6 @@
                 "type": "projects",
                 "label": "Explore Projects",
                 "url": "#projects"
-            },
-            {
-                "type": "contact",
-                "label": "Write to Me",
-                "url": "#contact"
             }
         ],
         "links": [
@@ -23,6 +18,11 @@
                 "url": ""
             },
             {
+                "type": "email",
+                "label": "Email Me",
+                "url": "mailto:demetroulakosangelo@gmail.com"
+            },
+            {
                 "type": "github",
                 "label": "GitHub",
                 "url": "https://github.com/AloeVeraZ"
@@ -30,17 +30,17 @@
             {
                 "type": "linkedin",
                 "label": "LinkedIn",
-                "url": ""
+                "url": "https://www.linkedin.com/in/angelo-demetroulakos/"
+            },
+            {
+                "type": "instagram",
+                "label": "Instagram",
+                "url": "https://www.instagram.com/aloesprojects/"
             },
             {
                 "type": "cad",
                 "label": "GrabCAD",
                 "url": ""
-            },
-            {
-                "type": "email",
-                "label": "Email Me",
-                "url": "mailto:demetroulakosangelo@gmail.com"
             }
         ]
     },
@@ -1326,18 +1326,18 @@
         },
         "projects": {
             "menu": "Projects",
-            "title": "Opened Up",
-            "summary": "Open a project to see how I made it, piece by piece, and get its files."
+            "title": "Featured Projects",
+            "summary": ""
         },
         "archive": {
             "menu": "",
             "title": "My Projects",
-            "summary": "Open a category to explore my work, personal projects, research, and school projects."
+            "summary": "Open a category to explore my work"
         },
         "contact": {
             "menu": "Contact",
             "title": "Contact & Links",
-            "summary": "Write if you are building a robot or a printer, or want to argue swerve against mecanum. My code and CAD files are below."
+            "summary": ""
         }
     },
     "about": [
@@ -1437,7 +1437,7 @@
         {
             "id": "internship-work-projects",
             "title": "Internship / Work Projects",
-            "summary": "Projects I worked on during internships and at work.",
+            "summary": "",
             "itemNoun": "project",
             "itemNounPlural": "projects",
             "carousel": true,
@@ -1448,7 +1448,7 @@
         {
             "id": "personal-projects",
             "title": "Personal Projects",
-            "summary": "Robots, 3D printers, electronics, and software I worked on in my own time.",
+            "summary": "",
             "itemNoun": "project",
             "itemNounPlural": "projects",
             "carousel": true,
@@ -1462,7 +1462,7 @@
         {
             "id": "awards-research",
             "title": "Awards, Certificates & Research",
-            "summary": "My research, training programs, certificates, and other projects I worked on outside of class.",
+            "summary": "",
             "itemNoun": "award",
             "itemNounPlural": "awards",
             "carousel": true,
@@ -1473,7 +1473,7 @@
         {
             "id": "club-projects",
             "title": "School Projects",
-            "summary": "Robots I built with other students to test ideas, teach each other, and learn new skills.",
+            "summary": "",
             "itemNoun": "project",
             "itemNounPlural": "projects",
             "carousel": true,
@@ -1484,7 +1484,7 @@
         {
             "id": "classes",
             "title": "Classes",
-            "summary": "Some of my work from classes at City Tech, with links to the files on GitHub.",
+            "summary": "",
             "itemNoun": "class",
             "itemNounPlural": "classes",
             "carousel": true,
