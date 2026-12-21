@@ -189,11 +189,11 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-/* Past either end of the page the bounce shows plain black, whatever the backdrop. */
+/* Plain black behind everything, whatever the backdrop. */
 html { min-width: 0; scroll-behavior: smooth; scrollbar-width: none; background-color: #000; }
 html[data-effects="none"]:not(:has(#projects:target)) { scroll-behavior: auto; }
-/* Trackpad swipes belong to this page. Keep vertical scrolling native. */
-html, body { overscroll-behavior-x: none; }
+/* Trackpad swipes belong to this page, and it stops dead at either end: a bounce lifts the footer off the fixed eye. */
+html, body { overscroll-behavior: none; }
 body { position: relative; min-width: 0; isolation: isolate; font-family: var(--font-text); background: var(--bg); color: var(--ink); line-height: var(--leading-text); overflow-x: hidden; -ms-overflow-style: none; transition: background-color .65s ease; }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar { display: none; }
