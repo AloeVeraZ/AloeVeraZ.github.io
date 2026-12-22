@@ -1543,7 +1543,7 @@
             "collectionOrder": 1,
             "featured": true,
             "featuredOrder": 6,
-            "summary": "Dorito reuses the pods from my FTC coaxial swerve project after selling them stopped making sense.",
+            "summary": "I built Dorito to see if three steerable wheels could do the work of four. A Raspberry Pi reads each wheel’s angle from a magnetic encoder and corrects the steering in Python. The triangular chassis achieves omnidirectional movement with one fewer set of motors and gears than a standard swerve drive.",
             "cardSummary": "Dorito is a three module Kiwi swerve drivetrain I designed and built from general purpose parts, with continuous rotation steering servos, absolute encoders, and Python code on a Raspberry Pi. Three modules instead of four cut the cost and parts count of a normal swerve drive while keeping full movement in any direction. On the first robot the belts slipped and the drive shaft bearings broke under high load. It drives sideways, spins, and moves diagonally, and those two problems aren't fixed yet, which is what V2 is for.",
             "programSummary": "",
             "image": "assets/kiwi-swerve-prototype.webp",
@@ -1553,10 +1553,10 @@
             "motionImage": "assets/kiwi-swerve-drive.webp",
             "motionImageAlt": "Animation of the Kiwi swerve drivetrain driving and turning across a floor.",
             "tags": [
-                "Swerve Drive",
-                "Raspberry Pi",
+                "Raspberry Pi 4",
                 "Python",
-                "3D Printing"
+                "12-bit magnetic encoders",
+                "Closed-loop steering"
             ],
             "quickLink": {
                 "type": "github",
@@ -1741,7 +1741,7 @@
             "collectionOrder": 0,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "",
+            "summary": "I mounted the steering servo and drive motor separately so both stay fixed to the chassis as the pod turns. The servo rotates the pod a full 360 degrees to steer, while the drive motor spins the wheel through a belt and a series of gears.",
             "cardSummary": "The most compact coaxial swerve pod I was able to make at the time: the drive motor belted to a shaft through the pod's middle, the steering servo turning the whole pod through an HTD5 belt.",
             "programSummary": "",
             "image": "assets/coaxial-swerve-pod.webp",
@@ -1751,9 +1751,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Swerve Drive",
-                "CAD",
-                "3D Printing"
+                "Coaxial drive",
+                "HTD5 timing belt",
+                "Bevel gears",
+                "3D printing"
             ],
             "quickLink": {
                 "type": "github",
@@ -1816,14 +1817,14 @@
         },
         {
             "id": "a-eye-animatronic-chatbot",
-            "title": "AI Eye Animatronic Chatbot",
+            "title": "AEye Animatronic Chatbot",
             "category": "Robotics",
             "additionalCategories": [],
             "period": "April 10 to 18, 2025",
             "collectionOrder": 12,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "After high school robotics I wanted to get into animatronics, and an eye was a good first project.",
+            "summary": "I built a robotic eye that wakes up when I speak to it, looks around and blinks as it answers. A Raspberry Pi sends my speech to Google for transcription and the text to OpenAI for a reply. Four servos move the eye and eyelids so I can tell when it’s listening.",
             "cardSummary": "This is a four servo animatronic eye on a monitor arm that I built into a voice assistant, so it listens, answers out loud, blinks, and looks around while it talks. The assistant gave the eye's movement a purpose instead of a looping display. In testing the upper eyelid pivot broke, and stiff servo moves made noise right next to the microphone. I reinforced the lid pivots and added cosine easing to every servo move, and it now holds a full conversation and can be interrupted mid answer.",
             "programSummary": "",
             "image": "assets/a-eye-animatronic.webp",
@@ -1833,10 +1834,11 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Animatronics",
-                "Local LLM",
+                "Raspberry Pi",
                 "Python",
-                "Servo Control"
+                "Google Speech Recognition",
+                "OpenAI API",
+                "PCA9685 servo driver"
             ],
             "quickLink": {
                 "type": "github",
@@ -1919,7 +1921,7 @@
             "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted to sell a compact swerve pod that FTC teams could put on a robot without designing their own.",
+            "summary": "I designed a compact swerve drive that FTC teams could build without machining their own shafts. My first pod measured just four inches on each side but cost about $400. For the second version, I redesigned the assembly around gears, shafts and bearings teams could buy and replace themselves, bringing the cost down to about $150 to $200 per pod.",
             "cardSummary": "I designed a coaxial swerve pod for FTC that fits a full drive and steering module inside a four inch cube, with one motor for the wheel and one servo for steering. The goal was swerve that FTC teams could afford and bolt onto their robots. V1 worked, but custom shafts, a printed housing, and specialized parts pushed one module to nearly $400, so V2 switched to standard gears, bearings, and shafts with GoBILDA, REV, and AndyMark mounting patterns. I ended the product plan when FTC announced a move away from the brushed motors and standalone servos the pod was built around.",
             "programSummary": "",
             "image": "assets/coaxial-swerve.webp",
@@ -1930,9 +1932,9 @@
             "motionImageAlt": "Animation of a coaxial swerve robot driving and spinning on a competition field.",
             "tags": [
                 "FTC",
-                "Swerve Drive",
-                "CAD",
-                "3D Printing"
+                "Coaxial swerve",
+                "Bevel gears",
+                "3D-printed housings"
             ],
             "quickLink": {
                 "type": "github",
@@ -2041,7 +2043,7 @@
             "collectionOrder": 1,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I started this project after the 2024 NYC FTC Championship.",
+            "summary": "I adapted Team 11115’s differential swerve design to our FTC hardware. The first printed gearbox jammed, so I adjusted the gear spacing and bearing fits on a single pod before building the rest. The finished robot moved omnidirectionally as intended.",
             "cardSummary": "I adapted FTC 11115’s differential swerve design to the motors we had at school. I printed the gears and housings and built the drivetrain. We only bought bearings and screws.",
             "programSummary": "",
             "image": "assets/simple-swerve.webp",
@@ -2051,10 +2053,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "FTC",
-                "Differential Swerve",
-                "Gearbox Design",
-                "CAD"
+                "Differential swerve",
+                "Printed gears",
+                "Bearing fits",
+                "FTC"
             ],
             "quickLink": {
                 "type": "github",
@@ -2166,7 +2168,7 @@
             "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "This was Team 9384's CENTERSTAGE robot and my last FTC robot in high school.",
+            "summary": "Our FTC team built four versions of EggWUUUHH to collect and score pixels in CENTERSTAGE. We redesigned the intake to clear jams and stiffened the lift so the outtake could line up with the backdrop. The final robot ranked 12th at the NYC Championship.",
             "cardSummary": "EggWUUUHH was FTC Team 9384's CENTERSTAGE robot, built to collect pixels, score them on the backdrop, launch the paper plane, and climb, all on one 18 inch robot. Nearly every mechanism had a problem at first, from intake servos too weak to run the wheels to an outtake that couldn't release pixels at the backdrop's angle. We rebuilt it four times in one season, fixing each problem in the mechanism itself. The final version handled every major task and ranked 12th at the NYC Championship.",
             "programSummary": "",
             "image": "assets/ftc-2023-24-eggwuuhh.webp",
@@ -2176,10 +2178,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "FTC 9384",
-                "Mecanum",
-                "Mechanism Design",
-                "Competition Robotics"
+                "Mecanum drive",
+                "Three-stage intake",
+                "Linear slides",
+                "FTC CENTERSTAGE"
             ],
             "quickLink": {
                 "type": "github",
@@ -2272,7 +2274,7 @@
             "collectionOrder": 3,
             "featured": true,
             "featuredOrder": 4,
-            "summary": "Few small FTC odometry pods were available to buy at the time, so I designed our own.",
+            "summary": "I designed three compact tracking pods so our FTC robot could measure how far it moved independently of its drive wheels. Surgical tubing keeps each omni wheel against the floor, and I helped calibrate the encoder readings in inches.",
             "cardSummary": "Tubba is a dead wheel odometry pod I designed for EggWUUUHH, FTC Team 9384's 2023 to 2024 CENTERSTAGE robot. A spring holds a two inch omni wheel on the field while a through bore encoder reads it, so drivetrain slip doesn't throw off the position estimate. The first pods pivoted on a swing arm that caught on pixels, and the pivot screw kept bending. I moved the spring inside the pod so the wheel moves straight up and down, replaced the screw with a hex shaft, and we ran three in competition.",
             "programSummary": "",
             "image": "assets/tubba-prototype.webp",
@@ -2282,10 +2284,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "FTC",
-                "Odometry",
-                "Robot Localization",
-                "CAD"
+                "Dead-wheel odometry",
+                "REV Through Bore Encoder",
+                "AndyMark Dualie",
+                "3D printing"
             ],
             "quickLink": {
                 "type": "github",
@@ -2385,7 +2387,7 @@
             "collectionOrder": 9,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "We needed a robot that could cycle cones onto POWERPLAY's junctions quickly and accurately.",
+            "summary": "Our FTC robot lost time turning its entire chassis to line up each cone. We used the motor shaft to turn the turret directly so the driver could aim the claw independently, then stiffened the lift to reduce sway at full height. Crabby placed 9th at the state championship.",
             "cardSummary": "Crabby was FTC Team 9384's POWERPLAY robot and my first full FTC robot where I led much of the mechanical development. It had to place cones on junctions of different heights quickly, without swaying or turning the whole robot to aim. The first version's single slide swayed at full height and its wheel intake couldn't keep cones upright. Over three rebuilds we added a claw, a direct drive turret, and a second slide, and the final version placed 9th at the state championship.",
             "programSummary": "",
             "image": "assets/ftc-2022-23-crabby.webp",
@@ -2395,10 +2397,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "FTC 9384",
-                "Mecanum",
-                "Turret",
-                "Competition Robotics"
+                "Coaxial turret",
+                "Cascading slides",
+                "Mecanum drive",
+                "FTC POWERPLAY"
             ],
             "quickLink": {
                 "type": "github",
@@ -2481,7 +2483,7 @@
             "collectionOrder": 8,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "OmniBot is the club robot I wish we had when I was first learning coding.",
+            "summary": "We built OmniBot for under $100 so club members could learn to program a robot that moves in any direction. I wrote the Raspberry Pi software that coordinates the three omni wheels and lets students drive from a controller or a web browser.",
             "cardSummary": "OmniBot is a three omni wheel teaching robot we built for the City Tech AI & Automation Club, with parts under $100 and a mostly printed structure. I programmed its drive code, its WiFi dashboard and a one command installer, and it drives from that dashboard or a Bluetooth controller. The hardest part was getting the installer to run cleanly on a fresh Raspberry Pi, which took several rounds of fixes for package and certificate errors. Now one command sets up the whole robot, and local image recognition is still being developed.",
             "programSummary": "",
             "image": "assets/omnibot-assembled.webp",
@@ -2491,10 +2493,11 @@
             "motionImage": "assets/omnibot-drive.webp",
             "motionImageAlt": "OmniBot driving across the floor.",
             "tags": [
-                "Raspberry Pi",
-                "Omni Drive",
-                "3D Printing",
-                "Computer Vision"
+                "Raspberry Pi 4",
+                "Omni wheels",
+                "PCA9685 servo driver",
+                "USB webcam",
+                "Wi-Fi"
             ],
             "quickLink": {
                 "type": "github",
@@ -2679,7 +2682,7 @@
             "collectionOrder": 16,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted a camera I built myself that didn't need a phone or computer to see what I took.",
+            "summary": "I built a pocket camera with a live viewfinder and photo gallery so I could check a shot without reaching for my phone. I use the same control to take photos and browse the shots saved on the microSD card.",
             "cardSummary": "Aloez mini mini is a small ESP32 S3 camera I designed with a live viewfinder, a photo gallery, and a printed case. My first version took photos but had no screen, so V2 moved to a Freenove Media Kit to frame and review shots on the camera itself. The hard part was the battery, since the connector polarity was reversed and the reading jumped from 96% on USB to about 40% the moment I unplugged. I logged and analyzed the readings and changed the display to a filtered live estimate marked with a ~, which is still only an estimate.",
             "programSummary": "",
             "image": "assets/digital-camera-enclosure.webp",
@@ -2689,10 +2692,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "ESP32 S3",
-                "Embedded UI",
-                "MicroSD",
-                "3D Printing"
+                "Freenove ESP32-S3 Media Kit",
+                "microSD",
+                "1.14-inch display",
+                "3D-printed enclosure"
             ],
             "quickLink": {
                 "type": "github",
@@ -2859,7 +2862,7 @@
             "collectionOrder": 4,
             "featured": true,
             "featuredOrder": 7,
-            "summary": "I wanted a screen in my room that tells me when the next train is coming at a glance.",
+            "summary": "I turned a Raspberry Pi Zero W into a bedside subway display so I could see when to leave for the train. My Python app starts on boot and pulls live arrivals for my station directly from the MTA.",
             "cardSummary": "TrainUI XL is a full size NYC subway departure board I built for my desk, running on a Raspberry Pi Zero W with a 10.1 inch screen and a 3D printed frame. It shows live MTA arrivals, alerts, weather, and Pi health, so I can check the next train without opening an app. The hardest part was making it run all day unattended, since text was cut off on the panel and the display could freeze. I rebuilt the layout so every label wraps to its real space, and added a heartbeat watchdog that restarts the app if the clock stops updating.",
             "programSummary": "",
             "image": "assets/trainui-xl-display.webp",
@@ -2869,10 +2872,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Raspberry Pi",
+                "Raspberry Pi Zero W",
                 "Python",
-                "MTA Realtime",
-                "Kiosk Display"
+                "MTA real-time feeds",
+                "3D printing"
             ],
             "quickLink": {
                 "type": "github",
@@ -2987,7 +2990,7 @@
             "collectionOrder": 15,
             "featured": true,
             "featuredOrder": 5,
-            "summary": "After modifying several smaller printers, I wanted to build a larger machine of my own, and when I started around the time the X1C came out, this setup was very advanced.",
+            "summary": "I built a large CoreXY printer with three independently driven bed supports. Klipper uses readings from a Beacon probe to adjust the bed’s tilt automatically. The motion and leveling systems work, and I’m still tuning the printer as a whole.",
             "cardSummary": "Hydra is a large custom CoreXY 3D printer I am building around the ZeroG Mercury One.1 motion system and the Hydra three point bed. The goal is a big machine that keeps good print quality without manual setup before every print. Instead of leveling knobs, Klipper drives each of the three Z points independently and a Beacon eddy current probe scans the bed for the first layer. The motion, bed, probing, and electronics are working, and the machine is still being finished and tuned.",
             "programSummary": "",
             "image": "assets/zerog-hydra.webp",
@@ -2999,8 +3002,9 @@
             "tags": [
                 "CoreXY",
                 "Klipper",
-                "Auto Tramming",
-                "Toolhead Design"
+                "Beacon eddy-current probe",
+                "Three-point bed tramming",
+                "OrcaSlicer"
             ],
             "quickLink": {
                 "type": "github",
@@ -3083,7 +3087,7 @@
             "collectionOrder": 7,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "PID control is easy to write down and hard to actually feel, and we wanted a project that changed that.",
+            "summary": "We built three versions of a robot that balances on two wheels to show students what changing a PID setting actually does. An MPU6050 measures tilt, and the controller drives the wheels under the robot as it leans. All three versions can balance while moving forward and backward.",
             "cardSummary": "We built three self balancing robots from parts available at school so the club could see PID control working instead of only reading the equation. Each reads its tilt from an MPU6050 and drives two DC motors to keep the wheels under its center of mass. The hard part was getting the motors to correct by the right amount, and none of the robots balanced best at exactly zero degrees. PID tuning, a tuned target angle, minimum motor power and moving weight around the chassis got all three versions balancing.",
             "programSummary": "",
             "image": "assets/self-balancing-robot.webp",
@@ -3093,10 +3097,11 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "PID Control",
-                "Raspberry Pi",
-                "Arduino",
-                "Gyroscope"
+                "Arduino Nano",
+                "Raspberry Pi Pico",
+                "MPU6050",
+                "PID control",
+                "Dual H-bridge"
             ],
             "quickLink": {
                 "type": "github",
@@ -3197,7 +3202,7 @@
             "collectionOrder": 5,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "We wanted a small walking robot students could understand and change without a complicated drivetrain.",
+            "summary": "We built a walking robot so students could change the timing of each leg and see how it affected the gait. The final version streams video over Wi-Fi and takes commands from a browser while a dedicated servo board coordinates the legs.",
             "cardSummary": "Crab Crawler is a four leg walking robot we built for the club to teach servo control and gait timing, the servo counterpart to the Self Balancing Robot. It went from a large Arduino Nano robot to two smaller ESP32 CAM versions that walk over Wi-Fi while streaming live video. The first was heavy enough to strip its servos, and the smaller one that replaced it cracked and had too little room inside for the wiring. The third version thickened the high stress areas and cleaned up the wiring, and it walks reliably.",
             "programSummary": "",
             "image": "assets/crab-crawler.webp",
@@ -3207,10 +3212,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "ESP32 CAM",
-                "Servo Gaits",
-                "OLED",
-                "3D Printing"
+                "ESP32-CAM",
+                "PCA9685 servo driver",
+                "OLED display",
+                "3D printing"
             ],
             "quickLink": {
                 "type": "github",
@@ -3293,7 +3298,7 @@
             "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted each club lesson to build toward something useful instead of students only running example programs.",
+            "summary": "I turned my subway display into a club project that runs on a single ESP32-S3 board. Students can configure their station in a browser and see live arrivals and weather on a small e-paper screen without wiring up a separate computer.",
             "cardSummary": "I built TrainUI Mini, a small electronic paper train display based on TrainUI XL, as a project the City Tech club could build and learn from. It shows live MTA arrivals, service alerts, temperature and time on one ESP32 S3 board with a 2.13 inch electronic paper screen, with no app, account or API key. The electronic paper took the most work, since the picture flipped orientation between full and fast refreshes and the temperature would not update. Both are fixed and the board runs as a finished display.",
             "programSummary": "",
             "image": "assets/train-ui-mini-desk.webp",
@@ -3303,10 +3308,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "ESP32 S3",
-                "E Paper",
-                "MTA Realtime",
-                "Teaching Project"
+                "ESP32-S3",
+                "2.13-inch e-paper",
+                "MTA real-time feeds",
+                "Open-Meteo"
             ],
             "quickLink": {
                 "type": "github",
@@ -3416,7 +3421,7 @@
             "collectionOrder": 1,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took AutoCAD I to learn proper 2D drafting, since my CAD experience up to then was 3D modeling in Fusion 360.",
+            "summary": "I used AutoCAD to turn dimensioned 2D geometry into printed drawing sheets, learning to keep scale, linework and title blocks consistent from one PDF to the next.",
             "cardSummary": "AutoCAD I was my first drafting class, with weekly assignments, homework sets 1 through 8, quizzes, two midterms and a final project. The goal was turning the shape of a part into a drawing that's accurate, easy to read and ready to print. I already modeled in Fusion 360, so the geometry was straightforward and the new skill was drafting standards and drawing setup. By the end I was faster in AutoCAD and my drawings were cleaner and more consistent.",
             "programSummary": "",
             "image": "assets/class-autocad-i.webp",
@@ -3427,9 +3432,9 @@
             "motionImageAlt": "",
             "tags": [
                 "AutoCAD",
-                "2D Drafting",
+                "2D drafting",
                 "Dimensioning",
-                "Layouts"
+                "Paper space layouts"
             ],
             "quickLink": {
                 "type": "github",
@@ -3507,7 +3512,7 @@
             "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took AutoCAD II to get past the single sheets of AutoCAD I.",
+            "summary": "I modeled parts with sweeps, revolves and lofts, then used section and auxiliary views to show features hidden in the standard views. I organized the drawings into sets with reusable title blocks and dimensions in inches and millimeters.",
             "cardSummary": "AutoCAD II moved past single drawings into complete drawing sets, inch and metric dimensioning, and 3D solids, with the goal of documentation someone else could follow across several sheets. The assignments got too big to treat every sheet as its own file, and inch and metric drawings had to look the same even though their standards are different. Reusable title blocks and one format for every sheet fixed that, and the final was split across several connected drawings.",
             "programSummary": "",
             "image": "assets/class-autocad-ii.webp",
@@ -3518,9 +3523,9 @@
             "motionImageAlt": "",
             "tags": [
                 "AutoCAD",
-                "3D Geometry",
-                "Technical Drawings",
-                "Title Blocks"
+                "3D solid modeling",
+                "Section views",
+                "Dual-unit dimensioning"
             ],
             "quickLink": {
                 "type": "github",
@@ -3605,7 +3610,7 @@
             "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took Mastercam because drawing a part wasn't enough, and I wanted to know how to actually get a CNC machine to make it.",
+            "summary": "I programmed seven milling exercises in Mastercam, choosing the stock, work origin, cutters, feeds and speeds for each job. I simulated the toolpaths before generating machine code, a process I later used at NYC FIRST.",
             "cardSummary": "In this class I programmed a three axis CNC mill through seven Mastercam tutorials and posted usable NC code. I already knew how to draw a part, but Mastercam made me decide how a mill would actually cut it. The new part was everything a CAD model doesn't say, like which cutter to use, where the stock begins and what order to cut the features in. I set up every job the same way, from stock and coordinate system to tools, feeds and simulation, and didn't post the NC file until the backplot made sense.",
             "programSummary": "",
             "image": "assets/mastercam-nc-program.webp",
@@ -3616,9 +3621,9 @@
             "motionImageAlt": "Animated Mastercam toolpath simulation of an end mill machining a red block.",
             "tags": [
                 "Mastercam",
-                "CNC",
-                "CAM",
-                "Toolpaths"
+                "3-axis milling",
+                "Backplot",
+                "NC code"
             ],
             "quickLink": {
                 "type": "github",
@@ -3722,7 +3727,7 @@
             "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took MATLAB to learn the tool engineers use for calculations and data.",
+            "summary": "My team used MATLAB for seven projects ranging from modeling planetary motion to synthesizing audio. I wrote reusable functions and plotted the results so we could check how closely our calculations matched the behavior we expected.",
             "cardSummary": "This MATLAB class covered engineering calculations, data and plots through weekly labs, three exams and seven larger projects. The goal was turning an engineering problem into a program instead of solving it by hand every time. Coming from some Python, I had to get used to MATLAB working around matrices and engineering data. The projects were the most useful part, covering orbital motion, atmospheric models, GPU data, generated audio and demographic trends, and by the end I could rerun a calculation with different inputs and show the answer in a graph.",
             "programSummary": "",
             "image": "assets/class-matlab-gpu.webp",
@@ -3733,9 +3738,9 @@
             "motionImageAlt": "",
             "tags": [
                 "MATLAB",
-                "Data Analysis",
-                "Engineering Computing",
-                "Visualization"
+                "Numerical methods",
+                "Audio synthesis",
+                "Data visualization"
             ],
             "quickLink": {
                 "type": "github",
@@ -3818,7 +3823,7 @@
             "collectionOrder": 5,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "This class was my first time making a real part on manual shop tools.",
+            "summary": "I made and inspected my first part on manual shop equipment. Six of ten features passed inspection, and the four that missed tolerance showed me where I needed to check dimensions earlier in the machining process.",
             "cardSummary": "In MECH 1101 my group learned the manual shop tools by machining a blank metal plate into a finished part with four kinds of hole finishing, a square notch and filed edges, then inspecting it. Since a mistake can't be undone, planning the order of the work mattered as much as each cut. The part looked simple on the drawing, but four of the ten inspected features came out of tolerance, including the width, which came out 0.170 inches under size. The inspection showed how one early mistake carries into everything after it.",
             "programSummary": "",
             "image": "assets/class-machine-shop.webp",
@@ -3828,10 +3833,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Machining",
-                "Drilling",
-                "Tapping",
-                "Inspection"
+                "Layout scribing",
+                "Drilling and tapping",
+                "Reaming",
+                "Dimensional inspection"
             ],
             "quickLink": {
                 "type": "github",
@@ -3914,7 +3919,7 @@
             "collectionOrder": 6,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took Inventor to get better at the assembly and documentation side of CAD.",
+            "summary": "I built parametric parts in Inventor and used the same models for assemblies, exploded views and manufacturing drawings. Changing a single dimension let me check whether my constraints kept the assembly aligned as the design evolved.",
             "cardSummary": "This class used Autodesk Inventor for parametric parts, sheet metal, assemblies, drawings, exploded presentations and basic FEA, ending in a reusable bottle assembly. Single parts were familiar by then, so the goal was keeping a whole assembly organized, editable and documented. Every drawing and presentation points back to other model files, so a moved file or a changed early dimension could break what depended on it. Building from constrained dimensions and keeping assemblies next to their parts let me change an early dimension without breaking the rest.",
             "programSummary": "",
             "image": "assets/class-inventor.webp",
@@ -3924,10 +3929,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Inventor",
-                "Parametric CAD",
-                "Assemblies",
-                "FEA"
+                "Autodesk Inventor",
+                "Assembly constraints",
+                "Sheet metal",
+                "Static stress analysis"
             ],
             "quickLink": {
                 "type": "github",
@@ -4010,7 +4015,7 @@
             "collectionOrder": 1,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted to find out if a normal consumer 3D printer could be turned into an open source machine for printing fly ash geopolymer.",
+            "summary": "I converted an Ender 5 Plus to print fly ash geopolymer paste by designing a new toolhead and using Klipper to coordinate an external pump with the printer’s motion. Our team printed several shapes in a single layer, but we haven’t yet stacked layers successfully.",
             "cardSummary": "For undergraduate research at City Tech, I converted an Ender 5 Plus into a printer that pushes uncured geopolymer paste through a hose and nozzle instead of melting plastic. Our group was testing fly ash geopolymer as a lower carbon construction material, so the machine had to move a heavy, wet mixture at a steady rate. The paste kept coming out too stiff to pump or too runny to hold a layer, and the pump needed its own control that the printer's board couldn't give it. After a lot of mix testing and adding a second Klipper board that ties the pump to the toolhead, we printed multiple single layer shapes with a 65% fly ash mix.",
             "programSummary": "",
             "image": "assets/cuny-geopolymer-research.webp",
@@ -4020,10 +4025,11 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "CUNY Research",
-                "Geopolymers",
-                "Additive Manufacturing",
-                "Materials Testing"
+                "Ender 5 Plus",
+                "Klipper",
+                "Raspberry Pi",
+                "Paste extrusion",
+                "Fly ash geopolymer"
             ],
             "quickLink": {
                 "type": "github",
@@ -4129,7 +4135,7 @@
             "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I joined to get hands on time with the materials labs, machines and inspection equipment that I'd mostly only seen from the CAD side.",
+            "summary": "At City Tech and NYU, I machined an aluminum part and learned how to inspect manufactured parts with a coordinate measuring machine. I also used electron microscopy to study materials at a scale I couldn’t see in a CAD model.",
             "cardSummary": "I completed a month long advanced materials and manufacturing program split between City Tech and NYU Tandon, from May 27 to June 26, 2025. It was meant to show the whole path a part takes, with a different side of manufacturing almost every week. I examined materials under microscopes, programmed a CNC mill, made parts with different 3D printing processes, and checked finished dimensions on a CMM. It ended with a capstone presentation on how an idea moves through design, manufacturing, inspection and product development.",
             "programSummary": "",
             "image": "assets/nsf-manufacturing-camp.webp",
@@ -4139,10 +4145,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "City Tech",
-                "NYU",
-                "Advanced Manufacturing",
-                "Materials Testing"
+                "SolidWorks",
+                "3-axis CNC milling",
+                "SEM/EDS",
+                "Coordinate metrology"
             ],
             "quickLink": {
                 "type": "github",
@@ -4243,7 +4249,7 @@
             "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "The program had two high school students learn every part of a robot by building one themselves instead of from a kit, and I was there to guide them through it.",
+            "summary": "I mentored two high school students as they built a robot from scratch in six weeks. I taught them to wire microcontrollers, set up Linux on a Raspberry Pi and trace faults across hardware and firmware so they could debug their own robot.",
             "cardSummary": "For six weeks I was one of four college mentors guiding two high school students from small training robots to 3TSahur, a Raspberry Pi mecanum robot with a camera, browser controls and a servo ramp. I mentored mostly on the electronics, Linux and programming. The hardest parts were the ramp, where the PCA9685 servo board didn't work and the Pi's software PWM made the servos jitter, and motor directions that had to be worked out on the real robot. We moved the servos to direct GPIO timed by pigpio and settled on a mecanum mix checked by testing every direction.",
             "programSummary": "",
             "image": "assets/stem-research-academy-certificate.webp",
@@ -4253,10 +4259,10 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Near-Peer Mentoring",
-                "Robotics Education",
-                "City Tech",
-                "Program Completion"
+                "Raspberry Pi",
+                "Linux",
+                "Microcontrollers",
+                "Firmware debugging"
             ],
             "quickLink": {
                 "type": "github",
@@ -4344,7 +4350,7 @@
             "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "The internship let me take one mechanical system, a swerve pod for brand new FIRST hardware, from the first CAD all the way to machined parts on a driving robot.",
+            "summary": "During six weeks at NYC FIRST, I designed a steerable wheel module in CAD, tested printed prototypes and machined the final parts on a CNC mill. We tested two modules on a chassis with casters before installing four on a working robot for students to study.",
             "cardSummary": "During a six week internship at the NYC FIRST STEM Center, I designed the drivetrain for a robot built around the new A301 motors and Systemcore. I started with a one week mecanum chassis to get the early hardware moving, then designed custom swerve pods and revised them through five versions. When I CNC machined the V3 pods, the main bearing hole came out too tight and the pods didn't rotate smoothly. I still finished a four pod robot driving on eight A301 motors, and corrected the bearing fit in a V3.1 design toleranced for CNC.",
             "programSummary": "",
             "image": "assets/nyc-first-summer-internship-certificate.webp",
@@ -4354,10 +4360,12 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "NYC FIRST",
-                "Mechanical Design",
-                "Swerve Drive",
-                "CNC Machining"
+                "Fusion 360",
+                "CNC machining",
+                "3D printing",
+                "A301 motors",
+                "SystemCore",
+                "MotionCore"
             ],
             "quickLink": {
                 "type": "github",
@@ -4445,9 +4453,9 @@
             "collectionOrder": 5,
             "featured": true,
             "featuredOrder": 2,
-            "summary": "We needed one complete robot to test the new A301 motors on.",
+            "summary": "I designed and built Swechanum so students could compare two approaches to omnidirectional movement on the same chassis. Eight A301 motors drive and steer four swerve pods, while the mecanum wheels on the other side roll freely. I machined and assembled the hardware, and another intern wrote the software.",
             "cardSummary": "Swechanum is a test robot I designed and built during my internship that combines a mecanum chassis and four A301 swerve modules on one frame. It gave the team a complete robot for testing the new A301 motors, and students can learn mecanum and then move up to swerve on the same robot. We only had eight A301 motors, and the gearbox cartridges were 500 RPM instead of the 2,000 RPM the drivetrain was designed for. All eight motors went into the swerve modules, so the mecanum wheels roll free for now, and the robot drives and steers on all four pods at a lower speed than planned.",
-            "programSummary": "I built Swechanum during my six week internship at the NYC FIRST STEM Center at Cornell Tech. I handled the mechanical design, manufacturing, and assembly while another intern worked on the software.",
+            "programSummary": "",
             "image": "assets/a301-swechanum-field-test.webp",
             "imageAlt": "The assembled A301 Swechanum chassis on the taped test field during a drive test.",
             "imageSrcset": "",
@@ -4455,11 +4463,11 @@
             "motionImage": "assets/a301-driving.webp",
             "motionImageAlt": "Swechanum driving across the taped test field.",
             "tags": [
-                "NYC FIRST",
-                "Swerve Drive",
                 "Fusion 360",
-                "CAD / CAM",
-                "CNC Machining"
+                "CAM",
+                "CNC machining",
+                "A301 motors",
+                "Swerve and mecanum drives"
             ],
             "quickLink": {
                 "type": "github",
@@ -4613,7 +4621,7 @@
             "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I designed this module from scratch during my six week internship at the NYC FIRST STEM Center at Cornell Tech. It's part of a teaching robot that teaches students swerve drive on the A301 motors and the SystemCore and MotionCore electronics.",
+            "summary": "I designed a wheel module that uses one A301 motor to drive the wheel and another to steer it. A 3.1:1 bevel gear reduction increases torque at the wheel, and a printed TPU tread grips the field mat. I tested the fit with printed prototypes before machining parts for all four pods.",
             "cardSummary": "This is a two motor A301 swerve module I designed for the Swechanum robot, where one motor drives the wheel and the other steers the whole pod. The robot needed a compact module that could drive and steer on its own and stay open enough for students to see how it works. In four weeks it went from printed prototypes with belt steering to four machined pods with the steering motor on the rotation axis and a 3.1:1 drive. The first machined version had a bearing bore too tight to turn smoothly, so I corrected the tolerance in V3.1 without changing anything else in the layout.",
             "programSummary": "",
             "image": "assets/a301-swerve-wheel-assembly.webp",
@@ -4623,11 +4631,11 @@
             "motionImage": "assets/a301-pod-test.webp",
             "motionImageAlt": "The A301 steering module moving on the test rig.",
             "tags": [
-                "A301",
-                "Swerve Module",
-                "CNC",
-                "3D Printing",
-                "3.1:1 Reduction"
+                "A301 motors",
+                "3.1:1 bevel gears",
+                "TPU tread",
+                "Multimaterial printing",
+                "CNC machining"
             ],
             "quickLink": {
                 "type": "github",
@@ -4872,9 +4880,9 @@
             "collectionOrder": 4,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "This program took two students all the way to a robot they designed, wired, and programmed themselves.",
+            "summary": "Neither of the two high school students I mentored had any robotics experience. Over six weeks, two other mentors and I taught them everything from designing a chassis and wiring motors to programming a Raspberry Pi. By the end, they had built 3TSahur, a robot that can strafe and stream video to a browser.",
             "cardSummary": "I mentored two high school students through six weeks of robotics, starting with small training robots and ending with 3TSahur, a Raspberry Pi mecanum robot with a camera and a servo ramp. Small projects first let them learn electronics, Linux, and code before debugging a full robot. The hardest problem in the final build was the ramp, because the planned servo driver board didn't work and running the servos straight from the Pi made them twitch while holding still. We fixed it by driving both servos from the Pi's GPIO with pigpio timing the pulses, and the robot finished with its own Wi-Fi and browser controls.",
-            "programSummary": "I worked as a near-peer mentor for two high school students during the six week STEM Research Academy program, helping them build up the skills needed to complete their own robot.",
+            "programSummary": "",
             "image": "assets/final-robot.webp",
             "imageAlt": "The completed robot built by the STEM Research Academy students.",
             "imageSrcset": "assets/final-robot-900.webp 900w, assets/final-robot.webp 1206w",
@@ -4882,11 +4890,11 @@
             "motionImage": "",
             "motionImageAlt": "",
             "tags": [
-                "Mentoring",
                 "Raspberry Pi",
-                "Mecanum",
-                "Electronics",
-                "CAD / CAM"
+                "Linux",
+                "USB camera",
+                "Mecanum drive",
+                "3D printing"
             ],
             "quickLink": {
                 "type": "github",
@@ -5006,9 +5014,9 @@
             "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "We needed something simple that could drive the new A301 hardware right away.",
+            "summary": "I built a plywood chassis in one day so our team could test the A301 motors and control electronics while I worked on the swerve design. I made each motor assembly pivot outward for repairs and carried that layout into the metal base of Swechanum.",
             "cardSummary": "This mecanum chassis was the first robot of my internship, which I built in one day so the team could test the new A301 motors and Systemcore hardware before the swerve modules were ready. It later stayed on as the Swechanum drivetrain so students can learn on it before swerve. The layout kept changing as we learned how much room the electronics and wiring really needed. I reworked the layout, designed each motor and wheel assembly to pivot out for service, and in the final week I CNCed the belly pan out of aluminum to complete the build.",
-            "programSummary": "I built the chassis during my six week internship at the NYC FIRST STEM Center at Cornell Tech as the first development platform for the larger Swechanum project.",
+            "programSummary": "",
             "image": "assets/mecanum-chassis-prototype.webp",
             "imageAlt": "The plywood A301 mecanum chassis prototype with its wheels fitted.",
             "imageSrcset": "assets/mecanum-chassis-prototype-900.webp 900w, assets/mecanum-chassis-prototype.webp 1200w",
@@ -5016,11 +5024,11 @@
             "motionImage": "assets/a301-pivot-test.webp",
             "motionImageAlt": "The mecanum chassis wheel mount pivoting during a service demonstration.",
             "tags": [
-                "Mecanum",
-                "A301",
-                "Systemcore",
-                "Motioncore",
-                "Metal Fabrication"
+                "A301 motors",
+                "SystemCore",
+                "MotionCore",
+                "Mecanum wheels",
+                "Metal fabrication"
             ],
             "quickLink": {
                 "type": "github",
@@ -5190,7 +5198,7 @@
             "collectionOrder": 9,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted a small character I could carry that reacts to being held and touched instead of looping one animation.",
+            "summary": "I made Star, a keychain character whose eyes follow touch and react when you move it. An ESP32-S3 draws the face in real time, so the same eyes can droop and turn red when the battery runs low or glow green while charging.",
             "cardSummary": "Star is a small ESP32 S3 keychain with a round touch display and animated eyes, the first character in my Glowlings project. The goal was a character that reacts to being held, so the eyes follow a finger, tilt with the board, get dizzy when shaken, and turn green while charging. The hard part was charging, since the board can only read battery voltage and Star kept its green charging eyes after being unplugged near full. I changed the detector to track the smoothed peak voltage and wait for a sustained drop, but voltage alone still misses some unplugs and can't see a cable already connected at startup.",
             "programSummary": "",
             "image": "assets/glowlings-star.webp",
@@ -5200,10 +5208,10 @@
             "motionImage": "assets/glowlings-star-charging.webp",
             "motionImageAlt": "Star looking around and tilting its eyes while green charging bubbles rise through them.",
             "tags": [
-                "ESP32 S3",
-                "Animation",
-                "Touch Input",
-                "Embedded Systems"
+                "Waveshare ESP32-S3",
+                "Capacitive touchscreen",
+                "Motion sensing",
+                "Real-time animation"
             ],
             "quickLink": {
                 "type": "github",
@@ -5345,7 +5353,7 @@
             "collectionOrder": 1,
             "featured": true,
             "featuredOrder": 3,
-            "summary": "I made Torque so a team could do all of their robot work in one free app, even before the robot exists.",
+            "summary": "I built Torque so FTC teams can test autonomous routes before they finish building their robot. Teams can import a CAD model, run a route in the DSIM physics simulator and export it as Java code. Once the robot is ready, they can use the same app to calibrate its mechanisms and drive it from two gamepads.",
             "cardSummary": "Torque is a free app I built so an FTC team can drive, set up, and test their robot in one place. It has its own Driver Station, a simulator for planning autonomous before the robot exists, and step by step tuning from real Control Hub readings. The hard part was making simulated runs match the real robot, since early exports assumed every Control Hub was mounted the same way and the example code had never been compiled against the real FTC SDK. Now setup records how the hub is mounted and every export is compiled against FTC SDK 12.0.0 and Pedro Pathing 3.0.2.",
             "programSummary": "",
             "image": "assets/torque-driver-station.webp",
@@ -5355,10 +5363,12 @@
             "motionImage": "assets/torque-nox-auto.webp",
             "motionImageAlt": "Nox driving the first cycle of its autonomous on the BIOBUZZ field in Torque's simulator, firing a volley of game pieces into the goal for its first 20 points.",
             "tags": [
-                "FTC",
                 "Electron",
-                "Simulation",
-                "Driver Station"
+                "DSIM",
+                "Three.js",
+                "Pedro Pathing 3",
+                "OnBot Java",
+                "FTC Control Hub"
             ],
             "quickLink": {
                 "type": "github",
@@ -5529,7 +5539,7 @@
             "collectionOrder": 18,
             "featured": true,
             "featuredOrder": 1,
-            "summary": "I wanted anyone to be able to build their own robot controller from open code, a wiring guide, a parts list, and CAD.",
+            "summary": "I built MotionModule around a Raspberry Pi 5 to control eight brushed motors and up to sixteen servos. The controller also includes an MPU6500 inertial measurement unit (IMU) that measures acceleration and rotation. I made the software open source and use the same motor controls, safety checks and web dashboard on my robot and one at City Tech.",
             "cardSummary": "MotionModule is an open source Raspberry Pi robot controller built entirely from off the shelf parts, running eight brushed motors, sixteen servos, and an IMU from a browser dashboard. Robotics controllers are expensive, and most are a single PCB that can't be modified, so I designed one that works with any brushed motor to make robotics more accessible to beginners. In testing, the IMU autonomous corrected its heading in the wrong direction, an error my simulation had hidden, and then overshot its turns. I flipped the sign and added PID control that slows each approach, and the controller now runs my test robot and a robot at City Tech.",
             "programSummary": "",
             "image": "assets/motionmodule-installed.webp",
@@ -5541,8 +5551,10 @@
             "tags": [
                 "Raspberry Pi 5",
                 "Python",
-                "Mecanum Drive",
-                "Open Source"
+                "Dual H-bridges",
+                "PCA9685",
+                "MPU6500",
+                "I²C"
             ],
             "quickLink": {
                 "type": "github",
@@ -5718,7 +5730,7 @@
             "collectionOrder": 6,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted my old high school robot running again.",
+            "summary": "I rewired my old high school robot around an ESP32-S3 that serves a driving interface with two virtual joysticks over Wi-Fi. The browser controls and safety checks work, but the board still resets on battery power and the motors haven’t turned yet.",
             "cardSummary": "PushBot is a small tank drive robot from my freshman or sophomore year of high school that I rewired so anyone can drive it from a phone browser with no app or internet. I rebuilt it around an ESP32-S3, two L298N drivers and a driver station the robot hosts itself. On battery alone the board restarts when Wi-Fi starts, and the motors don't turn even though every motor pin tests correctly. The code side is done, and what's left is a 5 V buck converter and fixing the power wiring to the drivers.",
             "programSummary": "",
             "image": "assets/pushbot.webp",
@@ -5729,9 +5741,9 @@
             "motionImageAlt": "",
             "tags": [
                 "ESP32-S3",
-                "Tank Drive",
-                "Web Driver Station",
-                "3D Printing"
+                "L298N motor drivers",
+                "Tank drive",
+                "Wi-Fi"
             ],
             "quickLink": {
                 "type": "github",
@@ -5819,7 +5831,7 @@
             "collectionOrder": 17,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I made this to fit MotionModule's dashboard style and updater into something much smaller.",
+            "summary": "I wrote a Python dashboard for viewing a Raspberry Pi camera and controlling its cooling fan from a browser. A separate temperature check keeps automatic cooling independent of the video stream. The software tests pass, but I still need to verify the camera and fan wiring on the Pi.",
             "cardSummary": "This is a small Raspberry Pi 4 dashboard I wrote that streams its camera and controls the case fan from any browser on the same Wi-Fi. It removes the need to SSH in to see the camera or change the fan. The main problem was the camera, since one plugged in or reseated after the dashboard started was never detected. The dashboard now checks for a camera from a fresh process and restarts itself once one appears, while fan control keeps working the whole time.",
             "programSummary": "",
             "image": "assets/picam-dashboard.webp",
@@ -5831,8 +5843,9 @@
             "tags": [
                 "Raspberry Pi 4",
                 "Python",
-                "Camera Streaming",
-                "Fan Control"
+                "CSI camera",
+                "GPIO14",
+                "720p streaming"
             ],
             "quickLink": {
                 "type": "github",
@@ -5915,7 +5928,7 @@
             "collectionOrder": 3,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I wanted something always on screen, and fun to look at, that tells me which Claude Code session needs me.",
+            "summary": "I built a floating pixel pet for macOS that tells me which Claude Code session needs my attention. It reads each session’s status and changes its animation when a task is running or waiting for input, so I can keep working without switching windows.",
             "cardSummary": "Promptagotchi is a pixel pet I built that sits on my screen and watches all of my Claude Code sessions. Instead of clicking through every window to find the one waiting on me, the pet waves a question mark when a session needs me and lets me answer permission prompts from it. The hard part was knowing what each session was actually doing, since Claude Code's status files can say busy while a session is waiting on a prompt. I added optional hooks that send live events to the pet, and a session with no news for 30 minutes is flagged as possibly waiting.",
             "programSummary": "",
             "image": "assets/promptagotchi-cover.webp",
@@ -5927,8 +5940,8 @@
             "tags": [
                 "Rust",
                 "Tauri",
-                "Pixel Art",
-                "macOS"
+                "macOS",
+                "Claude Code hooks"
             ],
             "quickLink": {
                 "type": "github",
@@ -6038,7 +6051,7 @@
             "collectionOrder": 5,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I took ProtoSpark's Advanced CNC Course to learn to run an industrial CNC mill and lathe myself.",
+            "summary": "I learned to set work offsets and run G-code on two Haas CNC machines. I milled a bracket on the TM-1P and turned a pawn on the TL-2, taking each job from setup to a finished part.",
             "cardSummary": "I completed ProtoSpark's Advanced CNC Course in the Brooklyn Navy Yard, four weekly sessions on a Haas TM-1P mill and a Haas TL-2 lathe. It was a setup and machining course, not CAM, so the focus was setting up each job, running its operations and machining the part myself. The advanced course normally comes after the introductory one on Haas desktop machines, but the trainer looked at my CAD and design work and what I already knew about CNC and let me start in the advanced course. I finished able to set up and run both machines, with a milled bracket and a turned pawn to show for it.",
             "programSummary": "",
             "image": "assets/protospark-parts-desk.webp",
@@ -6050,9 +6063,9 @@
             "tags": [
                 "Haas TM-1P",
                 "Haas TL-2",
-                "CNC Milling",
-                "Lathe",
-                "Machine Setup"
+                "G-code",
+                "Work offsets",
+                "CNC milling and turning"
             ],
             "quickLink": {
                 "type": "link",

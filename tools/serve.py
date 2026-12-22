@@ -6,6 +6,20 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Fresh(SimpleHTTPRequestHandler):
+    def send_error(self, code, message=None, explain=None):
+        # Mirror GitHub Pages so project links exercise the deployed fallback.
+        if code == 404:
+            with open('404.html', 'rb') as page:
+                body = page.read()
+            self.send_response(404)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(body)
+            return
+        super().send_error(code, message, explain)
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()

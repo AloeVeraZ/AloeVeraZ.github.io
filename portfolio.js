@@ -1036,6 +1036,7 @@ document.addEventListener('DOMContentLoaded', () => {
             window.portfolioDataPending = false;
             document.documentElement.classList.remove('awaiting-data');
             revealLinkedSection();
+            restoreProject();
             updateScrollMotion();
         })
         .catch(error => {
@@ -3168,7 +3169,24 @@ function buildCaseStudy(project, mediaPictures) {
     return setPicturesInWords(parts, pictures);
 }
 
+function restoreProject() {
+    if (roomIsUp()) return;
+    const forwarded = new URLSearchParams(location.search).get('project');
+    const path = (forwarded ? '/' + forwarded : location.pathname).toLowerCase();
+    const project = siteProjects.find(item => projectPaths.get(item.id) === path);
+    if (project) {
+        if (location.pathname !== path) history.replaceState(history.state, '', path);
+        openModal(project);
+    } else {
+        document.getElementById('modal-close').click();
+    }
+}
+
 function openModal(project, opener = document.activeElement) {
+    const path = projectPaths.get(project.id);
+    if (path && !roomIsUp() && location.pathname !== path) {
+        history.pushState(null, '', path);
+    }
     const modal = document.getElementById('project-modal');
     modal.dataset.project = project.id;
     const modalCard = modal.querySelector('.modal-scroll');
@@ -3252,12 +3270,7 @@ function openModal(project, opener = document.activeElement) {
             : '';
     }
     const caseStudy = project.caseStudy?.title ? project.caseStudy : null;
-    deepDiveHeading.hidden = caseStudy ? false : isCoursework || !detailSections.length || overviewItems.length === 0;
-    // Each project names its own details heading: not everything on the site was built.
-    const deepDiveTitle = document.getElementById('modal-deep-dive-title');
-    if (deepDiveTitle) {
-        deepDiveTitle.textContent = caseStudy?.title || project.detailsHeading || caseWords.sheetDetails || '';
-    }
+    document.getElementById('modal-deep-dive-title').textContent = 'Project Details';
     const details = document.getElementById('modal-details');
     const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
     details.classList.toggle('is-case-study', Boolean(caseStudy));
@@ -3271,6 +3284,8 @@ function openModal(project, opener = document.activeElement) {
         : buildSectionsInWords(illustratedSections, isCoursework ? [] : mediaPictures, new Set([project.image, project.motionImage].filter(Boolean)));
     details.innerHTML = words.html;
     if (isCoursework && !caseStudy && caseWords.sheetMoreBody) details.insertAdjacentHTML('beforeend', `<section class="modal-detail-section"><h4>${escapeAttribute(caseWords.sheetMoreHeading || '')}</h4><p>${escapeAttribute(caseWords.sheetMoreBody)}</p></section>`);
+    deepDiveHeading.hidden = !details.childElementCount;
+    document.getElementById('modal-technologies').hidden = !project.tags?.length;
     document.getElementById('modal-tags').innerHTML = (project.tags || []).map(tag => `<span class="tag">${escapeAttribute(tag)}</span>`).join('');
     document.getElementById('modal-links').innerHTML = buildLinkButtons(project.links, project.title);
     // A version to go to stands in its own column beside the tags and links (portfolio.css `.project-foot`).
@@ -3569,8 +3584,12 @@ function setupModal() {
         if (project) openModal(project);
         return !!project;
     };
+    window.addEventListener('popstate', restoreProject);
     const close = () => {
         if (!modal.classList.contains('active')) return;
+        if (!roomIsUp() && location.pathname === projectPaths.get(modal.dataset.project)) {
+            history.replaceState(null, '', '/');
+        }
         // Over the site in 3D, it just goes and the room is as it was, the focus back in it.
         // Taking a player off the page ends it, sound and all. (Sending it to
         // about:blank first fired its load while the project was still open,

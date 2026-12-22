@@ -96,7 +96,7 @@
     </script>
     <link rel="stylesheet" href="fonts.css?v=20261211-flat4">
     <link rel="stylesheet" href="icons.css?v=20261103a">
-    <link rel="stylesheet" href="portfolio.css?v=20261221-end">
+    <link rel="stylesheet" href="portfolio.css?v=project-layout">
     <link rel="stylesheet" href="repo-link.css?v=20261212-desk18">
     <link rel="stylesheet" href="navbar.css?v=20261211-flat4">
     <!-- Set before the first paint, cleared once portfolio-data.json has been
@@ -223,15 +223,23 @@
             <div class="modal-header">
                 <h3 id="modal-title" class="modal-title">Project Title</h3>
             </div>
+            <div class="modal-lead">
             <div id="modal-image" class="modal-image"></div>
-            <div class="modal-header-actions">
-                <span id="modal-category" class="tag">Category</span>
-                <a id="modal-quick-link" class="modal-quick-link" target="_blank" rel="noopener" hidden><i class="fa-brands fa-github" aria-hidden="true"></i></a>
-                <a id="modal-cad-link" class="modal-quick-link" hidden><i class="fa-solid fa-cube" aria-hidden="true"></i><span></span></a>
+            <div class="modal-info">
+                <div class="modal-header-actions">
+                    <span id="modal-category" class="tag">Category</span>
+                    <a id="modal-quick-link" class="modal-quick-link" target="_blank" rel="noopener" hidden><i class="fa-brands fa-github" aria-hidden="true"></i></a>
+                    <a id="modal-cad-link" class="modal-quick-link" hidden><i class="fa-solid fa-cube" aria-hidden="true"></i><span></span></a>
+                </div>
+                <p id="modal-period" class="modal-period" hidden><i class="fa-regular fa-calendar" aria-hidden="true"></i><span></span></p>
+                <p id="modal-program-summary" class="modal-program-summary" hidden></p>
+                <p id="modal-summary" class="modal-summary"></p>
+                <section id="modal-technologies">
+                    <h4>Technologies Used</h4>
+                    <div id="modal-tags" class="project-tags"></div>
+                </section>
             </div>
-            <p id="modal-period" class="modal-period" hidden><i class="fa-regular fa-calendar" aria-hidden="true"></i><span></span></p>
-            <p id="modal-program-summary" class="modal-program-summary" hidden></p>
-            <p id="modal-summary" class="modal-summary"></p>
+            </div>
             <section class="modal-overview" id="modal-overview" aria-labelledby="modal-overview-title" hidden>
                 <div class="modal-section-heading">
                     <h3 id="modal-overview-title"></h3>
@@ -250,7 +258,6 @@
             <div id="modal-details" class="modal-details"></div>
             <div id="modal-media" class="modal-media" aria-label="Project media"></div>
             <div id="modal-foot" class="project-foot">
-            <div id="modal-tags" class="project-tags"></div>
             <div id="modal-links" class="project-action-links"></div>
             <div id="modal-related" class="related-links"></div>
             </div>
@@ -289,6 +296,7 @@
 
     <span class="cursor-dot" aria-hidden="true"></span>
 
-    <script src="portfolio.js?v=20261213-snap"></script>
+    <script src="project-paths.js"></script>
+    <script src="portfolio.js?v=project-layout"></script>
 </body>
 </html>

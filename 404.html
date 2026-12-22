@@ -14,6 +14,13 @@
     </script>
     <noscript><meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests"></noscript>
 
+    <script src="/project-paths.js"></script>
+    <script>
+    // GitHub Pages serves this document for extensionless project routes.
+    if ([...projectPaths.values()].includes(location.pathname.toLowerCase())) {
+        location.replace('/?project=' + location.pathname.slice(1) + location.hash);
+    }
+    </script>
     <title>Page Not Found | Angelo Demetroulakos</title>
     <meta name="description" content="That page does not exist. Head back to the portfolio to find robotics, CAD and 3D printing projects.">
     <meta name="robots" content="noindex, follow">
