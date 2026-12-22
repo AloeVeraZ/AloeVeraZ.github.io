@@ -7,7 +7,7 @@
 
 Robots, mechanisms, and things I built from scratch — presented in oversized type over an eye drawn in characters.
 
-[**Explore the portfolio ↗**](https://aloeveraz.github.io/)
+[**Explore the portfolio ↗**](https://aloeveraz.github.io/) · [**Site directory**](#site-directory)
 
 </div>
 
@@ -46,6 +46,100 @@ The page moves from an introduction and About Me into Skills, Featured Projects,
 A giant eye fills the background, drawn entirely in characters: moving iris fibres, lit veins and sparks, each cell of the screen taking the character that inks it about as bright as the eye is there. The purple stays in the eye; the page over it is flat near-black cards and warm white lettering.
 
 On Medium and High, the eye starts asleep until you click the background. Medium draws a WebGL character eye. High adds moving fibres, veins, sparks and bloom. Double-click the visible eye to tint the iris and have it follow your cursor for ten seconds.
+
+## Site directory
+
+### Portfolio
+
+- [aloeveraz.github.io](https://aloeveraz.github.io/) · [About](https://aloeveraz.github.io/#about) · [Skills](https://aloeveraz.github.io/#skills) · [Projects](https://aloeveraz.github.io/#projects) · [Contact](https://aloeveraz.github.io/#contact)
+- [View the portfolio in 3D](https://aloeveraz.github.io/#3d) · [Open the workshop directly](https://aloeveraz.github.io/cad/)
+- [Résumé (PDF)](https://aloeveraz.github.io/assets/Angelo-Demetroulakos-Resume.pdf) · [Updates](https://aloeveraz.github.io/updates.html) · [Privacy](https://aloeveraz.github.io/privacy.html) · [Terms](https://aloeveraz.github.io/terms.html)
+
+### Apps, experiments & downloads
+
+- [/4D/](https://aloeveraz.github.io/4D/) — An interactive ASCII simulation of a hypersphere passing through 3D space.
+- [/torque/](https://aloeveraz.github.io/torque/) — Torque robot driver station and simulator.
+- [/minecraft/BudBrew_ResourcePack.zip](https://aloeveraz.github.io/minecraft/BudBrew_ResourcePack.zip) — BudBrew resource pack for Minecraft.
+
+### Project links
+
+Each path opens a project sheet. The 3D links open the corresponding model on supported devices.
+
+<details>
+<summary><strong>Internship / Work Projects</strong> (5)</summary>
+
+[Browse this collection](https://aloeveraz.github.io/#internship-work-projects)
+
+- A301 Chassis Swechanum — [/internship.a301-swechanum](https://aloeveraz.github.io/internship.a301-swechanum) · [3D](https://aloeveraz.github.io/#3d/swechanum)
+- A301 Mecanum Chassis — [/internship.a301-mecanum](https://aloeveraz.github.io/internship.a301-mecanum) · [3D](https://aloeveraz.github.io/#3d/mecanum)
+- A301 Swerve Module — [/internship.a301-swerve](https://aloeveraz.github.io/internship.a301-swerve) · [3D](https://aloeveraz.github.io/#3d/swerve)
+- STEM Research Academy Robot Lab — [/internship.robot-lab](https://aloeveraz.github.io/internship.robot-lab)
+- Torque — [/internship.torque](https://aloeveraz.github.io/internship.torque)
+
+</details>
+
+<details>
+<summary><strong>Personal Projects</strong> (11)</summary>
+
+[Browse this collection](https://aloeveraz.github.io/#personal-projects)
+
+- AEye Animatronic Chatbot — [/personal.ai-eye](https://aloeveraz.github.io/personal.ai-eye)
+- Coaxial Swerve Drive — [/personal.coaxial-swerve](https://aloeveraz.github.io/personal.coaxial-swerve) · [3D](https://aloeveraz.github.io/#3d/kiwi-pod)
+- Coaxial Swerve Pod — [/personal.coaxial-pod](https://aloeveraz.github.io/personal.coaxial-pod)
+- Digital Camera — [/personal.camera](https://aloeveraz.github.io/personal.camera) · [3D](https://aloeveraz.github.io/#3d/digital-camera)
+- Glowlings — [/personal.glowlings](https://aloeveraz.github.io/personal.glowlings) · [3D](https://aloeveraz.github.io/#3d/glowlings)
+- Kiwi Swerve Drivetrain — [/personal.kiwi](https://aloeveraz.github.io/personal.kiwi) · [3D](https://aloeveraz.github.io/#3d/kiwi-v2)
+- MotionModule — [/personal.motionmodule](https://aloeveraz.github.io/personal.motionmodule) · [3D](https://aloeveraz.github.io/#3d/motion-module)
+- Pi Camera Dashboard — [/personal.pi-camera](https://aloeveraz.github.io/personal.pi-camera)
+- Promptagotchi — [/personal.promptagotchi](https://aloeveraz.github.io/personal.promptagotchi)
+- TrainUI XL — [/personal.trainui](https://aloeveraz.github.io/personal.trainui) · [3D](https://aloeveraz.github.io/#3d/trainui-xl)
+- ZeroG Hydra 3D Printer — [/personal.hydra](https://aloeveraz.github.io/personal.hydra)
+
+</details>
+
+<details>
+<summary><strong>Awards, Certificates &amp; Research</strong> (5)</summary>
+
+[Browse this collection](https://aloeveraz.github.io/#awards-research)
+
+- City Tech & NYU Summer Camp — [/awards.summer-camp](https://aloeveraz.github.io/awards.summer-camp)
+- Geopolymer Research — [/awards.geopolymer](https://aloeveraz.github.io/awards.geopolymer)
+- NYC FIRST STEM Center Summer Internship — [/awards.nyc-first](https://aloeveraz.github.io/awards.nyc-first)
+- ProtoSpark Advanced CNC Course — [/awards.protospark](https://aloeveraz.github.io/awards.protospark)
+- STEM Research Academy Near Peer Mentor — [/awards.mentor](https://aloeveraz.github.io/awards.mentor)
+
+</details>
+
+<details>
+<summary><strong>School Projects</strong> (9)</summary>
+
+[Browse this collection](https://aloeveraz.github.io/#club-projects)
+
+- Crab Crawler — [/school.crab-crawler](https://aloeveraz.github.io/school.crab-crawler)
+- FTC 9384 Robot Crabby — [/school.crabby](https://aloeveraz.github.io/school.crabby)
+- FTC 9384 Robot EggWUUUHH — [/school.eggwuuhh](https://aloeveraz.github.io/school.eggwuuhh)
+- OmniBot — [/school.omnibot](https://aloeveraz.github.io/school.omnibot) · [3D](https://aloeveraz.github.io/#3d/omnibot)
+- PushBot — [/school.pushbot](https://aloeveraz.github.io/school.pushbot)
+- Self Balancing Robot — [/school.balancing-robot](https://aloeveraz.github.io/school.balancing-robot)
+- Simple Swerve Drive — [/school.simple-swerve](https://aloeveraz.github.io/school.simple-swerve) · [3D](https://aloeveraz.github.io/#3d/gobilda-swerve)
+- TrainUI Mini — [/school.trainui-mini](https://aloeveraz.github.io/school.trainui-mini)
+- Tubba Odometry Pods — [/school.tubba](https://aloeveraz.github.io/school.tubba)
+
+</details>
+
+<details>
+<summary><strong>Classes</strong> (6)</summary>
+
+[Browse this collection](https://aloeveraz.github.io/#classes)
+
+- AutoCAD I — [/class.autocad-i](https://aloeveraz.github.io/class.autocad-i)
+- AutoCAD II — [/class.autocad-ii](https://aloeveraz.github.io/class.autocad-ii)
+- Autodesk Inventor — [/class.inventor](https://aloeveraz.github.io/class.inventor)
+- Mastercam — [/class.mastercam](https://aloeveraz.github.io/class.mastercam)
+- MATLAB — [/class.matlab](https://aloeveraz.github.io/class.matlab)
+- MECH 1101 Machine Shop — [/class.machine-shop](https://aloeveraz.github.io/class.machine-shop)
+
+</details>
 
 ## Behind the site
 
