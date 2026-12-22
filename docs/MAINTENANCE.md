@@ -120,6 +120,7 @@ In order:
 | `summary`, `cardSummary`, `programSummary` | Top of the sheet, the card, and a line about the program (internships) |
 | `image`, `imageAlt`, `imageSrcset`, `imagePresentation` | Card picture; `imageSrcset` is written by `tools/link-thumbnails.py`; presentation is `photo` or `certificate` |
 | `motionImage`, `motionImageAlt` | Plays when the card is hovered |
+| `leadWidth`, `leadHeight` | Size in pixels of the picture at the top of the sheet (`motionImage`, or `image` without one), so its place is held while it loads; 0 if unknown |
 | `tags` | Tags on the card |
 | `quickLink` | The link at the top of the sheet |
 | `featureVideo` | `src`, `label` |

@@ -42,9 +42,9 @@ FORMATS = {
         'turnLeft turnRight turnUp turnDown garageDoor garageBack hoverLook hoverRun hoverField hoverUse hoverTouch hoverPlug hoverUnplug garageTitle apartmentTitle garageBrief garageHint previousSlide nextSlide '
         'driveTitle driveHint driveMove driveTurn drivePanHint drivePanLeft drivePanRight driveLaptop driveField driveFlip '
         'driveForward driveReverse driveStrafeLeft driveStrafeRight driveTurnLeft driveTurnRight flipHint modeMecanum modeSwerve '
-        'caseConstraints caseProblem caseRole caseBrief caseTeamRole caseIterations caseBuilt caseFixed caseProblems caseRisks caseNext caseResults caseLessons '
+        'caseSummary caseConstraints caseProblem caseRole caseBrief caseTeamRole caseIterations caseBuilt caseFixed caseProblems caseRisks caseNext caseResults caseLessons '
         'hoverBench benchImu benchHeading benchPitch benchRoll benchRate benchAccel benchGyro benchMotors benchServos benchAddMotor benchAddServo benchFull benchMotor benchServo benchPower benchAngle benchPercent benchRpm benchDegrees benchStop benchEmpty benchRemove '
-        'sheetOverview sheetOverviewCourse sheetVideo sheetDetails sheetQuickLink sheetMoreHeading sheetMoreBody').split()] +
+        'sheetOverview sheetOverviewCourse sheetVideo sheetTechnologies sheetDetails sheetQuickLink sheetMoreHeading sheetMoreBody').split()] +
         [('sheetOverviewHeadings', ['str']), ('sheetOverviewHeadingsCourse', ['str'])] +
         [('models', ['viewerModel']), ('caseStudies', ['viewerStudy']), ('debriefs', ['debrief'])],
     # Several field models can draw from the same project's photos and links.
@@ -71,7 +71,7 @@ FORMATS = {
                 ('period', 'str'), ('collectionOrder', 'int'), ('featured', 'bool'), ('featuredOrder', 'int'),
                 ('summary', 'str'), ('cardSummary', 'str'), ('programSummary', 'str'),
                 ('image', 'str'), ('imageAlt', 'str'), ('imageSrcset', 'str'), ('imagePresentation', 'str'),
-                ('motionImage', 'str'), ('motionImageAlt', 'str'), ('tags', ['str']),
+                ('motionImage', 'str'), ('motionImageAlt', 'str'), ('leadWidth', 'int'), ('leadHeight', 'int'), ('tags', ['str']),
                 ('quickLink', 'link'), ('featureVideo', 'video'), ('overview', 'overview'), ('detailsHeading', 'str'),
                 ('sections', ['part']), ('media', ['media']), ('links', ['link']), ('related', ['str']), ('caseStudy', 'caseStudy')],
     # Shared by the project sheet and the 3D room. Only the sheet displays the captioned pictures.

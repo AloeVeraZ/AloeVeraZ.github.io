@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupResponsiveEnvironment();
 
     let backgroundGrid, cursor;
-    const pageScrollProgress = document.querySelector('.page-scroll-progress');
+    const pageScrollProgress = document.querySelector('body > .page-scroll-progress');
     const cursorDot = document.querySelector('.cursor-dot');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const EFFECT_LEVELS = ['none', 'medium', 'high'];
@@ -3006,6 +3006,7 @@ function buildRelatedButtons(project) {
 // measures room for it (placePictures); those with no room anywhere stand
 // together in a row after the last words.
 const PICTURE_SLACK = 48; // px a picture may run past the words beside it
+const PICTURE_SLACK_HELD = 192; // the same where the section holds it, and it can't run into the next
 const PICTURE_SHRINK = .65; // the smallest a picture is made, of its usual width, to end with its section
 
 // Which paragraph a picture with no place of its own belongs with: the one
@@ -3023,7 +3024,9 @@ function closestPart(caption, parts) {
 
 function pictureHTML(picture, className = 'article-cad-figure') {
     const size = picture.width && picture.height ? ` width="${Number(picture.width)}" height="${Number(picture.height)}"` : '';
-    return `<figure class="${className}"><img src="${escapeAttribute(picture.src)}" alt="${escapeAttribute(picture.alt || picture.caption)}"${size} loading="lazy" decoding="async"><figcaption>${escapeAttribute(picture.caption)}</figcaption></figure>`;
+    // Its shape, for a row of them to stand at one height (portfolio.css, .case-figure-row).
+    const shape = size ? ` style="--ratio:${(picture.width / picture.height).toFixed(3)}"` : '';
+    return `<figure class="${className}"${shape}><img src="${escapeAttribute(picture.src)}" alt="${escapeAttribute(picture.alt || picture.caption)}"${size} loading="lazy" decoding="async"><figcaption>${escapeAttribute(picture.caption)}</figcaption></figure>`;
 }
 
 // parts: [{ render(slotHTML), words }] in reading order; each part that can
@@ -3039,8 +3042,12 @@ async function placePictures(container, pictures) {
     // A picture's size, where the data does not give it, from the file.
     await Promise.all(pictures.filter(picture => !(picture.width && picture.height)).map(picture => {
         const image = new Image();
-        image.src = picture.src;
-        return image.decode().then(() => { picture.width = image.naturalWidth; picture.height = image.naturalHeight; }, () => {});
+        // Its size is all this needs: decode() also waits for the page to be painted, so a tab opened behind another got no pictures.
+        return new Promise(done => {
+            image.onload = () => { picture.width = image.naturalWidth; picture.height = image.naturalHeight; done(); };
+            image.onerror = done;
+            image.src = picture.src;
+        });
     }));
     if (run !== picturesPlacing || !container.isConnected) return;
     const make = (picture, className) => {
@@ -3049,10 +3056,15 @@ async function placePictures(container, pictures) {
         return holder.firstElementChild;
     };
     container.querySelectorAll('.article-cad-figure, .case-figure-row').forEach(placed => placed.remove());
+    // Opened from its card the sheet is still growing, and every measure here comes back that much smaller.
+    const scale = container.getBoundingClientRect().width / container.offsetWidth || 1;
+    // On three columns a section holds its picture (`flow-root`), so past its words there is only its own foot.
+    const columns = matchMedia('(min-width: 900px)').matches;
     const wordsEnd = () => Math.max(0, ...[...container.querySelectorAll('p')].map(words => words.getBoundingClientRect().bottom));
+    const hostOf = slot => slot?.closest('.case-version, .modal-detail-section');
     // The foot of the words in the section a slot opens: its heading's section, or the paragraph right after it.
     const sectionEnd = slot => {
-        const host = slot.closest('.case-line, .modal-detail-section');
+        const host = hostOf(slot);
         const words = host ? [...host.querySelectorAll('p')] : [slot.nextElementSibling].filter(next => next?.matches('p'));
         return words.length ? Math.max(...words.map(line => line.getBoundingClientRect().bottom)) : wordsEnd();
     };
@@ -3060,9 +3072,12 @@ async function placePictures(container, pictures) {
     const stranded = [];
     let reach = -Infinity; // the bottom of the last picture set in
     for (const slot of container.querySelectorAll('.picture-slot')) {
+        const slack = scale * (columns && !slot.closest('.case-version') ? PICTURE_SLACK_HELD : PICTURE_SLACK);
         const index = Number(slot.dataset.part);
+        // On three columns nearly every section has room, so one left over from an earlier section would push out this one's own.
+        while (columns && waiting[0]?.home < index && hostOf(container.querySelector(`.picture-slot[data-part="${waiting[0].home}"]`)) !== hostOf(slot)) stranded.push(waiting.shift());
         while (waiting[0] && waiting[0].home <= index) {
-            if (reach > slot.getBoundingClientRect().top + PICTURE_SLACK) break;
+            if (reach > slot.getBoundingClientRect().top + slack) break;
             const picture = waiting.shift();
             const figure = make(picture);
             slot.before(figure);
@@ -3074,13 +3089,16 @@ async function placePictures(container, pictures) {
             // visual width on each pass. Step the requested layout width down
             // independently so the loop always terminates.
             let width = figure.offsetWidth;
+            const full = width;
             const minimum = width * PICTURE_SHRINK;
-            while (bottom > sectionEnd(slot) + PICTURE_SLACK && width > minimum + 1) {
+            while (bottom > sectionEnd(slot) + slack && width > minimum + 1) {
                 width = Math.max(minimum, width * .9);
                 figure.style.width = `${width.toFixed(1)}px`;
+                // Smaller, it keeps the column's left edge, and the words their measure.
+                if (columns) figure.style.marginRight = `${(full - width).toFixed(1)}px`;
                 bottom = figure.getBoundingClientRect().bottom;
             }
-            if (bottom > sectionEnd(slot) + PICTURE_SLACK) {
+            if (bottom > sectionEnd(slot) + slack) {
                 figure.remove();
                 stranded.push(picture);
                 continue;
@@ -3095,7 +3113,7 @@ async function placePictures(container, pictures) {
     const row = document.createElement('div');
     row.className = 'case-figure-row';
     stranded.sort((a, b) => a.home - b.home || a.order - b.order).forEach(picture => row.append(make(picture, 'case-figure')));
-    container.append(row);
+    container.insertBefore(row, container.querySelector('.sheet-more'));
 }
 
 // Set again when the sheet's width changes (a turned phone, a resized window).
@@ -3143,7 +3161,7 @@ function buildCaseStudy(project, mediaPictures) {
     const homes = new Map();
     const part = (label, body) => body && parts.push({ words: body,
         render: picture => `<section class="modal-detail-section case-part"><h4>${escapeAttribute(label)}</h4>${picture}<p>${escapeAttribute(body)}</p></section>` });
-    part('How it works', c.summary);
+    part(caseWords.caseSummary, c.summary);
     part(caseWords.caseConstraints, c.constraints);
     part(work ? caseWords.caseBrief : caseWords.caseProblem, c.problem);
     part(work ? caseWords.caseTeamRole : caseWords.caseRole, c.role);
@@ -3270,7 +3288,7 @@ function openModal(project, opener = document.activeElement) {
             : '';
     }
     const caseStudy = project.caseStudy?.title ? project.caseStudy : null;
-    document.getElementById('modal-deep-dive-title').textContent = 'Project Details';
+    document.getElementById('modal-deep-dive-title').textContent = caseWords.sheetDetails || '';
     const details = document.getElementById('modal-details');
     const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
     details.classList.toggle('is-case-study', Boolean(caseStudy));
@@ -3283,7 +3301,7 @@ function openModal(project, opener = document.activeElement) {
         // The lead picture is already at the top of the sheet.
         : buildSectionsInWords(illustratedSections, isCoursework ? [] : mediaPictures, new Set([project.image, project.motionImage].filter(Boolean)));
     details.innerHTML = words.html;
-    if (isCoursework && !caseStudy && caseWords.sheetMoreBody) details.insertAdjacentHTML('beforeend', `<section class="modal-detail-section"><h4>${escapeAttribute(caseWords.sheetMoreHeading || '')}</h4><p>${escapeAttribute(caseWords.sheetMoreBody)}</p></section>`);
+    if (isCoursework && !caseStudy && caseWords.sheetMoreBody) details.insertAdjacentHTML('beforeend', `<section class="modal-detail-section sheet-more"><h4>${escapeAttribute(caseWords.sheetMoreHeading || '')}</h4><p>${escapeAttribute(caseWords.sheetMoreBody)}</p></section>`);
     deepDiveHeading.hidden = !details.childElementCount;
     document.getElementById('modal-technologies').hidden = !project.tags?.length;
     document.getElementById('modal-tags').innerHTML = (project.tags || []).map(tag => `<span class="tag">${escapeAttribute(tag)}</span>`).join('');
@@ -3300,8 +3318,16 @@ function openModal(project, opener = document.activeElement) {
     image.classList.toggle('has-motion-media', Boolean(project.motionImage));
     image.classList.toggle('is-certificate', project.imagePresentation === 'certificate');
     image.innerHTML = leadMedia
-        ? `<img src="${escapeAttribute(leadMedia)}"${modalSrcset} alt="${escapeAttribute(describeImage(project, project.motionImage ? 'motion' : 'still'))}" decoding="async"${project.motionImage ? ' class="is-motion-media"' : ''}>`
+        ? `<img src="${escapeAttribute(leadMedia)}"${modalSrcset} alt="${escapeAttribute(describeImage(project, project.motionImage ? 'motion' : 'still'))}"${project.leadWidth && project.leadHeight ? ` width="${Number(project.leadWidth)}" height="${Number(project.leadHeight)}"` : ''} decoding="async"${project.motionImage ? ' class="is-motion-media"' : ''}>`
         : `<div class="media-placeholder"><i class="fa-solid fa-film" aria-hidden="true"></i><span>Pictures coming soon</span><small>I have not added pictures for this project yet.</small></div>`;
+    const leadPicture = image.querySelector('img');
+    // Its shape sets its column (portfolio.css, .modal-lead): not the last project's while it loads, nor from a picture since replaced.
+    const shapeLead = () => leadPicture.isConnected && image.parentElement.style.setProperty('--ratio', (leadPicture.naturalWidth / leadPicture.naturalHeight).toFixed(3));
+    // Known from the data before it loads (`leadWidth`), the words beside it never move.
+    if (project.leadWidth && project.leadHeight) image.parentElement.style.setProperty('--ratio', (project.leadWidth / project.leadHeight).toFixed(3));
+    else image.parentElement.style.removeProperty('--ratio');
+    if (leadPicture?.complete && leadPicture.naturalWidth) shapeLead();
+    else leadPicture?.addEventListener('load', shapeLead);
     const media = document.getElementById('modal-media');
     // A media slot with nothing in it yet is left off the page; its pictures
     // are in the words above (coursework keeps its own), its videos here.
@@ -3329,7 +3355,7 @@ function openModal(project, opener = document.activeElement) {
     modal.inert = false;
     modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
     sheetPictures = words.pictures;
-    sheetWidth = Math.round(details.getBoundingClientRect().width);
+    sheetWidth = details.clientWidth;
     watchSheetWidth(details);
     placePictures(details, words.pictures);
     // Opened from inside the room's frames, the focus is still in there: take it back to this window first.
@@ -3570,6 +3596,20 @@ function setupModal() {
     const modal = document.getElementById('project-modal');
     const modalCard = modal.querySelector('.modal-scroll');
     const sheet = modal.querySelector('.modal-card');
+    const progress = sheet.querySelector('.modal-progress');
+    const fill = progress.querySelector('.page-scroll-fill');
+    const syncProgress = () => {
+        const range = modalCard.scrollHeight - modalCard.clientHeight;
+        progress.hidden = range <= 0;
+        const fraction = range > 0 ? Math.min(1, Math.max(0, modalCard.scrollTop / range)) : 0;
+        fill.style.transform = `scaleY(${fraction})`;
+    };
+    modalCard.addEventListener('scroll', syncProgress, { passive: true });
+    // The viewport can stay the same size while images or related projects change the content.
+    const sizes = new ResizeObserver(syncProgress);
+    sizes.observe(modalCard);
+    for (const section of modalCard.children) sizes.observe(section);
+
     // A related project's button opens that project's sheet in place of this one.
     document.addEventListener('click', event => {
         const button = event.target instanceof Element && event.target.closest('.related-link[data-project]');

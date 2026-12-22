@@ -570,11 +570,11 @@ html[data-effects="none"] .modal-overlay > .modal-card {
 .modal-overview-item p { color: var(--ink-soft); font-size: var(--type-small); line-height: var(--leading-text); }
 .modal-feature-video { margin: 0 0 var(--rhythm-header); }
 .modal-feature-video[hidden] { display: none; }
-.modal-feature-video-player { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #191a1f; border: 1px solid var(--line); }
+.modal-feature-video-player { width: min(100%, calc(var(--picture-max) * 1.2 * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #191a1f; border: 1px solid var(--line); }
 .modal-feature-video-player iframe { width: 100%; height: 100%; display: block; border: 0; }
-.modal-deep-dive-heading { margin-top: var(--rhythm-header); margin-bottom: var(--rhythm-block); border-top: 2px solid var(--line); padding-top: var(--rhythm-header); }
+.modal-deep-dive-heading { margin-top: var(--rhythm-header); margin-bottom: var(--rhythm-header); border-top: 2px solid var(--line); padding-top: var(--rhythm-header); }
 /* Long-form copy, at the one text leading like every other sentence. */
-.modal-details { margin: var(--rhythm-heading) 0 var(--rhythm-block); color: var(--muted); line-height: var(--leading-text); }
+.modal-details { margin: var(--rhythm-heading) 0 var(--rhythm-block); color: var(--ink-soft); line-height: var(--leading-text); }
 .article-cad-figure { float: right; clear: right; width: min(37%, 21rem); margin: 0 0 var(--rhythm-heading) var(--rhythm-block); }
 .article-cad-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-control); }
 /* A project's pictures are only to look at: nothing to drag out, select or open. */
@@ -583,7 +583,8 @@ html[data-effects="none"] .modal-overlay > .modal-card {
 @media (max-width: 40rem) {
     .article-cad-figure { float: none; width: 100%; margin: 0 0 var(--rhythm-heading); }
 }
-.modal-detail-section + .modal-detail-section { margin-top: var(--rhythm-block); }
+.modal-detail-section + .modal-detail-section,
+.case-figure-row + .modal-detail-section { margin-top: var(--space-6); }
 /* A heading's own leading. It inherited the copy's 1.75, which stood it
    nearly as far from its own paragraph as from the one before it. */
 .modal-detail-section h4 { margin-bottom: var(--rhythm-heading); color: var(--ink); font-family: var(--font-display); font-size: var(--type-card-title); letter-spacing: var(--tracking-title); line-height: var(--leading-title); text-transform: uppercase; }
@@ -597,24 +598,28 @@ html[data-effects="none"] .modal-overlay > .modal-card {
    a picture instead of running under it. */
 .case-version + .case-version { margin-top: var(--rhythm-block); }
 .case-version h5 { display: flow-root; margin-bottom: var(--rhythm-heading); padding-top: var(--rhythm-heading); color: var(--ink); font-family: var(--font-display); font-size: var(--type-intro); font-weight: 800; line-height: var(--leading-title); letter-spacing: var(--tracking-title); text-transform: uppercase; }
+/* The first follows straight on from "Key Iterations". */
+.modal-detail-section > h4 + .case-version > h5 { padding-top: 0; }
 .case-line + .case-line { margin-top: var(--rhythm-heading); }
 .case-line p + p { margin-top: var(--space-2); }
 .case-line-label { display: block; margin-bottom: var(--space-2); color: var(--tint); font-size: 1.125rem; font-weight: 600; line-height: var(--leading-text); }
-.case-figure-row { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--gutter); margin-top: var(--rhythm-block); }
-.case-figure { margin: 0; }
+/* Each picture as wide as its shape (`--ratio`), so the ones side by side are all one height and a tall one leaves no hole. */
+.case-figure-row { --row-height: 10rem; clear: both; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gutter); margin-top: var(--rhythm-block); }
+.case-figure { flex: var(--ratio, 1.6) 1 calc(var(--ratio, 1.6) * var(--row-height)); max-width: min(100%, calc(var(--ratio, 1.6) * 18rem)); margin: 0; }
 .case-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-control); user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 .case-figure figcaption { margin-top: var(--space-2); color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-text); }
-.modal-media { display: grid; grid-template-columns: 1fr; gap: var(--gutter); margin: 0 0 var(--rhythm-block); align-items: start; }
+@media (max-width: 40rem) { .case-figure { flex-basis: 100%; max-width: 100%; } }
+.modal-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--gutter); margin: 0 0 var(--rhythm-block); align-items: start; }
 .modal-media-item { display: flex; width: 100%; min-height: 0; margin: 0; flex-direction: column; align-self: start; background: transparent; overflow: hidden; }
 .modal-media-item img { width: 100%; height: auto; display: block; object-fit: contain; object-position: center; }
 .modal-media-item.media-contain { background: transparent; }
 .modal-media-item.media-contain img { height: auto; padding: var(--space-2); object-fit: contain; }
 .modal-media-item.is-motion-media { background: transparent; }
 .modal-media-item.is-motion-media img { height: auto; object-fit: contain; }
-/* The caption bar is lighter than the sheet, so the sheet's grey sat at only
-   5.6:1 on it -- the faintest words on the site. This grey holds 9:1. */
-.modal-media-item figcaption { flex: 0 0 auto; padding: var(--space-3) var(--space-4); background: #34363d; color: var(--ink-soft); font-size: var(--type-meta); font-weight: 600; }
-.modal-video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; }
+.modal-media-item figcaption { flex: 0 0 auto; margin-top: var(--space-2); color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-text); }
+/* A player is never taller than the sheet shows at once. */
+.modal-video { max-width: calc(var(--picture-max) * 16 / 9); }
+.modal-video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; border-radius: var(--radius-control); }
 .media-placeholder { display: grid; place-content: center; gap: var(--space-2); min-height: 100%; padding: var(--space-4); border: 1px dashed rgba(244,244,241,.28); color: var(--muted); text-align: center; }
 .media-placeholder i { font-size: 1.35rem; color: var(--muted); }
 .media-placeholder span { color: var(--ink); font-size: var(--type-meta); font-weight: 700; }
@@ -2228,9 +2233,7 @@ html[data-effects] .circular-project-carousel {
 }
 .carousel-controls > div { gap: var(--space-3); }
 
-/* The sheet scrolls the way the page does, with no bar down its side. The bar
-   cut a straight edge through the sheet's rounded corner and pushed the close
-   button 32px from the side while it sat 16px from the top. */
+/* Reserve a column for the fixed close button and the page-style progress line. */
 .modal-card { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .modal-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--pad-panel); scrollbar-width: none; }
 .modal-scroll::-webkit-scrollbar { display: none; }
@@ -2579,6 +2582,8 @@ html[data-effects="none"] .slit-lids { display: none !important; }
 @media (max-width: 46rem) {
     .project-foot.has-related { grid-template-columns: minmax(0, 1fr); }
     .project-foot.has-related > .related-links { grid-column: 1; grid-row: 2; margin-top: .75rem; }
+    .project-foot .link-btn { white-space: normal; }
+    .related-link { flex: 1 0 auto; }
 }
 
 @media (max-width: 23rem) {
@@ -2657,18 +2662,54 @@ img.link-peek-look { background: var(--bg); }
 .link-peek.is-bare .link-peek-handle { display: block; color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
 
 /* Open project sheets */
-#project-modal .modal-card { width: min(94vw, 100rem, 100%); }
+/* --picture-max: the tallest a picture or player stands, on a low window or a sheet at its full height. */
+#project-modal .modal-card { --picture-max: min(65svh, calc(var(--modal-max-height) * .75)); width: min(94vw, 100rem, 100%); }
 .modal-lead { display: grid; gap: var(--space-5); margin-bottom: var(--rhythm-block); }
 .modal-lead .modal-image { min-width: 0; margin: 0; }
-.modal-lead .modal-image img { width: 100%; max-height: 65svh; }
+/* As wide as its shape (`--ratio`, openModal) allows, so its corners and its edge are the picture's own. */
+.modal-lead .modal-image img { width: min(100%, calc(var(--picture-max) * var(--ratio, 10))); max-height: var(--picture-max); }
 .modal-info { min-width: 0; overflow-wrap: anywhere; }
 #modal-technologies { margin-top: var(--space-5); }
 #modal-technologies h4 { font-family: var(--font-display); font-size: 1.125rem; }
 #modal-tags { margin-top: var(--space-2); }
 #modal-deep-dive-title { font-size: clamp(1.65rem, 3vw, 2.5rem); }
 #modal-details h4 { font-size: clamp(1.2rem, 1.7vw, 1.55rem); }
-#modal-details { max-width: 68rem; margin-inline: auto; }
 @media (min-width: 900px) {
-    .modal-lead { grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); gap: 3vw; align-items: start; }
+    /* The picture's column is no wider than the picture, so the words stand beside it and not across a gap. */
+    .modal-lead { grid-template-columns: minmax(0, min(calc((100% - 3vw) * 2 / 3), calc(var(--picture-max) * var(--ratio, 10)))) minmax(18rem, 1fr); gap: 3vw; align-items: start; }
+    .modal-summary { max-width: 46rem; }
     #modal-title { max-width: none; }
+    /* The details on the overview's three columns: a section's heading in the first, its
+       words in the other two, short enough lines that a picture has room beside them. */
+    .modal-detail-section { display: flow-root; padding-left: calc((100% + var(--gutter)) / 3); }
+    .modal-detail-section > h4 { float: left; width: calc(50% - var(--gutter) / 2); margin: 0 0 0 calc(-50% - var(--gutter) / 2); }
+    .modal-detail-section p { max-width: 46rem; }
+    .modal-detail-section + .modal-detail-section,
+    .case-figure-row + .modal-detail-section { margin-top: var(--rhythm-header); }
+    /* A section's picture fills the third column, under "How It Turned Out". */
+    .article-cad-figure { width: calc(50% - var(--gutter) / 2); }
+    .case-figure-row { --row-height: 14rem; }
+    .case-figure-row, .modal-media:not(:empty) { margin-top: var(--rhythm-header); }
+    /* One or two pictures left over stand under the words, not out under the headings. */
+    .case-figure-row:not(:has(> :nth-child(3))) { padding-left: calc((100% + var(--gutter)) / 3); }
+}
+
+#project-modal .modal-card { --rail-inset: var(--space-4); }
+#project-modal .modal-close { top: var(--rail-inset); right: var(--rail-inset); }
+#project-modal .modal-scroll {
+    padding-right: max(var(--pad-panel), calc(var(--rail-inset) + var(--control-size) + 8px));
+}
+#project-modal .modal-header { padding-right: 0; }
+.modal-progress {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--rail-inset) + var(--control-size) + 10px);
+    bottom: var(--rail-inset);
+    right: calc(var(--rail-inset) + var(--control-size) / 2);
+    transform: translateX(50%);
+    height: auto;
+}
+@media (max-width: 600px) {
+    #project-modal .modal-card { --rail-inset: 6px; }
+    #project-modal .modal-scroll { padding-inline: 12px calc(var(--rail-inset) + var(--control-size) + 4px); }
 }

@@ -188,10 +188,19 @@ stroke on a card, no italics, no label that repeats its heading.
   the page (`placePictures` in portfolio.js measures the laid-out words to decide). Never a
   column of pictures beside blank space.
 - A picture ends with its own section's words (48px of slack), never running into the next
-  section: it is made smaller, down to 65% of its width, if that is what it takes.
-- Pictures with no room left stand together in a captioned row after the last words, never
-  between paragraphs. A page with far more pictures than paragraphs ends in that row: trim
-  its pictures in the data rather than wedging them in.
+  section: it is made smaller, down to 65% of its width, if that is what it takes. A case study's
+  iteration counts as one section, all its lines together.
+- From 900px a detail section stands on the overview's three columns: heading, words, picture. The
+  picture is one column wide and keeps the column's left edge when it is made smaller. The section
+  holds it, so there it may run 192px past its words: at 48px most sections were too short for
+  their own picture, and it stood at the end of the page instead. A picture there never moves on
+  to another section: its own, or the row at the end.
+- Pictures with no room left stand together in a captioned row after the last words (before a
+  class's "Want to see more?"), never between paragraphs, each as wide as its shape so the ones
+  side by side are one height and a tall one leaves no hole. A page with far more pictures than
+  paragraphs ends in that row: trim its pictures in the data rather than wedging them in.
+- From 900px the lead picture stands on the title's left edge at its own shape, the summary right
+  beside it. No picture or player is taller than the sheet shows at once (`--picture-max`).
 - On a phone each paragraph gets at most one picture, before it, at full width.
 
 ## What reads as generated

@@ -143,6 +143,7 @@
         "flipHint": "Flip the robot with A on your controller or the button below.",
         "modeMecanum": "Mecanum mode",
         "modeSwerve": "Swerve mode",
+        "caseSummary": "Label over a case study's summary",
         "caseConstraints": "Heading over the 3D card's \"Constraints\" part",
         "caseProblem": "Heading over the 3D card's \"Problem and goal\" part",
         "caseRole": "Heading over the 3D card's \"Role\" part",
@@ -182,7 +183,8 @@
         "sheetOverview": "Heading over a project sheet's three overview parts, and the 3D card's",
         "sheetOverviewCourse": "The same heading on a Coursework project",
         "sheetVideo": "Heading over a project sheet's feature video (the 3D card has no video)",
-        "sheetDetails": "Heading over a project's details when it names no detailsHeading of its own",
+        "sheetTechnologies": "Heading over a project sheet's tags",
+        "sheetDetails": "Heading over every project sheet's details (the 3D card uses the project's detailsHeading first)",
         "sheetQuickLink": "A project's quick link, when its quickLink gives no label",
         "sheetMoreHeading": "Heading of the note closing a Coursework project without a case study",
         "sheetMoreBody": "That note's words",
@@ -334,6 +336,8 @@
             "imagePresentation": "photo",
             "motionImage": "",
             "motionImageAlt": "",
+            "leadWidth": 1600,
+            "leadHeight": 1200,
             "tags": [
                 "CAD",
                 "3D Printing"

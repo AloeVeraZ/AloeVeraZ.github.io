@@ -96,7 +96,7 @@
     </script>
     <link rel="stylesheet" href="fonts.css?v=20261211-flat4">
     <link rel="stylesheet" href="icons.css?v=20261103a">
-    <link rel="stylesheet" href="portfolio.css?v=project-layout">
+    <link rel="stylesheet" href="portfolio.css?v=project-columns12">
     <link rel="stylesheet" href="repo-link.css?v=20261212-desk18">
     <link rel="stylesheet" href="navbar.css?v=20261211-flat4">
     <!-- Set before the first paint, cleared once portfolio-data.json has been
@@ -219,6 +219,9 @@
     <div id="project-modal" class="modal-overlay" aria-hidden="true" inert>
         <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <button class="modal-close icon-control" id="modal-close" type="button" aria-label="Close project details"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <div class="page-scroll-progress modal-progress" aria-hidden="true" hidden>
+                <span class="page-scroll-track"><i class="page-scroll-fill"></i></span>
+            </div>
             <div class="modal-scroll" tabindex="0" role="region" aria-label="Project content">
             <div class="modal-header">
                 <h3 id="modal-title" class="modal-title">Project Title</h3>
@@ -235,7 +238,7 @@
                 <p id="modal-program-summary" class="modal-program-summary" hidden></p>
                 <p id="modal-summary" class="modal-summary"></p>
                 <section id="modal-technologies">
-                    <h4>Technologies Used</h4>
+                    <h4 data-content="cadViewer.sheetTechnologies">Technologies Used</h4>
                     <div id="modal-tags" class="project-tags"></div>
                 </section>
             </div>
@@ -297,6 +300,6 @@
     <span class="cursor-dot" aria-hidden="true"></span>
 
     <script src="project-paths.js"></script>
-    <script src="portfolio.js?v=project-layout"></script>
+    <script src="portfolio.js?v=project-columns12"></script>
 </body>
 </html>
