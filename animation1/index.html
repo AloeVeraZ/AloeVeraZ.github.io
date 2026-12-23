@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07060f">
+  <title>Undertow | Angelo Demetroulakos</title>
+  <link rel="preload" href="./human.bin" as="fetch" crossorigin>
+  <link rel="icon" href="/favicon.svg">
+  <style>
+    body { margin:0; background:#07060f; color:#faf6ed }
+    canvas { display:block; width:100%; height:100dvh; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:pinch-zoom; cursor:crosshair }
+    canvas:focus-visible { outline:3px solid #9bf2e0; outline-offset:-4px }
+    .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  </style>
+  <script type="importmap">{"imports":{"three":"../cad/vendor/three.module.min.js"}}</script>
+  <script type="module" src="film.js"></script>
+</head>
+<body>
+  <main>
+    <h1 class="sr">Undertow</h1>
+    <p class="sr" id="story">A silent 15-second film in ASCII. An eye escapes its orbit. Its letters form a man. Each footstep sends a wave through the meadow and up the mountains. He jumps straight up and lands in a pool. A hole opens in the splash, drawing in the trees, waterfalls and mountain peaks. He tumbles headfirst into the depths, reaching toward us. Uprooted trees and chunks of mountainside fall alongside him. They break into letters that fly past as the view rushes into his eye and begins again.</p>
+    <canvas role="button" tabindex="0" aria-label="Play animation" aria-describedby="story keys"></canvas>
+    <p class="sr" id="keys">This animation includes fast zooms, moving patterns and changes in brightness. Press Space or Enter to pause or resume, or press and hold anywhere. Escape pauses. Touch or drag to scatter letters. While paused, use the left and right arrows to step through scenes. Plus and minus zoom toward the eye. Zero resets the view.</p>
+  </main>
+</body>
+</html>
