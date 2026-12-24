@@ -2721,7 +2721,3 @@ img.link-peek-look { background: var(--bg); }
     transform: none;
     background: white;
 }
-.project-image[src*="mathworks-cert-"] + .project-category-badge {
-    top: var(--space-3);
-    bottom: auto;
-}
