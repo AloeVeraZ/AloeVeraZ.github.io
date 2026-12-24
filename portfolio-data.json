@@ -1355,6 +1355,21 @@
                 },
                 {
                     "title": "Claude Academy",
+                    "position": "Claude 101",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
+                    "position": "AI Fluency for educators",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
+                    "position": "AI Fluency for nonprofits",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
                     "position": "AI Fluency: Framework and foundations",
                     "period": "December 2026"
                 },
@@ -1507,6 +1522,33 @@
                 "Responsible AI use"
             ],
             "project": "claude-ai-fluency"
+        },
+        {
+            "title": "Claude 101",
+            "items": [
+                "Projects",
+                "Artifacts",
+                "Source checking"
+            ],
+            "project": "claude-101"
+        },
+        {
+            "title": "AI Fluency for educators",
+            "items": [
+                "Learning objectives",
+                "Assessment design",
+                "AI transparency"
+            ],
+            "project": "ai-fluency-for-educators"
+        },
+        {
+            "title": "AI Fluency for nonprofits",
+            "items": [
+                "Mission alignment",
+                "Data privacy",
+                "Editorial review"
+            ],
+            "project": "ai-fluency-for-nonprofits"
         }
     ],
     "collections": [
@@ -4431,7 +4473,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 13,
+            "collectionOrder": 16,
             "featured": false,
             "featuredOrder": 0,
             "summary": "During six weeks at NYC FIRST, I designed a steerable wheel module in CAD, tested printed prototypes and machined the final parts on a CNC mill. We tested two modules on a chassis with casters before installing four on a working robot for students to study.",
@@ -6331,6 +6373,225 @@
                 {
                     "heading": "Discernment and diligence",
                     "body": "I learned to check the reasoning behind an answer, verify claims and make clear where AI contributed.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "claude-101",
+            "title": "Claude 101",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 24, 2026",
+            "collectionOrder": 13,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Claude Academy issued my course completion badge for Claude 101. The course covered how to give Claude context, refine a draft and check its sources.",
+            "cardSummary": "The course covered how to give Claude context, refine a draft and check its sources.",
+            "programSummary": "",
+            "image": "assets/claude-101.png",
+            "imageAlt": "Claude Academy completion badge for Claude 101, presented to Angelo on December 24, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Context",
+                    "body": "A useful brief explains the goal, the audience and what a successful result looks like.",
+                    "figures": []
+                },
+                {
+                    "heading": "Projects and artifacts",
+                    "body": "Projects keep background material available across conversations. Artifacts give a draft or prototype its own space for editing and sharing.",
+                    "figures": []
+                },
+                {
+                    "heading": "Verification",
+                    "body": "Before sharing a number from a draft, trace it to the original source and check it there.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "ai-fluency-for-educators",
+            "title": "AI Fluency for educators",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 24, 2026",
+            "collectionOrder": 14,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Claude Academy issued my course completion badge for AI Fluency for educators. The course used lesson planning and assessment design to explore where educators need to exercise judgment.",
+            "cardSummary": "The course used lesson planning and assessment design to explore where educators need to exercise judgment.",
+            "programSummary": "",
+            "image": "assets/ai-fluency-for-educators.png",
+            "imageAlt": "Claude Academy completion badge for AI Fluency for educators, presented to Angelo on December 24, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Learning objectives",
+                    "body": "Course standards and students’ needs guide how an educator refines a proposed learning objective.",
+                    "figures": []
+                },
+                {
+                    "heading": "Assessment design",
+                    "body": "Specifying the format, difficulty and intended skill helps shape an assessment. Each question still needs to measure that skill.",
+                    "figures": []
+                },
+                {
+                    "heading": "Transparency",
+                    "body": "Explaining how AI contributed to course materials gives students an example of responsible use.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "ai-fluency-for-nonprofits",
+            "title": "AI Fluency for nonprofits",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 24, 2026",
+            "collectionOrder": 15,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Claude Academy issued my course completion badge for AI Fluency for nonprofits. The course explored how nonprofit teams can use AI while protecting sensitive information and preserving their organization’s voice.",
+            "cardSummary": "The course explored how nonprofit teams can use AI while protecting sensitive information and preserving their organization’s voice.",
+            "programSummary": "",
+            "image": "assets/ai-fluency-for-nonprofits.png",
+            "imageAlt": "Claude Academy completion badge for AI Fluency for nonprofits, presented to Angelo on December 24, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Delegation",
+                    "body": "An organization’s mission and its relationships with the people it serves guide which tasks to automate.",
+                    "figures": []
+                },
+                {
+                    "heading": "Data analysis",
+                    "body": "Testing an analysis against data with known results helps reveal errors before a team relies on it.",
+                    "figures": []
+                },
+                {
+                    "heading": "Editorial review",
+                    "body": "Examples of past writing help establish tone. A human reviewer checks facts and makes sure the draft reflects the organization’s voice.",
                     "figures": []
                 }
             ],
