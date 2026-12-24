@@ -1370,6 +1370,16 @@
                 },
                 {
                     "title": "Claude Academy",
+                    "position": "Teaching AI Fluency",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
+                    "position": "AI Fluency for pK–12 educators",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
                     "position": "AI Fluency: Framework and foundations",
                     "period": "December 2026"
                 },
@@ -1549,6 +1559,24 @@
                 "Editorial review"
             ],
             "project": "ai-fluency-for-nonprofits"
+        },
+        {
+            "title": "Teaching AI Fluency",
+            "items": [
+                "Scenario design",
+                "Peer review",
+                "Reflective assessment"
+            ],
+            "project": "teaching-ai-fluency"
+        },
+        {
+            "title": "AI Fluency for pK–12 educators",
+            "items": [
+                "Differentiated instruction",
+                "Student privacy",
+                "Classroom AI use"
+            ],
+            "project": "ai-fluency-for-k-12-educators"
         }
     ],
     "collections": [
@@ -4473,7 +4501,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 16,
+            "collectionOrder": 18,
             "featured": false,
             "featuredOrder": 0,
             "summary": "During six weeks at NYC FIRST, I designed a steerable wheel module in CAD, tested printed prototypes and machined the final parts on a CNC mill. We tested two modules on a chassis with casters before installing four on a working robot for students to study.",
@@ -6592,6 +6620,152 @@
                 {
                     "heading": "Editorial review",
                     "body": "Examples of past writing help establish tone. A human reviewer checks facts and makes sure the draft reflects the organization’s voice.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "teaching-ai-fluency",
+            "title": "Teaching AI Fluency",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 23, 2026",
+            "collectionOrder": 16,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Claude Academy issued my course completion badge for Teaching AI Fluency. The course compared ways to teach the four AI fluency competencies through scenarios, peer review and reflection.",
+            "cardSummary": "The course compared ways to teach the four AI fluency competencies through scenarios, peer review and reflection.",
+            "programSummary": "",
+            "image": "assets/teaching-ai-fluency.png",
+            "imageAlt": "Claude Academy completion badge for Teaching AI Fluency, presented to Angelo on December 23, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Teaching approaches",
+                    "body": "A class can study one competency at a time or explore how all four interact in a single scenario.",
+                    "figures": []
+                },
+                {
+                    "heading": "Peer review",
+                    "body": "Reviewing a classmate’s work gives students practice judging whether an AI-assisted response meets the standards of their field.",
+                    "figures": []
+                },
+                {
+                    "heading": "Reflection",
+                    "body": "A reflection asks students to explain where AI influenced their decisions and what they would change next time.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "ai-fluency-for-k-12-educators",
+            "title": "AI Fluency for pK–12 educators",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 23, 2026",
+            "collectionOrder": 17,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Claude Academy issued my course completion badge for AI Fluency for pK–12 educators. The course covered adapting classroom materials with AI while protecting student privacy and keeping instructional decisions with teachers.",
+            "cardSummary": "The course covered adapting classroom materials with AI while protecting student privacy and keeping instructional decisions with teachers.",
+            "programSummary": "",
+            "image": "assets/ai-fluency-for-k-12-educators.png",
+            "imageAlt": "Claude Academy completion badge for AI Fluency for pK–12 educators, presented to Angelo on December 23, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Lesson planning",
+                    "body": "A teacher can specify the grade level, topic and difficulty range to generate several versions of a practice activity.",
+                    "figures": []
+                },
+                {
+                    "heading": "Student privacy",
+                    "body": "Classroom examples can use fictional data to keep student names and identifying details out of prompts.",
+                    "figures": []
+                },
+                {
+                    "heading": "Reviewing resources",
+                    "body": "Before sharing a suggested reading list, a teacher can verify each title and check its suitability for the class.",
                     "figures": []
                 }
             ],
