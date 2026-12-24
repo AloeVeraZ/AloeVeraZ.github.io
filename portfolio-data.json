@@ -6335,13 +6335,7 @@
                 }
             ],
             "media": [],
-            "links": [
-                {
-                    "type": "link",
-                    "label": "Verify badge on Claude Academy",
-                    "url": "https://academy.claude.com/verify/48aa021da981d5e73a874d2f3131b89d"
-                }
-            ],
+            "links": [],
             "related": [],
             "caseStudy": {
                 "title": "",
