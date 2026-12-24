@@ -1349,6 +1349,16 @@
             "summary": "Mechanical Engineering Technology\n2024–present",
             "roles": [
                 {
+                    "title": "MathWorks",
+                    "position": "Seven courses in MATLAB, simulation and controls",
+                    "period": "December 2026"
+                },
+                {
+                    "title": "Claude Academy",
+                    "position": "AI Fluency: Framework and foundations",
+                    "period": "December 2026"
+                },
+                {
                     "title": "John Dewey High School",
                     "position": "",
                     "period": "2022–2024"
@@ -1473,6 +1483,30 @@
                 "Block Coding"
             ],
             "project": "torque-robot-controller"
+        },
+        {
+            "title": "Modeling & Simulation",
+            "items": [
+                "Simulink",
+                "Simscape",
+                "Simscape Multibody",
+                "Stateflow",
+                "Finite element analysis",
+                "MATLAB optimization",
+                "Feedback systems"
+            ],
+            "project": "mathworks-multibody"
+        },
+        {
+            "title": "AI Fluency",
+            "items": [
+                "Claude",
+                "Task delegation",
+                "Prompt writing",
+                "Output evaluation",
+                "Responsible AI use"
+            ],
+            "project": "claude-ai-fluency"
         }
     ],
     "collections": [
@@ -4056,7 +4090,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "Summer to July 24, 2025",
-            "collectionOrder": 1,
+            "collectionOrder": 2,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I converted an Ender 5 Plus to print fly ash geopolymer paste by designing a new toolhead and using Klipper to coordinate an external pump with the printer’s motion. Our team printed several shapes in a single layer, but we haven’t yet stacked layers successfully.",
@@ -4178,7 +4212,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "May 27 to June 26, 2025",
-            "collectionOrder": 2,
+            "collectionOrder": 10,
             "featured": false,
             "featuredOrder": 0,
             "summary": "At City Tech and NYU, I machined an aluminum part and learned how to inspect manufactured parts with a coordinate measuring machine. I also used electron microscopy to study materials at a scale I couldn’t see in a CAD model.",
@@ -4294,7 +4328,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 3,
+            "collectionOrder": 11,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I mentored two high school students as they built a robot from scratch in six weeks. I taught them to wire microcontrollers, set up Linux on a Raspberry Pi and trace faults across hardware and firmware so they could debug their own robot.",
@@ -4397,7 +4431,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 4,
+            "collectionOrder": 13,
             "featured": false,
             "featuredOrder": 0,
             "summary": "During six weeks at NYC FIRST, I designed a steerable wheel module in CAD, tested printed prototypes and machined the final parts on a CNC mill. We tested two modules on a chassis with casters before installing four on a working robot for students to study.",
@@ -6120,7 +6154,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "September 19 to October 10, 2026",
-            "collectionOrder": 5,
+            "collectionOrder": 1,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I learned to set work offsets and run G-code on two Haas CNC machines. I milled a bracket on the TM-1P and turned a pawn on the TL-2, taking each job from setup to a finished part.",
@@ -6227,6 +6261,645 @@
                     "type": "link",
                     "label": "Course Flyer",
                     "url": "https://www.instagram.com/protospark_llc/p/Db9JwRghU6k/"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "claude-ai-fluency",
+            "title": "AI Fluency: Framework and foundations",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 23, 2026",
+            "collectionOrder": 12,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I earned Claude Academy’s course completion badge for AI Fluency: Framework and foundations. The course covered how to divide work between people and AI and how to check the results.",
+            "cardSummary": "I completed Claude Academy’s AI Fluency course. I practiced deciding which tasks to delegate, explaining what a useful result looks like, and checking AI-generated work before using it.",
+            "programSummary": "",
+            "image": "assets/claude-ai-fluency.png",
+            "imageAlt": "Claude Academy AI Fluency course completion badge presented to Angelo on December 23, 2026.",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1584,
+            "leadHeight": 1160,
+            "tags": [
+                "Claude Academy",
+                "AI fluency"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Delegation",
+                    "body": "I learned to break a task into steps and decide which ones need human judgment.",
+                    "figures": []
+                },
+                {
+                    "heading": "Description",
+                    "body": "I practiced giving an AI assistant the context, constraints and examples it needs to produce a useful answer.",
+                    "figures": []
+                },
+                {
+                    "heading": "Discernment and diligence",
+                    "body": "I learned to check the reasoning behind an answer, verify claims and make clear where AI contributed.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "Verify badge on Claude Academy",
+                    "url": "https://academy.claude.com/verify/48aa021da981d5e73a874d2f3131b89d"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-matlab",
+            "title": "MATLAB Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 22, 2026",
+            "collectionOrder": 3,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed MATLAB Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I wrote MATLAB scripts to organize data in vectors and matrices, run calculations and plot the results. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-matlab.svg",
+            "imageAlt": "Two damped oscillations plotted against time.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "MATLAB",
+                "Matrices",
+                "Data visualization"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I wrote MATLAB scripts to organize data in vectors and matrices, run calculations and plot the results.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "3 hours 35 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=ffebad88-4a46-4370-8f96-590cf2d42576"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-simulink",
+            "title": "Simulink Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 22, 2026",
+            "collectionOrder": 4,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Simulink Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I connected blocks to model a thermostat and simulated how its switching logic responds to changes in temperature. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-simulink.svg",
+            "imageAlt": "A block diagram with a feedback loop.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "Simulink",
+                "Feedback",
+                "Block diagrams"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I connected blocks to model a thermostat and simulated how its switching logic responds to changes in temperature.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "3 hours 10 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=2fe4b9bf-3208-4a14-a7de-e9ef7b6e6a4e"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-simscape",
+            "title": "Simscape Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 22, 2026",
+            "collectionOrder": 5,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Simscape Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I built models from physical components, including a resistor and capacitor, and examined how the circuit responded over time. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-simscape.svg",
+            "imageAlt": "A resistor and capacitor connected in series with a voltage source.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "Simscape",
+                "RC circuits",
+                "Physical modeling"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I built models from physical components, including a resistor and capacitor, and examined how the circuit responded over time.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "2 hours 15 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=67952c6f-fcd0-447c-a43b-4caba0eead40"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-multibody",
+            "title": "Multibody Simulation Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 23, 2026",
+            "collectionOrder": 6,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Multibody Simulation Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I connected rigid bodies with joints in Simscape Multibody and actuated a robot arm to simulate a drawing motion. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-multibody.svg",
+            "imageAlt": "A jointed robot arm tracing an ellipse.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "Simscape Multibody",
+                "Rigid bodies",
+                "Robot dynamics"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I connected rigid bodies with joints in Simscape Multibody and actuated a robot arm to simulate a drawing motion.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "3 hours 25 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=4648298f-1068-49ea-b316-cae7a929811d"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-stateflow",
+            "title": "Stateflow Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 23, 2026",
+            "collectionOrder": 7,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Stateflow Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I used states and transitions to describe when a controller changes modes, then organized the decision logic into nested charts. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-stateflow.svg",
+            "imageAlt": "Two states connected by transitions in both directions.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "Stateflow",
+                "State machines",
+                "Control logic"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I used states and transitions to describe when a controller changes modes, then organized the decision logic into nested charts.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "2 hours 35 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=c641e5fc-efd3-440f-a643-92114d716235"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-optimization",
+            "title": "Optimization Onramp",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 24, 2026",
+            "collectionOrder": 8,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Optimization Onramp through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I defined the variables a solver could change, the objective to optimize and the constraints each solution had to satisfy. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-surface.svg",
+            "imageAlt": "A gridded mathematical surface shaded from deep blue valleys to yellow peaks.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 1200,
+            "leadHeight": 720,
+            "tags": [
+                "MATLAB",
+                "Numerical optimization",
+                "Constraints"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I defined the variables a solver could change, the objective to optimize and the constraints each solution had to satisfy.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "1 hour 20 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=9d82e7aa-e402-4a5c-aefb-f8c2bcd0477f"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "mathworks-fea",
+            "title": "Introduction to Finite Element Analysis with MATLAB",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 22, 2026",
+            "collectionOrder": 9,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "I completed Introduction to Finite Element Analysis with MATLAB through MathWorks and earned a course completion certificate.",
+            "cardSummary": "I imported geometry into MATLAB, generated a mesh and assigned material properties, loads and boundary conditions using Partial Differential Equation Toolbox. I earned a MathWorks certificate for completing the course.",
+            "programSummary": "",
+            "image": "assets/mathworks-fea.svg",
+            "imageAlt": "A triangular mesh on a loaded cantilever beam.",
+            "imageSrcset": "",
+            "imagePresentation": "photo",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 960,
+            "leadHeight": 460,
+            "tags": [
+                "MATLAB",
+                "FEA",
+                "PDE Toolbox"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "I imported geometry into MATLAB, generated a mesh and assigned material properties, loads and boundary conditions using Partial Differential Equation Toolbox.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "1 hour 50 minutes",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through MATLAB Academy.",
+                    "figures": []
+                }
+            ],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "View MathWorks certificate",
+                    "url": "https://matlabacademy.mathworks.com/progress/share/certificate.html?id=a779ffe0-1c1e-49d4-92da-bdd6b63425be"
                 }
             ],
             "related": [],

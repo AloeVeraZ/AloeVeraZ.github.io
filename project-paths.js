@@ -36,4 +36,12 @@ const projectPaths = new Map([
     ['pi-camera-dashboard', '/personal.pi-camera'],
     ['promptagotchi', '/personal.promptagotchi'],
     ['protospark-advanced-cnc', '/awards.protospark'],
+    ['claude-ai-fluency', '/awards.ai-fluency'],
+    ['mathworks-matlab', '/awards.matlab'],
+    ['mathworks-simulink', '/awards.simulink'],
+    ['mathworks-simscape', '/awards.simscape'],
+    ['mathworks-multibody', '/awards.multibody'],
+    ['mathworks-stateflow', '/awards.stateflow'],
+    ['mathworks-optimization', '/awards.optimization'],
+    ['mathworks-fea', '/awards.fea'],
 ]);
