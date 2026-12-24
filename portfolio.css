@@ -2713,3 +2713,15 @@ img.link-peek-look { background: var(--bg); }
     #project-modal .modal-card { --rail-inset: 6px; }
     #project-modal .modal-scroll { padding-inline: 12px calc(var(--rail-inset) + var(--control-size) + 4px); }
 }
+
+/* Show the complete MathWorks page, including the course name and issue date. */
+.project-card .project-image.is-certificate-thumbnail[src*="mathworks-cert-"] {
+    object-fit: contain;
+    object-position: center;
+    transform: none;
+    background: white;
+}
+.project-image[src*="mathworks-cert-"] + .project-category-badge {
+    top: var(--space-3);
+    bottom: auto;
+}
