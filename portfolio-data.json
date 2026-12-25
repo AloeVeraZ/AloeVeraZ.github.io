@@ -4510,7 +4510,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 11,
+            "collectionOrder": 9,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I mentored two high school students as they built a robot from scratch in six weeks. I taught them to wire microcontrollers, set up Linux on a Raspberry Pi and trace faults across hardware and firmware so they could debug their own robot.",
@@ -4613,7 +4613,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "July 6 to August 14, 2026",
-            "collectionOrder": 18,
+            "collectionOrder": 8,
             "featured": false,
             "featuredOrder": 0,
             "summary": "During six weeks at NYC FIRST, I designed a steerable wheel module in CAD, tested printed prototypes and machined the final parts on a CNC mill. We tested two modules on a chassis with casters before installing four on a working robot for students to study.",
@@ -6465,10 +6465,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 25, 2026",
-            "collectionOrder": 19,
+            "collectionOrder": 17,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Cisco Networking Academy issued this badge and certificate for Python Essentials 1 on December 25, 2026.",
+            "summary": "I completed Python Essentials 1 through Cisco Networking Academy and earned a verified badge and certificate.",
             "cardSummary": "Python Essentials 1 covered functions, loops, lists, dictionaries and exception handling through Cisco Networking Academy.",
             "programSummary": "",
             "image": "assets/python-essentials-1.png",
@@ -6499,7 +6499,23 @@
                 "result": ""
             },
             "detailsHeading": "",
-            "sections": [],
+            "sections": [
+                {
+                    "heading": "Coursework",
+                    "body": "The course covered Python data types, loops, functions and exception handling. Exercises included working with lists and dictionaries and tracing how a program runs.",
+                    "figures": []
+                },
+                {
+                    "heading": "Course length",
+                    "body": "30 hours",
+                    "figures": []
+                },
+                {
+                    "heading": "Completion",
+                    "body": "100% completed through Cisco Networking Academy.",
+                    "figures": []
+                }
+            ],
             "media": [],
             "links": [
                 {
@@ -6533,10 +6549,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 23, 2026",
-            "collectionOrder": 12,
+            "collectionOrder": 16,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "I earned Claude Academy’s course completion badge for AI Fluency: Framework and foundations. The course covered how to divide work between people and AI and how to check the results.",
+            "summary": "I completed AI Fluency: Framework and foundations through Claude Academy and earned a course completion badge.",
             "cardSummary": "I completed Claude Academy’s AI Fluency course. I practiced deciding which tasks to delegate, explaining what a useful result looks like, and checking AI-generated work before using it.",
             "programSummary": "",
             "image": "assets/claude-ai-fluency.png",
@@ -6569,18 +6585,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Delegation",
-                    "body": "I learned to break a task into steps and decide which ones need human judgment.",
+                    "heading": "Coursework",
+                    "body": "I learned to break a task into steps and decide which ones need human judgment. I practiced giving an AI assistant the context, constraints and examples it needs. I also learned to check the reasoning behind an answer, verify claims and explain where AI contributed.",
                     "figures": []
                 },
                 {
-                    "heading": "Description",
-                    "body": "I practiced giving an AI assistant the context, constraints and examples it needs to produce a useful answer.",
+                    "heading": "Course length",
+                    "body": "4 hours",
                     "figures": []
                 },
                 {
-                    "heading": "Discernment and diligence",
-                    "body": "I learned to check the reasoning behind an answer, verify claims and make clear where AI contributed.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -6606,10 +6622,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 24, 2026",
-            "collectionOrder": 13,
+            "collectionOrder": 15,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Claude Academy issued my course completion badge for Claude 101. The course covered how to give Claude context, refine a draft and check its sources.",
+            "summary": "I completed Claude 101 through Claude Academy and earned a course completion badge.",
             "cardSummary": "The course covered how to give Claude context, refine a draft and check its sources.",
             "programSummary": "",
             "image": "assets/claude-101.png",
@@ -6642,18 +6658,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Context",
-                    "body": "A useful brief explains the goal, the audience and what a successful result looks like.",
+                    "heading": "Coursework",
+                    "body": "I learned to give Claude context, organize reference material in Projects and revise drafts in Artifacts. I also practiced checking claims against their original sources.",
                     "figures": []
                 },
                 {
-                    "heading": "Projects and artifacts",
-                    "body": "Projects keep background material available across conversations. Artifacts give a draft or prototype its own space for editing and sharing.",
+                    "heading": "Course length",
+                    "body": "1 hour 30 minutes",
                     "figures": []
                 },
                 {
-                    "heading": "Verification",
-                    "body": "Before sharing a number from a draft, trace it to the original source and check it there.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -6682,7 +6698,7 @@
             "collectionOrder": 14,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Claude Academy issued my course completion badge for AI Fluency for educators. The course used lesson planning and assessment design to explore where educators need to exercise judgment.",
+            "summary": "I completed AI Fluency for educators through Claude Academy and earned a course completion badge.",
             "cardSummary": "The course used lesson planning and assessment design to explore where educators need to exercise judgment.",
             "programSummary": "",
             "image": "assets/ai-fluency-for-educators.png",
@@ -6715,18 +6731,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Learning objectives",
-                    "body": "Course standards and students’ needs guide how an educator refines a proposed learning objective.",
+                    "heading": "Coursework",
+                    "body": "I explored how to design assignments around learning goals. As an example of responsible use, I considered when students should explain how AI helped them revise their work.",
                     "figures": []
                 },
                 {
-                    "heading": "Assessment design",
-                    "body": "Specifying the format, difficulty and intended skill helps shape an assessment. Each question still needs to measure that skill.",
+                    "heading": "Course length",
+                    "body": "1 hour 30 minutes",
                     "figures": []
                 },
                 {
-                    "heading": "Transparency",
-                    "body": "Explaining how AI contributed to course materials gives students an example of responsible use.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -6752,10 +6768,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 24, 2026",
-            "collectionOrder": 15,
+            "collectionOrder": 13,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Claude Academy issued my course completion badge for AI Fluency for nonprofits. The course explored how nonprofit teams can use AI while protecting sensitive information and preserving their organization’s voice.",
+            "summary": "I completed AI Fluency for nonprofits through Claude Academy and earned a course completion badge.",
             "cardSummary": "The course explored how nonprofit teams can use AI while protecting sensitive information and preserving their organization’s voice.",
             "programSummary": "",
             "image": "assets/ai-fluency-for-nonprofits.png",
@@ -6788,18 +6804,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Delegation",
-                    "body": "An organization’s mission and its relationships with the people it serves guide which tasks to automate.",
+                    "heading": "Coursework",
+                    "body": "I explored how nonprofits can use AI to research a topic, draft outreach in their own voice and analyze data while protecting private information.",
                     "figures": []
                 },
                 {
-                    "heading": "Data analysis",
-                    "body": "Testing an analysis against data with known results helps reveal errors before a team relies on it.",
+                    "heading": "Course length",
+                    "body": "4 hours",
                     "figures": []
                 },
                 {
-                    "heading": "Editorial review",
-                    "body": "Examples of past writing help establish tone. A human reviewer checks facts and makes sure the draft reflects the organization’s voice.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -6825,10 +6841,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 23, 2026",
-            "collectionOrder": 16,
+            "collectionOrder": 12,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Claude Academy issued my course completion badge for Teaching AI Fluency. The course compared ways to teach the four AI fluency competencies through scenarios, peer review and reflection.",
+            "summary": "I completed Teaching AI Fluency through Claude Academy and earned a course completion badge.",
             "cardSummary": "The course compared ways to teach the four AI fluency competencies through scenarios, peer review and reflection.",
             "programSummary": "",
             "image": "assets/teaching-ai-fluency.png",
@@ -6861,18 +6877,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Teaching approaches",
-                    "body": "A class can study one competency at a time or explore how all four interact in a single scenario.",
+                    "heading": "Coursework",
+                    "body": "I compared ways to teach delegation, description, discernment and diligence through classroom scenarios, peer review and reflection.",
                     "figures": []
                 },
                 {
-                    "heading": "Peer review",
-                    "body": "Reviewing a classmate’s work gives students practice judging whether an AI-assisted response meets the standards of their field.",
+                    "heading": "Course length",
+                    "body": "4 hours 30 minutes",
                     "figures": []
                 },
                 {
-                    "heading": "Reflection",
-                    "body": "A reflection asks students to explain where AI influenced their decisions and what they would change next time.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -6898,10 +6914,10 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 23, 2026",
-            "collectionOrder": 17,
+            "collectionOrder": 11,
             "featured": false,
             "featuredOrder": 0,
-            "summary": "Claude Academy issued my course completion badge for AI Fluency for pK–12 educators. The course covered adapting classroom materials with AI while protecting student privacy and keeping instructional decisions with teachers.",
+            "summary": "I completed AI Fluency for pK–12 educators through Claude Academy and earned a course completion badge.",
             "cardSummary": "The course covered adapting classroom materials with AI while protecting student privacy and keeping instructional decisions with teachers.",
             "programSummary": "",
             "image": "assets/ai-fluency-for-k-12-educators.png",
@@ -6934,18 +6950,18 @@
             "detailsHeading": "",
             "sections": [
                 {
-                    "heading": "Lesson planning",
-                    "body": "A teacher can specify the grade level, topic and difficulty range to generate several versions of a practice activity.",
+                    "heading": "Coursework",
+                    "body": "I explored ways to adapt classroom materials for different learners. I learned to keep student names and identifying details out of prompts and review suggested changes before sharing them.",
                     "figures": []
                 },
                 {
-                    "heading": "Student privacy",
-                    "body": "Classroom examples can use fictional data to keep student names and identifying details out of prompts.",
+                    "heading": "Course length",
+                    "body": "3 hours",
                     "figures": []
                 },
                 {
-                    "heading": "Reviewing resources",
-                    "body": "Before sharing a suggested reading list, a teacher can verify each title and check its suitability for the class.",
+                    "heading": "Completion",
+                    "body": "100% completed through Claude Academy.",
                     "figures": []
                 }
             ],
@@ -7119,7 +7135,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 23, 2026",
-            "collectionOrder": 6,
+            "collectionOrder": 5,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I completed Multibody Simulation Onramp through MathWorks and earned a course completion certificate.",
@@ -7193,7 +7209,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 24, 2026",
-            "collectionOrder": 8,
+            "collectionOrder": 6,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I completed Optimization Onramp through MathWorks and earned a course completion certificate.",
@@ -7267,7 +7283,7 @@
             "category": "Awards & Certificates",
             "additionalCategories": [],
             "period": "December 22, 2026",
-            "collectionOrder": 9,
+            "collectionOrder": 7,
             "featured": false,
             "featuredOrder": 0,
             "summary": "I completed Introduction to Finite Element Analysis with MATLAB through MathWorks and earned a course completion certificate.",
