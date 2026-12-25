@@ -1319,7 +1319,7 @@
         "about": {
             "menu": "About",
             "title": "About Me",
-            "summary": "I’m Angelo, and I study Mechanical Engineering Technology at City Tech in New York City. I like designing and building robots and 3D printers from scratch."
+            "summary": "I’m Angelo, and I study Mechanical Engineering Technology at City Tech in New York City. I like designing and building robots and 3D printers."
         },
         "skills": {
             "menu": "Skills",
@@ -1334,7 +1334,7 @@
         "archive": {
             "menu": "",
             "title": "My Projects",
-            "summary": "Open a category to explore my work"
+            "summary": ""
         },
         "contact": {
             "menu": "Contact",
@@ -1351,47 +1351,26 @@
                 {
                     "title": "Cisco Networking Academy",
                     "position": "Python Essentials 1",
-                    "period": "December 2026"
+                    "period": "December 2026",
+                    "project": "python-essentials-1"
                 },
                 {
                     "title": "MathWorks",
                     "position": "Five courses in MATLAB, simulation and controls",
-                    "period": "December 2026"
+                    "period": "December 2026",
+                    "project": "mathworks-matlab"
                 },
                 {
                     "title": "Claude Academy",
-                    "position": "Claude 101",
-                    "period": "December 2026"
-                },
-                {
-                    "title": "Claude Academy",
-                    "position": "AI Fluency for educators",
-                    "period": "December 2026"
-                },
-                {
-                    "title": "Claude Academy",
-                    "position": "AI Fluency for nonprofits",
-                    "period": "December 2026"
-                },
-                {
-                    "title": "Claude Academy",
-                    "position": "Teaching AI Fluency",
-                    "period": "December 2026"
-                },
-                {
-                    "title": "Claude Academy",
-                    "position": "AI Fluency for pK–12 educators",
-                    "period": "December 2026"
-                },
-                {
-                    "title": "Claude Academy",
-                    "position": "AI Fluency: Framework and foundations",
-                    "period": "December 2026"
+                    "position": "Six courses in Claude, AI fluency and teaching",
+                    "period": "December 2026",
+                    "project": "claude-ai-fluency"
                 },
                 {
                     "title": "John Dewey High School",
                     "position": "",
-                    "period": "2022–2024"
+                    "period": "2022–2024",
+                    "project": ""
                 }
             ],
             "subline": "",
@@ -1409,17 +1388,20 @@
                 {
                     "title": "AI & Automation Club at City Tech",
                     "position": "President",
-                    "period": "Fall 2026"
+                    "period": "Fall 2026",
+                    "project": ""
                 },
                 {
                     "title": "FTC Team 9384",
                     "position": "Captain, then co-captain",
-                    "period": "2022–2024"
+                    "period": "2022–2024",
+                    "project": ""
                 },
                 {
                     "title": "FRC Team 333",
                     "position": "Team member",
-                    "period": "2021–2024"
+                    "period": "2021–2024",
+                    "project": ""
                 }
             ],
             "subline": "",
@@ -1437,22 +1419,26 @@
                 {
                     "title": "Mechanical",
                     "position": "I design parts in CAD and make them myself on CNC machines, laser cutters and 3D printers, for my personal and team projects.",
-                    "period": ""
+                    "period": "",
+                    "project": ""
                 },
                 {
                     "title": "Robotics",
                     "position": "Personal robots, FTC, FRC and club projects.\nI mentor FTC teams at the NYC FIRST STEM Center at Cornell Tech.",
-                    "period": ""
+                    "period": "",
+                    "project": ""
                 },
                 {
                     "title": "Electronics",
                     "position": "I wire and power my builds with motors, sensors and microcontrollers, up to a robot controller of my own.",
-                    "period": ""
+                    "period": "",
+                    "project": ""
                 },
                 {
                     "title": "Software",
                     "position": "I write the code that runs my robots, plus dashboards and apps like Torque for robotics teams.",
-                    "period": ""
+                    "period": "",
+                    "project": ""
                 }
             ],
             "subline": "",
@@ -1465,123 +1451,244 @@
     ],
     "skills": [
         {
-            "title": "CAD & Design",
+            "title": "CAD, Design & Modeling",
             "items": [
-                "AutoCAD",
-                "Fusion 360",
-                "Autodesk Inventor",
-                "SolidWorks",
-                "Blender",
-                "2D Design",
-                "3D Design",
-                "FEA",
-                "Rendering",
-                "Animation"
-            ],
-            "project": "internship-project-01"
+                {
+                    "title": "AutoCAD",
+                    "project": "autocad-i",
+                    "mention": "I used AutoCAD"
+                },
+                {
+                    "title": "Fusion 360",
+                    "project": "research-project-04",
+                    "mention": "Fusion 360"
+                },
+                {
+                    "title": "Autodesk Inventor",
+                    "project": "autodesk-inventor",
+                    "mention": "parametric parts in Inventor"
+                },
+                {
+                    "title": "SolidWorks",
+                    "project": "city-tech-nyu-summer-camp",
+                    "mention": "June 9 and 10 were SolidWorks"
+                },
+                {
+                    "title": "Blender",
+                    "project": "kiwi-swerve-drivetrain",
+                    "mention": "Blender render"
+                },
+                {
+                    "title": "2D Design",
+                    "project": "autocad-i",
+                    "mention": "dimensioned 2D geometry"
+                },
+                {
+                    "title": "3D Design",
+                    "project": "autocad-ii",
+                    "mention": "modeled parts with sweeps, revolves and lofts"
+                },
+                {
+                    "title": "FEA",
+                    "project": "mathworks-fea",
+                    "mention": "generated a mesh and assigned material properties, loads and boundary conditions"
+                },
+                {
+                    "title": "Rendering",
+                    "project": "internship-project-01",
+                    "mention": "Blender render"
+                },
+                {
+                    "title": "Animation",
+                    "project": "glowlings",
+                    "mention": "eye animations"
+                }
+            ]
         },
         {
             "title": "Manufacturing & Fabrication",
             "items": [
-                "3D Printing (FDM, SLA, SLS)",
-                "Laser Cutting",
-                "CNC Machining",
-                "Manual Mills",
-                "Manual Lathes",
-                "Bandsaws",
-                "Belt Sanders",
-                "Drill Presses",
-                "Bench Grinders",
-                "Hand Tools",
-                "Punches",
-                "Rapid Prototyping"
-            ],
-            "project": "internship-project-02"
+                {
+                    "title": "3D Printing (FDM, SLA, SLS)",
+                    "project": "city-tech-nyu-summer-camp",
+                    "mention": "powder bed fusion, SLA resin and composite FDM printing"
+                },
+                {
+                    "title": "Laser Cutting",
+                    "project": "research-project-04",
+                    "mention": "laser cutter"
+                },
+                {
+                    "title": "CNC Machining",
+                    "project": "protospark-advanced-cnc",
+                    "mention": "run G-code on two Haas CNC machines"
+                },
+                {
+                    "title": "Manual Mills",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "manual shop equipment"
+                },
+                {
+                    "title": "Manual Lathes",
+                    "project": "protospark-advanced-cnc",
+                    "mention": "Haas TL-2 toolroom lathe"
+                },
+                {
+                    "title": "Bandsaws",
+                    "project": "research-project-03",
+                    "mention": "the bandsaw"
+                },
+                {
+                    "title": "Belt Sanders",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "sanded the rough edge"
+                },
+                {
+                    "title": "Drill Presses",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "drilled four pilot holes"
+                },
+                {
+                    "title": "Bench Grinders",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "manual shop equipment"
+                },
+                {
+                    "title": "Hand Tools",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "draw filed the corners"
+                },
+                {
+                    "title": "Punches",
+                    "project": "mech-1101-machine-shop",
+                    "mention": "center punched every hole location"
+                },
+                {
+                    "title": "Rapid Prototyping",
+                    "project": "research-project-04",
+                    "mention": "printed the early versions so I could change parts quickly"
+                }
+            ]
         },
         {
-            "title": "Software & Controls",
+            "title": "Software, Controls & Simulation",
             "items": [
-                "Python",
-                "MATLAB",
-                "Arduino",
-                "Raspberry Pi",
-                "VS Code",
-                "Android Studio",
-                "Thonny",
-                "Geany",
-                "Klipper",
-                "Block Coding"
-            ],
-            "project": "torque-robot-controller"
-        },
-        {
-            "title": "Modeling & Simulation",
-            "items": [
-                "Simulink",
-                "Simscape",
-                "Simscape Multibody",
-                "Stateflow",
-                "Finite element analysis",
-                "MATLAB optimization",
-                "Feedback systems"
-            ],
-            "project": "mathworks-multibody"
-        },
-        {
-            "title": "AI Fluency",
-            "items": [
-                "Claude",
-                "Task delegation",
-                "Prompt writing",
-                "Output evaluation",
-                "Responsible AI use"
-            ],
-            "project": "claude-ai-fluency"
-        },
-        {
-            "title": "Claude 101",
-            "items": [
-                "Projects",
-                "Artifacts",
-                "Source checking"
-            ],
-            "project": "claude-101"
-        },
-        {
-            "title": "AI Fluency for educators",
-            "items": [
-                "Learning objectives",
-                "Assessment design",
-                "AI transparency"
-            ],
-            "project": "ai-fluency-for-educators"
-        },
-        {
-            "title": "AI Fluency for nonprofits",
-            "items": [
-                "Mission alignment",
-                "Data privacy",
-                "Editorial review"
-            ],
-            "project": "ai-fluency-for-nonprofits"
-        },
-        {
-            "title": "Teaching AI Fluency",
-            "items": [
-                "Scenario design",
-                "Peer review",
-                "Reflective assessment"
-            ],
-            "project": "teaching-ai-fluency"
-        },
-        {
-            "title": "AI Fluency for pK–12 educators",
-            "items": [
-                "Differentiated instruction",
-                "Student privacy",
-                "Classroom AI use"
-            ],
-            "project": "ai-fluency-for-k-12-educators"
+                {
+                    "title": "Python",
+                    "project": "research-project-03",
+                    "mention": "Python on one robot"
+                },
+                {
+                    "title": "MATLAB",
+                    "project": "mathworks-matlab",
+                    "mention": "wrote MATLAB scripts"
+                },
+                {
+                    "title": "Arduino",
+                    "project": "self-balancing-robot",
+                    "mention": "firmware for the Arduino Nano"
+                },
+                {
+                    "title": "Raspberry Pi",
+                    "project": "research-project-03",
+                    "mention": "set up Linux on a Raspberry Pi"
+                },
+                {
+                    "title": "VS Code",
+                    "project": "promptagotchi",
+                    "mention": "VS Code"
+                },
+                {
+                    "title": "Android Studio",
+                    "project": "torque-robot-controller",
+                    "mention": "TeamCode"
+                },
+                {
+                    "title": "Thonny",
+                    "project": "",
+                    "mention": ""
+                },
+                {
+                    "title": "Geany",
+                    "project": "",
+                    "mention": ""
+                },
+                {
+                    "title": "Klipper",
+                    "project": "cuny-geopolymer-research",
+                    "mention": "using Klipper to coordinate an external pump"
+                },
+                {
+                    "title": "Block Coding",
+                    "project": "",
+                    "mention": ""
+                },
+                {
+                    "title": "Simulink",
+                    "project": "mathworks-simulink",
+                    "mention": "connected blocks to model a thermostat"
+                },
+                {
+                    "title": "Simscape",
+                    "project": "",
+                    "mention": ""
+                },
+                {
+                    "title": "Simscape Multibody",
+                    "project": "mathworks-multibody",
+                    "mention": "connected rigid bodies with joints in Simscape Multibody"
+                },
+                {
+                    "title": "Stateflow",
+                    "project": "",
+                    "mention": ""
+                },
+                {
+                    "title": "MATLAB Optimization",
+                    "project": "mathworks-optimization",
+                    "mention": "the objective to optimize"
+                },
+                {
+                    "title": "Feedback Systems",
+                    "project": "mathworks-simulink",
+                    "mention": "switching logic responds to changes in temperature"
+                },
+                {
+                    "title": "Claude",
+                    "project": "claude-101",
+                    "mention": "give Claude context"
+                },
+                {
+                    "title": "AI Fluency",
+                    "project": "claude-ai-fluency",
+                    "mention": "AI Fluency: Framework and foundations"
+                },
+                {
+                    "title": "Prompt Writing",
+                    "project": "claude-ai-fluency",
+                    "mention": "giving an AI assistant the context, constraints and examples it needs"
+                },
+                {
+                    "title": "Task Delegation",
+                    "project": "claude-ai-fluency",
+                    "mention": "break a task into steps and decide which ones need human judgment"
+                },
+                {
+                    "title": "Output Evaluation",
+                    "project": "claude-ai-fluency",
+                    "mention": "check the reasoning behind an answer, verify claims"
+                },
+                {
+                    "title": "Responsible AI Use",
+                    "project": "ai-fluency-for-educators",
+                    "mention": "an example of responsible use"
+                },
+                {
+                    "title": "Data Privacy",
+                    "project": "ai-fluency-for-k-12-educators",
+                    "mention": "keep student names and identifying details out of prompts"
+                }
+            ]
         }
     ],
     "collections": [
@@ -5546,7 +5653,7 @@
             "quickLink": {
                 "type": "github",
                 "label": "Full Project Breakdown",
-                "url": "https://github.com/AloeVeraZ/Torque-RobotController"
+                "url": "https://github.com/AloeVeraZ/torque"
             },
             "featureVideo": {
                 "src": "",
@@ -5681,12 +5788,12 @@
                 {
                     "type": "github",
                     "label": "GitHub",
-                    "url": "https://github.com/AloeVeraZ/Torque-RobotController"
+                    "url": "https://github.com/AloeVeraZ/torque"
                 },
                 {
                     "type": "link",
                     "label": "Download",
-                    "url": "https://github.com/AloeVeraZ/Torque-RobotController/releases/latest"
+                    "url": "https://github.com/AloeVeraZ/torque/releases/latest"
                 }
             ],
             "related": [],

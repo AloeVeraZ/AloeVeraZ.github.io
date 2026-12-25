@@ -424,7 +424,11 @@ main:has(> #projects:target) > :is(#about, #skills) { content-visibility: visibl
 .about-highlight:has(> p:empty) .about-highlight-role ~ .about-highlight-role { margin-top: var(--rhythm-rule); }
 .about-highlight:has(> p:empty) .about-highlight-role ~ .about-highlight-role h4 { font-size: clamp(1.25rem, 1.05rem + .5vw, 1.5rem); }
 .about-highlight:has(> p:empty) .about-highlight-role ~ .about-highlight-role p { font-size: var(--type-small); }
-.about-highlight-link { display: flex; color: inherit; text-decoration: none; cursor: pointer; }
+/* The card's link covers the whole card; a role that jumps to a project is a button over it. */
+.about-highlight-cta::after,
+.about-highlight-role button::after { content: ""; position: absolute; inset: 0; }
+.about-highlight-role:has(button) { position: relative; z-index: 1; }
+.about-highlight-role button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; transition: color .16s; }
 .about-highlight-cta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--rhythm-rule); color: var(--ink); font-size: var(--type-small); font-weight: 600; transition: color .18s ease; }
 #about > .section-header, #about > .bio-text, #contact > .contact-links { margin-left: 0; }
 
@@ -848,7 +852,8 @@ html:not([data-explored]) #hero-actions > a[href="#projects"]::after {
 :is(.about-highlight, .skill-group):is(:focus-visible, :has(:focus-visible)) { border-color: var(--accent); }
 /* Under the pointer, a card's link line ("View classwork") turns the page's purple. */
 @media (hover: hover) {
-    .about-highlight-link:hover .about-highlight-cta { color: var(--tint); }
+    .about-highlight-link:not(:has(.about-highlight-role:hover button)):hover .about-highlight-cta,
+    .about-highlight-role:hover button { color: var(--tint); }
 }
 
 .collection-toggle { border-radius: var(--radius-control); }
@@ -2520,7 +2525,28 @@ html[data-effects="none"] .slit-lids { display: none !important; }
 :is(.collection-index, .tag, .project-period, .modal-period, .hero-badge, .project-category-badge) { color: var(--tint); }
 /* The skill lists stay grey: a wall of purple tags read as noise. */
 .skill-group .tag { color: var(--muted); }
-.skill-group[data-show-project] { cursor: pointer; }
+/* A skill that opens the certificate, class or project it was used in. Its target reaches half way to its neighbours. */
+.skill-tags button.tag { position: relative; background: none; cursor: pointer; transition: color .16s, border-color .16s; }
+.skill-tags button.tag::after { content: ""; position: absolute; inset: calc(var(--space-2) / -2); }
+.skill-tags button.tag:focus-visible { color: var(--tint); }
+@media (hover: hover) {
+    .skill-tags button.tag:hover { color: var(--tint); border-color: var(--tint); }
+}
+/* The words that show the skill, in the sheet it opened: three slow flashes, then left lit. */
+.skill-mention {
+    padding: .1em .2em;
+    margin: 0 -.2em;
+    border-radius: 3px;
+    background: rgba(180, 156, 255, .3);
+    color: var(--ink);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .skill-mention { animation: skill-mention .8s ease-in-out .3s 3; }
+}
+/* Only the colour behind moves: text crossing from light to dark went unreadable half way. */
+@keyframes skill-mention { 50% { background: rgba(180, 156, 255, .6); } }
 .picture-slot { display: block; }
 
 

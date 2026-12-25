@@ -63,8 +63,9 @@ FORMATS = {
     'section': [('menu', 'str'), ('title', 'str'), ('summary', 'str')],
     'about': [('label', 'str'), ('title', 'str'), ('summary', 'str'), ('roles', ['role']),
               ('subline', 'str'), ('link', 'link')],
-    'role': [('title', 'str'), ('position', 'str'), ('period', 'str')],
-    'skill': [('title', 'str'), ('items', ['str']), ('project', 'str')],
+    'role': [('title', 'str'), ('position', 'str'), ('period', 'str'), ('project', 'str')],
+    'skill': [('title', 'str'), ('items', ['skillItem'])],
+    'skillItem': [('title', 'str'), ('project', 'str'), ('mention', 'str')],
     'collection': [('id', 'str'), ('title', 'str'), ('summary', 'str'), ('itemNoun', 'str'),
                    ('itemNounPlural', 'str'), ('carousel', 'bool'), ('categories', ['str'])],
     'project': [('id', 'str'), ('title', 'str'), ('category', 'str'), ('additionalCategories', ['str']),
@@ -323,10 +324,34 @@ for (category, order), count in collection_orders.items():
         problem('projects', '%d projects in "%s" share collectionOrder %s' % (count, category, order))
 
 viewer = data.get('cadViewer') if isinstance(data.get('cadViewer'), dict) else {}
+# The words a project's sheet shows (openModal in portfolio.js); a skill's mention has to be in one of them.
+def sheet_words(project):
+    study = project.get('caseStudy') or {}
+    told = study if study.get('title') else project.get('sections')
+    shown = [project.get('summary'), project.get('programSummary'), project.get('tags'), project.get('overview'), told]
+    while shown:
+        value = shown.pop()
+        if isinstance(value, str):
+            yield value
+        else:
+            shown.extend(value.values() if isinstance(value, dict) else value if isinstance(value, list) else [])
+by_id = {project.get('id'): project for project in listed(data.get('projects')) if isinstance(project, dict)}
 for i, group in enumerate(listed(data.get('skills'))):
-    pid = group.get('project') if isinstance(group, dict) else ''
-    if pid and pid not in project_ids:
-        problem('skills[%d]' % i, 'project %r does not identify a project' % pid)
+    for item in listed(group.get('items')) if isinstance(group, dict) else []:
+        if not isinstance(item, dict):
+            continue
+        where, pid, mention = 'skills[%d] (%s)' % (i, item.get('title')), item.get('project'), item.get('mention')
+        if pid and pid not in by_id:
+            problem(where, 'project %r does not identify a project' % pid)
+        elif bool(pid) != bool(mention):
+            problem(where, 'needs both a project and a mention, or neither')
+        elif pid and not any(mention in words for words in sheet_words(by_id[pid])):
+            problem(where, 'mention %r is not in the sheet of %s' % (mention, pid))
+for i, card in enumerate(listed(data.get('about'))):
+    for j, role in enumerate(listed(card.get('roles')) if isinstance(card, dict) else []):
+        pid = role.get('project') if isinstance(role, dict) else ''
+        if pid and pid not in project_ids:
+            problem('about[%d].roles[%d]' % (i, j), 'project %r does not identify a project' % pid)
 
 study_ids = set()
 for i, entry in enumerate(listed(viewer.get('caseStudies'))):

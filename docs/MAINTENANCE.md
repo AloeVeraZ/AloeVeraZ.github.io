@@ -98,8 +98,8 @@ Every object of a kind has the same fields in the same order, with `""`, `[]`, `
 | --- | --- | --- |
 | `profile` | The hero | `name`, `title` (shown only if `tagline` is empty), `badge`, `tagline`, `actions` (the hero's buttons), `links` (hero icons and Contact buttons) |
 | `sections` | Headings for `about`, `skills`, `projects`, `archive`, `contact` | `menu` (nav bar word), `label`, `title`, `summary` (About's is the bio) |
-| `about` | The About cards | `label`, `title`, `summary`, `roles` (`title`, `position`, `period`), `subline`, `link` |
-| `skills` | The skill groups | `title`, `items` |
+| `about` | The About cards | `label`, `title`, `summary`, `roles` (`title`, `position`, `period`, `project`: the id of the project card the row jumps to, empty for none), `subline`, `link` |
+| `skills` | The skill groups | `title`, `items` (`title`; `project`, the id of the certificate, class or project the skill opens, in that order of preference; `mention`, the exact words in its sheet to flash; both empty for a plain tag) |
 | `collections` | The archive folders | `id` (its `#id` address), `title`, `summary`, `itemNoun`, `itemNounPlural`, `carousel`, `categories` |
 | `projects` | Each card and its project sheet | See below |
 

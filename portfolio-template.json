@@ -283,7 +283,8 @@
                 {
                     "title": "Club or team",
                     "position": "Your role",
-                    "period": "2026 to 2028"
+                    "period": "2026 to 2028",
+                    "project": ""
                 }
             ],
             "subline": "Smaller line at the foot of the card. Leave empty for none.",
@@ -298,10 +299,17 @@
         {
             "title": "Group title",
             "items": [
-                "Skill",
-                "Another skill"
-            ],
-            "project": ""
+                {
+                    "title": "Skill",
+                    "project": "project-id",
+                    "mention": "The exact words in that project's sheet that show the skill"
+                },
+                {
+                    "title": "A skill with nowhere to jump to",
+                    "project": "",
+                    "mention": ""
+                }
+            ]
         }
     ],
     "collections": [

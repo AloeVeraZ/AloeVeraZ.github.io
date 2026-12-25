@@ -1092,9 +1092,9 @@ function setupSectionLinks() {
     });
 }
 
-// A skill card leads to the project that shows it best: its folder opens, the
-// page scrolls to the card and turns the ring to it, and the card is left for
-// the visitor to open.
+// A skill, or a row on an About card, leads to the project that shows it best: its folder opens, the
+// page scrolls to the card and turns the ring to it. A row leaves the card for the visitor to open;
+// a skill opens it and flashes the words that show the skill (its `mention`).
 function setupSkillLinks() {
     const show = group => {
         const card = document.querySelector(`.project-collection .project-card[data-project-id="${CSS.escape(group.dataset.showProject)}"]:not(.carousel-clone)`);
@@ -1106,17 +1106,50 @@ function setupSkillLinks() {
             ring?._showCard?.(Number(card.dataset.carouselIndex));
             // Scroll the ring itself, not the card: the card's own scrollIntoView would also slide the ring sideways.
             (ring || card).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            const project = group.dataset.mention && siteProjects.find(item => item.id === group.dataset.showProject);
+            if (!project) return;
+            // Once the card has come to rest at the front of its ring, so the sheet grows out of it and closes
+            // back onto it: opened mid-turn, the ring stops short on another card.
+            const from = performance.now();
+            let was = '', stillSince = from;
+            const arrive = now => {
+                const { left, top } = card.getBoundingClientRect(), at = `${Math.round(left)},${Math.round(top)}`;
+                if (at !== was) { was = at; stillSince = now; }
+                const arrived = now - stillSince > 150 && isOnScreen(card) && (!ring || card.classList.contains('is-carousel-active'));
+                if (!arrived && now - from < 4000) { requestAnimationFrame(arrive); return; }
+                // Scrolled away meanwhile: the visitor has moved on.
+                if (!isOnScreen(card)) return;
+                Promise.race([openModal(project, card, group.dataset.mention), new Promise(done => setTimeout(done, 1500))])
+                    .then(() => window.setTimeout(flashMention, 400, project.id, group.dataset.mention));
+            };
+            requestAnimationFrame(arrive);
         }, 350);
     };
     const container = document.getElementById('skills-container');
-    container?.addEventListener('click', event => {
-        const group = event.target.closest('.skill-group[data-show-project]');
+    [container, document.getElementById('about-highlights')].forEach(area => area?.addEventListener('click', event => {
+        const group = event.target.closest('[data-show-project]');
         if (group) show(group);
-    });
-    container?.addEventListener('keydown', event => {
-        const group = event.target.closest?.('.skill-group[data-show-project]');
-        if (group && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); show(group); }
-    });
+    }));
+}
+
+// The words in the open sheet that show a skill, brought to the middle, flashed and left lit.
+// The next project to open writes the sheet afresh, mark and all.
+function flashMention(id, mention) {
+    const modal = document.getElementById('project-modal');
+    if (!modal.classList.contains('active') || modal.dataset.project !== id) return;
+    const texts = document.createTreeWalker(modal.querySelector('.modal-scroll'), NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        const at = texts.currentNode.data.indexOf(mention);
+        if (at < 0 || texts.currentNode.parentElement.closest('.modal-header, [hidden]')) continue;
+        const words = document.createRange();
+        words.setStart(texts.currentNode, at);
+        words.setEnd(texts.currentNode, at + mention.length);
+        const mark = document.createElement('mark');
+        mark.className = 'skill-mention';
+        words.surroundContents(mark);
+        mark.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        return;
+    }
 }
 
 // If the project data cannot be fetched the page would otherwise sit there with
@@ -1611,17 +1644,16 @@ function renderProfile(profile) {
 
 // The About cards: label, title, summary, then any roles, a smaller line under
 // them and a link. A link to a folder of the archive opens the folder on the
-// way there.
+// way there. The link is stretched over its card (portfolio.css), so a role with
+// a project can be a button of its own on top of it (setupSkillLinks).
 function renderAbout(cards = []) {
     const highlights = document.getElementById('about-highlights');
     if (!highlights) return;
     highlights.innerHTML = cards.map(card => {
-        const roles = (card.roles || []).map(role => `<div class="about-highlight-role"><h4>${escapeAttribute(role.title)}</h4><p>${escapeAttribute([role.position, role.period].filter(Boolean).join(', '))}</p></div>`).join('');
+        const roles = (card.roles || []).map(role => `<div class="about-highlight-role"><h4>${role.project ? `<button type="button" data-show-project="${escapeAttribute(role.project)}">${escapeAttribute(role.title)}</button>` : escapeAttribute(role.title)}</h4><p>${escapeAttribute([role.position, role.period].filter(Boolean).join(', '))}</p></div>`).join('');
         const link = card.link?.url ? card.link : null;
-        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span>${card.title ? `<h3>${escapeAttribute(card.title)}</h3>` : ''}<p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link?.label ? `<span class="about-highlight-cta">${escapeAttribute(link.label)}${link.url.startsWith('#') ? '' : ` <i class="${linkIcon(link)}" aria-hidden="true"></i>`}</span>` : ''}`;
-        return link
-            ? `<a class="about-highlight about-highlight-link" href="${escapeAttribute(link.url)}"${link.url.startsWith('#') ? ` data-collection-target="${escapeAttribute(link.url.slice(1))}"` : ' target="_blank" rel="noopener"'} aria-label="${escapeAttribute(link.label || `View ${card.label}`)}">${content}</a>`
-            : `<article class="about-highlight">${content}</article>`;
+        const content = `<span class="about-highlight-label">${escapeAttribute(card.label)}</span>${card.title ? `<h3>${escapeAttribute(card.title)}</h3>` : ''}<p>${escapeAttribute(card.summary)}</p>${roles}${card.subline ? `<p class="about-highlight-subline">${escapeAttribute(card.subline)}</p>` : ''}${link ? `<a class="about-highlight-cta" href="${escapeAttribute(link.url)}"${link.url.startsWith('#') ? ` data-collection-target="${escapeAttribute(link.url.slice(1))}"` : ' target="_blank" rel="noopener"'}>${escapeAttribute(link.label || `View ${card.label}`)}${link.url.startsWith('#') ? '' : ` <i class="${linkIcon(link)}" aria-hidden="true"></i>`}</a>` : ''}`;
+        return `<article class="about-highlight${link ? ' about-highlight-link' : ''}">${content}</article>`;
     }).join('');
     highlights.querySelectorAll('[data-collection-target]').forEach(link => {
         link.addEventListener('click', event => {
@@ -1644,7 +1676,7 @@ function renderAbout(cards = []) {
 
 function renderSkills(groups = []) {
     const container = document.getElementById('skills-container');
-    container.innerHTML = groups.map(group => `<div class="skill-group"${group.project ? ` role="link" tabindex="0" data-show-project="${escapeAttribute(group.project)}"` : ''}><h3 class="skill-group-title">${escapeAttribute(group.title)}</h3><div class="skill-tags">${group.items.map(skill => `<span class="tag">${escapeAttribute(skill)}</span>`).join('')}</div></div>`).join('');
+    container.innerHTML = groups.map(group => `<div class="skill-group"><h3 class="skill-group-title">${escapeAttribute(group.title)}</h3><div class="skill-tags">${group.items.map(skill => skill.project ? `<button type="button" class="tag" data-show-project="${escapeAttribute(skill.project)}" data-mention="${escapeAttribute(skill.mention)}">${escapeAttribute(skill.title)}</button>` : `<span class="tag">${escapeAttribute(skill.title)}</span>`).join('')}</div></div>`).join('');
     setupResponsiveCardSlider(container, {
         cardSelector: '.skill-group',
         controlLabel: 'Browse skill categories',
@@ -2587,7 +2619,13 @@ function setupCarousel(carousel, controls, options = {}) {
         pauseAfterInteraction();
     });
     // showProject turns the ring to a card from outside it.
-    carousel._showCard = index => { if (isEnabled()) { settleOnCard(cloneCount + index); pauseAfterInteraction(); } };
+    carousel._showCard = index => {
+        if (!isEnabled()) return;
+        // A slow first opening gets here before the ring is set up, which would then send it back to the first card.
+        if (!initialized) initialize();
+        settleOnCard(cloneCount + index);
+        pauseAfterInteraction();
+    };
     indicators?.querySelectorAll('.carousel-indicator').forEach((indicator, targetIndex) => {
         indicator.addEventListener('click', () => {
             if (!isEnabled()) return;
@@ -3200,7 +3238,8 @@ function restoreProject() {
     }
 }
 
-function openModal(project, opener = document.activeElement) {
+// `mention`: words a skill leads to (setupSkillLinks). A class shows only its sections with pictures, and the one holding these.
+function openModal(project, opener = document.activeElement, mention = '') {
     const path = projectPaths.get(project.id);
     if (path && !roomIsUp() && location.pathname !== path) {
         history.pushState(null, '', path);
@@ -3290,7 +3329,7 @@ function openModal(project, opener = document.activeElement) {
     const caseStudy = project.caseStudy?.title ? project.caseStudy : null;
     document.getElementById('modal-deep-dive-title').textContent = caseWords.sheetDetails || '';
     const details = document.getElementById('modal-details');
-    const illustratedSections=isCoursework ? sections.filter(section=>section.figures?.length) : detailSections;
+    const illustratedSections=isCoursework ? sections.filter(section => section.figures?.length || (mention && section.body.includes(mention))) : detailSections;
     details.classList.toggle('is-case-study', Boolean(caseStudy));
     // The media pictures (not the videos) go in the words with the rest, set
     // in once the sheet is open and can be measured (placePictures).
@@ -3357,12 +3396,14 @@ function openModal(project, opener = document.activeElement) {
     sheetPictures = words.pictures;
     sheetWidth = details.clientWidth;
     watchSheetWidth(details);
-    placePictures(details, words.pictures);
+    const placed = placePictures(details, words.pictures);
     // Opened from inside the room's frames, the focus is still in there: take it back to this window first.
     if (document.activeElement instanceof HTMLIFrameElement) window.focus();
     document.getElementById('modal-close')?.focus({ preventScroll: true });
     // Over the room, the room has already rested the page (setupSite3d).
     if (!roomIsUp()) document.dispatchEvent(new CustomEvent('portfolio:modal-open'));
+    // Settles once the pictures are in the words, and the words stand where they will stay.
+    return placed;
 }
 
 function isOnScreen(element) {
