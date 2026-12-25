@@ -3374,6 +3374,14 @@ function openModal(project, opener = document.activeElement, mention = '') {
         ? `<figure class="modal-media-item modal-video">${buildVideoEmbed(item.src, item.label, { lazy: true })}<figcaption>${escapeAttribute(item.label)}</figcaption></figure>`
         : `<figure class="modal-media-item${item.type === 'gif' ? ' is-motion-media' : ''}${item.fit === 'contain' ? ' media-contain' : ''}"><img src="${escapeAttribute(item.src)}" alt="${escapeAttribute(item.alt || item.label)}" loading="lazy" decoding="async"><figcaption>${escapeAttribute(item.label)}</figcaption></figure>`
     ).join('');
+    // A full-page PDF render stays readable on phones without a browser PDF viewer.
+    const certificate = project.imagePresentation === 'certificate'
+        && project.links?.find(link => /^assets\/[\w-]+\.pdf$/.test(link.url));
+    if (certificate) {
+        const url = escapeAttribute(certificate.url);
+        const alt = escapeAttribute(project.title + ' — ' + certificate.label);
+        media.insertAdjacentHTML('beforeend', `<a class="certificate-preview" href="${url}" target="_blank" rel="noopener"><img src="${url.slice(0, -4)}-certificate.png" alt="${alt}" width="930" height="630" decoding="async"></a>`);
+    }
     // Only a player that loaded while the project is still open: offline the
     // frame loads the browser's error page, where no player will ever ask.
     modal.querySelectorAll('iframe').forEach(video => video.addEventListener('load', () => {
