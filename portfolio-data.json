@@ -1349,6 +1349,11 @@
             "summary": "Mechanical Engineering Technology\n2024–present",
             "roles": [
                 {
+                    "title": "Cisco Networking Academy",
+                    "position": "Python Essentials 1",
+                    "period": "December 2026"
+                },
+                {
                     "title": "MathWorks",
                     "position": "Seven courses in MATLAB, simulation and controls",
                     "period": "December 2026"
@@ -6331,6 +6336,74 @@
                     "type": "link",
                     "label": "Course Flyer",
                     "url": "https://www.instagram.com/protospark_llc/p/Db9JwRghU6k/"
+                }
+            ],
+            "related": [],
+            "caseStudy": {
+                "title": "",
+                "summary": "",
+                "constraints": "",
+                "problem": "",
+                "role": "",
+                "iterations": [],
+                "nextSteps": "",
+                "results": "",
+                "lessons": "",
+                "captions": []
+            }
+        },
+        {
+            "id": "python-essentials-1",
+            "title": "Python Essentials 1",
+            "category": "Awards & Certificates",
+            "additionalCategories": [],
+            "period": "December 25, 2026",
+            "collectionOrder": 19,
+            "featured": false,
+            "featuredOrder": 0,
+            "summary": "Cisco Networking Academy issued this badge and certificate for Python Essentials 1 on December 25, 2026.",
+            "cardSummary": "Python Essentials 1 covered functions, loops, lists, dictionaries and exception handling through Cisco Networking Academy.",
+            "programSummary": "",
+            "image": "assets/python-essentials-1.png",
+            "imageAlt": "Cisco Networking Academy verified Python Essentials 1 badge",
+            "imageSrcset": "",
+            "imagePresentation": "certificate",
+            "motionImage": "",
+            "motionImageAlt": "",
+            "leadWidth": 600,
+            "leadHeight": 600,
+            "tags": [
+                "Cisco Networking Academy",
+                "Python"
+            ],
+            "quickLink": {
+                "type": "link",
+                "label": "",
+                "url": ""
+            },
+            "featureVideo": {
+                "src": "",
+                "label": ""
+            },
+            "overview": {
+                "headings": [],
+                "problem": "",
+                "method": "",
+                "result": ""
+            },
+            "detailsHeading": "",
+            "sections": [],
+            "media": [],
+            "links": [
+                {
+                    "type": "link",
+                    "label": "Verify on Credly",
+                    "url": "https://www.credly.com/badges/a39c9d29-f8a1-40e7-a256-d87c1efda0c1/public_url"
+                },
+                {
+                    "type": "link",
+                    "label": "View certificate (PDF)",
+                    "url": "assets/python-essentials-1.pdf"
                 }
             ],
             "related": [],

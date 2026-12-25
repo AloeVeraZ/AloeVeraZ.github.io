@@ -37,6 +37,7 @@ const projectPaths = new Map([
     ['promptagotchi', '/personal.promptagotchi'],
     ['protospark-advanced-cnc', '/awards.protospark'],
     ['claude-ai-fluency', '/awards.ai-fluency'],
+    ['python-essentials-1', '/awards.python'],
     ['mathworks-matlab', '/awards.matlab'],
     ['mathworks-simulink', '/awards.simulink'],
     ['mathworks-simscape', '/awards.simscape'],

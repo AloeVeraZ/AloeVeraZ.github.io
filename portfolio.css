@@ -2721,3 +2721,11 @@ img.link-peek-look { background: var(--bg); }
     transform: none;
     background: white;
 }
+
+/* Keep the full square badge visible in landscape award cards. */
+.project-card .project-image.is-certificate-thumbnail[src$="python-essentials-1.png"] {
+    object-fit: contain;
+    object-position: center;
+    transform: none;
+    padding: 0.5rem;
+}
