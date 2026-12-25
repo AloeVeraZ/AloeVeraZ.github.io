@@ -1355,7 +1355,7 @@
                 },
                 {
                     "title": "MathWorks",
-                    "position": "Seven courses in MATLAB, simulation and controls",
+                    "position": "Five courses in MATLAB, simulation and controls",
                     "period": "December 2026"
                 },
                 {
@@ -7007,80 +7007,6 @@
             }
         },
         {
-            "id": "mathworks-simscape",
-            "title": "Simscape Onramp",
-            "category": "Awards & Certificates",
-            "additionalCategories": [],
-            "period": "December 22, 2026",
-            "collectionOrder": 5,
-            "featured": false,
-            "featuredOrder": 0,
-            "summary": "I completed Simscape Onramp through MathWorks and earned a course completion certificate.",
-            "cardSummary": "I built models from physical components, including a resistor and capacitor, and examined how the circuit responded over time. I earned a MathWorks certificate for completing the course.",
-            "programSummary": "",
-            "image": "assets/mathworks-cert-simscape.png",
-            "imageAlt": "MathWorks course completion certificate for Simscape Onramp, awarded to Angelo Demetroulakos on December 22, 2026.",
-            "imageSrcset": "",
-            "imagePresentation": "certificate",
-            "motionImage": "",
-            "motionImageAlt": "",
-            "leadWidth": 1182,
-            "leadHeight": 816,
-            "tags": [
-                "Simscape",
-                "RC circuits",
-                "Physical modeling"
-            ],
-            "quickLink": {
-                "type": "link",
-                "label": "",
-                "url": ""
-            },
-            "featureVideo": {
-                "src": "",
-                "label": ""
-            },
-            "overview": {
-                "headings": [],
-                "problem": "",
-                "method": "",
-                "result": ""
-            },
-            "detailsHeading": "",
-            "sections": [
-                {
-                    "heading": "Coursework",
-                    "body": "I built models from physical components, including a resistor and capacitor, and examined how the circuit responded over time.",
-                    "figures": []
-                },
-                {
-                    "heading": "Course length",
-                    "body": "2 hours 15 minutes",
-                    "figures": []
-                },
-                {
-                    "heading": "Completion",
-                    "body": "100% completed through MATLAB Academy.",
-                    "figures": []
-                }
-            ],
-            "media": [],
-            "links": [],
-            "related": [],
-            "caseStudy": {
-                "title": "",
-                "summary": "",
-                "constraints": "",
-                "problem": "",
-                "role": "",
-                "iterations": [],
-                "nextSteps": "",
-                "results": "",
-                "lessons": "",
-                "captions": []
-            }
-        },
-        {
             "id": "mathworks-multibody",
             "title": "Multibody Simulation Onramp",
             "category": "Awards & Certificates",
@@ -7130,80 +7056,6 @@
                 {
                     "heading": "Course length",
                     "body": "3 hours 25 minutes",
-                    "figures": []
-                },
-                {
-                    "heading": "Completion",
-                    "body": "100% completed through MATLAB Academy.",
-                    "figures": []
-                }
-            ],
-            "media": [],
-            "links": [],
-            "related": [],
-            "caseStudy": {
-                "title": "",
-                "summary": "",
-                "constraints": "",
-                "problem": "",
-                "role": "",
-                "iterations": [],
-                "nextSteps": "",
-                "results": "",
-                "lessons": "",
-                "captions": []
-            }
-        },
-        {
-            "id": "mathworks-stateflow",
-            "title": "Stateflow Onramp",
-            "category": "Awards & Certificates",
-            "additionalCategories": [],
-            "period": "December 23, 2026",
-            "collectionOrder": 7,
-            "featured": false,
-            "featuredOrder": 0,
-            "summary": "I completed Stateflow Onramp through MathWorks and earned a course completion certificate.",
-            "cardSummary": "I used states and transitions to describe when a controller changes modes, then organized the decision logic into nested charts. I earned a MathWorks certificate for completing the course.",
-            "programSummary": "",
-            "image": "assets/mathworks-cert-stateflow.png",
-            "imageAlt": "MathWorks course completion certificate for Stateflow Onramp, awarded to Angelo Demetroulakos on December 23, 2026.",
-            "imageSrcset": "",
-            "imagePresentation": "certificate",
-            "motionImage": "",
-            "motionImageAlt": "",
-            "leadWidth": 1182,
-            "leadHeight": 816,
-            "tags": [
-                "Stateflow",
-                "State machines",
-                "Control logic"
-            ],
-            "quickLink": {
-                "type": "link",
-                "label": "",
-                "url": ""
-            },
-            "featureVideo": {
-                "src": "",
-                "label": ""
-            },
-            "overview": {
-                "headings": [],
-                "problem": "",
-                "method": "",
-                "result": ""
-            },
-            "detailsHeading": "",
-            "sections": [
-                {
-                    "heading": "Coursework",
-                    "body": "I used states and transitions to describe when a controller changes modes, then organized the decision logic into nested charts.",
-                    "figures": []
-                },
-                {
-                    "heading": "Course length",
-                    "body": "2 hours 35 minutes",
                     "figures": []
                 },
                 {

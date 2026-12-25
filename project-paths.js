@@ -40,9 +40,7 @@ const projectPaths = new Map([
     ['python-essentials-1', '/awards.python'],
     ['mathworks-matlab', '/awards.matlab'],
     ['mathworks-simulink', '/awards.simulink'],
-    ['mathworks-simscape', '/awards.simscape'],
     ['mathworks-multibody', '/awards.multibody'],
-    ['mathworks-stateflow', '/awards.stateflow'],
     ['mathworks-optimization', '/awards.optimization'],
     ['mathworks-fea', '/awards.fea'],
 ]);
